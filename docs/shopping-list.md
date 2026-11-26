@@ -18,6 +18,34 @@ at **8 × photoMOS (4 in service, 4 spare) and 3 × 2-pin header**, decided
 
 ## 1. Order status — don't buy twice
 
+### The PCB — ORDERED 2026-11-25, and it supersedes the perfboard
+
+**One PCB replaces the hand-wired perfboard** (sense and drive, devkit
+socketed, the T-pieces replaced by on-board IN/OUT pass-through headers, J3
+NTC tap reserved and unfitted). Designed in `hardware/pcb/`, merged as
+PR #34 (`d68446d`). **Ordered at JLCPCB on 2026-11-25: 5 bare boards**,
+2 layers, 1.6 mm FR-4, 1 oz, HASL leaded, EuroPacket DDP; the operator
+solders them. Assembly was checked and dropped: all 26 BOM lines are JLC
+"Extended" with no stock, ~$78 in loading fees alone. **Not yet received.**
+
+**The perfboard's drive side stops at its three DIP-16 sockets**
+(soldered 2026-11-24). The perfboard stays on the machine, logging, until
+the PCB passes its bench test (`hardware/pcb/README.md`, "Before first fit:
+meter it").
+
+**The board's BOM, with LCSC numbers, is a shopping list for anything
+short**, but it is not in the repo (the operator's download,
+`espressolog-board-bom.csv`). **It lists only schematic parts**: the DIP-16
+×3 and DIP-8 ×4 sockets, jumper shunts, OUT cables, devkit and its two 1×22
+female headers are not in it (`hardware/pcb/README.md`). The DIP-8 sockets
+go on **whole** — the PCB has a footprint for the unused half — so the
+`DIL08PZ` no longer have to be cut, which never worked.
+
+**Two values may be short: 220 K ×5 and 150 K ×4.** The perfboard's own
+five 220 K and four 150 K stay in service until the PCB takes over, so the
+PCB needs its own, and this list has no count for either value. Count the
+drawer before soldering.
+
 **THE ORDER IS ESSENTIALLY CLOSED AS OF 2026-10-28 — one item outstanding
 (the second balance-lead pack), and several still in transit.**
 
@@ -51,6 +79,8 @@ a BOM.** Keep the three states below.
 | **Round-hole DIP-16 sockets ×10** (IBUW, €2.19) | the `CD74HC221E` |
 | Multimeter | replacing the broken one |
 | Pinecil V2 + BC2/D24 tips | §6 |
+| **Crimp set** — ratcheting tool, 0.08–1 mm², 550 JST-XH housings, 800 XH pins | the T-piece and OUT-cable plugs. **In hand, confirmed 2026-11-26** *(listed as in transit until then)* |
+| **XH board headers, VERTICAL, 3/4/5-pin** | the PCB's OUT headers J24, J25, J22. **In hand, confirmed 2026-11-26** |
 | Cable gland, cable ties | operator already had them |
 | M3 screws + standoffs | operator already had them — never costed here, and it never needed to be |
 
@@ -147,9 +177,9 @@ the **four** DIP-4 sockets needed — that one is deliberate, and §7 says
 why. *("the **eight** needed" until 2026-10-30; see §7's socket row.)*
 <!-- fact:dip4-sockets four DIP-4 -->
 
-**Crimp set, ordered 2026-10-28.** Ratcheting crimp tool, **0.08–1 mm²
-(AWG 28–18)**, with **550 JST-XH housings and 800 XH pins**. Arrival not
-yet confirmed — unlike the 24 AWG and 26 AWG wire, which are in hand.
+**Crimp set, ordered 2026-10-28 — RECEIVED, see *Received*.** Ratcheting
+crimp tool, **0.08–1 mm² (AWG 28–18)**, with **550 JST-XH housings and 800
+XH pins**.
 
 **Amazon.** **Perfboard 10 × 10 cm, FR-4, 1.6 mm, 1295 holes, ×5** — ordered
 2026-10-28, **RECEIVED by 2026-11-03, and the delivered board is 35 × 38 =
@@ -197,13 +227,26 @@ since been measured at 3.3 V (2026-11-03): 330 K / 1 µF gives 220 ms and is
 the drive pair chosen; 470 K / 1 µF gives 315 ms and is the PROPOSED gate's
 candidate.** The other four were not measured.
 
-### Outstanding
+### Outstanding — for the PCB, 2026-11-26
 
-**The second mixed balance-lead pack (~€7), and nothing else.** §5 still
-carries it as insurance and the reason has not gone away: **the 4S is the
-only lead that fits J2 and there is no spare**, the T-pieces are the most
-laborious part of the build, and strip-and-solder is the step with no
-undo. **The crimp set does not cover this** — see "What the crimp set does and does not settle".
+| Item | For |
+|---|---|
+| **XH 2-pin, side-entry `S2B-XH-A` ×1 and vertical `B2B-XH-A` ×1** | J3 IN and OUT, the PID sensor pass-through |
+| **`XHP-2` housings, a few** | the J3 OUT cable — only if the crimp set has no 2-pin housings (unchecked) |
+| **2.54 mm jumper shunts** | JP1–JP4. Kept out of the box until the bench test says otherwise; the (a) jumpers stay open through Phase 0 |
+| **Nylon M3 standoff + screw** | mounting hole H2, top right — nothing conductive at that corner |
+
+**Not to buy yet: the J3 NTC tap parts** (MCP6002 DIP-8, 3 × 4.7 MΩ, 10 nF).
+They wait for the J3 readings `hardware/pcb/README.md` asks for, and the tap
+stays unfitted until then.
+
+**Still to make, not buy: the four OUT cables** (2, 3, 4 and 5-pin,
+straight through pin 1 to pin 1, 26 AWG silicone, metered).
+
+*(Until 2026-11-26 this section said "The second mixed balance-lead pack
+(~€7), and nothing else." Withdrawn: the build T-pieces were made with the
+crimp set and soldered headers (decided 2026-11-05), and the PCB replaces
+the T-pieces with on-board pass-throughs, so no balance lead is needed.)*
 
 **This section said "Nothing" on 2026-10-28 and was wrong twice over.** It
 missed the balance-lead pack, which was a priced §5 row the whole time;
@@ -1206,8 +1249,10 @@ over.
 Connectors are **bought** — the mixed balance-lead pack was €6.99 and
 should cover J5, J2 and J4, pending the seat check in section 1.
 
-**ONE ITEM IS OUTSTANDING — the second balance-lead pack (~€7). §1 is
-normative on what was bought, what has arrived and what has not.**
+**The PCB order is in transit and four small items are outstanding for it
+(2026-11-26). §1 is normative on what was bought, what has arrived and what
+has not.** *(Until 2026-11-26: "ONE ITEM IS OUTSTANDING — the second
+balance-lead pack (~€7)", withdrawn in §1.)*
 
 **This line read "NOTHING IS OUTSTANDING AS OF 2026-10-28" until
 2026-10-29, pointing at a §1 that said the opposite**, and the commit

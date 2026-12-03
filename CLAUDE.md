@@ -836,7 +836,7 @@ server/            Go
                    ambient = room temp/humidity from Home Assistant
                    record = on-flash wire format (v1-v6 decode)
                    web    = embed.FS for the built PWA
-  migrations/0*.sql         16 migrations; 001_init.sql is the base
+  migrations/0*.sql         17 migrations; 001_init.sql is the base
 web/               Vite + React PWA
   src/ · prototype/
 analysis/          Jupyter notebooks, reads the SQLite file
@@ -1650,7 +1650,7 @@ State machine `IDLE → ARMED → POURING → SETTLING → DONE`:
   DERIVES IT** from the samples: a settle that ran its course ends ≥ 7 s
   after `stop_ms` (≥ 5 s after a forced stop, `stop_ms` ≥ 60000), capped
   below the `t_ms` ceiling of 65535, and a lift sooner. It judges only
-  detectors 0a.5–0a.8 (anything else is NULL). It reads 1 on an 0a.8
+  detectors 0a.5–0a.9 (0a.9 from migration 017; anything else is NULL). It reads 1 on an 0a.8
   curve the quiet-scale tick ended -- a pour 65 s on (a reject or a
   scale-lost fault), or a settle, including one that then closed on time
   with a full settle's yield (shot 214) -- except near the `t_ms` ceiling;
@@ -1806,6 +1806,30 @@ State machine `IDLE → ARMED → POURING → SETTLING → DONE`:
   of the lift path, and called the `settle_offset` identity universal.
   Three rounds on one sentence, and each round was right about the thing it
   replaced and wrong about something adjacent to it.
+- **NO STOP WHILE THE PUMP RUNS — detector 0a.9, firmware 0.17.0
+  (2026-12-03).** While the machine's shot timer is counting
+  (`MachineContextTracker::timerCounting()`, the same test that carries a
+  run into a pour), a pour that began with it counting at least
+  `PUMP_LEAD_MIN_MS` (1 s) before its flow crossing ends by **no flat
+  stop, no lift and no sub-5 g abort** — only by `tick()` or at
+  `MAX_SHOT_MS`, where the hold lets go and the ordinary rules apply. A
+  lift under the hold stays pending and finalizes as a pour lift on the
+  first sample after pump-off, trimmed where the drop began.
+  **Why:** shots 228/229 and 242/243 (and probably 201) — ~8 s into a 2Cup
+  brew the cup weight jumped 12–16 g at ~10 g/s and sank 2–5 g; the sink
+  read as a flat stop or a lift, and the real pour became a second record
+  under the same press (the server's fragment rule, *Weighing
+  attribution*, repairs the dose on those, not the curve). **Why the
+  lead:** a knock — the lever press jolting the scale (232, 257) — crosses
+  at the press, before the timer has counted; holding it open would put
+  its ~5 g into the shot's yield, so it ends as on 0a.8. **Falls back to
+  0a.8** with the display tap off or stale, on a hot-water draw (not
+  timed), and for a pass after a stalled `loop()` (the flag is set before
+  the sample drain, from the previous pass's display poll). **Not
+  handled:** the jump itself stays in the curve, inside the mean-flow
+  window, and is not flagged `disturbed`; what it is (a hand, the cup
+  shifting, a gush) is unknown. `replay` does not set the flag, so it
+  replays 0a.8's endings.
 - **SETTLING** — keep sampling 5 s more → `yield_final_g`.
   `settle_offset_g = final − at_stop`. **Not on a disturbed settle**
   (0a.7, the **disturbed** entry below): there `yield_final_g` is the peak
@@ -1892,8 +1916,9 @@ State machine `IDLE → ARMED → POURING → SETTLING → DONE`:
   table above, row 4). **0a.7 is its own stratum unless a script says otherwise**:
   `analysis/overshoot.py` and the 0f notebook filter on
   `detector_version = '0a.6'`; `analysis/session_warmup.py` pools 0a.6 and
-  0a.7 from 2026-11-22, and 0a.8 from 2026-11-23 for mean flow (the same
-  except after a dip that recovered while settling, or a scale gone quiet
+  0a.7 from 2026-11-22, 0a.8 from 2026-11-23 and 0a.9 from 2026-12-03 for
+  mean flow (0a.9 adds the merged split shots above to the pool; 0a.8 is
+  0a.7's except after a dip that recovered while settling, or a scale gone quiet
   while settling, where 0a.8 reads the last weight and 0a.7 the peak —
   rare, re-check as 0a.8 shots accumulate; a pour whose scale was lost is
   a fault on 0a.8 and excluded, where 0a.7 stored a shot) — but

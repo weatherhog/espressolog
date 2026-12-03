@@ -176,7 +176,14 @@ STRATUM = {"bean_name": "Moonwalker", "grind_dial": 7.9, "grind_epoch_id": 1}
 # accumulate, as for 0a.7. BUT total_s IS stop_ms / 1000, so 0a.8 changes it: on 0a.6/0a.7
 # a shot lifted while settling stores stop_ms up to ~7 s late, on 0a.8 the
 # real stop. Mean flow pools across the change; shot time does not (OLD_STOP).
-DETECTORS = {"0a.6", "0a.7", "0a.8"}
+# 0a.9 (2026-12-03) is 0a.8 plus a hold: no stop while the shot timer
+# counts, for a pour that began with it counting. It changes one case: a
+# brew whose cup weight jumped and sank during pre-infusion (shots 228/229,
+# 242/243) was split, and the server excluded the remainder; on 0a.9 it is
+# one shot, with the jump and the sink inside its mean-flow window and no
+# disturbed flag. Two in ~40 shots so far; pooled, re-check as for 0a.8.
+# Its stop_ms is 0a.8's, so it sits on the new side of OLD_STOP.
+DETECTORS = {"0a.6", "0a.7", "0a.8", "0a.9"}
 # Detectors whose stop_ms a lift while settling overwrote. total_s is paired
 # only within a session whose clean shots are all on one side of 0a.8, and
 # the per-position table reports it for these only -- the archive before

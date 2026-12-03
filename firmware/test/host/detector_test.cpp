@@ -26,6 +26,45 @@ static double shotCurve(double s) {
   return 35.3;                                   // stopped; settle handled below
 }
 
+
+// 0a.9 (detector.h, setPumpRunning): shots 228/229 and 242/243. The press
+// at P starts the pump; its timer counts from P + 0.3 s. At P + 8 s the cup
+// weight shoots up 14 g in 1.3 s, then sinks -- to 8 g (a "lift", 242) or
+// by 1 g and sits flat (a flat stop, 228) -- and the real pour runs from
+// P + 13 s to ~37 g; the pump stops at P + 32 s. `pump` false = the display
+// tap off: 0a.8 behaviour. Returns the number of records, the last in *last.
+struct SplitRun { int records; ShotResult first; ShotResult last; };
+static double splitCurve(double s, int sink) {   // s = seconds after the press
+  if (s < 8.0) return 0.0;
+  if (s < 9.3) return 14.0 * (s - 8.0) / 1.3;
+  if (s < 13.0) {
+    double low = sink == 0 ? 8.0 : 13.0;
+    double k = (s - 9.3) / 0.8; if (k > 1) k = 1;
+    return 14.0 - (14.0 - low) * k;
+  }
+  double base = sink == 0 ? 8.0 : 13.0;
+  double p = s < 31.0 ? (s - 13.0) : 18.0;
+  double w = base + 1.6 * p;
+  return w > 37.0 ? 37.0 : w;
+}
+static SplitRun runSplit(bool pump, int sink) {
+  ShotDetector d;
+  SplitRun out = {};
+  uint32_t tt = 20000000;
+  for (int i = 0; i < 30; i++, tt += 100) d.feed(tt, 0);
+  const uint32_t P = tt;
+  for (int i = 0; i < 700; i++, tt += 100) {
+    double s = (tt - P) / 1000.0;
+    d.setPumpRunning(pump && s >= 0.3 && s < 32.0);
+    if (d.feed(tt, (int32_t)llround(splitCurve(s, sink) * 1000.0))) {
+      if (out.records == 0) out.first = d.result();
+      out.last = d.result();
+      out.records++;
+    }
+  }
+  return out;
+}
+
 int main() {
   const ShotResult* r = nullptr;
   uint32_t t = 100000;  // arbitrary millis() origin
@@ -1106,6 +1145,97 @@ int main() {
       }
     }
     printf("a quiet pour is a reject or a scale-lost fault, never a guess OK\n");
+  }
+
+  {
+    // 0a.9: a split in pre-infusion stays one shot while the pump runs.
+    for (int sink = 0; sink < 2; sink++) {
+      SplitRun on = runSplit(true, sink), off = runSplit(false, sink);
+      printf("split (%s): pump on -> %d record(s), yield %d stop_ms %u; off -> %d, first %d\n",
+             sink == 0 ? "lift" : "flat", on.records, on.last.yield_final_mg, on.last.stop_ms,
+             off.records, off.first.yield_final_mg);
+      // Without the timer: today's split, the first record a fragment.
+      assert(off.records >= 2 && off.first.yield_final_mg < 20000);
+      // With it: one valid record holding the whole cup.
+      assert(on.records == 1);
+      assert(on.last.valid && !on.last.truncated && !on.last.fault);
+      assert(on.last.yield_final_mg > 36500 && on.last.yield_final_mg < 37500);
+    }
+    printf("no stop while the pump runs OK\n");
+  }
+  {
+    // 0a.9: a knock crosses at the lever press, before the timer has counted
+    // for PUMP_LEAD_MIN_MS -- it ends as it did, and does not swallow the
+    // shot (shot 257 at 258's press: +5.3 g would land in the yield).
+    ShotDetector d;
+    uint32_t tt = 30000000;
+    for (int i = 0; i < 30; i++, tt += 100) d.feed(tt, 0);
+    const uint32_t P = tt;
+    int records = 0; ShotResult first = {};
+    for (int i = 0; i < 300 && records == 0; i++, tt += 100) {
+      double s = (tt - P) / 1000.0;
+      d.setPumpRunning(s >= 0.3);
+      double w = s < 0.2 ? 0.0 : (s < 0.5 ? 5.3 * (s - 0.2) / 0.3 : 5.3);
+      if (d.feed(tt, (int32_t)llround(w * 1000.0))) { first = d.result(); records++; }
+    }
+    printf("knock at the press, pump counting: records=%d stop_ms=%u final=%d\n",
+           records, first.stop_ms, first.yield_final_mg);
+    assert(records == 1 && first.stop_ms < 3000 && first.yield_final_mg < 6000);
+    printf("a knock at the press still ends OK\n");
+  }
+  {
+    // 0a.9: a cup lifted while the pump still runs is held, then finalized
+    // as a pour lift on the first sample after pump-off, trimmed where the
+    // drop began.
+    ShotDetector d;
+    uint32_t tt = 40000000;
+    for (int i = 0; i < 30; i++, tt += 100) d.feed(tt, 0);
+    const uint32_t P = tt;
+    bool fin = false; uint32_t fin_at = 0;
+    for (int i = 0; i < 600 && !fin; i++, tt += 100) {
+      double s = (tt - P) / 1000.0;
+      d.setPumpRunning(s >= 0.3 && s < 30.0);
+      double w = s < 5.0 ? 0.0 : (s < 25.0 ? 1.8 * (s - 5.0) : -150.0);
+      fin = d.feed(tt, (int32_t)llround(w * 1000.0));
+      if (fin) fin_at = tt;
+    }
+    assert(fin);
+    const ShotResult& rr = d.result();
+    printf("lift while pumping: finalized %.1f s after the press, stop_ms=%u final=%d last=%d\n",
+           (fin_at - P) / 1000.0, rr.stop_ms, rr.yield_final_mg,
+           rr.samples[rr.sample_count - 1].weight_mg);
+    assert(fin_at - P >= 30000 && fin_at - P <= 30200);
+    assert(rr.valid && rr.yield_final_mg > 35000);
+    assert(rr.samples[rr.sample_count - 1].weight_mg > 35000);   // the dip is trimmed
+    assert(rr.samples[rr.sample_count - 1].t_ms == rr.stop_ms);
+    printf("a lift while the pump runs waits for pump-off OK\n");
+  }
+  {
+    // 0a.9: the hold is capped at MAX_SHOT_MS -- a timer that never stops
+    // (a stuck reading) cannot keep a lifted cup's shot open past it, where
+    // t_ms would soon wrap. The forced stop waits for a pending lift, so the
+    // cap is what ends this one.
+    ShotDetector d;
+    uint32_t tt = 50000000;
+    for (int i = 0; i < 30; i++, tt += 100) d.feed(tt, 0);
+    const uint32_t P = tt;
+    bool fin = false; uint32_t fin_at = 0;
+    for (int i = 0; i < 1000 && !fin; i++, tt += 100) {
+      double s = (tt - P) / 1000.0;
+      d.setPumpRunning(s >= 0.3);
+      double w = s < 5.0 ? 0.0 : (s < 20.0 ? 1.8 * (s - 5.0) : (s < 50.0 ? 27.0 : -150.0));
+      fin = d.feed(tt, (int32_t)llround(w * 1000.0));
+      if (fin) fin_at = tt;
+    }
+    assert(fin);
+    const ShotResult& rr = d.result();
+    printf("pump never stops, lifted at 50 s: ended %u ms after t0, stop_ms=%u final=%d\n",
+           fin_at - rr.started_at_ms, rr.stop_ms, rr.yield_final_mg);
+    assert(fin_at - rr.started_at_ms >= ShotDetector::MAX_SHOT_MS
+           && fin_at - rr.started_at_ms <= ShotDetector::MAX_SHOT_MS + 200);
+    assert(rr.valid && !rr.truncated && rr.yield_final_mg == 27000);
+    assert(rr.samples[rr.sample_count - 1].weight_mg == 27000);   // the dip is trimmed
+    printf("the hold lets go at MAX_SHOT_MS OK\n");
   }
 
   printf("all scenarios passed\n");

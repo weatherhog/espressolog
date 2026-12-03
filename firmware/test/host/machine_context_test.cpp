@@ -1467,6 +1467,25 @@ int main() {
     printf("a +3 early-hold misread leaves the hold recognised OK\n");
   }
 
+  // timerCounting() (0a.9): true while the run counts up, false within
+  // TIMER_LIVE_US of the last rise although the display holds the final
+  // value in TIMER mode, and false without a live display.
+  {
+    MachineContextTracker m;
+    uint32_t t = 1000000;
+    m.onReading(temp(95, t), false);
+    assert(!m.timerCounting(t, true));
+    t += 1000000;
+    for (uint16_t d = 1; d <= 100; d++) feed(m, d, d, t + d * 100000);
+    const uint32_t last = t + 100 * 100000 + 41000;
+    assert(m.timerCounting(last + 10000, true));
+    assert(!m.timerCounting(last + 10000, false));     // display tap off or stale
+    // pump off: the display holds 10.0 s for ~5 s, still TIMER mode
+    for (uint32_t k = 1; k <= 120; k++) m.onReading(timer(100, last + k * 41000), false);
+    assert(!m.timerCounting(last + 120 * 41000 + 1000, true));
+    printf("timerCounting: counting, held, display off OK\n");
+  }
+
   printf("\nall machine context tests passed\n");
   return 0;
 }

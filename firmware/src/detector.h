@@ -339,6 +339,28 @@ public:
   // 2026-11-23).
   static constexpr uint32_t SCALE_QUIET_MS = 3000;
 
+  // 0a.9: NO STOP WHILE THE PUMP RUNS. Call before each sample drain with
+  // whether the machine's shot timer is counting now (main.cpp:
+  // MachineContextTracker::timerCounting()); false when the display tap is
+  // off or stale, which leaves the detector exactly as 0a.8.
+  //   While it is true, a pour that began with the pump ALREADY counting
+  // PUMP_LEAD_MIN_MS before its flow crossing ends by no flat stop, no lift
+  // and no sub-5 g abort -- only by the forced stop at MAX_SHOT_MS or by
+  // tick(). A lift that happens meanwhile stays pending and finalizes on
+  // the first sample after the pump stops, trimmed where it began.
+  //   Why (shots 228/229, 242/243, 2026-11-27 and -29): ~8 s into a 2Cup
+  // brew the cup weight shot up 12-16 g at ~10 g/s and sank 2-5 g over
+  // several seconds; the sink read as a flat stop (228) or a lift (242),
+  // and the real pour that followed became a second record under the same
+  // press. Every one of those endings came while the pump ran.
+  //   Why only a pump counting BEFORE the crossing: a knock -- the lever
+  // press jolting the scale (257, 232) -- crosses at the press, before the
+  // timer has counted once. Holding it open would fold its +5 g into the
+  // real shot's yield; ending it as today leaves it a sub-5 g reject or a
+  // fragment the server hands the dose on from.
+  void setPumpRunning(bool on) { pump_now = on; if (!on) pump_seen = false; }
+  static constexpr uint32_t PUMP_LEAD_MIN_MS = 1000;
+
   ShotState state() const { return st; }
   const ShotResult& result() const { return res; }
   int32_t flowNowMgps() const { return flow_now; }
@@ -376,6 +398,10 @@ private:
   uint32_t last_t = 0;           // this sample's time
   uint32_t prev_t = 0;           // the previous sample's time
   uint32_t gap_at = 0;           // first sample after the last > 1 s gap; 0 = none
+  bool     pump_now = false;     // setPumpRunning(): the shot timer is counting now
+  bool     pump_seen = false;    // pump_since is valid
+  uint32_t pump_since = 0;       // first sample time with pump_now (this run)
+  bool     pump_at_onset = false;  // POURING: the pump was counting PUMP_LEAD_MIN_MS before t0
 
   void ringPush(uint32_t t, int32_t w);
   int32_t computeFlow(uint32_t t, int32_t w) const;

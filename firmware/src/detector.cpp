@@ -163,6 +163,11 @@ void ShotDetector::beginPour(uint32_t crossing_t) {
   scan_cut = false;
   landed_now = false;
   placement_scan_end = 0;
+  // 0a.9 (detector.h, setPumpRunning): judged at the CROSSING, not at
+  // confirmation -- a knock crosses at the lever press, and by confirmation
+  // the timer may already be counting.
+  pump_at_onset = pump_now && pump_seen
+               && (int32_t)(crossing_t - pump_since) >= (int32_t)PUMP_LEAD_MIN_MS;
   // Backdate: replay the pre-history ring from the flow crossing onward,
   // relative to the armed baseline.
   for (size_t i = 0; i < ring_count; i++) {
@@ -408,10 +413,12 @@ void ShotDetector::resetToIdle() {
   scan_cut = false;
   landed_now = false;
   placement_scan_end = 0;
+  pump_at_onset = false;
 }
 
 bool ShotDetector::feed(uint32_t t, int32_t w, uint32_t inlet_pulses_total) {
   pulse_now = inlet_pulses_total;
+  if (pump_now && !pump_seen) { pump_seen = true; pump_since = t; }
   if (last_t != 0 && (uint32_t)(t - last_t) > PLACEMENT_RISE_MS) gap_at = t;
   prev_t = last_t;
   last_t = t;
@@ -499,6 +506,10 @@ bool ShotDetector::feed(uint32_t t, int32_t w, uint32_t inlet_pulses_total) {
       if (jumpsOntoScale(t, w, prev_w, rel)) res.disturbed = true;
       if (rel > running_max) running_max = rel;
       if (flow_now > res.peak_flow_mgps) res.peak_flow_mgps = flow_now;
+      // 0a.9: the pump that was running at onset still is -- nothing here
+      // may end the shot (detector.h, setPumpRunning). Bounded by the
+      // forced stop below, which a pending lift releases.
+      const bool hold = pump_at_onset && pump_now && t - t0 < MAX_SHOT_MS;
 
       if (running_max - rel > LIFT_DROP_MG) {
         // Dropped well below the peak. A brief dip is a bump; a sustained
@@ -508,14 +519,16 @@ bool ShotDetector::feed(uint32_t t, int32_t w, uint32_t inlet_pulses_total) {
           lift_since = t;
           lift_buf = buf_count > 0 ? buf_count - 1 : 0;  // exclude the dropping sample
         }
-        if (t - lift_since >= LIFT_HOLD_MS) {
+        if (!hold && t - lift_since >= LIFT_HOLD_MS) {
           buf_count = lift_buf;   // trim the descending lift transition
           return finalizeLifted();
         }
       } else {
         lift_since = 0;
         uint32_t t_then; int32_t w_then;
-        if (running_max >= REJECT_MIN_MG) {
+        if (hold) {
+          // no flat stop, no abort while the pump runs
+        } else if (running_max >= REJECT_MIN_MG) {
           // Stop: weight flat (|Δ| < 0.3 g) over the last 2 s, once the shot
           // has substance. Jitter-proof where "flow < 0.1 g/s" was not.
           if (ringAt(t - STOP_WINDOW_MS, t_then, w_then) && t - t_then >= STOP_WINDOW_MS) {

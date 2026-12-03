@@ -29,8 +29,8 @@
 // `drive status` prints the pin. Not bumped for the pin: the PWA trusts
 // timers from 0.16.1 up (the timer fix, web/src/shotTime.js), so a
 // number at or above that must carry the fix.
-const char* FIRMWARE_VERSION = "0.16.1";
-const char* DETECTOR_VERSION = "0a.8";
+const char* FIRMWARE_VERSION = "0.17.0";
+const char* DETECTOR_VERSION = "0a.9";
 
 static ScaleManager scales;
 static ShotDetector detector;
@@ -1747,6 +1747,15 @@ void loop() {
   // Before the drain below: every sample is tagged with flow.total(), so the
   // count must be current as of this iteration, not the previous one.
   pollFlow();
+
+  // 0a.9: no stop while the pump runs (detector.h, setPumpRunning). From
+  // the previous pass's display poll; after a stalled loop the run reads
+  // stale and the detector falls back to 0a.8 for that pass.
+  {
+    const uint32_t now_us = micros();
+    detector.setPumpRunning(machine_ctx.timerCounting(
+        now_us, display_on && !display_bus.stale(now_us, DISPLAY_FRESH_US)));
+  }
 
   ScaleSample smp;
   while (xQueueReceive(sample_queue, &smp, 0) == pdTRUE) {

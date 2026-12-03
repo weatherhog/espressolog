@@ -503,13 +503,23 @@ public:
   // t0_us: the detector's backdated first drip, in micros() (main.cpp
   // derives it from started_at_ms); 0 = now. It decides whether a run whose
   // held value is first seen after a blind spot is this pour's (onTimerFrame).
+  // Is the machine's shot timer counting NOW -- a run that counted up
+  // within TIMER_LIVE_US -- i.e. a pump running a timed brew or flush? The
+  // same test onPourStart() carries a run by. Not "the display is in TIMER
+  // mode": it holds the final value ~5 s after pump-off. A hot-water draw
+  // is not timed, so it never reads true. Feeds
+  // ShotDetector::setPumpRunning() (0a.9).
+  bool timerCounting(uint32_t now_us, bool display_live) const {
+    return display_live && have_glass_run
+        && (uint32_t)(now_us - run_seen_us) <= RUN_RECENT_US
+        && (uint32_t)(now_us - last_rise_us) <= TIMER_LIVE_US;
+  }
+
   void onPourStart(uint32_t now_us, bool display_live = true, uint32_t t0_us = 0) {
     pour_t0_us = t0_us ? t0_us : now_us;
     // Unsigned differences; a run unseen for RUN_RECENT_US is retired in
     // onTimerFrame, so a rise one micros() wrap ago cannot look recent.
-    const bool run_live = display_live && have_glass_run
-                       && (uint32_t)(now_us - run_seen_us) <= RUN_RECENT_US
-                       && (uint32_t)(now_us - last_rise_us) <= TIMER_LIVE_US;
+    const bool run_live = timerCounting(now_us, display_live);
     uint16_t timer_carry = run_live ? run_dl : 0;
     n_runs = 0;
     if (timer_carry > 0) {

@@ -1528,6 +1528,13 @@ Re-placing or nudging the cup yields several events — the last wins,
 earlier ones stay with `superseded = 1`. Keep them: when a dose looks
 wrong you want to see what the scale actually saw.
 
+**A fragment hands the dose on (server, 2026-12-03).** A record under
+15 g that took the dose and is followed within 60 s by a shot with a lever-A
+press gives the dose to that shot and is excluded as a fragment — if it had
+no press (a knock before the lever: shots 232, 257) or the same press (a
+shot split during pre-infusion: 228, 242). `reclaimDoseFromFragment()` in
+`store.go`; arrival order only.
+
 This works identically with one scale or two, so `role_hint` on a scale
 is a hint and never a requirement. A flat battery must degrade the data,
 not break the workflow.

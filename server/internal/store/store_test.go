@@ -1818,3 +1818,82 @@ func TestScaleLostPlacementTakesNoDose(t *testing.T) {
 		}
 	}
 }
+
+// A fragment the detector closed just before a real shot gives the dose
+// back when the shot arrives (2026-12-03: shots 232, 257 a knock before the
+// lever; 228, 242 the first piece of a shot split during pre-infusion).
+func TestFragmentGivesDoseToTheShot(t *testing.T) {
+	dev := "aa:bb:cc:dd:ee:03"
+	base := time.Now().Add(-time.Hour).Truncate(time.Second)
+	at := func(d time.Duration, yieldMg int32) func(*record.Header) {
+		return func(h *record.Header) {
+			h.StartedAtUnixMs = uint64(base.Add(d).UnixMilli())
+			h.YieldFinalMg, h.YieldAtStopMg = yieldMg, yieldMg
+		}
+	}
+	type rec struct {
+		line  uint8
+		lead  uint32
+		start time.Duration
+		yield int32
+	}
+	none := uint32(record.PumpLeadNone)
+	cases := []struct {
+		name      string
+		frag      rec
+		shot      rec
+		wantMoved bool
+	}{
+		{"knock before the lever", rec{record.PumpNone, none, -12 * time.Second, 5000}, rec{record.Pump2Cup, 12500, 0, 37300}, true},
+		{"split, same press", rec{record.Pump2Cup, 8300, -9 * time.Second, 11800}, rec{record.Pump2Cup, 17400, 0, 33980}, true},
+		{"pressed, a different press", rec{record.Pump2Cup, 8300, -40 * time.Second, 11800}, rec{record.Pump2Cup, 9000, 0, 37000}, false},
+		{"too heavy: a real shot whose press was missed", rec{record.PumpNone, none, -40 * time.Second, 36000}, rec{record.Pump1Cup, 2000, 0, 47000}, false},
+		{"too long before", rec{record.PumpNone, none, -90 * time.Second, 5000}, rec{record.Pump2Cup, 12500, 0, 37300}, false},
+		{"switches off: no press on the shot", rec{record.PumpNone, none, -12 * time.Second, 5000}, rec{record.PumpNone, none, 0, 37300}, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			st := openTestStore(t)
+			if _, err := st.Ingest(dev, weighingRecord(1, 18000, base.Add(-time.Minute*2)), []byte{2}, base); err != nil {
+				t.Fatal(err)
+			}
+			fraw, frec := pumpRecordWith(t, 300, c.frag.line, c.frag.lead, at(c.frag.start, c.frag.yield), nil)
+			sraw, srec := pumpRecordWith(t, 301, c.shot.line, c.shot.lead, at(c.shot.start, c.shot.yield), nil)
+			fres, err := st.Ingest(dev, frec, fraw, base)
+			if err != nil {
+				t.Fatal(err)
+			}
+			sres, err := st.Ingest(dev, srec, sraw, base)
+			if err != nil {
+				t.Fatal(err)
+			}
+			row := func(id int64) (g sql.NullFloat64, excl int, reason sql.NullString) {
+				if err := st.db.QueryRow(`SELECT dose_ground_g, excluded, exclude_reason FROM shot WHERE id = ?`, id).Scan(&g, &excl, &reason); err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			fg, fex, freason := row(fres.ShotID)
+			sg, sex, _ := row(sres.ShotID)
+			var wShot int64
+			if err := st.db.QueryRow(`SELECT shot_id FROM weighing`).Scan(&wShot); err != nil {
+				t.Fatal(err)
+			}
+			if c.wantMoved {
+				if !sg.Valid || sg.Float64 != 18 || wShot != sres.ShotID || sex != 0 {
+					t.Errorf("shot: dose %v, weighing on %d, excluded %d; want 18 on the shot", sg, wShot, sex)
+				}
+				if fg.Valid || fex != 1 || freason.String != reasonFragment {
+					t.Errorf("fragment: dose %v, excluded %d %q; want no dose, excluded as a fragment", fg, fex, freason.String)
+				}
+			} else {
+				if !fg.Valid || fg.Float64 != 18 || wShot != fres.ShotID || fex != 0 {
+					t.Errorf("first record: dose %v, weighing on %d, excluded %d; want it untouched", fg, wShot, fex)
+				}
+				if sg.Valid {
+					t.Errorf("second record took dose %v", sg)
+				}
+			}
+		})
+	}
+}

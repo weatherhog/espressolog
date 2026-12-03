@@ -1970,11 +1970,9 @@ func TestFragmentGivesDoseToTheShot(t *testing.T) {
 				if !sg.Valid || sg.Float64 != wantDose || wShot != sres.ShotID || sex != wantSex {
 					t.Errorf("shot: dose %v, weighing on %d, excluded %d; want %v on the shot, excluded %d", sg, wShot, sex, wantDose, wantSex)
 				}
-				if c.manualDose {
-					var src string
-					if err := st.db.QueryRow(`SELECT dose_source FROM shot WHERE id = ?`, sres.ShotID).Scan(&src); err != nil || src != "manual" {
-						t.Errorf("moved dose source %q (%v), want manual", src, err)
-					}
+				var src sql.NullString
+				if err := st.db.QueryRow(`SELECT dose_source FROM shot WHERE id = ?`, sres.ShotID).Scan(&src); err != nil || src.String != "measured" {
+					t.Errorf("moved dose source %q (%v), want measured", src.String, err)
 				}
 				if fg.Valid || fex != 1 || freason.String != wantReason {
 					t.Errorf("fragment: dose %v, excluded %d %q; want no dose, excluded %q", fg, fex, freason.String, wantReason)

@@ -763,7 +763,10 @@ const (
 // dose, no tasting (every Capture save posts one, empty or not), and no
 // user-set column. A fragment the user acted on is left alone -- moving
 // only the dose would strand the rest on an excluded record -- and the
-// user moves it by hand. grind_dial has no source column and is not judged.
+// user moves it by hand. Discard on Capture posts no tasting, so a
+// fragment only discarded there still moves (its reason is kept). Not
+// seen: grind_dial (no source column), a bean the user cleared (source
+// NULL), and an edit whose tasting POST failed after its PATCH.
 // A record that passes both tests is a knock, not a split piece: a knock
 // can carry the very press it jolted, and taking it for a split would
 // exclude the real shot as a remainder. A short split piece that looks
@@ -796,7 +799,7 @@ func reclaimDoseFromFragment(tx *sql.Tx, shotID int64, startedAt time.Time, h *r
 	}
 	rows, err := tx.Query(`
 		SELECT s.id, s.started_at, s.pump_line, s.first_drip_ms, s.stop_ms,
-		       s.yield_final_g, s.dose_ground_g, s.dose_source
+		       s.yield_final_g, s.dose_ground_g
 		FROM shot s
 		JOIN ingest_record r ON r.shot_id = s.id AND r.time_valid = 1
 		WHERE s.id != ?
@@ -820,7 +823,6 @@ func reclaimDoseFromFragment(tx *sql.Tx, shotID int64, startedAt time.Time, h *r
 	type cand struct {
 		id           int64
 		yield, dose  float64
-		source       string
 		start        string
 		line         int
 		drip, stopMs sql.NullInt64
@@ -829,7 +831,7 @@ func reclaimDoseFromFragment(tx *sql.Tx, shotID int64, startedAt time.Time, h *r
 	for rows.Next() {
 		var c cand
 		if err := rows.Scan(&c.id, &c.start, &c.line, &c.drip, &c.stopMs,
-			&c.yield, &c.dose, &c.source); err != nil {
+			&c.yield, &c.dose); err != nil {
 			rows.Close()
 			return err
 		}

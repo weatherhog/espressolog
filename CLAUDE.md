@@ -1528,15 +1528,17 @@ Re-placing or nudging the cup yields several events — the last wins,
 earlier ones stay with `superseded = 1`. Keep them: when a dose looks
 wrong you want to see what the scale actually saw.
 
-**A fragment hands the dose on (server, 2026-12-03).** A record under
-15 g that took the dose gives it to the next shot with a lever-A press, and
-is excluded as a fragment, when it is either **the lever press jolting the
-scale** (it starts at the press and stops within 3 s — shot 257's record
-starts at 07:18:31.5, shot 258's press is at 07:18:31.5; 232 is 0.6 s
-before 233's) or **the first piece of a shot split during pre-infusion**
-(the same press: 228, 242). Both records need device time.
-`reclaimDoseFromFragment()` in `store.go`; a weighing that arrives after
-its fragment is not covered.
+**A fragment hands the dose on (server, 2026-12-03).** The lever press
+can jolt the scale into a ~5 g record, and a shot can be split during
+pre-infusion; either way the small record took the dose. When a doseless
+shot with a lever-A press arrives, a record under 15 g that holds a dose
+gives it (and its source) to the shot and is excluded as a fragment, if it
+is **a knock** (stopped within 3 s, started 7 s before to 2 s after the
+press) or **a split piece** (same lever, same press within 2 s). A split
+remainder keeps the dose but is excluded too: its yield misses the piece.
+Both records need device time. `reclaimDoseFromFragment()` in `store.go`
+is normative, with the evidence; a weighing that arrives after its
+fragment is not covered.
 
 This works identically with one scale or two, so `role_hint` on a scale
 is a hint and never a requirement. A flat battery must degrade the data,

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"database/sql"
 	"encoding/binary"
+	"fmt"
 	"hash/crc32"
 	"os"
 	"path/filepath"
@@ -1839,13 +1840,17 @@ func TestFragmentGivesDoseToTheShot(t *testing.T) {
 	cases := []struct {
 		name         string
 		frag, shot   rec
-		noClock      string // "shot" or "frag": which record lacks device time
+		noClock      string // "shot" or "frag": which record lacks device time; "zero": the shot claims it with started_at_millis 0
 		userExcluded bool
+		manualDose   bool // the dose was typed on the fragment in Capture
 		wantMoved    bool
+		wantSplit    bool // the shot is a split remainder: dose, but excluded
 	}{
 		{name: "knock at the lever press", frag: knock, shot: shot, wantMoved: true},
 		{name: "knock carrying an earlier flush's press", frag: rec{record.Pump1Cup, 18000, -12 * time.Second, 5300, 540}, shot: shot, wantMoved: true},
-		{name: "split, same press", frag: rec{record.Pump2Cup, 8300, -9 * time.Second, 11800, 4650}, shot: rec{record.Pump2Cup, 17400, 0, 33980, 22650}, wantMoved: true},
+		{name: "split, same press", frag: rec{record.Pump2Cup, 8300, -9 * time.Second, 11800, 4650}, shot: rec{record.Pump2Cup, 17400, 0, 33980, 22650}, wantMoved: true, wantSplit: true},
+		{name: "knock with a dose typed on it", frag: knock, shot: shot, manualDose: true, wantMoved: true},
+		{name: "knock 6.5 s before a 58 s lead", frag: rec{record.PumpNone, none, -64500 * time.Millisecond, 5000, 870}, shot: rec{record.Pump2Cup, 58000, 0, 37300, 26000}, wantMoved: true},
 		{name: "knock the user discarded keeps its reason", frag: knock, shot: shot, userExcluded: true, wantMoved: true},
 		{name: "knock long before the press", frag: rec{record.PumpNone, none, -40 * time.Second, 5000, 870}, shot: shot},
 		{name: "pressed, a different press", frag: rec{record.Pump2Cup, 8300, -40 * time.Second, 11800, 4650}, shot: rec{record.Pump2Cup, 9000, 0, 37000, 26000}},
@@ -1856,6 +1861,7 @@ func TestFragmentGivesDoseToTheShot(t *testing.T) {
 		{name: "a real pour at the press is no knock", frag: rec{record.PumpNone, none, -12 * time.Second, 13000, 25000}, shot: shot},
 		{name: "shot without device clock", frag: knock, shot: shot, noClock: "shot"},
 		{name: "fragment without device clock", frag: knock, shot: shot, noClock: "frag"},
+		{name: "shot claiming device time with no timestamp", frag: knock, shot: shot, noClock: "zero"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -1872,6 +1878,9 @@ func TestFragmentGivesDoseToTheShot(t *testing.T) {
 					if c.noClock == which {
 						h.TimeValid = 0
 					}
+					if c.noClock == "zero" && which == "shot" {
+						h.StartedAtUnixMs = 0
+					}
 				}
 			}
 			fraw, frec := pumpRecordWith(t, 300, c.frag.line, c.frag.lead, mk(c.frag, "frag"), nil)
@@ -1881,6 +1890,13 @@ func TestFragmentGivesDoseToTheShot(t *testing.T) {
 			}
 			if c.userExcluded {
 				if _, err := st.db.Exec(`UPDATE shot SET excluded = 1, exclude_reason = 'discarded at capture' WHERE id = ?`, fres.ShotID); err != nil {
+					t.Fatal(err)
+				}
+			}
+			wantDose := 18.0
+			if c.manualDose {
+				wantDose = 18.5
+				if err := st.UpdateShot(fres.ShotID, map[string]any{"dose_ground_g": wantDose}); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -1896,18 +1912,31 @@ func TestFragmentGivesDoseToTheShot(t *testing.T) {
 				return
 			}
 			fg, fex, freason := row(fres.ShotID)
-			sg, sex, _ := row(sres.ShotID)
+			sg, sex, sreason := row(sres.ShotID)
 			var wShot int64
 			if err := st.db.QueryRow(`SELECT shot_id FROM weighing`).Scan(&wShot); err != nil {
 				t.Fatal(err)
 			}
 			wantReason := reasonFragment
 			if c.userExcluded {
-				wantReason = "discarded at capture"
+				wantReason = reasonFragment + " (was: discarded at capture)"
+			}
+			wantSex := 0
+			if c.wantSplit {
+				wantSex = 1
+				if want := fmt.Sprintf(reasonSplitRemainder, 11.8); sreason.String != want {
+					t.Errorf("remainder reason %q, want %q", sreason.String, want)
+				}
 			}
 			if c.wantMoved {
-				if !sg.Valid || sg.Float64 != 18 || wShot != sres.ShotID || sex != 0 {
-					t.Errorf("shot: dose %v, weighing on %d, excluded %d; want 18 on the shot", sg, wShot, sex)
+				if !sg.Valid || sg.Float64 != wantDose || wShot != sres.ShotID || sex != wantSex {
+					t.Errorf("shot: dose %v, weighing on %d, excluded %d; want %v on the shot, excluded %d", sg, wShot, sex, wantDose, wantSex)
+				}
+				if c.manualDose {
+					var src string
+					if err := st.db.QueryRow(`SELECT dose_source FROM shot WHERE id = ?`, sres.ShotID).Scan(&src); err != nil || src != "manual" {
+						t.Errorf("moved dose source %q (%v), want manual", src, err)
+					}
 				}
 				if fg.Valid || fex != 1 || freason.String != wantReason {
 					t.Errorf("fragment: dose %v, excluded %d %q; want no dose, excluded %q", fg, fex, freason.String, wantReason)
@@ -1924,5 +1953,45 @@ func TestFragmentGivesDoseToTheShot(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// A weighing that arrives late must not land on a fragment the reclaim has
+// excluded, even one whose reason the user wrote first (review 2 of the
+// fragment rule).
+func TestLateWeighingSkipsAFragment(t *testing.T) {
+	dev := "aa:bb:cc:dd:ee:03"
+	base := time.Now().Add(-time.Hour).Truncate(time.Second)
+	st := openTestStore(t)
+	if _, err := st.Ingest(dev, weighingRecord(1, 18000, base.Add(-2*time.Minute)), []byte{2}, base); err != nil {
+		t.Fatal(err)
+	}
+	fraw, frec := pumpRecordWith(t, 300, record.PumpNone, record.PumpLeadNone, func(h *record.Header) {
+		h.StartedAtUnixMs = uint64(base.Add(-12 * time.Second).UnixMilli())
+		h.YieldFinalMg, h.YieldAtStopMg, h.StopMs = 5000, 5000, 870
+	}, nil)
+	fres, err := st.Ingest(dev, frec, fraw, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.db.Exec(`UPDATE shot SET excluded = 1, exclude_reason = 'discarded at capture' WHERE id = ?`, fres.ShotID); err != nil {
+		t.Fatal(err)
+	}
+	sraw, srec := pumpRecordWith(t, 301, record.Pump2Cup, 12500, func(h *record.Header) {
+		h.StartedAtUnixMs = uint64(base.UnixMilli())
+	}, nil)
+	if _, err := st.Ingest(dev, srec, sraw, base); err != nil {
+		t.Fatal(err)
+	}
+	// An earlier weighing, retried, arrives last.
+	if _, err := st.Ingest(dev, weighingRecord(2, 17500, base.Add(-3*time.Minute)), []byte{2}, base); err != nil {
+		t.Fatal(err)
+	}
+	var g sql.NullFloat64
+	if err := st.db.QueryRow(`SELECT dose_ground_g FROM shot WHERE id = ?`, fres.ShotID).Scan(&g); err != nil {
+		t.Fatal(err)
+	}
+	if g.Valid {
+		t.Errorf("the excluded fragment took the late weighing: %v", g)
 	}
 }

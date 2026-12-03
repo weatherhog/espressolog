@@ -748,10 +748,10 @@ const (
 )
 
 // reclaimDoseFromFragment runs when a shot with a lever-A press that may
-// hold a dose is ingested. If it has no dose and a fragment started before
-// it holds one (auto-attributed, or typed on the fragment in Capture), the
-// dose and its source move here and the fragment is excluded as one (a
-// reason the user already gave is kept inside the new one). The latest
+// hold a dose is ingested. If it has no dose and an untouched fragment
+// started before it holds a measured one, the dose and its weighings move
+// here and the fragment is excluded as one (a reason the user already gave
+// is kept inside the new one). The latest
 // qualifying fragment wins. Only records with device time: without SNTP
 // started_at is the upload time, and a burst of backlog would line up
 // records from different sessions. It needs no "switches were live" bit,
@@ -759,9 +759,11 @@ const (
 // press, so nothing moves. A real shot whose press was missed is not a
 // fragment however small: it runs far past knockMaxStop and does not share
 // a press.
-// A fragment the user has already filled in on Capture (a tasting, a
-// typed bean, notes or other recipe fields) is left alone: moving only the
-// dose would strand the rest on an excluded record. The user moves it.
+// UNTOUCHED means nobody has saved it on Capture or typed on it: a measured
+// dose, no tasting (every Capture save posts one, empty or not), and no
+// user-set column. A fragment the user acted on is left alone -- moving
+// only the dose would strand the rest on an excluded record -- and the
+// user moves it by hand. grind_dial has no source column and is not judged.
 // A record that passes both tests is a knock, not a split piece: a knock
 // can carry the very press it jolted, and taking it for a split would
 // exclude the real shot as a remainder. A short split piece that looks
@@ -798,11 +800,14 @@ func reclaimDoseFromFragment(tx *sql.Tx, shotID int64, startedAt time.Time, h *r
 		FROM shot s
 		JOIN ingest_record r ON r.shot_id = s.id AND r.time_valid = 1
 		WHERE s.id != ?
+		  AND s.dose_ground_g IS NOT NULL AND s.dose_source = 'measured'
 		  AND COALESCE(s.bean_source, '') != 'user'
+		  AND COALESCE(s.brew_temp_source, '') != 'user'
+		  AND COALESCE(s.preinfusion_source, '') != 'user'
+		  AND COALESCE(s.from_frozen, 0) = 0
 		  AND s.notes IS NULL AND s.prep_deviation IS NULL AND s.purge_g IS NULL
 		  AND s.target_yield_g IS NULL AND s.target_time_s IS NULL AND s.dose_in_g IS NULL
 		  AND NOT EXISTS (SELECT 1 FROM tasting t WHERE t.shot_id = s.id)
-		  AND s.dose_ground_g IS NOT NULL AND s.dose_source IN ('measured', 'manual')
 		  AND s.pump_line IS NOT NULL
 		  AND s.yield_final_g < ?
 		  AND s.started_at <= ? AND s.started_at >= ?
@@ -856,8 +861,8 @@ func reclaimDoseFromFragment(tx *sql.Tx, shotID int64, startedAt time.Time, h *r
 			WHERE id = ?`, reasonFragment, reasonFragment, c.id); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(`UPDATE shot SET dose_ground_g = ?, dose_source = ? WHERE id = ?`,
-			c.dose, c.source, shotID); err != nil {
+		if _, err := tx.Exec(`UPDATE shot SET dose_ground_g = ?, dose_source = 'measured' WHERE id = ?`,
+			c.dose, shotID); err != nil {
 			return err
 		}
 		if split && !knock {

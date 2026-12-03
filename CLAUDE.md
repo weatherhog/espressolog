@@ -1536,10 +1536,11 @@ gives it (and its source) to the shot and is excluded as a fragment, if it
 is **a knock** (stopped within 3 s, started 7 s before to 2 s after the
 press) or **a split piece** (same lever, same press within 2 s). A split
 remainder keeps the dose but is excluded too: its yield misses the piece.
-Both records need device time, and a fragment already filled in on
-Capture (tasting, bean, notes) is left alone. `reclaimDoseFromFragment()`
-in `store.go` is normative, with the evidence and the gaps (it runs only
-when the shot uploads after its fragment).
+Both records need device time, and only an untouched fragment moves: one
+saved on Capture (every save posts a tasting) or typed on is left alone.
+`reclaimDoseFromFragment()` in `store.go` is normative, with the evidence.
+Not covered: a shot that uploads before its fragment, and a weighing that
+arrives after its fragment.
 
 This works identically with one scale or two, so `role_hint` on a scale
 is a hint and never a requirement. A flat battery must degrade the data,

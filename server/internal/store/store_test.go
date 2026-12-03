@@ -1842,17 +1842,28 @@ func TestFragmentGivesDoseToTheShot(t *testing.T) {
 		frag, shot   rec
 		noClock      string // "shot" or "frag": which record lacks device time; "zero": the shot claims it with started_at_millis 0
 		userExcluded bool
-		manualDose   bool // the dose was typed on the fragment in Capture
-		tasted       bool // the fragment was filled in on Capture: a tasting
-		twoWeighings bool // a second weighing also sits on the fragment
+		manualDose   bool   // the dose was typed on the fragment in Capture
+		tasted       bool   // the fragment was saved on Capture: an empty tasting
+		touch        string // a column the user set on the fragment, as SQL
+		twoWeighings bool   // a second weighing also sits on the fragment
 		wantMoved    bool
 		wantSplit    bool // the shot is a split remainder: dose, but excluded
 	}{
 		{name: "knock at the lever press", frag: knock, shot: shot, wantMoved: true},
 		{name: "knock carrying an earlier flush's press", frag: rec{record.Pump1Cup, 18000, -12 * time.Second, 5300, 540}, shot: shot, wantMoved: true},
 		{name: "split, same press", frag: rec{record.Pump2Cup, 8300, -9 * time.Second, 11800, 4650}, shot: rec{record.Pump2Cup, 17400, 0, 33980, 22650}, wantMoved: true, wantSplit: true},
-		{name: "knock with a dose typed on it", frag: knock, shot: shot, manualDose: true, wantMoved: true},
-		{name: "knock already filled in on Capture", frag: knock, shot: shot, tasted: true},
+		{name: "knock with a dose typed on it", frag: knock, shot: shot, manualDose: true},
+		{name: "knock saved on Capture untouched", frag: knock, shot: shot, tasted: true},
+		{name: "knock with a bean picked", frag: knock, shot: shot, touch: "bean_source = 'user'"},
+		{name: "knock with a brew temp typed", frag: knock, shot: shot, touch: "brew_temp_source = 'user'"},
+		{name: "knock with pre-infusion typed", frag: knock, shot: shot, touch: "preinfusion_source = 'user'"},
+		{name: "knock marked from frozen", frag: knock, shot: shot, touch: "from_frozen = 1"},
+		{name: "knock with notes", frag: knock, shot: shot, touch: "notes = 'x'"},
+		{name: "knock with a prep deviation", frag: knock, shot: shot, touch: "prep_deviation = 'x'"},
+		{name: "knock with a purge", frag: knock, shot: shot, touch: "purge_g = 0.2"},
+		{name: "knock with a target yield", frag: knock, shot: shot, touch: "target_yield_g = 36"},
+		{name: "knock with a target time", frag: knock, shot: shot, touch: "target_time_s = 28"},
+		{name: "knock with a bean dose", frag: knock, shot: shot, touch: "dose_in_g = 18"},
 		{name: "knock holding two weighings", frag: knock, shot: shot, twoWeighings: true, wantMoved: true},
 		{name: "knock 6.5 s before a 58 s lead", frag: rec{record.PumpNone, none, -64500 * time.Millisecond, 5000, 870}, shot: rec{record.Pump2Cup, 58000, 0, 37300, 26000}, wantMoved: true},
 		{name: "knock the user discarded keeps its reason", frag: knock, shot: shot, userExcluded: true, wantMoved: true},
@@ -1898,7 +1909,12 @@ func TestFragmentGivesDoseToTheShot(t *testing.T) {
 				}
 			}
 			if c.tasted {
-				if _, err := st.InsertTasting(fres.ShotID, map[string]any{"overall": 7}); err != nil {
+				if _, err := st.InsertTasting(fres.ShotID, map[string]any{"notes": nil}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if c.touch != "" {
+				if _, err := st.db.Exec(`UPDATE shot SET `+c.touch+` WHERE id = ?`, fres.ShotID); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -1964,7 +1980,7 @@ func TestFragmentGivesDoseToTheShot(t *testing.T) {
 					t.Errorf("fragment: dose %v, excluded %d %q; want no dose, excluded %q", fg, fex, freason.String, wantReason)
 				}
 			} else {
-				if !fg.Valid || fg.Float64 != 18 || wShot != fres.ShotID {
+				if !fg.Valid || fg.Float64 != wantDose || wShot != fres.ShotID {
 					t.Errorf("first record: dose %v, weighing on %d; want it to keep the dose", fg, wShot)
 				}
 				if fex != 0 && !c.userExcluded {

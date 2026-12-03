@@ -477,6 +477,30 @@ public:
     watch_since_ms = now_ms;
   }
 
+  // Is the machine's shot timer counting NOW -- a run that counted up
+  // within TIMER_LIVE_US -- i.e. a pump running a timed brew or flush? The
+  // same test onPourStart() carries a run by. Not "the display is in TIMER
+  // mode": it holds the final value ~5 s after pump-off. A hot-water draw
+  // is not timed, so it never reads true. The detector's hold (0a.9) uses
+  // runFacts() below instead, judged per sample.
+  bool timerCounting(uint32_t now_us, bool display_live) const {
+    return display_live && have_glass_run
+        && (uint32_t)(now_us - run_seen_us) <= RUN_RECENT_US
+        && (uint32_t)(now_us - last_rise_us) <= TIMER_LIVE_US;
+  }
+
+  // The run on the glass, for ShotDetector::PumpRun (0a.9): when it
+  // started -- refined by a fraction of a second as frames arrive; a new
+  // run (a flush pressed after a shot) moves it by its whole distance --
+  // and when it last counted up, both in micros(). False when there is no
+  // run, or it was last seen more than RUN_RECENT_US before at_us.
+  bool runFacts(uint32_t at_us, uint32_t& start_us, uint32_t& rise_us) const {
+    if (!have_glass_run || (uint32_t)(at_us - run_seen_us) > RUN_RECENT_US) return false;
+    start_us = run_start_us;
+    rise_us = last_rise_us;
+    return true;
+  }
+
   // Call when the detector reaches POURING. Takes the temperature from
   // before the pump started, which is the only time it is readable, and
   // keeps whatever the timer has reached for this brew.
@@ -503,23 +527,6 @@ public:
   // t0_us: the detector's backdated first drip, in micros() (main.cpp
   // derives it from started_at_ms); 0 = now. It decides whether a run whose
   // held value is first seen after a blind spot is this pour's (onTimerFrame).
-  // Is the machine's shot timer counting NOW -- a run that counted up
-  // within TIMER_LIVE_US -- i.e. a pump running a timed brew or flush? The
-  // same test onPourStart() carries a run by. Not "the display is in TIMER
-  // mode": it holds the final value ~5 s after pump-off. A hot-water draw
-  // is not timed, so it never reads true. Feeds
-  // ShotDetector::setPumpRunning() (0a.9).
-  bool timerCounting(uint32_t now_us, bool display_live) const {
-    return display_live && have_glass_run
-        && (uint32_t)(now_us - run_seen_us) <= RUN_RECENT_US
-        && (uint32_t)(now_us - last_rise_us) <= TIMER_LIVE_US;
-  }
-
-  // When the run on the glass started, in micros(): which run timerCounting()
-  // is about. Refined by a fraction of a second as frames arrive; a new run
-  // (a flush pressed after a shot) moves it by its whole distance. 0 = none.
-  uint32_t runStartUs() const { return have_glass_run ? run_start_us : 0; }
-
   void onPourStart(uint32_t now_us, bool display_live = true, uint32_t t0_us = 0) {
     pour_t0_us = t0_us ? t0_us : now_us;
     // Unsigned differences; a run unseen for RUN_RECENT_US is retired in

@@ -339,59 +339,68 @@ public:
   // 2026-11-23).
   static constexpr uint32_t SCALE_QUIET_MS = 3000;
 
-  // 0a.9: NO STOP WHILE THE PUMP RUNS. Call before each sample drain with
-  // whether the machine's shot timer is counting now (main.cpp:
-  // MachineContextTracker::timerCounting()); false when the display tap is
-  // off or stale, which leaves the detector exactly as 0a.8.
-  //   The pump counts as running until PUMP_GAP_MS of samples pass with no
-  // true: timerCounting() reads false 0.5 s after a counted rise, and a
-  // few dropped or split display frames, or a slow loop() pass, would
-  // otherwise end the hold mid-shot or restart the run's start time
-  // (review of 388d8e5). Pump-off is still seen ~2 s after it happens,
-  // well inside the ~5 s the display holds the final value.
-  //   A pour that began with the pump ALREADY running PUMP_LEAD_MIN_MS
-  // before its flow crossing is HELD while it runs: no flat stop and no
-  // sub-5 g abort, and no lift while the weight is still at least half
-  // its peak. The hold lets go -- FOR GOOD, for this pour -- when the pump
-  // stops, at MAX_SHOT_MS, or when the curve rises like a placement (20 g
-  // above its earlier peak within 1 s: a cup set down, risesLikeAPlacement());
-  // the 0a.8 rules then apply to everything that has accumulated. A held
-  // lift finalizes on the first sample after the hold lets go, trimmed
-  // where the drop began.
+  // 0a.9: NO STOP WHILE THE PUMP RUNS. What the machine's shot timer says,
+  // as main.cpp last read it, ALL TIMES ON THIS DETECTOR'S CLOCK (millis()).
+  // Judged per sample, against the sample's own time -- not "is it counting
+  // now" -- so samples queued during a stalled loop() are judged for when
+  // they were taken (review of 6d0a02d).
+  struct PumpRun {
+    bool     known = false;     // a timed run on a live display, as of read_until_ms
+    uint32_t start_ms = 0;      // when the run started (the tracker's date for it)
+    uint32_t last_rise_ms = 0;  // when it last counted up
+    uint32_t read_until_ms = 0; // how far the display has been read
+  };
+  // Call before each sample drain. known = false (the display tap off or
+  // stale, no run, the replay tool) leaves the detector exactly as 0a.8.
+  //   The pump counts as running at sample time t from start_ms until
+  // PUMP_GAP_MS after the last rise -- and past that, while the display has
+  // not been read that far: pump-off needs the display to have been read
+  // past it, so a stall cannot read as one.
+  //   A pour whose flow crossing came at least PUMP_LEAD_MIN_MS after the
+  // run started is HELD while that run runs: no flat stop and no sub-5 g
+  // abort, and no lift while the weight is still at least half its peak.
+  // The hold lets go -- for good, for this pour -- once the pump has
+  // stopped, when another run is counting (its start more than
+  // PUMP_NEW_RUN_MS away: a flush), when the run is no longer known, at
+  // MAX_SHOT_MS, or when the curve rises like a placement (20 g above its
+  // earlier peak within 1 s: a cup set down, risesLikeAPlacement()). The
+  // 0a.8 rules then apply to everything that has accumulated; a held drop
+  // that is then a lift is trimmed where it began, so its stop can lie
+  // well before pump-off.
+  //   A hold that actually PREVENTED an ending -- the weight flat for the
+  // stop window, or held below the peak, while the timer counted at that
+  // sample -- marks the shot disturbed: the shot that would have been split
+  // carries its jump and sink in the curve, with t0 at the jump, so its
+  // mean flow and first_drip_ms are not the pour's.
   //   Why (shots 228/229, 242/243, 2026-11-27 and -29): ~8 s into a 2Cup
   // brew the cup weight shot up 12-16 g at ~10 g/s and sank 2-5 g over
   // several seconds, never below 6.9 g; the sink read as a flat stop (228)
   // or a lift (242), and the real pour that followed became a second record
   // under the same press. Every one of those endings came while the pump ran.
-  //   Why only a pump running BEFORE the crossing: a knock -- the lever
-  // press jolting the scale (257, 232) -- crosses at the press, before the
-  // timer has counted once. Holding it open would fold its +5 g into the
-  // real shot's yield; ending it as today leaves it a sub-5 g reject or a
-  // fragment the server hands the dose on from.
+  //   Why the lead, dated from the run's own start: a knock -- the lever
+  // press jolting the scale (257, 232) -- crosses at the press, as the run
+  // starts. Held, its +5 g would land in the shot's yield; ending it as on
+  // 0a.8 leaves a sub-5 g reject or a fragment the server hands the dose on
+  // from. Dated from the first sample processed instead, a stalled loop()
+  // made the run look seconds older and let a knock through (review).
   //   Why a lift is held only above half the peak: a cup taken off, swapped
-  // or tared drops to around zero or below, and must end the shot as on
+  // or tared drops to around zero or below and must end the shot as on
   // 0a.8 -- held, a swap lost the second cup's pour and a lift-and-put-back
-  // kept the dip in the curve (review of 388d8e5). The split shots' sinks
-  // stayed well above half.
-  //   Why it never comes back, and a new run ends it: a flush pressed
-  // after the shot's pump-off starts a new timed run, and holding on it put
-  // stop_ms ~10 s late (review of 388d8e5).
+  // kept the dip in the curve (review of 388d8e5).
+  //   Why it never comes back, and a new run ends it: a flush pressed after
+  // the shot's pump-off is another timed run, and holding on it put stop_ms
+  // ~10 s late (review of 388d8e5).
   //   Why a placement drops it: a cup set down slowly enough to start a
   // record (shot 180) was closed by the flat stop on 0a.8 and the espresso
   // after it became its own shot; held, the espresso was folded into the
   // excluded placement record and lost (invariant 6).
-  //   run_start_us (MachineContextTracker::runStartUs()) says WHICH run is
-  // counting: a start more than PUMP_NEW_RUN_US from the one being held is
-  // a new run -- a flush pressed within PUMP_GAP_MS of the shot's pump-off,
-  // which the gap alone cannot tell from dropped frames -- and ends the
-  // hold. 0 = unknown, never a new run.
-  void setPumpRunning(bool on, uint32_t run_start_us = 0) {
-    pump_now = on;
-    pump_run_now = run_start_us;
-  }
+  void setPumpRun(const PumpRun& r) { pump = r; }
   static constexpr uint32_t PUMP_LEAD_MIN_MS = 1000;
   static constexpr uint32_t PUMP_GAP_MS      = 1500;
-  static constexpr uint32_t PUMP_NEW_RUN_US  = 1000000;
+  static constexpr uint32_t PUMP_NEW_RUN_MS  = 1000;
+  // A suppressed ending marks the shot disturbed only where the timer
+  // counted at that sample: its last rise at most this long before it.
+  static constexpr uint32_t PUMP_COUNTING_MS = 500;
 
   ShotState state() const { return st; }
   const ShotResult& result() const { return res; }
@@ -430,13 +439,11 @@ private:
   uint32_t last_t = 0;           // this sample's time
   uint32_t prev_t = 0;           // the previous sample's time
   uint32_t gap_at = 0;           // first sample after the last > 1 s gap; 0 = none
-  bool     pump_now = false;     // setPumpRunning(): the shot timer is counting now
-  bool     pump_seen = false;    // a run is under way: pump_since/pump_last are valid
-  uint32_t pump_since = 0;       // first sample time of this run
-  uint32_t pump_last = 0;        // last sample time with pump_now
-  uint32_t pump_run_now = 0;     // setPumpRunning(): the counting run's start, us; 0 = unknown
-  uint32_t pump_run = 0;         // the start of the run pump_since belongs to
+  PumpRun  pump;                 // setPumpRun(): the timer, as last read
   bool     pump_at_onset = false;  // POURING: held; cleared for good when the hold lets go
+  uint32_t held_start_ms = 0;    // the held run's start
+  bool pumpOnAt(uint32_t t) const;      // the pump ran at sample time t (detector.h, PumpRun)
+  bool pumpCountingAt(uint32_t t) const; // ...and the timer was visibly counting then
 
   void ringPush(uint32_t t, int32_t w);
   int32_t computeFlow(uint32_t t, int32_t w) const;

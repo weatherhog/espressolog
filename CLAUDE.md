@@ -1807,36 +1807,38 @@ State machine `IDLE → ARMED → POURING → SETTLING → DONE`:
   Three rounds on one sentence, and each round was right about the thing it
   replaced and wrong about something adjacent to it.
 - **NO STOP WHILE THE PUMP RUNS — detector 0a.9, firmware 0.17.0
-  (2026-12-03).** While the machine's shot timer is counting
-  (`MachineContextTracker::timerCounting()`, the test that carries a run
-  into a pour; gaps under 1.5 s bridged), a pour that began with it
-  counting at least `PUMP_LEAD_MIN_MS` (1 s) before its flow crossing is
-  **held**: no flat stop, no sub-5 g abort, and no lift while the weight
-  is still at least half its peak. The hold lets go **for good** when the
-  pump stops (~2 s after, through the bridging), when a new run starts (a
-  flush: `runStartUs()` moves by over 1 s), at `MAX_SHOT_MS`, or when the
-  curve rises like a placement (a cup set down); the ordinary rules then
-  apply to what has accumulated, so **a held shot's stop is never before
-  pump-off**. A lift, swap or tare (below half the peak) ends the shot as
-  on 0a.8. **Why:** shots 228/229 and 242/243 (and probably 201) — ~8 s
-  into a 2Cup brew the cup weight jumped 12–16 g at ~10 g/s and sank 2–5 g,
-  never below 6.9 g; the sink read as a flat stop or a lift, and the real
-  pour became a second record under the same press (the server's fragment
-  rule, *Weighing attribution*, repairs the dose on those, not the
-  curve). **Why the lead:** a knock — the lever press jolting the scale
-  (232, 257) — crosses at the press, before the timer has counted; holding
-  it would put its ~5 g into the shot's yield, so it ends as on 0a.8.
-  **The narrowing came from review** (of `388d8e5`): held unconditionally,
-  a cup set down while pumping folded the espresso into an excluded
-  placement record (invariant 6), a swap lost the second cup, a lift kept
-  its dip, a 0.5 s timer gap split the shot anyway, and a flush re-armed
-  the hold. **Falls back to 0a.8** with the display tap off or stale and on
-  a hot-water draw (not timed). **Not handled:** the jump stays in the
-  curve and is not flagged `disturbed`, and t0 is the jump, so a merged
-  shot's `mean_flow_gps` reads about half its real pour and its
-  `first_drip_ms` is the jump; what the jump is (a hand, the cup shifting,
-  a gush) is unknown. `replay` does not set the flag, so it replays 0a.8's
-  endings.
+  (2026-12-03).** `firmware/src/detector.h` (`PumpRun`) is normative. Each
+  pass, `main.cpp` hands the detector the machine timer's run as the
+  tracker last read it — its start, its last rise, how far the display has
+  been read (`MachineContextTracker::runFacts()`) — and every sample is
+  judged against its own time. A pour whose flow crossing came at least
+  `PUMP_LEAD_MIN_MS` (1 s) after the run started is **held** while that
+  run runs: no flat stop, no sub-5 g abort, and no lift while the weight is
+  at least half its peak. The pump counts as stopped 1.5 s after the last
+  rise, and only once the display has been read that far, so a stalled
+  `loop()` never reads as pump-off. The hold lets go **for good** at
+  pump-off, when another run counts (a flush), at `MAX_SHOT_MS`, or when
+  the curve rises like a placement (a cup set down); the ordinary rules
+  then apply to what has accumulated. A held drop that ends as a lift is
+  trimmed back to where it began, so its stop can lie well before pump-off;
+  a flat stop is not taken before the hold lets go. A lift, swap or tare
+  (below half the peak) ends the shot as on 0a.8.
+  **A hold that prevented an ending sets `disturbed`** — the weight flat or
+  held down while the timer counted at that sample — because the merged
+  shot keeps the jump and sink in its curve, with t0 at the jump, so its
+  `mean_flow_gps` (about half the pour's) and `first_drip_ms` are not the
+  pour's. A choked shot that sits flat while the pump runs is flagged too.
+  **Why:** shots 228/229 and 242/243 (and probably 201) — ~8 s into a 2Cup
+  brew the cup weight jumped 12–16 g at ~10 g/s and sank 2–5 g, never below
+  6.9 g; the sink read as a flat stop or a lift, and the real pour became a
+  second record under the same press (the server's fragment rule,
+  *Weighing attribution*, repairs the dose on those, not the curve).
+  **Why the lead, from the run's own start:** a knock — the lever press
+  jolting the scale (232, 257) — crosses as the run starts; held, its
+  ~5 g would land in the shot's yield, so it ends as on 0a.8. **Falls back
+  to 0a.8** with the display tap off or stale and on a hot-water draw (not
+  timed). What the jump is (a hand, the cup shifting, a gush) is unknown.
+  `replay` does not set `PumpRun`, so it replays 0a.8's endings.
 - **SETTLING** — keep sampling 5 s more → `yield_final_g`.
   `settle_offset_g = final − at_stop`. **Not on a disturbed settle**
   (0a.7, the **disturbed** entry below): there `yield_final_g` is the peak
@@ -1891,7 +1893,9 @@ State machine `IDLE → ARMED → POURING → SETTLING → DONE`:
     the jump after the stop.
 
   Kept and flagged (`SPOOL_FLAG_DISTURBED` 0x80, `shot.disturbed`,
-  migration 013 — NULL before 0a.7). **The flag alone never excludes**; a
+  migration 013 — NULL before 0a.7). **From 0a.9 it is also set when the
+  pump hold prevented an ending** (the entry above), with nothing set on
+  the scale. **The flag alone never excludes**; a
   disturbed record that is also a placement (more than 20 g above its
   earlier peak within 1 s, during the pour or after a forced stop) is
   still excluded as one.

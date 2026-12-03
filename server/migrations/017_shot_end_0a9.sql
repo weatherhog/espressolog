@@ -4,7 +4,7 @@
 -- MAX_SHOT_MS are 0a.8's -- and only adds a hold: while the machine's shot
 -- timer counts, a pour that began with it counting ends by no flat stop,
 -- no sub-5 g abort and no lift while the weight is above half its peak
--- (detector.h, setPumpRunning). Its endings are still 016's: a flat stop
+-- (detector.h, PumpRun). Its endings are still 016's: a flat stop
 -- once the hold lets go, backdated STOP_WINDOW_MS and so still confirmed
 -- before 60 s (at MAX_SHOT_MS the hold lets go and the same sample takes
 -- the flat stop, ~58 s, or the forced stop); a lift -- held or not --

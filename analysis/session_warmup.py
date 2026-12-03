@@ -181,8 +181,10 @@ STRATUM = {"bean_name": "Moonwalker", "grind_dial": 7.9, "grind_epoch_id": 1}
 # pre-infusion (shots 228/229, 242/243) -- split on 0a.8, the remainder
 # excluded -- is one record on 0a.9, with t0 at the jump: its 5 g point
 # falls inside the jump and mean_flow_gps reads about half the real pour
-# (242 replayed: ~0.84 against ~1.6 g/s), unflagged (review of 388d8e5).
-# Pool it once such records can be told apart.
+# (242 replayed: ~0.84 against ~1.6 g/s). Such a record is flagged
+# disturbed -- the hold marks every shot whose ending it prevented while the
+# timer counted -- and disturbed shots are left out here; pool 0a.9 once
+# its first shots have been checked against that.
 DETECTORS = {"0a.6", "0a.7", "0a.8"}
 # Detectors whose stop_ms a lift while settling overwrote. total_s is paired
 # only within a session whose clean shots are all on one side of 0a.8, and

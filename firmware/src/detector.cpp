@@ -163,11 +163,12 @@ void ShotDetector::beginPour(uint32_t crossing_t) {
   scan_cut = false;
   landed_now = false;
   placement_scan_end = 0;
-  // 0a.9 (detector.h, setPumpRunning): judged at the CROSSING, not at
-  // confirmation -- a knock crosses at the lever press, and by confirmation
-  // the timer may already be counting.
-  pump_at_onset = pump_seen
-               && (int32_t)(crossing_t - pump_since) >= (int32_t)PUMP_LEAD_MIN_MS;
+  // 0a.9 (detector.h, PumpRun): judged at the CROSSING, not at
+  // confirmation, and against the run's own start -- a knock crosses at the
+  // lever press, as the run starts.
+  pump_at_onset = pumpOnAt(crossing_t)
+               && (int32_t)(crossing_t - pump.start_ms) >= (int32_t)PUMP_LEAD_MIN_MS;
+  held_start_ms = pump.start_ms;
   // Backdate: replay the pre-history ring from the flow crossing onward,
   // relative to the armed baseline.
   for (size_t i = 0; i < ring_count; i++) {
@@ -403,6 +404,22 @@ bool ShotDetector::jumpsOntoScale(uint32_t t, int32_t w, int32_t prev_w, int32_t
       && (gap_at == 0 || (uint32_t)(t - gap_at) > PLACEMENT_RISE_MS);
 }
 
+// 0a.9 (detector.h, PumpRun). Signed differences throughout: millis() wraps.
+bool ShotDetector::pumpOnAt(uint32_t t) const {
+  // Before the run's start is not this run (a sample from before a stall,
+  // judged once the tracker already dates a newer run).
+  if (!pump.known || (int32_t)(t - pump.start_ms) < 0) return false;
+  const uint32_t off_after = pump.last_rise_ms + PUMP_GAP_MS;
+  if ((int32_t)(t - off_after) <= 0) return true;
+  // Past the gap: off only if the display has been read past it too.
+  return (int32_t)(pump.read_until_ms - off_after) < 0;
+}
+
+bool ShotDetector::pumpCountingAt(uint32_t t) const {
+  return pump.known && (int32_t)(t - pump.start_ms) >= 0
+      && (int32_t)(t - pump.last_rise_ms) <= (int32_t)PUMP_COUNTING_MS;
+}
+
 void ShotDetector::resetToIdle() {
   st = ShotState::IDLE;
   ring_count = 0;   // a stale pre-pour history must not arm the next shot
@@ -418,20 +435,6 @@ void ShotDetector::resetToIdle() {
 
 bool ShotDetector::feed(uint32_t t, int32_t w, uint32_t inlet_pulses_total) {
   pulse_now = inlet_pulses_total;
-  // 0a.9: the run, with PUMP_GAP_MS of hysteresis (detector.h).
-  if (pump_now) {
-    const uint32_t moved = pump_run_now > pump_run ? pump_run_now - pump_run
-                                                   : pump_run - pump_run_now;
-    if (pump_seen && pump_run != 0 && pump_run_now != 0 && moved > PUMP_NEW_RUN_US) {
-      pump_seen = false;        // another run: this one ended, and its hold with it
-      pump_at_onset = false;
-    }
-    if (!pump_seen) { pump_seen = true; pump_since = t; pump_run = pump_run_now; }
-    else if (pump_run == 0) pump_run = pump_run_now;
-    pump_last = t;
-  } else if (pump_seen && (uint32_t)(t - pump_last) > PUMP_GAP_MS) {
-    pump_seen = false;
-  }
   if (last_t != 0 && (uint32_t)(t - last_t) > PLACEMENT_RISE_MS) gap_at = t;
   prev_t = last_t;
   last_t = t;
@@ -520,12 +523,15 @@ bool ShotDetector::feed(uint32_t t, int32_t w, uint32_t inlet_pulses_total) {
       if (rel > running_max) running_max = rel;
       if (flow_now > res.peak_flow_mgps) res.peak_flow_mgps = flow_now;
       // 0a.9: the pump that was running at onset still is -- the shot may
-      // not end yet (detector.h, setPumpRunning). Once it lets go it stays
+      // not end yet (detector.h, PumpRun). Once it lets go it stays
       // gone: a later run (a flush) or a pump that resumes cannot bring it
       // back. A placement-like rise drops it too (a cup set down).
-      if (pump_at_onset
-          && (!pump_seen || t - t0 >= MAX_SHOT_MS || risesLikeAPlacement()))
-        pump_at_onset = false;
+      if (pump_at_onset) {
+        const int32_t moved = (int32_t)(pump.start_ms - held_start_ms);
+        if (moved > (int32_t)PUMP_NEW_RUN_MS || moved < -(int32_t)PUMP_NEW_RUN_MS
+            || !pumpOnAt(t) || t - t0 >= MAX_SHOT_MS || risesLikeAPlacement())
+          pump_at_onset = false;
+      }
       const bool hold = pump_at_onset;
 
       if (running_max - rel > LIFT_DROP_MG) {
@@ -539,26 +545,30 @@ bool ShotDetector::feed(uint32_t t, int32_t w, uint32_t inlet_pulses_total) {
         // Held only while the cup is plainly still on: at least half the
         // peak. Taken off, swapped or tared, it ends as on 0a.8.
         const bool hold_lift = hold && (int64_t)rel * 2 >= (int64_t)running_max;
-        if (!hold_lift && t - lift_since >= LIFT_HOLD_MS) {
-          buf_count = lift_buf;   // trim the descending lift transition
-          return finalizeLifted();
+        if (t - lift_since >= LIFT_HOLD_MS) {
+          if (!hold_lift) {
+            buf_count = lift_buf;   // trim the descending lift transition
+            return finalizeLifted();
+          }
+          if (pumpCountingAt(t)) res.disturbed = true;   // 0a.9: a lift prevented
         }
       } else {
         lift_since = 0;
         uint32_t t_then; int32_t w_then;
-        if (hold) {
-          // no flat stop, no abort while the pump runs
-        } else if (running_max >= REJECT_MIN_MG) {
+        if (running_max >= REJECT_MIN_MG) {
           // Stop: weight flat (|Δ| < 0.3 g) over the last 2 s, once the shot
           // has substance. Jitter-proof where "flow < 0.1 g/s" was not.
           if (ringAt(t - STOP_WINDOW_MS, t_then, w_then) && t - t_then >= STOP_WINDOW_MS) {
             int32_t delta = w - w_then;
-            if (delta < STOP_DELTA_MG && delta > -STOP_DELTA_MG) {
+            if (delta < STOP_DELTA_MG && delta > -STOP_DELTA_MG && hold) {
+              // 0a.9: no flat stop while the pump runs; a stop prevented
+              if (pumpCountingAt(t)) res.disturbed = true;
+            } else if (delta < STOP_DELTA_MG && delta > -STOP_DELTA_MG) {
               // The plateau began at t_then; that's the stop.
               enterSettling(t, w_then - baseline, t_then, false);
             }
           }
-        } else if (ringAt(t - ABORT_FLAT_MS, t_then, w_then) && t - t_then >= ABORT_FLAT_MS) {
+        } else if (!hold && ringAt(t - ABORT_FLAT_MS, t_then, w_then) && t - t_then >= ABORT_FLAT_MS) {
           // Never reached 5 g and flat for a long while: a false trigger.
           int32_t delta = w - w_then;
           if (delta < STOP_DELTA_MG && delta > -STOP_DELTA_MG) {

@@ -143,6 +143,7 @@ static uint32_t dbus_watch_ms = 0;    // millis() when the tap was last switched
                                       // a 71-minute wrap broke the silence judgement)
 static DisplayWatch dwatch;            // v6: the first-activity judgement (display_watch.h)
 static uint32_t ctx_last_poll_ms = 0; // when machineContextPoll last ran
+static uint32_t ctx_last_poll_us = 0; // the same instant in micros() (0a.9 PumpRun)
 
 static void displaySetEnabled(bool on) {
   const bool was_on = display_on;
@@ -196,6 +197,7 @@ static void machineContextPoll() {
   const uint32_t now = millis();
   const uint32_t prev = ctx_last_poll_ms;
   ctx_last_poll_ms = now;
+  ctx_last_poll_us = micros();
   if (dbus_frames != frames_seen) {
     frames_seen = dbus_frames;
     if (!machine_ctx.busSeen() && dwatch.first_noted) {
@@ -1748,14 +1750,23 @@ void loop() {
   // count must be current as of this iteration, not the previous one.
   pollFlow();
 
-  // 0a.9: no stop while the pump runs (detector.h, setPumpRunning). From
-  // the previous pass's display poll; the detector bridges gaps under
-  // PUMP_GAP_MS, so only a stall longer than that reads as pump-off.
+  // 0a.9: no stop while the pump runs (detector.h, PumpRun). What the
+  // tracker knew at its last poll (after the previous drain), on millis():
+  // each sample is judged against its own time, so a stalled loop cannot
+  // date a run from a late sample or read as pump-off.
   {
-    const uint32_t now_us = micros();
-    detector.setPumpRunning(
-        machine_ctx.timerCounting(now_us, display_on && !display_bus.stale(now_us, DISPLAY_FRESH_US)),
-        machine_ctx.runStartUs());
+    ShotDetector::PumpRun pr;
+    uint32_t start_us = 0, rise_us = 0;
+    if (display_on && ctx_last_poll_us != 0
+        && !display_bus.stale(ctx_last_poll_us, DISPLAY_FRESH_US)
+        && machine_ctx.runFacts(ctx_last_poll_us, start_us, rise_us)) {
+      // Back from the poll instant; both lie before it (signed: micros() wraps).
+      pr.known = true;
+      pr.start_ms = ctx_last_poll_ms - (uint32_t)((int32_t)(ctx_last_poll_us - start_us) / 1000);
+      pr.last_rise_ms = ctx_last_poll_ms - (uint32_t)((int32_t)(ctx_last_poll_us - rise_us) / 1000);
+      pr.read_until_ms = ctx_last_poll_ms;
+    }
+    detector.setPumpRun(pr);
   }
 
   ScaleSample smp;

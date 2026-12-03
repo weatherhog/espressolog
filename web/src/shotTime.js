@@ -25,8 +25,10 @@
 //  - with a usable p, any firmware: a lopsided window, at most 3 s over p
 //    and at most this far under it: 3 s on detector 0a.8 and 0a.9 (a lift
 //    keeps the stop, so p - m is only the drips, ~1 s; 0a.9's hold while
-//    the pump runs keeps the stop from falling before pump-off, so p - m
-//    stays ~0 to the drips), 9 s on 0a.7 and earlier
+//    the pump runs keeps a flat stop from falling much before pump-off,
+//    but a held drop that ends as a lift is trimmed back to where it began,
+//    possibly long before -- m over p, which can read "disagreed" -- as on
+//    any lift during the pour), 9 s on 0a.7 and earlier
 //    (a lift while settling pushed stop_ms up to ~7 s late; shot 212:
 //    timer 35.9, p 42.3) or any other detector, until one is checked and
 //    named here (as migrations 016/017 name the versions they judge). That also catches

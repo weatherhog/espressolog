@@ -1528,6 +1528,20 @@ Re-placing or nudging the cup yields several events — the last wins,
 earlier ones stay with `superseded = 1`. Keep them: when a dose looks
 wrong you want to see what the scale actually saw.
 
+**A fragment hands the dose on (server, 2026-12-03).** The lever press
+can jolt the scale into a ~5 g record, and a shot can be split during
+pre-infusion; either way the small record took the dose. When a doseless
+shot with a lever-A press arrives, a record under 15 g that holds a dose
+gives it (and its source) to the shot and is excluded as a fragment, if it
+is **a knock** (stopped within 3 s, started 7 s before to 2 s after the
+press) or **a split piece** (same lever, same press within 2 s). A split
+remainder keeps the dose but is excluded too: its yield misses the piece.
+Both records need device time, and only an untouched fragment moves: one
+saved on Capture (every save posts a tasting) or typed on is left alone.
+`reclaimDoseFromFragment()` in `store.go` is normative, with the evidence.
+Not covered: a shot that uploads before its fragment, and a weighing that
+arrives after its fragment.
+
 This works identically with one scale or two, so `role_hint` on a scale
 is a hint and never a requirement. A flat battery must degrade the data,
 not break the workflow.
@@ -1805,7 +1819,9 @@ State machine `IDLE → ARMED → POURING → SETTLING → DONE`:
   unknown; a placement there goes unflagged. **No record excluded at ingest
   — placement, reject or fault — takes a dose** (`store.go`); a knock must
   not take the real shot's. The one exception is 0a.8's scale-lost fault
-  (the `fault` bullet below), and not when it is also a placement.
+  (the `fault` bullet below), and not when it is also a placement. (A
+  split remainder, excluded after ingest by the fragment rule under
+  *Weighing attribution*, keeps its dose too.)
   Kept, flagged (`SPOOL_FLAG_PLACEMENT`, firmware 0.11.1) and excluded at
   ingest. Added after shot 180 (2026-11-15): a cup put back on an un-tared
   scale landed slowly enough, 3–4 g per sample, to pass the per-sample

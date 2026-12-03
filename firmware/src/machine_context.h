@@ -515,6 +515,11 @@ public:
         && (uint32_t)(now_us - last_rise_us) <= TIMER_LIVE_US;
   }
 
+  // When the run on the glass started, in micros(): which run timerCounting()
+  // is about. Refined by a fraction of a second as frames arrive; a new run
+  // (a flush pressed after a shot) moves it by its whole distance. 0 = none.
+  uint32_t runStartUs() const { return have_glass_run ? run_start_us : 0; }
+
   void onPourStart(uint32_t now_us, bool display_live = true, uint32_t t0_us = 0) {
     pour_t0_us = t0_us ? t0_us : now_us;
     // Unsigned differences; a run unseen for RUN_RECENT_US is retired in

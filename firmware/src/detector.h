@@ -343,23 +343,55 @@ public:
   // whether the machine's shot timer is counting now (main.cpp:
   // MachineContextTracker::timerCounting()); false when the display tap is
   // off or stale, which leaves the detector exactly as 0a.8.
-  //   While it is true, a pour that began with the pump ALREADY counting
-  // PUMP_LEAD_MIN_MS before its flow crossing ends by no flat stop, no lift
-  // and no sub-5 g abort -- only by the forced stop at MAX_SHOT_MS or by
-  // tick(). A lift that happens meanwhile stays pending and finalizes on
-  // the first sample after the pump stops, trimmed where it began.
+  //   The pump counts as running until PUMP_GAP_MS of samples pass with no
+  // true: timerCounting() reads false 0.5 s after a counted rise, and a
+  // few dropped or split display frames, or a slow loop() pass, would
+  // otherwise end the hold mid-shot or restart the run's start time
+  // (review of 388d8e5). Pump-off is still seen ~2 s after it happens,
+  // well inside the ~5 s the display holds the final value.
+  //   A pour that began with the pump ALREADY running PUMP_LEAD_MIN_MS
+  // before its flow crossing is HELD while it runs: no flat stop and no
+  // sub-5 g abort, and no lift while the weight is still at least half
+  // its peak. The hold lets go -- FOR GOOD, for this pour -- when the pump
+  // stops, at MAX_SHOT_MS, or when the curve rises like a placement (20 g
+  // above its earlier peak within 1 s: a cup set down, risesLikeAPlacement());
+  // the 0a.8 rules then apply to everything that has accumulated. A held
+  // lift finalizes on the first sample after the hold lets go, trimmed
+  // where the drop began.
   //   Why (shots 228/229, 242/243, 2026-11-27 and -29): ~8 s into a 2Cup
   // brew the cup weight shot up 12-16 g at ~10 g/s and sank 2-5 g over
-  // several seconds; the sink read as a flat stop (228) or a lift (242),
-  // and the real pour that followed became a second record under the same
-  // press. Every one of those endings came while the pump ran.
-  //   Why only a pump counting BEFORE the crossing: a knock -- the lever
+  // several seconds, never below 6.9 g; the sink read as a flat stop (228)
+  // or a lift (242), and the real pour that followed became a second record
+  // under the same press. Every one of those endings came while the pump ran.
+  //   Why only a pump running BEFORE the crossing: a knock -- the lever
   // press jolting the scale (257, 232) -- crosses at the press, before the
   // timer has counted once. Holding it open would fold its +5 g into the
   // real shot's yield; ending it as today leaves it a sub-5 g reject or a
   // fragment the server hands the dose on from.
-  void setPumpRunning(bool on) { pump_now = on; if (!on) pump_seen = false; }
+  //   Why a lift is held only above half the peak: a cup taken off, swapped
+  // or tared drops to around zero or below, and must end the shot as on
+  // 0a.8 -- held, a swap lost the second cup's pour and a lift-and-put-back
+  // kept the dip in the curve (review of 388d8e5). The split shots' sinks
+  // stayed well above half.
+  //   Why it never comes back, and a new run ends it: a flush pressed
+  // after the shot's pump-off starts a new timed run, and holding on it put
+  // stop_ms ~10 s late (review of 388d8e5).
+  //   Why a placement drops it: a cup set down slowly enough to start a
+  // record (shot 180) was closed by the flat stop on 0a.8 and the espresso
+  // after it became its own shot; held, the espresso was folded into the
+  // excluded placement record and lost (invariant 6).
+  //   run_start_us (MachineContextTracker::runStartUs()) says WHICH run is
+  // counting: a start more than PUMP_NEW_RUN_US from the one being held is
+  // a new run -- a flush pressed within PUMP_GAP_MS of the shot's pump-off,
+  // which the gap alone cannot tell from dropped frames -- and ends the
+  // hold. 0 = unknown, never a new run.
+  void setPumpRunning(bool on, uint32_t run_start_us = 0) {
+    pump_now = on;
+    pump_run_now = run_start_us;
+  }
   static constexpr uint32_t PUMP_LEAD_MIN_MS = 1000;
+  static constexpr uint32_t PUMP_GAP_MS      = 1500;
+  static constexpr uint32_t PUMP_NEW_RUN_US  = 1000000;
 
   ShotState state() const { return st; }
   const ShotResult& result() const { return res; }
@@ -399,9 +431,12 @@ private:
   uint32_t prev_t = 0;           // the previous sample's time
   uint32_t gap_at = 0;           // first sample after the last > 1 s gap; 0 = none
   bool     pump_now = false;     // setPumpRunning(): the shot timer is counting now
-  bool     pump_seen = false;    // pump_since is valid
-  uint32_t pump_since = 0;       // first sample time with pump_now (this run)
-  bool     pump_at_onset = false;  // POURING: the pump was counting PUMP_LEAD_MIN_MS before t0
+  bool     pump_seen = false;    // a run is under way: pump_since/pump_last are valid
+  uint32_t pump_since = 0;       // first sample time of this run
+  uint32_t pump_last = 0;        // last sample time with pump_now
+  uint32_t pump_run_now = 0;     // setPumpRunning(): the counting run's start, us; 0 = unknown
+  uint32_t pump_run = 0;         // the start of the run pump_since belongs to
+  bool     pump_at_onset = false;  // POURING: held; cleared for good when the hold lets go
 
   void ringPush(uint32_t t, int32_t w);
   int32_t computeFlow(uint32_t t, int32_t w) const;

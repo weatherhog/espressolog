@@ -1483,7 +1483,19 @@ int main() {
     // pump off: the display holds 10.0 s for ~5 s, still TIMER mode
     for (uint32_t k = 1; k <= 120; k++) m.onReading(timer(100, last + k * 41000), false);
     assert(!m.timerCounting(last + 120 * 41000 + 1000, true));
-    printf("timerCounting: counting, held, display off OK\n");
+    // runStartUs(): a flush pressed after the hold is another run, its
+    // start where the flush began (detector.h, PUMP_NEW_RUN_US).
+    const uint32_t shot_start = m.runStartUs();
+    printf("shot run start %u, t %u\n", shot_start, t);
+    assert(shot_start != 0 && (shot_start > t ? shot_start - t : t - shot_start) < 200000);
+    const uint32_t f = last + 120 * 41000 + 500000;
+    for (uint16_t d = 1; d <= 30; d++) feed(m, d, d, f + d * 100000);
+    assert(m.timerCounting(f + 30 * 100000 + 50000, true));
+    const uint32_t flush_start = m.runStartUs();
+    printf("runStartUs: shot %u, flush %u (pressed at %u)\n", shot_start, flush_start, f);
+    assert(flush_start - shot_start > 1000000);
+    assert(flush_start > f - 200000 && flush_start < f + 200000);
+    printf("timerCounting: counting, held, display off; a flush is a new run OK\n");
   }
 
   printf("\nall machine context tests passed\n");

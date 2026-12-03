@@ -1749,12 +1749,13 @@ void loop() {
   pollFlow();
 
   // 0a.9: no stop while the pump runs (detector.h, setPumpRunning). From
-  // the previous pass's display poll; after a stalled loop the run reads
-  // stale and the detector falls back to 0a.8 for that pass.
+  // the previous pass's display poll; the detector bridges gaps under
+  // PUMP_GAP_MS, so only a stall longer than that reads as pump-off.
   {
     const uint32_t now_us = micros();
-    detector.setPumpRunning(machine_ctx.timerCounting(
-        now_us, display_on && !display_bus.stale(now_us, DISPLAY_FRESH_US)));
+    detector.setPumpRunning(
+        machine_ctx.timerCounting(now_us, display_on && !display_bus.stale(now_us, DISPLAY_FRESH_US)),
+        machine_ctx.runStartUs());
   }
 
   ScaleSample smp;

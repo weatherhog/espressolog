@@ -3,12 +3,13 @@
 -- 0a.9 changes no constant 016 rests on -- STOP_WINDOW_MS, SETTLE_MS and
 -- MAX_SHOT_MS are 0a.8's -- and only adds a hold: while the machine's shot
 -- timer counts, a pour that began with it counting ends by no flat stop,
--- no lift and no sub-5 g abort (detector.h, setPumpRunning). Its endings are
--- still 016's: a flat stop once the pump stops, backdated STOP_WINDOW_MS
--- and so still confirmed before 60 s (at MAX_SHOT_MS the hold lets go and
--- the same sample takes the flat stop, ~58 s, or the forced stop); a lift
--- held over the pump run finalizes at pump-off trimmed where the drop
--- began, so its curve ends AT stop_ms (tail 0), as any pour lift does.
+-- no sub-5 g abort and no lift while the weight is above half its peak
+-- (detector.h, setPumpRunning). Its endings are still 016's: a flat stop
+-- once the hold lets go, backdated STOP_WINDOW_MS and so still confirmed
+-- before 60 s (at MAX_SHOT_MS the hold lets go and the same sample takes
+-- the flat stop, ~58 s, or the forced stop); a lift -- held or not --
+-- finalizes trimmed where the drop began, so its curve ends AT stop_ms
+-- (tail 0), as any pour lift does.
 -- 016's test and its known misses therefore read 0a.9 unchanged.
 --
 -- 016 is left as it ran; this recreates the view with 0a.9 named.

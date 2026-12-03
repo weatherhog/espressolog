@@ -65,6 +65,35 @@ static SplitRun runSplit(bool pump, int sink) {
   return out;
 }
 
+// 0a.9 review of 388d8e5: a general runner -- pump(s) and weight(s) in
+// seconds after the press P, 10 Hz, all records collected.
+#include <functional>
+#include <vector>
+static std::vector<ShotResult> runPumped(const std::function<bool(double)>& pump,
+                                         const std::function<double(double)>& grams,
+                                         double secs = 70.0,
+                                         const std::function<uint32_t(double)>& run = nullptr) {
+  ShotDetector d;
+  std::vector<ShotResult> out;
+  // The samples live until the next call (the detector's buffer does not).
+  static std::vector<std::vector<sample_t>> keep;
+  keep.clear();
+  uint32_t tt = 60000000;
+  for (int i = 0; i < 30; i++, tt += 100) d.feed(tt, 0);
+  const uint32_t P = tt;
+  for (int i = 0; i < (int)(secs * 10); i++, tt += 100) {
+    double s = (tt - P) / 1000.0;
+    d.setPumpRunning(pump(s), run ? run(s) : 0);
+    if (d.feed(tt, (int32_t)llround(grams(s) * 1000.0))) {
+      ShotResult r = d.result();
+      keep.emplace_back(r.samples, r.samples + r.sample_count);
+      out.push_back(r);
+    }
+  }
+  for (size_t k = 0; k < out.size(); k++) out[k].samples = keep[k].data();
+  return out;
+}
+
 int main() {
   const ShotResult* r = nullptr;
   uint32_t t = 100000;  // arbitrary millis() origin
@@ -1184,9 +1213,9 @@ int main() {
     printf("a knock at the press still ends OK\n");
   }
   {
-    // 0a.9: a cup lifted while the pump still runs is held, then finalized
-    // as a pour lift on the first sample after pump-off, trimmed where the
-    // drop began.
+    // 0a.9: a cup taken OFF while the pump still runs (below half its
+    // peak) is not held: it ends 2 s later as a pour lift, as on 0a.8
+    // (review of 388d8e5: held, a swap lost the second cup's pour).
     ShotDetector d;
     uint32_t tt = 40000000;
     for (int i = 0; i < 30; i++, tt += 100) d.feed(tt, 0);
@@ -1204,17 +1233,17 @@ int main() {
     printf("lift while pumping: finalized %.1f s after the press, stop_ms=%u final=%d last=%d\n",
            (fin_at - P) / 1000.0, rr.stop_ms, rr.yield_final_mg,
            rr.samples[rr.sample_count - 1].weight_mg);
-    assert(fin_at - P >= 30000 && fin_at - P <= 30200);
+    assert(fin_at - P >= 27000 && fin_at - P <= 27200);
     assert(rr.valid && rr.yield_final_mg > 35000);
     assert(rr.samples[rr.sample_count - 1].weight_mg > 35000);   // the dip is trimmed
     assert(rr.samples[rr.sample_count - 1].t_ms == rr.stop_ms);
-    printf("a lift while the pump runs waits for pump-off OK\n");
+    printf("a cup taken off while the pump runs ends as on 0a.8 OK\n");
   }
   {
     // 0a.9: the hold is capped at MAX_SHOT_MS -- a timer that never stops
-    // (a stuck reading) cannot keep a lifted cup's shot open past it, where
-    // t_ms would soon wrap. The forced stop waits for a pending lift, so the
-    // cap is what ends this one.
+    // (a stuck reading) cannot keep a held drop (above half the peak)
+    // pending past it, where t_ms would soon wrap. The forced stop waits for
+    // a pending lift, so the cap is what ends this one.
     ShotDetector d;
     uint32_t tt = 50000000;
     for (int i = 0; i < 30; i++, tt += 100) d.feed(tt, 0);
@@ -1223,19 +1252,130 @@ int main() {
     for (int i = 0; i < 1000 && !fin; i++, tt += 100) {
       double s = (tt - P) / 1000.0;
       d.setPumpRunning(s >= 0.3);
-      double w = s < 5.0 ? 0.0 : (s < 20.0 ? 1.8 * (s - 5.0) : (s < 50.0 ? 27.0 : -150.0));
+      double w = s < 5.0 ? 0.0 : (s < 20.0 ? 1.8 * (s - 5.0) : (s < 50.0 ? 27.0 : 20.0));
       fin = d.feed(tt, (int32_t)llround(w * 1000.0));
       if (fin) fin_at = tt;
     }
     assert(fin);
     const ShotResult& rr = d.result();
-    printf("pump never stops, lifted at 50 s: ended %u ms after t0, stop_ms=%u final=%d\n",
+    printf("pump never stops, 7 g drop at 50 s: ended %u ms after t0, stop_ms=%u final=%d\n",
            fin_at - rr.started_at_ms, rr.stop_ms, rr.yield_final_mg);
     assert(fin_at - rr.started_at_ms >= ShotDetector::MAX_SHOT_MS
            && fin_at - rr.started_at_ms <= ShotDetector::MAX_SHOT_MS + 200);
     assert(rr.valid && !rr.truncated && rr.yield_final_mg == 27000);
     assert(rr.samples[rr.sample_count - 1].weight_mg == 27000);   // the dip is trimmed
     printf("the hold lets go at MAX_SHOT_MS OK\n");
+  }
+
+  {
+    // Review of 388d8e5, finding 1: a cup set down while the pump runs.
+    // On 0a.8 the placement record ended flat and the espresso was its own
+    // shot; held, the espresso was folded into the excluded placement.
+    for (int tare = 0; tare < 2; tare++) {
+      auto pump = [](double s) { return s >= 0.3 && s < 30.0; };
+      auto g = [tare](double s) {
+        double cup = s < 2.0 ? 0.0 : (s < 5.0 ? 100.0 * (s - 2.0) / 3.0 : 100.0);
+        if (tare && s >= 6.0) cup = 0.0;
+        double esp = s < 9.0 ? 0.0 : (s < 29.0 ? 1.8 * (s - 9.0) : 36.0);
+        return cup + esp;
+      };
+      auto rs = runPumped(pump, g);
+      auto old = runPumped([](double) { return false; }, g);   // 0a.8
+      bool shot = false;
+      for (auto& r : rs) {
+        printf("cup set down while pumping (tare=%d): valid=%d placement=%d final=%d\n",
+               tare, r.valid, r.placement, r.yield_final_mg);
+        if (r.valid && !r.placement && r.yield_final_mg > 30000 && r.yield_final_mg < 40000) shot = true;
+      }
+      assert(shot);
+      // ...and 0a.8's records: the placement drops the hold at once. (The
+      // espresso's own record is held in turn, so its stop can land at
+      // pump-off rather than where this synthetic curve went flat 1 s
+      // before it; the yields are 0a.8's.)
+      assert(rs.size() == old.size());
+      for (size_t k = 0; k < rs.size(); k++)
+        assert(rs[k].yield_final_mg == old[k].yield_final_mg && rs[k].placement == old[k].placement);
+      assert(rs[0].stop_ms == old[0].stop_ms);
+    }
+    printf("a cup set down while the pump runs does not swallow the shot OK\n");
+  }
+  {
+    // Finding 2: a cup swapped mid-pour ends the first record as a lift, as
+    // on 0a.8, and the second cup gets its own record.
+    auto pump = [](double s) { return s >= 0.3 && s < 32.0; };
+    auto g = [](double s) {
+      if (s < 5.0) return 0.0;
+      if (s < 15.0) return 1.8 * (s - 5.0);
+      if (s < 16.0) return -150.0;                       // cup A off
+      if (s < 17.0) return 0.0;                          // cup B on (same mass), tared baseline
+      return s < 32.0 ? 1.2 * (s - 17.0) : 18.0;
+    };
+    auto rs = runPumped(pump, g);
+    printf("cup swap while pumping: %zu records", rs.size());
+    for (auto& r : rs) printf(" [valid=%d final=%d stop=%u]", r.valid, r.yield_final_mg, r.stop_ms);
+    printf("\n");
+    assert(rs.size() >= 2);
+    assert(rs[0].valid && rs[0].yield_final_mg > 17000 && rs[0].yield_final_mg < 18500);
+    assert(rs.back().yield_final_mg > 15000);
+    printf("a cup swap while the pump runs keeps both pours OK\n");
+  }
+  {
+    // Finding 6: lifted to look and put back while pumping -- a lift as on
+    // 0a.8, so no dip stays in the curve.
+    auto pump = [](double s) { return s >= 0.3 && s < 32.0; };
+    auto g = [](double s) {
+      if (s < 5.0) return 0.0;
+      double w = 1.8 * ((s < 30.0 ? s : 30.0) - 5.0);
+      return (s >= 20.0 && s < 25.0) ? -120.0 : w;
+    };
+    auto rs = runPumped(pump, g);
+    assert(!rs.empty());
+    const ShotResult& r = rs[0];
+    int32_t lo = INT32_MAX;
+    for (uint16_t k = 0; k < r.sample_count; k++) if (r.samples[k].weight_mg < lo) lo = r.samples[k].weight_mg;
+    printf("lift and put back while pumping: first stop=%u final=%d min=%d\n", r.stop_ms, r.yield_final_mg, lo);
+    assert(r.valid && lo > -1000 && r.yield_final_mg > 26000 && r.yield_final_mg < 28000);
+    printf("a lift while pumping ends the shot as on 0a.8 OK\n");
+  }
+  {
+    // Finding 3: timer gaps of 0.6-0.7 s (dropped or split frames), one
+    // just before the crossing and one in the sink, keep the hold.
+    for (int sink = 0; sink < 2; sink++) {
+      auto pump = [](double s) {
+        if (s >= 7.3 && s < 8.0) return false;
+        if (s >= 11.2 && s < 11.8) return false;
+        return s >= 0.3 && s < 32.0;
+      };
+      auto g = [sink](double s) { return splitCurve(s, sink); };
+      auto rs = runPumped(pump, g);
+      printf("split with timer gaps (%s): %zu record(s)\n", sink == 0 ? "lift" : "flat", rs.size());
+      assert(rs.size() == 1 && rs[0].valid && rs[0].yield_final_mg > 36500);
+    }
+    printf("short timer gaps keep the hold OK\n");
+  }
+  {
+    // Finding 5: a flush pressed 0.6 s after the shot's timer stops
+    // counting -- inside PUMP_GAP_MS -- is a new run and ends the hold: the
+    // stop is the shot's, not ~10 s late. (main.cpp passes the run's start.)
+    auto pump = [](double s) { return (s >= 0.3 && s < 30.0) || (s >= 30.6 && s < 42.0); };
+    auto run = [](double s) { return (uint32_t)(s < 30.3 ? 1000000 : 31000000); };
+    auto g = [](double s) { return s < 5.0 ? 0.0 : 1.8 * ((s < 29.0 ? s : 29.0) - 5.0); };
+    auto rs = runPumped(pump, g, 70.0, run);
+    assert(!rs.empty());
+    const ShotResult& r = rs[0];
+    double stop_after_press = (r.started_at_ms - 60003000 + r.stop_ms) / 1000.0;
+    printf("flush after the shot: stop %.1f s after the press\n", stop_after_press);
+    assert(r.valid && stop_after_press < 31.0);
+    printf("a flush after pump-off does not re-engage the hold OK\n");
+  }
+  {
+    // ...while the same run's start refined by a few hundred ms (as the
+    // tracker does when frames arrive) keeps it.
+    auto pump = [](double s) { return s >= 0.3 && s < 32.0; };
+    auto run = [](double s) { return (uint32_t)(s < 5.0 ? 1300000 : (s < 10.0 ? 1000000 : 1200000)); };
+    auto rs = runPumped(pump, [](double s) { return splitCurve(s, 0); }, 70.0, run);
+    assert(rs.size() == 1 && rs[0].valid && rs[0].yield_final_mg > 36500);
+    printf("a refined run start keeps the hold OK\n");
   }
 
   printf("all scenarios passed\n");

@@ -1808,28 +1808,35 @@ State machine `IDLE → ARMED → POURING → SETTLING → DONE`:
   replaced and wrong about something adjacent to it.
 - **NO STOP WHILE THE PUMP RUNS — detector 0a.9, firmware 0.17.0
   (2026-12-03).** While the machine's shot timer is counting
-  (`MachineContextTracker::timerCounting()`, the same test that carries a
-  run into a pour), a pour that began with it counting at least
-  `PUMP_LEAD_MIN_MS` (1 s) before its flow crossing ends by **no flat
-  stop, no lift and no sub-5 g abort** — only by `tick()` or at
-  `MAX_SHOT_MS`, where the hold lets go and the ordinary rules apply. A
-  lift under the hold stays pending and finalizes as a pour lift on the
-  first sample after pump-off, trimmed where the drop began.
-  **Why:** shots 228/229 and 242/243 (and probably 201) — ~8 s into a 2Cup
-  brew the cup weight jumped 12–16 g at ~10 g/s and sank 2–5 g; the sink
-  read as a flat stop or a lift, and the real pour became a second record
-  under the same press (the server's fragment rule, *Weighing
-  attribution*, repairs the dose on those, not the curve). **Why the
-  lead:** a knock — the lever press jolting the scale (232, 257) — crosses
-  at the press, before the timer has counted; holding it open would put
-  its ~5 g into the shot's yield, so it ends as on 0a.8. **Falls back to
-  0a.8** with the display tap off or stale, on a hot-water draw (not
-  timed), and for a pass after a stalled `loop()` (the flag is set before
-  the sample drain, from the previous pass's display poll). **Not
-  handled:** the jump itself stays in the curve, inside the mean-flow
-  window, and is not flagged `disturbed`; what it is (a hand, the cup
-  shifting, a gush) is unknown. `replay` does not set the flag, so it
-  replays 0a.8's endings.
+  (`MachineContextTracker::timerCounting()`, the test that carries a run
+  into a pour; gaps under 1.5 s bridged), a pour that began with it
+  counting at least `PUMP_LEAD_MIN_MS` (1 s) before its flow crossing is
+  **held**: no flat stop, no sub-5 g abort, and no lift while the weight
+  is still at least half its peak. The hold lets go **for good** when the
+  pump stops (~2 s after, through the bridging), when a new run starts (a
+  flush: `runStartUs()` moves by over 1 s), at `MAX_SHOT_MS`, or when the
+  curve rises like a placement (a cup set down); the ordinary rules then
+  apply to what has accumulated, so **a held shot's stop is never before
+  pump-off**. A lift, swap or tare (below half the peak) ends the shot as
+  on 0a.8. **Why:** shots 228/229 and 242/243 (and probably 201) — ~8 s
+  into a 2Cup brew the cup weight jumped 12–16 g at ~10 g/s and sank 2–5 g,
+  never below 6.9 g; the sink read as a flat stop or a lift, and the real
+  pour became a second record under the same press (the server's fragment
+  rule, *Weighing attribution*, repairs the dose on those, not the
+  curve). **Why the lead:** a knock — the lever press jolting the scale
+  (232, 257) — crosses at the press, before the timer has counted; holding
+  it would put its ~5 g into the shot's yield, so it ends as on 0a.8.
+  **The narrowing came from review** (of `388d8e5`): held unconditionally,
+  a cup set down while pumping folded the espresso into an excluded
+  placement record (invariant 6), a swap lost the second cup, a lift kept
+  its dip, a 0.5 s timer gap split the shot anyway, and a flush re-armed
+  the hold. **Falls back to 0a.8** with the display tap off or stale and on
+  a hot-water draw (not timed). **Not handled:** the jump stays in the
+  curve and is not flagged `disturbed`, and t0 is the jump, so a merged
+  shot's `mean_flow_gps` reads about half its real pour and its
+  `first_drip_ms` is the jump; what the jump is (a hand, the cup shifting,
+  a gush) is unknown. `replay` does not set the flag, so it replays 0a.8's
+  endings.
 - **SETTLING** — keep sampling 5 s more → `yield_final_g`.
   `settle_offset_g = final − at_stop`. **Not on a disturbed settle**
   (0a.7, the **disturbed** entry below): there `yield_final_g` is the peak
@@ -1916,13 +1923,13 @@ State machine `IDLE → ARMED → POURING → SETTLING → DONE`:
   table above, row 4). **0a.7 is its own stratum unless a script says otherwise**:
   `analysis/overshoot.py` and the 0f notebook filter on
   `detector_version = '0a.6'`; `analysis/session_warmup.py` pools 0a.6 and
-  0a.7 from 2026-11-22, 0a.8 from 2026-11-23 and 0a.9 from 2026-12-03 for
-  mean flow (0a.9 adds the merged split shots above to the pool; 0a.8 is
-  0a.7's except after a dip that recovered while settling, or a scale gone quiet
+  0a.7 from 2026-11-22, and 0a.8 from 2026-11-23 for mean flow (the same
+  except after a dip that recovered while settling, or a scale gone quiet
   while settling, where 0a.8 reads the last weight and 0a.7 the peak —
   rare, re-check as 0a.8 shots accumulate; a pour whose scale was lost is
-  a fault on 0a.8 and excluded, where 0a.7 stored a shot) — but
-  **not for shot time**: `total_s` is `stop_ms / 1000`, which 0a.8 stores
+  a fault on 0a.8 and excluded, where 0a.7 stored a shot; **not 0a.9**,
+  whose merged split shots read a wrong mean flow, unflagged — the hold
+  entry above) — but **not for shot time**: `total_s` is `stop_ms / 1000`, which 0a.8 stores
   up to ~7 s earlier on a lift while settling, so it pairs `total_s` only
   within sessions on one side of 0a.8 and tabulates it for 0a.6/0a.7
   only — and leaves disturbed shots out — not because the

@@ -24,12 +24,13 @@
 //    the display runs no timer for it, so a stored one is another run's;
 //  - with a usable p, any firmware: a lopsided window, at most 3 s over p
 //    and at most this far under it: 3 s on detector 0a.8 and 0a.9 (a lift
-//    keeps the stop, so p - m is only the drips, ~1 s; 0a.9 only adds a
-//    hold while the pump runs, which ends no shot later), 9 s on 0a.7 and earlier
+//    keeps the stop, so p - m is only the drips, ~1 s; 0a.9's hold while
+//    the pump runs keeps the stop from falling before pump-off, so p - m
+//    stays ~0 to the drips), 9 s on 0a.7 and earlier
 //    (a lift while settling pushed stop_ms up to ~7 s late; shot 212:
 //    timer 35.9, p 42.3) or any other detector, until one is checked and
-//    named here (as migration 016 names the versions it judges). That also catches
-//    0.16.1's late flush, which is always detector 0a.8;
+//    named here (as migrations 016/017 name the versions they judge). That also catches
+//    0.16.1's late flush, which is detector 0a.8 or 0a.9;
 //  - 0.16.1+ with no usable p: trusted;
 //  - older, no usable p: on a v3+ record (pump_line set) with no press
 //    at all (pump_line 0), unchecked -- a missed hot-water press looks the

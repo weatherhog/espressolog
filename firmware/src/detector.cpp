@@ -166,7 +166,7 @@ void ShotDetector::beginPour(uint32_t crossing_t) {
   // 0a.9 (detector.h, setPumpRunning): judged at the CROSSING, not at
   // confirmation -- a knock crosses at the lever press, and by confirmation
   // the timer may already be counting.
-  pump_at_onset = pump_now && pump_seen
+  pump_at_onset = pump_seen
                && (int32_t)(crossing_t - pump_since) >= (int32_t)PUMP_LEAD_MIN_MS;
   // Backdate: replay the pre-history ring from the flow crossing onward,
   // relative to the armed baseline.
@@ -418,7 +418,20 @@ void ShotDetector::resetToIdle() {
 
 bool ShotDetector::feed(uint32_t t, int32_t w, uint32_t inlet_pulses_total) {
   pulse_now = inlet_pulses_total;
-  if (pump_now && !pump_seen) { pump_seen = true; pump_since = t; }
+  // 0a.9: the run, with PUMP_GAP_MS of hysteresis (detector.h).
+  if (pump_now) {
+    const uint32_t moved = pump_run_now > pump_run ? pump_run_now - pump_run
+                                                   : pump_run - pump_run_now;
+    if (pump_seen && pump_run != 0 && pump_run_now != 0 && moved > PUMP_NEW_RUN_US) {
+      pump_seen = false;        // another run: this one ended, and its hold with it
+      pump_at_onset = false;
+    }
+    if (!pump_seen) { pump_seen = true; pump_since = t; pump_run = pump_run_now; }
+    else if (pump_run == 0) pump_run = pump_run_now;
+    pump_last = t;
+  } else if (pump_seen && (uint32_t)(t - pump_last) > PUMP_GAP_MS) {
+    pump_seen = false;
+  }
   if (last_t != 0 && (uint32_t)(t - last_t) > PLACEMENT_RISE_MS) gap_at = t;
   prev_t = last_t;
   last_t = t;
@@ -506,10 +519,14 @@ bool ShotDetector::feed(uint32_t t, int32_t w, uint32_t inlet_pulses_total) {
       if (jumpsOntoScale(t, w, prev_w, rel)) res.disturbed = true;
       if (rel > running_max) running_max = rel;
       if (flow_now > res.peak_flow_mgps) res.peak_flow_mgps = flow_now;
-      // 0a.9: the pump that was running at onset still is -- nothing here
-      // may end the shot (detector.h, setPumpRunning). Bounded by the
-      // forced stop below, which a pending lift releases.
-      const bool hold = pump_at_onset && pump_now && t - t0 < MAX_SHOT_MS;
+      // 0a.9: the pump that was running at onset still is -- the shot may
+      // not end yet (detector.h, setPumpRunning). Once it lets go it stays
+      // gone: a later run (a flush) or a pump that resumes cannot bring it
+      // back. A placement-like rise drops it too (a cup set down).
+      if (pump_at_onset
+          && (!pump_seen || t - t0 >= MAX_SHOT_MS || risesLikeAPlacement()))
+        pump_at_onset = false;
+      const bool hold = pump_at_onset;
 
       if (running_max - rel > LIFT_DROP_MG) {
         // Dropped well below the peak. A brief dip is a bump; a sustained
@@ -519,7 +536,10 @@ bool ShotDetector::feed(uint32_t t, int32_t w, uint32_t inlet_pulses_total) {
           lift_since = t;
           lift_buf = buf_count > 0 ? buf_count - 1 : 0;  // exclude the dropping sample
         }
-        if (!hold && t - lift_since >= LIFT_HOLD_MS) {
+        // Held only while the cup is plainly still on: at least half the
+        // peak. Taken off, swapped or tared, it ends as on 0a.8.
+        const bool hold_lift = hold && (int64_t)rel * 2 >= (int64_t)running_max;
+        if (!hold_lift && t - lift_since >= LIFT_HOLD_MS) {
           buf_count = lift_buf;   // trim the descending lift transition
           return finalizeLifted();
         }

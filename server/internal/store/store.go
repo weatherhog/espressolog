@@ -151,7 +151,7 @@ func (s *Store) Ingest(deviceID string, r *record.Record, raw []byte, receivedAt
 		if err == nil && (!excluded || excludeReasonAtIngest(&r.Header) == reasonScaleLost) {
 			err = attributeDoseToShot(tx, res.ShotID, startedAt)
 		}
-		if err == nil && !excluded {
+		if err == nil && (!excluded || excludeReasonAtIngest(&r.Header) == reasonScaleLost) {
 			err = reclaimDoseFromFragment(tx, res.ShotID, startedAt, &r.Header)
 		}
 	case record.TypeWeighing:
@@ -722,33 +722,43 @@ const (
 )
 
 // A fragment is a small record the detector closed just before a real
-// shot: a knock on the scale ~10-20 s before the lever (shots 232, 257:
-// one step to 5.0 / 5.3 g, then flat, no press), or the first piece of a
-// shot split in two during pre-infusion (228, 242: the same press as the
-// shot after it). Reaching 5 g makes it a valid shot, and being first
-// after the weighing it took the dose. All four were 2026-11-27..12-03.
+// shot, and being first after the weighing it took the dose (2026-11-27 ..
+// 12-03). Two kinds, both seen twice:
+//   - a KNOCK: the lever press itself jolts the scale. Shot 257's record
+//     starts at 07:18:31.5 and shot 258's press is at 07:18:31.5; 232 is
+//     0.6 s before 233's press. One step to 5.0 / 5.3 g, flat, stop_ms
+//     under 1 s. It carries no press, or an earlier one (a flush within
+//     60 s before it, which resolvePump() hands it).
+//   - a SPLIT piece: the first record of a shot cut in two during
+//     pre-infusion (228, 242), carrying the same press as the shot.
 const (
-	fragmentWindow = 60 * time.Second // fragment start to the shot's start
-	fragmentMaxG   = 15.0             // fragments seen: 5.0-12.9 g; real shots >= 25 g
+	fragmentMaxG   = 15.0             // fragments seen: 5.0-12.9 g; real shots ~37 g
 	samePressSlack = 2 * time.Second  // started_at is stored to the second
+	knockMaxStop   = 3000             // ms; seen 540 and 870, a real pour runs 10 s+
+	knockBefore    = 5 * time.Second  // knock start at most this long before the press
+	splitWindow    = 60 * time.Second // a split piece starts at most this long before the shot
 )
 
-// reclaimDoseFromFragment runs when a non-excluded shot with a lever-A
-// press is ingested. If it has no dose and a fragment started within
-// fragmentWindow before it holds an auto-attributed one, the dose moves
-// here and the fragment is excluded. A fragment is under fragmentMaxG and
-// either has no press (pump_line 0 on a v3+ record) or the same press as
-// this shot. It needs no "switches were live" bit, which the record does
-// not carry: with the switches off no shot has a press, so nothing moves.
-// The yield cap keeps a real shot whose press was missed from losing its
-// dose to a 1Cup flush pulled straight after it.
-// KNOWN: only the arrival-order path. If the shot arrives before its
-// fragment (reordered uploads), the fragment takes the dose as before.
+// reclaimDoseFromFragment runs when a shot with a lever-A press that may
+// hold a dose is ingested. If it has no dose and a fragment holds an
+// auto-attributed one, the dose moves here and the fragment is excluded
+// (a reason the user already gave is kept). Only records with device time:
+// without SNTP started_at is the upload time, and a burst of backlog would
+// line up records from different sessions. It needs no "switches were
+// live" bit, which the record does not carry: with the switches off no
+// shot has a press, so nothing moves. A real shot whose press was missed
+// is not a fragment however small: it runs far past knockMaxStop and does
+// not share a press.
+// KNOWN GAP, reordered uploads: a weighing that arrives after the fragment
+// goes to the earliest doseless shot after it -- the fragment -- and the
+// shot's reclaim has already run. Uploads go oldest first, so it needs a
+// retried weighing; the user moves that dose by hand.
 func reclaimDoseFromFragment(tx *sql.Tx, shotID int64, startedAt time.Time, h *record.Header) error {
 	line, leadMs, ok := h.PumpStart()
-	if !ok || (line != record.Pump1Cup && line != record.Pump2Cup) {
+	if !ok || (line != record.Pump1Cup && line != record.Pump2Cup) || h.TimeValid != 1 {
 		return nil
 	}
+	press := startedAt.Add(-time.Duration(leadMs) * time.Millisecond)
 	var hasDose bool
 	if err := tx.QueryRow(`SELECT dose_ground_g IS NOT NULL FROM shot WHERE id = ?`, shotID).Scan(&hasDose); err != nil {
 		return err
@@ -756,56 +766,71 @@ func reclaimDoseFromFragment(tx *sql.Tx, shotID int64, startedAt time.Time, h *r
 	if hasDose {
 		return nil
 	}
-	var (
-		fragID, wID int64
-		grams       float64
-		fragStart   string
-		fragLine    int
-		fragDrip    sql.NullInt64
-	)
-	err := tx.QueryRow(`
-		SELECT s.id, s.started_at, s.pump_line, s.first_drip_ms, w.id, w.grams
-		FROM shot s JOIN weighing w ON w.shot_id = s.id
-		WHERE s.id != ? AND s.excluded = 0
+	lo := press.Add(-knockBefore)
+	if s := startedAt.Add(-splitWindow); s.Before(lo) {
+		lo = s
+	}
+	rows, err := tx.Query(`
+		SELECT s.id, s.started_at, s.pump_line, s.first_drip_ms, s.stop_ms, w.id, w.grams
+		FROM shot s
+		JOIN weighing w ON w.shot_id = s.id
+		JOIN ingest_record r ON r.shot_id = s.id AND r.time_valid = 1
+		WHERE s.id != ?
 		  AND w.attributed_by = 'auto' AND s.dose_source = 'measured'
 		  AND s.pump_line IS NOT NULL
 		  AND s.yield_final_g < ?
 		  AND s.started_at <= ? AND s.started_at >= ?
-		ORDER BY s.started_at DESC, s.id DESC LIMIT 1`,
+		ORDER BY s.started_at DESC, s.id DESC`,
 		shotID, fragmentMaxG,
-		startedAt.UTC().Format(time.RFC3339),
-		startedAt.Add(-fragmentWindow).UTC().Format(time.RFC3339),
-	).Scan(&fragID, &fragStart, &fragLine, &fragDrip, &wID, &grams)
-	if err == sql.ErrNoRows {
-		return nil
-	}
+		startedAt.UTC().Format(time.RFC3339), lo.Add(-time.Second).UTC().Format(time.RFC3339))
 	if err != nil {
 		return err
 	}
-	if fragLine != record.PumpNone {
-		// Pressed: a fragment only if it is the same press as this shot.
-		if fragLine != int(line) || !fragDrip.Valid {
-			return nil
-		}
-		fs, err := time.Parse(time.RFC3339, fragStart)
-		if err != nil {
+	type cand struct {
+		id, wID      int64
+		grams        float64
+		start        string
+		line         int
+		drip, stopMs sql.NullInt64
+	}
+	var cs []cand
+	for rows.Next() {
+		var c cand
+		if err := rows.Scan(&c.id, &c.start, &c.line, &c.drip, &c.stopMs, &c.wID, &c.grams); err != nil {
+			rows.Close()
 			return err
 		}
-		d := fs.Add(-time.Duration(fragDrip.Int64) * time.Millisecond).
-			Sub(startedAt.Add(-time.Duration(leadMs) * time.Millisecond))
-		if d < -samePressSlack || d > samePressSlack {
-			return nil
+		cs = append(cs, c)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	within := func(d, lo, hi time.Duration) bool { return d >= lo && d <= hi }
+	for _, c := range cs {
+		fs, err := time.Parse(time.RFC3339, c.start)
+		if err != nil {
+			continue // a heuristic must never block ingest
 		}
-	}
-	if _, err := tx.Exec(`UPDATE weighing SET shot_id = ? WHERE id = ?`, shotID, wID); err != nil {
+		knock := c.stopMs.Valid && c.stopMs.Int64 <= knockMaxStop &&
+			within(fs.Sub(press), -knockBefore-samePressSlack, samePressSlack)
+		split := c.line == int(line) && c.drip.Valid &&
+			within(fs.Add(-time.Duration(c.drip.Int64)*time.Millisecond).Sub(press), -samePressSlack, samePressSlack)
+		if !knock && !split {
+			continue
+		}
+		if _, err := tx.Exec(`UPDATE weighing SET shot_id = ? WHERE id = ?`, shotID, c.wID); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`UPDATE shot SET dose_ground_g = NULL, dose_source = NULL, excluded = 1,
+			exclude_reason = CASE WHEN excluded = 1 AND exclude_reason IS NOT NULL THEN exclude_reason ELSE ? END
+			WHERE id = ?`, reasonFragment, c.id); err != nil {
+			return err
+		}
+		_, err = tx.Exec(`UPDATE shot SET dose_ground_g = ?, dose_source = 'measured' WHERE id = ?`, c.grams, shotID)
 		return err
 	}
-	if _, err := tx.Exec(`UPDATE shot SET dose_ground_g = NULL, dose_source = NULL,
-		excluded = 1, exclude_reason = ? WHERE id = ?`, reasonFragment, fragID); err != nil {
-		return err
-	}
-	_, err = tx.Exec(`UPDATE shot SET dose_ground_g = ?, dose_source = 'measured' WHERE id = ?`, grams, shotID)
-	return err
+	return nil
 }
 
 func attributeDoseToShot(tx *sql.Tx, shotID int64, startedAt time.Time) error {

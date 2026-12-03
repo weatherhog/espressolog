@@ -1529,11 +1529,14 @@ earlier ones stay with `superseded = 1`. Keep them: when a dose looks
 wrong you want to see what the scale actually saw.
 
 **A fragment hands the dose on (server, 2026-12-03).** A record under
-15 g that took the dose and is followed within 60 s by a shot with a lever-A
-press gives the dose to that shot and is excluded as a fragment — if it had
-no press (a knock before the lever: shots 232, 257) or the same press (a
-shot split during pre-infusion: 228, 242). `reclaimDoseFromFragment()` in
-`store.go`; arrival order only.
+15 g that took the dose gives it to the next shot with a lever-A press, and
+is excluded as a fragment, when it is either **the lever press jolting the
+scale** (it starts at the press and stops within 3 s — shot 257's record
+starts at 07:18:31.5, shot 258's press is at 07:18:31.5; 232 is 0.6 s
+before 233's) or **the first piece of a shot split during pre-infusion**
+(the same press: 228, 242). Both records need device time.
+`reclaimDoseFromFragment()` in `store.go`; a weighing that arrives after
+its fragment is not covered.
 
 This works identically with one scale or two, so `role_hint` on a scale
 is a hint and never a requirement. A flat battery must degrade the data,

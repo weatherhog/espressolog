@@ -1536,9 +1536,10 @@ gives it (and its source) to the shot and is excluded as a fragment, if it
 is **a knock** (stopped within 3 s, started 7 s before to 2 s after the
 press) or **a split piece** (same lever, same press within 2 s). A split
 remainder keeps the dose but is excluded too: its yield misses the piece.
-Both records need device time. `reclaimDoseFromFragment()` in `store.go`
-is normative, with the evidence; a weighing that arrives after its
-fragment is not covered.
+Both records need device time, and a fragment already filled in on
+Capture (tasting, bean, notes) is left alone. `reclaimDoseFromFragment()`
+in `store.go` is normative, with the evidence and the gaps (it runs only
+when the shot uploads after its fragment).
 
 This works identically with one scale or two, so `role_hint` on a scale
 is a hint and never a requirement. A flat battery must degrade the data,
@@ -1817,7 +1818,9 @@ State machine `IDLE → ARMED → POURING → SETTLING → DONE`:
   unknown; a placement there goes unflagged. **No record excluded at ingest
   — placement, reject or fault — takes a dose** (`store.go`); a knock must
   not take the real shot's. The one exception is 0a.8's scale-lost fault
-  (the `fault` bullet below), and not when it is also a placement.
+  (the `fault` bullet below), and not when it is also a placement. (A
+  split remainder, excluded after ingest by the fragment rule under
+  *Weighing attribution*, keeps its dose too.)
   Kept, flagged (`SPOOL_FLAG_PLACEMENT`, firmware 0.11.1) and excluded at
   ingest. Added after shot 180 (2026-11-15): a cup put back on an un-tared
   scale landed slowly enough, 3–4 g per sample, to pass the per-sample

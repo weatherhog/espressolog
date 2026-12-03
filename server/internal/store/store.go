@@ -718,10 +718,13 @@ const (
 	reasonReject    = "reject: under 5 g"
 	reasonPlacement = "cup placement: the detector judged it a cup set down, not a pour"
 	// Set by reclaimDoseFromFragment, after ingest of the shot that follows.
-	reasonFragment = "fragment: a knock or a split piece before the shot that follows; its dose moved there"
+	reasonFragment = fragmentPrefix + " a knock or a split piece before the shot that follows; its dose moved there"
 	// The rest of a split shot: it keeps the dose (the coffee was used) and
 	// is excluded, because its yield and flow miss the first piece.
 	reasonSplitRemainder = "split remainder: yield and flow miss the first piece's %.1f g"
+	// attributeWeighingToLaterShot skips every reason with this prefix,
+	// including a user's reason kept inside reasonFragment.
+	fragmentPrefix = "fragment:"
 )
 
 // A fragment is a small record the detector closed just before a real
@@ -756,7 +759,16 @@ const (
 // press, so nothing moves. A real shot whose press was missed is not a
 // fragment however small: it runs far past knockMaxStop and does not share
 // a press.
-// KNOWN GAPS: the candidate's device time is the ingest flag alone (a
+// A fragment the user has already filled in on Capture (a tasting, a
+// typed bean, notes or other recipe fields) is left alone: moving only the
+// dose would strand the rest on an excluded record. The user moves it.
+// A record that passes both tests is a knock, not a split piece: a knock
+// can carry the very press it jolted, and taking it for a split would
+// exclude the real shot as a remainder. A short split piece that looks
+// like a knock leaves its remainder included, short by the piece.
+// KNOWN GAPS: upload order -- the reclaim runs from the later record's
+// side only, so if the shot uploads before its fragment (a reboot, a
+// retry) the shot keeps the dose and nothing is excluded. The candidate's device time is the ingest flag alone (a
 // record claiming time_valid with started_at_millis 0 is not caught there).
 // Reordered uploads: a weighing that arrives after the fragment goes to the
 // earliest doseless shot after it -- the fragment, if it was not excluded
@@ -782,11 +794,14 @@ func reclaimDoseFromFragment(tx *sql.Tx, shotID int64, startedAt time.Time, h *r
 	}
 	rows, err := tx.Query(`
 		SELECT s.id, s.started_at, s.pump_line, s.first_drip_ms, s.stop_ms,
-		       s.yield_final_g, s.dose_ground_g, s.dose_source, w.id
+		       s.yield_final_g, s.dose_ground_g, s.dose_source
 		FROM shot s
 		JOIN ingest_record r ON r.shot_id = s.id AND r.time_valid = 1
-		LEFT JOIN weighing w ON w.shot_id = s.id
 		WHERE s.id != ?
+		  AND COALESCE(s.bean_source, '') != 'user'
+		  AND s.notes IS NULL AND s.prep_deviation IS NULL AND s.purge_g IS NULL
+		  AND s.target_yield_g IS NULL AND s.target_time_s IS NULL AND s.dose_in_g IS NULL
+		  AND NOT EXISTS (SELECT 1 FROM tasting t WHERE t.shot_id = s.id)
 		  AND s.dose_ground_g IS NOT NULL AND s.dose_source IN ('measured', 'manual')
 		  AND s.pump_line IS NOT NULL
 		  AND s.yield_final_g < ?
@@ -799,7 +814,6 @@ func reclaimDoseFromFragment(tx *sql.Tx, shotID int64, startedAt time.Time, h *r
 	}
 	type cand struct {
 		id           int64
-		wID          sql.NullInt64
 		yield, dose  float64
 		source       string
 		start        string
@@ -810,7 +824,7 @@ func reclaimDoseFromFragment(tx *sql.Tx, shotID int64, startedAt time.Time, h *r
 	for rows.Next() {
 		var c cand
 		if err := rows.Scan(&c.id, &c.start, &c.line, &c.drip, &c.stopMs,
-			&c.yield, &c.dose, &c.source, &c.wID); err != nil {
+			&c.yield, &c.dose, &c.source); err != nil {
 			rows.Close()
 			return err
 		}
@@ -833,10 +847,8 @@ func reclaimDoseFromFragment(tx *sql.Tx, shotID int64, startedAt time.Time, h *r
 		if !knock && !split {
 			continue
 		}
-		if c.wID.Valid {
-			if _, err := tx.Exec(`UPDATE weighing SET shot_id = ? WHERE id = ?`, shotID, c.wID.Int64); err != nil {
-				return err
-			}
+		if _, err := tx.Exec(`UPDATE weighing SET shot_id = ? WHERE shot_id = ?`, shotID, c.id); err != nil {
+			return err
 		}
 		if _, err := tx.Exec(`UPDATE shot SET dose_ground_g = NULL, dose_source = NULL, excluded = 1,
 			exclude_reason = CASE WHEN excluded = 1 AND COALESCE(exclude_reason, '') != ''
@@ -883,7 +895,8 @@ func attributeDoseToShot(tx *sql.Tx, shotID int64, startedAt time.Time) error {
 // Out-of-order arrival: a weighing whose shot was ingested first (upload
 // retries can reorder) claims the first still-doseless shot after it.
 // It skips the records the arrival path skips — those excluded AT INGEST
-// (fault, reject, placement), keyed on their stored reason — and nothing
+// (fault, reject, placement), keyed on their stored reason — and any
+// fragment reclaimDoseFromFragment excluded (fragmentPrefix); nothing
 // else: a shot the user excluded by hand (a prep error, "discarded at
 // capture") still used the coffee and can take its dose, and a false reject
 // the user un-excludes becomes eligible (review 3, 2026-11-15: keyed on the
@@ -902,10 +915,10 @@ func attributeWeighingToLaterShot(tx *sql.Tx, weighingID int64, grams float64, o
 		SELECT id FROM shot
 		WHERE dose_ground_g IS NULL
 		  AND NOT (excluded = 1 AND (COALESCE(exclude_reason, '') IN (?, ?, ?)
-		                             OR exclude_reason LIKE 'fragment:%'))
+		                             OR exclude_reason LIKE ? || '%'))
 		  AND started_at >= ? AND started_at < ?
 		ORDER BY started_at ASC LIMIT 1`,
-		reasonFault, reasonReject, reasonPlacement, observed, horizon).Scan(&shotID)
+		reasonFault, reasonReject, reasonPlacement, fragmentPrefix, observed, horizon).Scan(&shotID)
 	if err == sql.ErrNoRows {
 		return nil
 	}

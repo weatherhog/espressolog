@@ -1843,6 +1843,8 @@ func TestFragmentGivesDoseToTheShot(t *testing.T) {
 		noClock      string // "shot" or "frag": which record lacks device time; "zero": the shot claims it with started_at_millis 0
 		userExcluded bool
 		manualDose   bool // the dose was typed on the fragment in Capture
+		tasted       bool // the fragment was filled in on Capture: a tasting
+		twoWeighings bool // a second weighing also sits on the fragment
 		wantMoved    bool
 		wantSplit    bool // the shot is a split remainder: dose, but excluded
 	}{
@@ -1850,6 +1852,8 @@ func TestFragmentGivesDoseToTheShot(t *testing.T) {
 		{name: "knock carrying an earlier flush's press", frag: rec{record.Pump1Cup, 18000, -12 * time.Second, 5300, 540}, shot: shot, wantMoved: true},
 		{name: "split, same press", frag: rec{record.Pump2Cup, 8300, -9 * time.Second, 11800, 4650}, shot: rec{record.Pump2Cup, 17400, 0, 33980, 22650}, wantMoved: true, wantSplit: true},
 		{name: "knock with a dose typed on it", frag: knock, shot: shot, manualDose: true, wantMoved: true},
+		{name: "knock already filled in on Capture", frag: knock, shot: shot, tasted: true},
+		{name: "knock holding two weighings", frag: knock, shot: shot, twoWeighings: true, wantMoved: true},
 		{name: "knock 6.5 s before a 58 s lead", frag: rec{record.PumpNone, none, -64500 * time.Millisecond, 5000, 870}, shot: rec{record.Pump2Cup, 58000, 0, 37300, 26000}, wantMoved: true},
 		{name: "knock the user discarded keeps its reason", frag: knock, shot: shot, userExcluded: true, wantMoved: true},
 		{name: "knock long before the press", frag: rec{record.PumpNone, none, -40 * time.Second, 5000, 870}, shot: shot},
@@ -1893,6 +1897,17 @@ func TestFragmentGivesDoseToTheShot(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
+			if c.tasted {
+				if _, err := st.InsertTasting(fres.ShotID, map[string]any{"overall": 7}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if c.twoWeighings {
+				if _, err := st.db.Exec(`INSERT INTO weighing (observed_at, grams, shot_id, superseded)
+					SELECT observed_at, grams, shot_id, 1 FROM weighing WHERE shot_id = ?`, fres.ShotID); err != nil {
+					t.Fatal(err)
+				}
+			}
 			wantDose := 18.0
 			if c.manualDose {
 				wantDose = 18.5
@@ -1914,8 +1929,15 @@ func TestFragmentGivesDoseToTheShot(t *testing.T) {
 			fg, fex, freason := row(fres.ShotID)
 			sg, sex, sreason := row(sres.ShotID)
 			var wShot int64
-			if err := st.db.QueryRow(`SELECT shot_id FROM weighing`).Scan(&wShot); err != nil {
+			if err := st.db.QueryRow(`SELECT shot_id FROM weighing ORDER BY id LIMIT 1`).Scan(&wShot); err != nil {
 				t.Fatal(err)
+			}
+			var stranded int
+			if err := st.db.QueryRow(`SELECT COUNT(*) FROM weighing WHERE shot_id = ? AND ?`, fres.ShotID, c.wantMoved).Scan(&stranded); err != nil {
+				t.Fatal(err)
+			}
+			if stranded != 0 {
+				t.Errorf("%d weighing(s) left on the excluded fragment", stranded)
 			}
 			wantReason := reasonFragment
 			if c.userExcluded {

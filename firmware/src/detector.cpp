@@ -412,8 +412,13 @@ bool ShotDetector::pumpOnAt(uint32_t t) const {
   if (!pump.known || (int32_t)(t - pump.start_ms) < 0) return false;
   const uint32_t off_after = pump.last_rise_ms + PUMP_GAP_MS;
   if ((int32_t)(t - off_after) <= 0) return true;
-  // Past the gap: off only if the display has been read past it too.
-  return (int32_t)(pump.read_until_ms - off_after) < 0;
+  // Past the gap: off only once PUMP_READ_PAST_MS of decoded frames after
+  // it showed no rise. Not the first frame past it: after a display gap the
+  // tracker records a rise only on the second frame (a timer value is sure
+  // only when two frames agree), so for a poll the newest frame is past the
+  // gap and the rise is not yet in (review of 0379cd2). A gap long enough
+  // to beat the margin is past DISPLAY_FRESH_US: not known, 0a.8.
+  return (int32_t)(pump.read_until_ms - off_after) < (int32_t)PUMP_READ_PAST_MS;
 }
 
 bool ShotDetector::pumpCountingAt(uint32_t t) const {
@@ -552,6 +557,7 @@ bool ShotDetector::feed(uint32_t t, int32_t w, uint32_t inlet_pulses_total) {
           else if (t - held_drop_since >= LIFT_HOLD_MS && pumpCountingAt(t))
             res.disturbed = true;   // a lift prevented
         } else {
+          held_drop_since = 0;   // a held drop that resumes later starts afresh
           if (lift_since == 0) {
             lift_since = t;
             lift_buf = buf_count > 0 ? buf_count - 1 : 0;  // exclude the dropping sample

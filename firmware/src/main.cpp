@@ -14,6 +14,7 @@
 #include "machine_io.h"
 #include "brew_guard.h"
 #include "display_watch.h"
+#include "pump_run.h"
 #include "drive_bench.h"
 #include <soc/gpio_reg.h>
 #include <esp_timer.h>
@@ -1755,24 +1756,10 @@ void loop() {
   // each sample is judged against its own time, so neither a stalled loop
   // nor dropped display frames can date a run from a late sample or read
   // as pump-off.
-  {
-    ShotDetector::PumpRun pr;
-    uint32_t start_us = 0, rise_us = 0;
-    if (display_on && ctx_last_poll_us != 0
-        && !display_bus.stale(ctx_last_poll_us, DISPLAY_FRESH_US)
-        && machine_ctx.runFacts(ctx_last_poll_us, start_us, rise_us)) {
-      // Back from the poll instant; both lie before it (signed: micros() wraps).
-      pr.known = true;
-      pr.start_ms = ctx_last_poll_ms - (uint32_t)((int32_t)(ctx_last_poll_us - start_us) / 1000);
-      pr.last_rise_ms = ctx_last_poll_ms - (uint32_t)((int32_t)(ctx_last_poll_us - rise_us) / 1000);
-      // The last DECODED frame, not the poll: polls go on through dropped
-      // frames, and a gap read as "read past" ended the hold (review of
-      // 5e7653f). reading() is what the tracker was just fed.
-      pr.read_until_ms = ctx_last_poll_ms
-          - (uint32_t)((int32_t)(ctx_last_poll_us - display_bus.reading().at_us) / 1000);
-    }
-    detector.setPumpRun(pr);
-  }
+  detector.setPumpRun(makePumpRun(display_on && ctx_last_poll_us != 0,
+                                  !display_bus.stale(ctx_last_poll_us, DISPLAY_FRESH_US),
+                                  machine_ctx, display_bus.reading().at_us,
+                                  ctx_last_poll_us, ctx_last_poll_ms));
 
   ScaleSample smp;
   while (xQueueReceive(sample_queue, &smp, 0) == pdTRUE) {

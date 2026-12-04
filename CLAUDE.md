@@ -1815,14 +1815,21 @@ State machine `IDLE → ARMED → POURING → SETTLING → DONE`:
   `PUMP_LEAD_MIN_MS` (1 s) after the run started is **held** while that
   run runs: no flat stop, no sub-5 g abort, and no lift while the weight is
   at least half its peak. The pump counts as stopped 1.5 s after the last
-  rise, and only once a display frame from after that has been decoded,
-  so neither a stalled `loop()` nor dropped frames read as pump-off; a
-  display silent for over 2 s falls back to 0a.8. The hold lets go **for good** at
+  rise, and only once 1 s of display frames from after that has been
+  decoded with no rise, so neither a stalled `loop()` nor dropped frames
+  read as pump-off; a display silent for over 2 s falls back to 0a.8.
+  **The price: an ordinary shot's flat stop is stored up to ~0.7 s after
+  pump-off** (0.70 s in `firmware/test/host/pump_run_test.cpp`, which runs
+  real frames through the real tracker and `makePumpRun()`,
+  `firmware/src/pump_run.h`). The hold lets go **for good** at
   pump-off, when another run counts (a flush), at `MAX_SHOT_MS`, or when
   the curve rises like a placement (a cup set down); the ordinary rules
   then apply to what has accumulated. A held drop starts no lift: a lift
   counts from when the hold lets go and is trimmed back no further, so
-  what poured under the hold stays in the record; a flat stop is not
+  what poured under the hold stays in the record — **known gap, not
+  handled:** a drop still there when the hold lets go ends the shot as a
+  lift with the peak, jump included, as its yield, though the cup never
+  left (it needs the sink to outlast the pump); a flat stop is not
   taken before the hold lets go either. A lift, swap or tare
   (below half the peak) ends the shot as on 0a.8.
   **A hold that prevented an ending sets `disturbed`** — a flat stop, a

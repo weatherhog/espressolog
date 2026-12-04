@@ -1546,6 +1546,26 @@ int main() {
     assert(rs.size() == 1 && rs[0].valid && !rs[0].disturbed);
     printf("brief bumps under the hold are not flagged OK\n");
   }
+  {
+    // A held drop (above half the peak) that dips below half for 0.5 s and
+    // comes back is a NEW held drop: its LIFT_HOLD_MS counts afresh, so
+    // 1.5 s + 0.8 s of held drop either side of the dip is not a prevented
+    // lift and the shot is not flagged (review of 0379cd2).
+    auto g = [](double s) {
+      if (s < 5.0) return 0.0;
+      if (s < 16.0) return 1.8 * (s - 5.0);          // to 19.8 g
+      if (s < 17.5) return 13.0;                     // held drop
+      if (s < 18.0) return 8.0;                      // below half the peak
+      if (s < 18.8) return 13.0;                     // held drop again
+      double w = 13.0 + 1.8 * (s - 18.8);
+      return w > 37.0 ? 37.0 : w;
+    };
+    auto rs = runPumped([](double s) { return s >= 0.3 && s < 33.0; }, g);
+    printf("held drop, dip below half, held drop: records=%zu disturbed=%d\n",
+           rs.size(), rs.empty() ? -1 : rs[0].disturbed);
+    assert(rs.size() == 1 && rs[0].valid && !rs[0].disturbed);
+    printf("a held drop after a dip starts its own timer OK\n");
+  }
 
   printf("all scenarios passed\n");
   return 0;

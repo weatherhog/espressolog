@@ -357,11 +357,15 @@ public:
   // Call before each sample drain. known = false (the display tap off or
   // stale, no run, the replay tool) leaves the detector exactly as 0a.8.
   //   The pump counts as running at sample time t from start_ms until
-  // PUMP_GAP_MS after the last rise -- and past that, while no display
-  // frame has been decoded that far: pump-off needs a frame from after it
-  // (the display holds the final value ~5 s, so one comes), so neither a
-  // stalled loop() nor a run of dropped frames reads as one. A display
-  // silent for over 2 s is not known: 0a.8 then, so a dead tap cannot hold.
+  // PUMP_GAP_MS after the last rise -- and past that, until frames have
+  // been decoded PUMP_READ_PAST_MS beyond it with no rise: pump-off needs
+  // a second of display after the bridge (the display holds the final value
+  // ~5 s, so it comes), so neither a stalled loop() nor a run of dropped
+  // frames up to DISPLAY_FRESH_US reads as one. A display silent for over
+  // 2 s is not known: 0a.8 then, so a dead tap cannot hold. The price: the
+  // hold lets go ~2.5 s after the last rise (plus the tracker's second
+  // frame and a poll), so a flat stop taken then (backdated STOP_WINDOW_MS)
+  // can sit up to ~0.7 s after pump-off (pump_run_test: 0.70 s).
   //   A pour whose flow crossing came at least PUMP_LEAD_MIN_MS after the
   // run started is HELD while that run runs: no flat stop and no sub-5 g
   // abort, and no lift while the weight is still at least half its peak.
@@ -370,9 +374,11 @@ public:
   // PUMP_NEW_RUN_MS away: a flush), when the run is no longer known, at
   // MAX_SHOT_MS, or when the curve rises like a placement (20 g above its
   // earlier peak within 1 s: a cup set down, risesLikeAPlacement()). The
-  // 0a.8 rules then apply to everything that has accumulated; a held drop
-  // that is then a lift is trimmed where it began, so its stop can lie
-  // well before pump-off.
+  // 0a.8 rules then apply to everything that has accumulated. A held drop
+  // starts no lift: a lift counts from when the hold lets go and is trimmed
+  // back no further, so what poured under the hold stays in the record --
+  // and if the drop is still there then, the shot ends as a lift with the
+  // peak (jump included) as its yield, though the cup never left.
   //   A hold that actually PREVENTED an ending -- a flat stop, a sub-5 g
   // abort, or a lift (a held drop lasting LIFT_HOLD_MS), at a sample where
   // the timer was visibly counting (pumpCountingAt) -- marks the shot
@@ -406,6 +412,10 @@ public:
   void setPumpRun(const PumpRun& r) { pump = r; }
   static constexpr uint32_t PUMP_LEAD_MIN_MS = 1000;
   static constexpr uint32_t PUMP_GAP_MS      = 1500;
+  // Pump-off also needs this much of decoded display beyond the bridge with
+  // no rise (pumpOnAt): with DISPLAY_FRESH_US = 2 s, any gap that could
+  // outlast it is already "not known".
+  static constexpr uint32_t PUMP_READ_PAST_MS = 1000;
   static constexpr uint32_t PUMP_NEW_RUN_MS  = 1000;
   // A suppressed ending marks the shot disturbed only where the timer
   // counted at that sample: its last rise at most this long before it.

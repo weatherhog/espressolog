@@ -1809,22 +1809,25 @@ State machine `IDLE → ARMED → POURING → SETTLING → DONE`:
 - **NO STOP WHILE THE PUMP RUNS — detector 0a.9, firmware 0.17.0
   (2026-12-03).** `firmware/src/detector.h` (`PumpRun`) is normative. Each
   pass, `main.cpp` hands the detector the machine timer's run as the
-  tracker last read it — its start, its last rise, how far the display has
-  been read (`MachineContextTracker::runFacts()`) — and every sample is
+  tracker last read it — its start, its last rise, its last decoded display frame
+  (`MachineContextTracker::runFacts()`, `DisplayBus::reading()`) — and every sample is
   judged against its own time. A pour whose flow crossing came at least
   `PUMP_LEAD_MIN_MS` (1 s) after the run started is **held** while that
   run runs: no flat stop, no sub-5 g abort, and no lift while the weight is
   at least half its peak. The pump counts as stopped 1.5 s after the last
-  rise, and only once the display has been read that far, so a stalled
-  `loop()` never reads as pump-off. The hold lets go **for good** at
+  rise, and only once a display frame from after that has been decoded,
+  so neither a stalled `loop()` nor dropped frames read as pump-off; a
+  display silent for over 2 s falls back to 0a.8. The hold lets go **for good** at
   pump-off, when another run counts (a flush), at `MAX_SHOT_MS`, or when
   the curve rises like a placement (a cup set down); the ordinary rules
-  then apply to what has accumulated. A held drop that ends as a lift is
-  trimmed back to where it began, so its stop can lie well before pump-off;
-  a flat stop is not taken before the hold lets go. A lift, swap or tare
+  then apply to what has accumulated. A held drop starts no lift: a lift
+  counts from when the hold lets go and is trimmed back no further, so
+  what poured under the hold stays in the record; a flat stop is not
+  taken before the hold lets go either. A lift, swap or tare
   (below half the peak) ends the shot as on 0a.8.
-  **A hold that prevented an ending sets `disturbed`** — the weight flat or
-  held down while the timer counted at that sample — because the merged
+  **A hold that prevented an ending sets `disturbed`** — a flat stop, a
+  sub-5 g abort or a lift, at a sample where the timer was visibly counting
+  (one inside a frame gap or the 1.5 s bridge is not flagged) — because the merged
   shot keeps the jump and sink in its curve, with t0 at the jump, so its
   `mean_flow_gps` (about half the pour's) and `first_drip_ms` are not the
   pour's. A choked shot that sits flat while the pump runs is flagged too.
@@ -1931,8 +1934,9 @@ State machine `IDLE → ARMED → POURING → SETTLING → DONE`:
   except after a dip that recovered while settling, or a scale gone quiet
   while settling, where 0a.8 reads the last weight and 0a.7 the peak —
   rare, re-check as 0a.8 shots accumulate; a pour whose scale was lost is
-  a fault on 0a.8 and excluded, where 0a.7 stored a shot; **not 0a.9**,
-  whose merged split shots read a wrong mean flow, unflagged — the hold
+  a fault on 0a.8 and excluded, where 0a.7 stored a shot; **not 0a.9**
+  yet — its merged split shots read a wrong mean flow and are flagged
+  `disturbed`, except one held inside a display frame gap — the hold
   entry above) — but **not for shot time**: `total_s` is `stop_ms / 1000`, which 0a.8 stores
   up to ~7 s earlier on a lift while settling, so it pairs `total_s` only
   within sessions on one side of 0a.8 and tabulates it for 0a.6/0a.7

@@ -823,7 +823,7 @@ static void printShotSummary(const ShotResult& r) {
   if (r.placement)
     Serial.println("# NOT A SHOT: rose >20 g above its earlier peak within 1 s — a cup set down. Recorded, flagged, excluded.");
   if (r.disturbed)
-    Serial.println("# DISTURBED: something landed on the scale (>5 g above the peak). Kept out of the yield if it landed while settling; mid-pour or after a forced stop it is only flagged. Recorded.");
+    Serial.println("# DISTURBED: something landed on the scale (>5 g above the peak) -- kept out of the yield if it landed while settling, only flagged mid-pour or after a forced stop -- or (0a.9) the curve went flat or sank while the pump ran and the shot was held open. Check the yield and the flow. Recorded.");
   Serial.println("# ---- shot complete ----");
   Serial.printf("# valid=%d fault=%d truncated=%d detector=%s fw=%s\n",
                 r.valid, r.fault, r.truncated, DETECTOR_VERSION, FIRMWARE_VERSION);
@@ -1752,8 +1752,9 @@ void loop() {
 
   // 0a.9: no stop while the pump runs (detector.h, PumpRun). What the
   // tracker knew at its last poll (after the previous drain), on millis():
-  // each sample is judged against its own time, so a stalled loop cannot
-  // date a run from a late sample or read as pump-off.
+  // each sample is judged against its own time, so neither a stalled loop
+  // nor dropped display frames can date a run from a late sample or read
+  // as pump-off.
   {
     ShotDetector::PumpRun pr;
     uint32_t start_us = 0, rise_us = 0;
@@ -1764,7 +1765,11 @@ void loop() {
       pr.known = true;
       pr.start_ms = ctx_last_poll_ms - (uint32_t)((int32_t)(ctx_last_poll_us - start_us) / 1000);
       pr.last_rise_ms = ctx_last_poll_ms - (uint32_t)((int32_t)(ctx_last_poll_us - rise_us) / 1000);
-      pr.read_until_ms = ctx_last_poll_ms;
+      // The last DECODED frame, not the poll: polls go on through dropped
+      // frames, and a gap read as "read past" ended the hold (review of
+      // 5e7653f). reading() is what the tracker was just fed.
+      pr.read_until_ms = ctx_last_poll_ms
+          - (uint32_t)((int32_t)(ctx_last_poll_us - display_bus.reading().at_us) / 1000);
     }
     detector.setPumpRun(pr);
   }

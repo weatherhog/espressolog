@@ -1279,10 +1279,14 @@ int main() {
     const ShotResult& rr = d.result();
     printf("pump never stops, 7 g drop at 50 s: ended %u ms after t0, stop_ms=%u final=%d\n",
            fin_at - rr.started_at_ms, rr.stop_ms, rr.yield_final_mg);
-    assert(fin_at - rr.started_at_ms >= ShotDetector::MAX_SHOT_MS
-           && fin_at - rr.started_at_ms <= ShotDetector::MAX_SHOT_MS + 200);
+    // The hold lets go at MAX_SHOT_MS; the lift counts from there, so it
+    // ends LIFT_HOLD_MS later, trimmed to the release -- the held 20 g
+    // stays in the curve, and t_ms stays clear of its 65535 ceiling.
+    assert(fin_at - rr.started_at_ms >= ShotDetector::MAX_SHOT_MS + ShotDetector::LIFT_HOLD_MS
+           && fin_at - rr.started_at_ms <= ShotDetector::MAX_SHOT_MS + ShotDetector::LIFT_HOLD_MS + 200);
     assert(rr.valid && !rr.truncated && rr.yield_final_mg == 27000);
-    assert(rr.samples[rr.sample_count - 1].weight_mg == 27000);   // the dip is trimmed
+    assert(rr.stop_ms >= ShotDetector::MAX_SHOT_MS - 200 && rr.stop_ms <= ShotDetector::MAX_SHOT_MS);
+    assert(rr.samples[rr.sample_count - 1].weight_mg == 20000);
     printf("the hold lets go at MAX_SHOT_MS OK\n");
   }
 
@@ -1473,6 +1477,74 @@ int main() {
     assert(old.size() == 2 && !old[0].valid);
     assert(rs.size() == 1 && rs[0].valid && rs[0].yield_final_mg > 31000);
     printf("no sub-5 g abort while the pump runs OK\n");
+  }
+
+  {
+    // Review of 5e7653f, finding 1: something pressed on the cup lifts the
+    // peak 8 g; the pour goes on 5.5 g under it (above half) until pump-off.
+    // The held drop starts no lift, so the pour under the hold stays in the
+    // record -- trimmed, at most, to where the hold let go.
+    auto g = [](double s) {
+      if (s < 5.0) return 0.0;
+      if (s < 13.0) return 1.5 * (s - 5.0);                // 12 g at 13 s
+      if (s < 14.0) return 20.0;                           // pressed
+      return 12.0 + 0.15 * ((s < 30.0 ? s : 30.0) - 14.0); // 14.4 g at pump-off
+    };
+    auto rs = runPumped([](double s) { return s >= 0.3 && s < 30.0; }, g);
+    assert(!rs.empty());
+    const ShotResult& r = rs[0];
+    const uint32_t P = 60003000;
+    const uint32_t last_t = r.started_at_ms + r.samples[r.sample_count - 1].t_ms;
+    printf("held drop under a pressed peak: records=%zu stop at P+%.1f s, last sample P+%.1f s, final=%d disturbed=%d\n",
+           rs.size(), (r.started_at_ms + r.stop_ms - P) / 1000.0, (last_t - P) / 1000.0,
+           r.yield_final_mg, r.disturbed);
+    assert(last_t - P >= 30000);           // the pour under the hold is kept
+    assert(r.disturbed);
+    printf("a held drop keeps the pour poured under it OK\n");
+  }
+  {
+    // Finding 2: a prevented sub-5 g abort is flagged.
+    auto g = [](double s) {
+      if (s < 4.0) return 0.0;
+      if (s < 5.0) return 3.0 * (s - 4.0);
+      if (s < 14.0) return 3.0;
+      return 3.0 + 1.8 * ((s < 30.0 ? s : 30.0) - 14.0);
+    };
+    auto rs = runPumped([](double s) { return s >= 0.3 && s < 31.0; }, g);
+    assert(rs.size() == 1 && rs[0].disturbed);
+    printf("a prevented sub-5 g abort is flagged OK\n");
+  }
+  {
+    // Finding 3: dropped display frames -- 1.6 s and 1.9 s with no frame
+    // decoded while loop() runs on -- are unread, not pump-off.
+    for (int sink = 0; sink < 2; sink++) {
+      auto lag = [](double s) {
+        if (s >= 9.5 && s < 11.1) return s - 9.5;
+        if (s >= 11.6 && s < 13.5) return s - 11.6;
+        return 0.0;
+      };
+      auto rs = runPumped([](double s) { return s >= 0.3 && s < 32.0; },
+                          [sink](double s) { return splitCurve(s, sink); }, 70.0, nullptr, lag);
+      printf("split across frame dropouts (%s): %zu record(s)\n", sink == 0 ? "lift" : "flat", rs.size());
+      assert(rs.size() == 1 && rs[0].valid && rs[0].yield_final_mg > 36500);
+    }
+    printf("dropped frames keep the hold OK\n");
+  }
+
+  {
+    // Two brief bumps (6 g down for 0.3 s, 7 s apart) on an ordinary pumped
+    // shot: each recovers within LIFT_HOLD_MS, so neither is a prevented
+    // lift -- the shot is not flagged.
+    auto g = [](double s) {
+      if (s < 5.0) return 0.0;
+      double w = 1.8 * ((s < 29.5 ? s : 29.5) - 5.0);
+      if ((s >= 15.0 && s < 15.3) || (s >= 22.0 && s < 22.3)) w -= 6.0;
+      return w;
+    };
+    auto rs = runPumped([](double s) { return s >= 0.3 && s < 30.0; }, g);
+    printf("two bumps while pumping: records=%zu disturbed=%d\n", rs.size(), rs.empty() ? -1 : rs[0].disturbed);
+    assert(rs.size() == 1 && rs[0].valid && !rs[0].disturbed);
+    printf("brief bumps under the hold are not flagged OK\n");
   }
 
   printf("all scenarios passed\n");

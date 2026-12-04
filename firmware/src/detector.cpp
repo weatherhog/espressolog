@@ -169,6 +169,7 @@ void ShotDetector::beginPour(uint32_t crossing_t) {
   pump_at_onset = pumpOnAt(crossing_t)
                && (int32_t)(crossing_t - pump.start_ms) >= (int32_t)PUMP_LEAD_MIN_MS;
   held_start_ms = pump.start_ms;
+  held_drop_since = 0;
   // Backdate: replay the pre-history ring from the flow crossing onward,
   // relative to the armed baseline.
   for (size_t i = 0; i < ring_count; i++) {
@@ -538,22 +539,31 @@ bool ShotDetector::feed(uint32_t t, int32_t w, uint32_t inlet_pulses_total) {
         // Dropped well below the peak. A brief dip is a bump; a sustained
         // one for LIFT_HOLD_MS is the cup being taken — finalize the shot at
         // the peak (lifting after a pour is normal, not a fault).
-        if (lift_since == 0) {
-          lift_since = t;
-          lift_buf = buf_count > 0 ? buf_count - 1 : 0;  // exclude the dropping sample
-        }
-        // Held only while the cup is plainly still on: at least half the
-        // peak. Taken off, swapped or tared, it ends as on 0a.8.
+        // 0a.9: held only while the cup is plainly still on -- at least half
+        // the peak; taken off, swapped or tared, it ends as on 0a.8. A held
+        // drop starts no lift: the lift hold counts from when the pump hold
+        // lets go, so a lift then is trimmed back no further than that and
+        // the pour poured under the hold stays in the record (review of
+        // 5e7653f: trimming to where a held drop began threw it away).
         const bool hold_lift = hold && (int64_t)rel * 2 >= (int64_t)running_max;
-        if (t - lift_since >= LIFT_HOLD_MS) {
-          if (!hold_lift) {
+        if (hold_lift) {
+          lift_since = 0;
+          if (held_drop_since == 0) held_drop_since = t;
+          else if (t - held_drop_since >= LIFT_HOLD_MS && pumpCountingAt(t))
+            res.disturbed = true;   // a lift prevented
+        } else {
+          if (lift_since == 0) {
+            lift_since = t;
+            lift_buf = buf_count > 0 ? buf_count - 1 : 0;  // exclude the dropping sample
+          }
+          if (t - lift_since >= LIFT_HOLD_MS) {
             buf_count = lift_buf;   // trim the descending lift transition
             return finalizeLifted();
           }
-          if (pumpCountingAt(t)) res.disturbed = true;   // 0a.9: a lift prevented
         }
       } else {
         lift_since = 0;
+        held_drop_since = 0;
         uint32_t t_then; int32_t w_then;
         if (running_max >= REJECT_MIN_MG) {
           // Stop: weight flat (|Δ| < 0.3 g) over the last 2 s, once the shot
@@ -568,10 +578,13 @@ bool ShotDetector::feed(uint32_t t, int32_t w, uint32_t inlet_pulses_total) {
               enterSettling(t, w_then - baseline, t_then, false);
             }
           }
-        } else if (!hold && ringAt(t - ABORT_FLAT_MS, t_then, w_then) && t - t_then >= ABORT_FLAT_MS) {
+        } else if (ringAt(t - ABORT_FLAT_MS, t_then, w_then) && t - t_then >= ABORT_FLAT_MS) {
           // Never reached 5 g and flat for a long while: a false trigger.
           int32_t delta = w - w_then;
-          if (delta < STOP_DELTA_MG && delta > -STOP_DELTA_MG) {
+          if (delta < STOP_DELTA_MG && delta > -STOP_DELTA_MG && hold) {
+            // 0a.9: no abort while the pump runs; an abort prevented
+            if (pumpCountingAt(t)) res.disturbed = true;
+          } else if (delta < STOP_DELTA_MG && delta > -STOP_DELTA_MG) {
             res.yield_final_mg = running_max;
             res.fault = false;
             res.valid = false;

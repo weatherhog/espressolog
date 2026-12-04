@@ -68,6 +68,10 @@ struct ShotResult {
   // where the placement scan is not cut. The lift paths were unchanged in
   // 0a.7 -- a lift during SETTLING still overwrote stop_ms; 0a.8 fixed that
   // (stop_ms, below).
+  //   0a.9 also sets it when the pump hold PREVENTED an ending -- the curve
+  // went flat or sank while the machine's timer counted (setPumpRun()) --
+  // with nothing set on the scale: the merged shot's mean flow and
+  // first_drip_ms are not its pour's.
   bool     disturbed;
   uint32_t started_at_ms;  // millis() of t=0 (backdated to the flow crossing)
   // Where the detector judged the pour to have ended. HOW that is derived
@@ -348,14 +352,16 @@ public:
     bool     known = false;     // a timed run on a live display, as of read_until_ms
     uint32_t start_ms = 0;      // when the run started (the tracker's date for it)
     uint32_t last_rise_ms = 0;  // when it last counted up
-    uint32_t read_until_ms = 0; // how far the display has been read
+    uint32_t read_until_ms = 0; // the last DECODED display frame (not the last poll)
   };
   // Call before each sample drain. known = false (the display tap off or
   // stale, no run, the replay tool) leaves the detector exactly as 0a.8.
   //   The pump counts as running at sample time t from start_ms until
-  // PUMP_GAP_MS after the last rise -- and past that, while the display has
-  // not been read that far: pump-off needs the display to have been read
-  // past it, so a stall cannot read as one.
+  // PUMP_GAP_MS after the last rise -- and past that, while no display
+  // frame has been decoded that far: pump-off needs a frame from after it
+  // (the display holds the final value ~5 s, so one comes), so neither a
+  // stalled loop() nor a run of dropped frames reads as one. A display
+  // silent for over 2 s is not known: 0a.8 then, so a dead tap cannot hold.
   //   A pour whose flow crossing came at least PUMP_LEAD_MIN_MS after the
   // run started is HELD while that run runs: no flat stop and no sub-5 g
   // abort, and no lift while the weight is still at least half its peak.
@@ -367,9 +373,12 @@ public:
   // 0a.8 rules then apply to everything that has accumulated; a held drop
   // that is then a lift is trimmed where it began, so its stop can lie
   // well before pump-off.
-  //   A hold that actually PREVENTED an ending -- the weight flat for the
-  // stop window, or held below the peak, while the timer counted at that
-  // sample -- marks the shot disturbed: the shot that would have been split
+  //   A hold that actually PREVENTED an ending -- a flat stop, a sub-5 g
+  // abort, or a lift (a held drop lasting LIFT_HOLD_MS), at a sample where
+  // the timer was visibly counting (pumpCountingAt) -- marks the shot
+  // disturbed. One prevented inside a frame gap or the PUMP_GAP_MS bridge
+  // is not flagged: the bridge also covers an ordinary shot's flat tail
+  // just after the lever stops it. Flagged because the shot that would have been split
   // carries its jump and sink in the curve, with t0 at the jump, so its
   // mean flow and first_drip_ms are not the pour's.
   //   Why (shots 228/229, 242/243, 2026-11-27 and -29): ~8 s into a 2Cup
@@ -442,6 +451,7 @@ private:
   PumpRun  pump;                 // setPumpRun(): the timer, as last read
   bool     pump_at_onset = false;  // POURING: held; cleared for good when the hold lets go
   uint32_t held_start_ms = 0;    // the held run's start
+  uint32_t held_drop_since = 0;  // a drop below the peak the hold is keeping from a lift; 0 = none
   bool pumpOnAt(uint32_t t) const;      // the pump ran at sample time t (detector.h, PumpRun)
   bool pumpCountingAt(uint32_t t) const; // ...and the timer was visibly counting then
 

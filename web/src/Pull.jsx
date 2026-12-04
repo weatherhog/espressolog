@@ -187,7 +187,7 @@ export default function Pull({ shots, beans, activeBeanId, onIngested }) {
         if (f.ev === "shot") {
           setLastEvent(f.placement ? "not a shot — cup set down"
             : f.fault ? "scale lost mid-pour — kept but excluded; un-exclude it if the shot was good"
-            : f.valid ? (f.disturbed ? "shot complete — something landed on the scale, check the yield" : "shot complete")
+            : f.valid ? (f.disturbed ? "shot complete — disturbed (something on the scale, or the weight stalled while pumping), check the yield and flow" : "shot complete")
             : "rejected (<5 g)");
           return;
         }

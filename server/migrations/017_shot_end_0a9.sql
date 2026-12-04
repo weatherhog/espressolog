@@ -7,9 +7,10 @@
 -- (detector.h, PumpRun). Its endings are still 016's: a flat stop
 -- once the hold lets go, backdated STOP_WINDOW_MS and so still confirmed
 -- before 60 s (at MAX_SHOT_MS the hold lets go and the same sample takes
--- the flat stop, ~58 s, or the forced stop); a lift -- held or not --
--- finalizes trimmed where the drop began, so its curve ends AT stop_ms
--- (tail 0), as any pour lift does.
+-- the flat stop, ~58 s, or the forced stop); a lift -- counted from where
+-- the drop began, or from where the hold let go if it held the drop --
+-- finalizes trimmed there, so its curve ends AT stop_ms (tail 0), as any
+-- pour lift does.
 -- 016's test and its known misses therefore read 0a.9 unchanged.
 --
 -- 016 is left as it ran; this recreates the view with 0a.9 named.

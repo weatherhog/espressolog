@@ -512,7 +512,8 @@ func insertShot(tx *sql.Tx, rec *record.Record, scaleID any, startedAt time.Time
 		setpointPending = boolToInt(h.SetpointPending())
 	}
 	// Detector 0a.7: something landed on the scale mid-record (kept out of
-	// the yield while settling, only flagged during the pour). NULL for an
+	// the yield while settling, only flagged during the pour); from 0a.9
+	// also a shot the pump hold kept from ending (record.FlagDisturbed). NULL for an
 	// older detector, which cannot say.
 	var disturbed any
 	if d, known := h.Disturbed(); known {

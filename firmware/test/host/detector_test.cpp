@@ -1566,6 +1566,42 @@ int main() {
     assert(rs.size() == 1 && rs[0].valid && !rs[0].disturbed);
     printf("a held drop after a dip starts its own timer OK\n");
   }
+  {
+    // A held drop that reaches LIFT_HOLD_MS only inside a frame gap (1.95 s
+    // with nothing decoded, so the timer is not visibly counting) is not a
+    // prevented lift: nothing flags it (review of 0a77a92).
+    auto lag = [](double s) { return (s >= 12.0 && s < 13.95) ? s - 12.0 : 0.0; };
+    auto g = [](double s) {
+      if (s < 5.0) return 0.0;
+      if (s < 11.9) return 1.8 * (s - 5.0);          // to 12.4 g
+      if (s < 13.95) return 7.0;                     // held drop, 2.05 s
+      double w = 12.5 + 1.8 * (s - 14.0);
+      return w > 37.0 ? 37.0 : w;
+    };
+    auto rs = runPumped([](double s) { return s >= 0.3 && s < 28.0; }, g, 70.0, nullptr, lag);
+    printf("held drop timed out in a frame gap: records=%zu disturbed=%d\n",
+           rs.size(), rs.empty() ? -1 : rs[0].disturbed);
+    assert(rs.size() == 1 && rs[0].valid && !rs[0].disturbed);
+    printf("a lift prevented in a frame gap is not flagged OK\n");
+  }
+  {
+    // The same for the sub-5 g abort (ABORT_FLAT_MS, 8 s flat): 3 g sitting
+    // flat from 10 s, every sample where it would abort inside a 1.95 s
+    // frame gap -- not flagged.
+    auto lag = [](double s) { return (s >= 17.3 && s < 19.25) ? s - 17.3 : 0.0; };
+    auto g = [](double s) {
+      if (s < 8.0) return 0.0;
+      if (s < 10.0) return 1.5 * (s - 8.0);          // to 3 g
+      if (s < 19.1) return 3.0;
+      double w = 3.0 + 1.8 * (s - 19.1);
+      return w > 37.0 ? 37.0 : w;
+    };
+    auto rs = runPumped([](double s) { return s >= 0.3 && s < 37.9; }, g, 80.0, nullptr, lag);
+    printf("sub-5 g abort due only in a frame gap: records=%zu disturbed=%d\n",
+           rs.size(), rs.empty() ? -1 : rs[0].disturbed);
+    assert(rs.size() == 1 && rs[0].valid && !rs[0].disturbed);
+    printf("an abort prevented in a frame gap is not flagged OK\n");
+  }
 
   printf("all scenarios passed\n");
   return 0;

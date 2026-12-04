@@ -362,7 +362,11 @@ public:
   // a second of display after the bridge (the display holds the final value
   // ~5 s, so it comes), so neither a stalled loop() nor a run of dropped
   // frames up to DISPLAY_FRESH_US reads as one. A display silent for over
-  // 2 s is not known: 0a.8 then, so a dead tap cannot hold. The price: the
+  // 2 s is not known: 0a.8 then, so a dead tap cannot hold -- and that
+  // includes a loop() stalled over 2 s (the display ring keeps only ~80 ms
+  // of the oldest edges, so the newest frame after it is ~2 s old): the
+  // hold is released for good and the shot can split as on 0a.8. Accepted:
+  // stalls that long are rare since the BLE connect left loop() (0.11.1). The price: the
   // hold lets go ~2.5 s after the last rise (plus the tracker's second
   // frame and a poll), so a flat stop taken then (backdated STOP_WINDOW_MS)
   // can sit up to ~0.7 s after pump-off (pump_run_test: 0.70 s).

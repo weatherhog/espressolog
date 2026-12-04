@@ -1817,7 +1817,10 @@ State machine `IDLE → ARMED → POURING → SETTLING → DONE`:
   at least half its peak. The pump counts as stopped 1.5 s after the last
   rise, and only once 1 s of display frames from after that has been
   decoded with no rise, so neither a stalled `loop()` nor dropped frames
-  read as pump-off; a display silent for over 2 s falls back to 0a.8.
+  read as pump-off — **up to 2 s**: a display silent for over 2 s falls
+  back to 0a.8, and so does a `loop()` stalled that long (the display ring
+  keeps ~80 ms of the oldest edges), which releases the hold for the rest
+  of the shot, so it can split as on 0a.8. Accepted as rare.
   **The price: an ordinary shot's flat stop is stored up to ~0.7 s after
   pump-off** (0.70 s in `firmware/test/host/pump_run_test.cpp`, which runs
   real frames through the real tracker and `makePumpRun()`,
@@ -1829,7 +1832,9 @@ State machine `IDLE → ARMED → POURING → SETTLING → DONE`:
   what poured under the hold stays in the record — **known gap, not
   handled:** a drop still there when the hold lets go ends the shot as a
   lift with the peak, jump included, as its yield, though the cup never
-  left (it needs the sink to outlast the pump); a flat stop is not
+  left, and a `stop_ms` ~2.6 s after pump-off, which can push the PWA's
+  3 s timer-under-`p` window (`web/src/shotTime.js`) into rejecting the
+  right timer (it needs the sink to outlast the pump); a flat stop is not
   taken before the hold lets go either. A lift, swap or tare
   (below half the peak) ends the shot as on 0a.8.
   **A hold that prevented an ending sets `disturbed`** — a flat stop, a

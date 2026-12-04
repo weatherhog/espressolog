@@ -48,7 +48,7 @@ live_display_test: live_display_test.cpp ../../src/live_display.h ../../src/disp
 display_test: display_test.cpp ../../src/display.cpp ../../src/display.h
 	$(CXX) $(CXXFLAGS) -o $@ display_test.cpp ../../src/display.cpp
 
-pump_run_test: pump_run_test.cpp ../../src/pump_run.h ../../src/detector.cpp ../../src/detector.h ../../src/machine_context.h ../../src/display.cpp ../../src/display.h
+pump_run_test: pump_run_test.cpp ../../src/pump_run.h ../../src/detector.cpp ../../src/detector.h ../../src/machine_context.h ../../src/machine_io.h ../../src/pulse_log.h ../../src/display.cpp ../../src/display.h
 	$(CXX) $(CXXFLAGS) -o $@ pump_run_test.cpp ../../src/detector.cpp ../../src/display.cpp
 
 machine_context_test: machine_context_test.cpp ../../src/machine_context.h ../../src/machine_io.h ../../src/pulse_log.h ../../src/display.cpp ../../src/display.h

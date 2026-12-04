@@ -94,7 +94,9 @@ const (
 	// of the yield; during the pour, or after a forced stop, it only flags it.
 	// From detector 0a.9 it is also set, with nothing on the scale, when the
 	// firmware held a shot open because the pump ran while the curve went
-	// flat or sank: the yield is the cup's, the mean flow is not the pour's.
+	// flat or sank: the yield is the cup's (except a knock held under the pump, whose few
+	// grams stay in it, and a sink still there at pump-off, which ends as a
+	// lift at the jump-inclusive peak), the mean flow is not the pour's.
 	// A real shot; the flag alone never excludes. Not tied to a format version: the
 	// layout did not change, so it is read off detector_version instead
 	// (Disturbed()).

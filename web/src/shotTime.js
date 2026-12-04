@@ -26,7 +26,10 @@
 //    and at most this far under it: 3 s on detector 0a.8 and 0a.9 (a lift
 //    keeps the stop, so p - m is only the drips, ~1 s; 0a.9's hold while
 //    the pump runs keeps a stop from falling much before pump-off -- a
-//    lift counts only from when the hold lets go), 9 s on 0a.7 and earlier
+//    lift counts only from when the hold lets go; but a sink the hold kept
+//    from a lift until pump-off ends as one with stop_ms ~2.6 s after
+//    pump-off, p - m ~3 s, so that rare shot's timer can be rejected --
+//    check real 0a.9 records before widening), 9 s on 0a.7 and earlier
 //    (a lift while settling pushed stop_ms up to ~7 s late; shot 212:
 //    timer 35.9, p 42.3) or any other detector, until one is checked and
 //    named here (as migrations 016/017 name the versions they judge). That also catches

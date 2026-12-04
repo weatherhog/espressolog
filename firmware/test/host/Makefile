@@ -19,7 +19,7 @@ CXX ?= clang++
 # flag does not.
 CXXFLAGS = -std=c++17 -Wall -UNDEBUG
 
-test: detector_test display_test machine_context_test machine_io_test armed_test brew_guard_test upload_policy_test spool_pick_test live_display_test pulse_log_test drive_bench_test
+test: detector_test display_test machine_context_test machine_io_test armed_test brew_guard_test upload_policy_test spool_pick_test live_display_test pulse_log_test drive_bench_test pump_run_test
 	./detector_test
 	./display_test
 	./machine_context_test
@@ -31,6 +31,7 @@ test: detector_test display_test machine_context_test machine_io_test armed_test
 	./live_display_test
 	./pulse_log_test
 	./drive_bench_test
+	./pump_run_test
 
 detector_test: detector_test.cpp ../../src/detector.cpp ../../src/detector.h
 	$(CXX) $(CXXFLAGS) -o $@ detector_test.cpp ../../src/detector.cpp
@@ -46,6 +47,9 @@ live_display_test: live_display_test.cpp ../../src/live_display.h ../../src/disp
 
 display_test: display_test.cpp ../../src/display.cpp ../../src/display.h
 	$(CXX) $(CXXFLAGS) -o $@ display_test.cpp ../../src/display.cpp
+
+pump_run_test: pump_run_test.cpp ../../src/pump_run.h ../../src/detector.cpp ../../src/detector.h ../../src/machine_context.h ../../src/machine_io.h ../../src/pulse_log.h ../../src/display.cpp ../../src/display.h
+	$(CXX) $(CXXFLAGS) -o $@ pump_run_test.cpp ../../src/detector.cpp ../../src/display.cpp
 
 machine_context_test: machine_context_test.cpp ../../src/machine_context.h ../../src/machine_io.h ../../src/pulse_log.h ../../src/display.cpp ../../src/display.h
 	$(CXX) $(CXXFLAGS) -o $@ machine_context_test.cpp ../../src/display.cpp
@@ -72,6 +76,6 @@ replay: replay.cpp ../../src/detector.cpp ../../src/detector.h
 	$(CXX) $(CXXFLAGS) -o $@ replay.cpp ../../src/detector.cpp
 
 clean:
-	rm -f detector_test display_test machine_context_test machine_io_test armed_test \
+	rm -f detector_test display_test machine_context_test pump_run_test machine_io_test armed_test \
 	      brew_guard_test upload_policy_test spool_pick_test live_display_test pulse_log_test drive_bench_test replay
 .PHONY: test clean

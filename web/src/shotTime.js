@@ -23,12 +23,17 @@
 //  - a confirmed hot-water press (pump_line 3), any firmware: rejected --
 //    the display runs no timer for it, so a stored one is another run's;
 //  - with a usable p, any firmware: a lopsided window, at most 3 s over p
-//    and at most this far under it: 3 s on detector 0a.8 (a lift keeps
-//    the stop, so p - m is only the drips, ~1 s), 9 s on 0a.7 and earlier
+//    and at most this far under it: 3 s on detector 0a.8 and 0a.9 (a lift
+//    keeps the stop, so p - m is only the drips, ~1 s; 0a.9's hold while
+//    the pump runs keeps a stop from falling much before pump-off -- a
+//    lift counts only from when the hold lets go; but a sink the hold kept
+//    from a lift until pump-off ends as one with stop_ms ~2.6 s after
+//    pump-off, p - m ~3 s, so that rare shot's timer can be rejected --
+//    check real 0a.9 records before widening), 9 s on 0a.7 and earlier
 //    (a lift while settling pushed stop_ms up to ~7 s late; shot 212:
 //    timer 35.9, p 42.3) or any other detector, until one is checked and
-//    named here (as migration 016 names the versions it judges). That also catches
-//    0.16.1's late flush, which is always detector 0a.8;
+//    named here (as migrations 016/017 name the versions they judge). That also catches
+//    0.16.1's late flush, which is detector 0a.8 or 0a.9;
 //  - 0.16.1+ with no usable p: trusted;
 //  - older, no usable p: on a v3+ record (pump_line set) with no press
 //    at all (pump_line 0), unchecked -- a missed hot-water press looks the
@@ -50,12 +55,12 @@
 // to a flat weight, ~10 s short of the machine on a pre-infused shot).
 const MIN_BREW_S = 15;
 const TIMER_UNDER_P_MAX_S_0A7 = 9; // 0a.7 and earlier, or unknown
-const TIMER_UNDER_P_MAX_S_0A8 = 3; // 0a.8 only
+const TIMER_UNDER_P_MAX_S_0A8 = 3; // 0a.8 and 0a.9
 const TIMER_OVER_P_MAX_S = 3;
 
 function timerUnderPMax(detector) {
-  // '0a.8' or '0a.8-rc', as 016's GLOB; not '0a.80'.
-  return /^0a\.8($|[^0-9])/.test(detector || "") ? TIMER_UNDER_P_MAX_S_0A8 : TIMER_UNDER_P_MAX_S_0A7;
+  // '0a.8', '0a.9' or '0a.9-rc', as 017's GLOB; not '0a.80'.
+  return /^0a\.[89]($|[^0-9])/.test(detector || "") ? TIMER_UNDER_P_MAX_S_0A8 : TIMER_UNDER_P_MAX_S_0A7;
 }
 
 function firmwareAtLeast(v, want) {

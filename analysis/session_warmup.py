@@ -176,6 +176,15 @@ STRATUM = {"bean_name": "Moonwalker", "grind_dial": 7.9, "grind_epoch_id": 1}
 # accumulate, as for 0a.7. BUT total_s IS stop_ms / 1000, so 0a.8 changes it: on 0a.6/0a.7
 # a shot lifted while settling stores stop_ms up to ~7 s late, on 0a.8 the
 # real stop. Mean flow pools across the change; shot time does not (OLD_STOP).
+# 0a.9 (2026-12-03) is NOT pooled yet. It holds a shot open while the shot
+# timer counts, so a brew whose cup weight jumped and sank during
+# pre-infusion (shots 228/229, 242/243) -- split on 0a.8, the remainder
+# excluded -- is one record on 0a.9, with t0 at the jump: its 5 g point
+# falls inside the jump and mean_flow_gps reads about half the real pour
+# (242 replayed: ~0.84 against ~1.6 g/s). Such a record is flagged
+# disturbed -- the hold marks every shot whose ending it prevented while the
+# timer counted -- and disturbed shots are left out here; pool 0a.9 once
+# its first shots have been checked against that.
 DETECTORS = {"0a.6", "0a.7", "0a.8"}
 # Detectors whose stop_ms a lift while settling overwrote. total_s is paired
 # only within a session whose clean shots are all on one side of 0a.8, and

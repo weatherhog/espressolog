@@ -14,6 +14,7 @@
 #include "machine_io.h"
 #include "brew_guard.h"
 #include "display_watch.h"
+#include "pump_run.h"
 #include "drive_bench.h"
 #include <soc/gpio_reg.h>
 #include <esp_timer.h>
@@ -29,8 +30,8 @@
 // `drive status` prints the pin. Not bumped for the pin: the PWA trusts
 // timers from 0.16.1 up (the timer fix, web/src/shotTime.js), so a
 // number at or above that must carry the fix.
-const char* FIRMWARE_VERSION = "0.16.1";
-const char* DETECTOR_VERSION = "0a.8";
+const char* FIRMWARE_VERSION = "0.17.0";
+const char* DETECTOR_VERSION = "0a.9";
 
 static ScaleManager scales;
 static ShotDetector detector;
@@ -143,6 +144,7 @@ static uint32_t dbus_watch_ms = 0;    // millis() when the tap was last switched
                                       // a 71-minute wrap broke the silence judgement)
 static DisplayWatch dwatch;            // v6: the first-activity judgement (display_watch.h)
 static uint32_t ctx_last_poll_ms = 0; // when machineContextPoll last ran
+static uint32_t ctx_last_poll_us = 0; // the same instant in micros() (0a.9 PumpRun)
 
 static void displaySetEnabled(bool on) {
   const bool was_on = display_on;
@@ -196,6 +198,7 @@ static void machineContextPoll() {
   const uint32_t now = millis();
   const uint32_t prev = ctx_last_poll_ms;
   ctx_last_poll_ms = now;
+  ctx_last_poll_us = micros();
   if (dbus_frames != frames_seen) {
     frames_seen = dbus_frames;
     if (!machine_ctx.busSeen() && dwatch.first_noted) {
@@ -821,7 +824,7 @@ static void printShotSummary(const ShotResult& r) {
   if (r.placement)
     Serial.println("# NOT A SHOT: rose >20 g above its earlier peak within 1 s — a cup set down. Recorded, flagged, excluded.");
   if (r.disturbed)
-    Serial.println("# DISTURBED: something landed on the scale (>5 g above the peak). Kept out of the yield if it landed while settling; mid-pour or after a forced stop it is only flagged. Recorded.");
+    Serial.println("# DISTURBED: something landed on the scale (>5 g above the peak) -- kept out of the yield if it landed while settling, only flagged mid-pour or after a forced stop -- or (0a.9) the curve went flat or sank while the pump ran and the shot was held open. Check the yield and the flow. Recorded.");
   Serial.println("# ---- shot complete ----");
   Serial.printf("# valid=%d fault=%d truncated=%d detector=%s fw=%s\n",
                 r.valid, r.fault, r.truncated, DETECTOR_VERSION, FIRMWARE_VERSION);
@@ -1747,6 +1750,16 @@ void loop() {
   // Before the drain below: every sample is tagged with flow.total(), so the
   // count must be current as of this iteration, not the previous one.
   pollFlow();
+
+  // 0a.9: no stop while the pump runs (detector.h, PumpRun). What the
+  // tracker knew at its last poll (after the previous drain), on millis():
+  // each sample is judged against its own time, so neither a stalled loop
+  // nor dropped display frames can date a run from a late sample or read
+  // as pump-off.
+  detector.setPumpRun(makePumpRun(display_on && ctx_last_poll_us != 0,
+                                  !display_bus.stale(ctx_last_poll_us, DISPLAY_FRESH_US),
+                                  machine_ctx, display_bus.reading().at_us,
+                                  ctx_last_poll_us, ctx_last_poll_ms));
 
   ScaleSample smp;
   while (xQueueReceive(sample_queue, &smp, 0) == pdTRUE) {

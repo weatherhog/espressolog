@@ -836,7 +836,7 @@ server/            Go
                    ambient = room temp/humidity from Home Assistant
                    record = on-flash wire format (v1-v6 decode)
                    web    = embed.FS for the built PWA
-  migrations/0*.sql         16 migrations; 001_init.sql is the base
+  migrations/0*.sql         17 migrations; 001_init.sql is the base
 web/               Vite + React PWA
   src/ · prototype/
 analysis/          Jupyter notebooks, reads the SQLite file
@@ -1650,7 +1650,7 @@ State machine `IDLE → ARMED → POURING → SETTLING → DONE`:
   DERIVES IT** from the samples: a settle that ran its course ends ≥ 7 s
   after `stop_ms` (≥ 5 s after a forced stop, `stop_ms` ≥ 60000), capped
   below the `t_ms` ceiling of 65535, and a lift sooner. It judges only
-  detectors 0a.5–0a.8 (anything else is NULL). It reads 1 on an 0a.8
+  detectors 0a.5–0a.9 (0a.9 from migration 017; anything else is NULL). It reads 1 on an 0a.8
   curve the quiet-scale tick ended -- a pour 65 s on (a reject or a
   scale-lost fault), or a settle, including one that then closed on time
   with a full settle's yield (shot 214) -- except near the `t_ms` ceiling;
@@ -1806,6 +1806,54 @@ State machine `IDLE → ARMED → POURING → SETTLING → DONE`:
   of the lift path, and called the `settle_offset` identity universal.
   Three rounds on one sentence, and each round was right about the thing it
   replaced and wrong about something adjacent to it.
+- **NO STOP WHILE THE PUMP RUNS — detector 0a.9, firmware 0.17.0
+  (2026-12-03).** `firmware/src/detector.h` (`PumpRun`) is normative. Each
+  pass, `main.cpp` hands the detector the machine timer's run as the
+  tracker last read it — its start, its last rise, its last decoded display frame
+  (`MachineContextTracker::runFacts()`, `DisplayBus::reading()`) — and every sample is
+  judged against its own time. A pour whose flow crossing came at least
+  `PUMP_LEAD_MIN_MS` (1 s) after the run started is **held** while that
+  run runs: no flat stop, no sub-5 g abort, and no lift while the weight is
+  at least half its peak. The pump counts as stopped 1.5 s after the last
+  rise, and only once 1 s of display frames from after that has been
+  decoded with no rise, so neither a stalled `loop()` nor dropped frames
+  read as pump-off — **up to 2 s**: a display silent for over 2 s falls
+  back to 0a.8, and so does a `loop()` stalled that long (the display ring
+  keeps ~80 ms of the oldest edges), which releases the hold for the rest
+  of the shot, so it can split as on 0a.8. Accepted as rare.
+  **The price: an ordinary shot's flat stop is stored up to ~0.7 s after
+  pump-off** (0.70 s in `firmware/test/host/pump_run_test.cpp`, which runs
+  real frames through the real tracker and `makePumpRun()`,
+  `firmware/src/pump_run.h`). The hold lets go **for good** at
+  pump-off, when another run counts (a flush), at `MAX_SHOT_MS`, or when
+  the curve rises like a placement (a cup set down); the ordinary rules
+  then apply to what has accumulated. A held drop starts no lift: a lift
+  counts from when the hold lets go and is trimmed back no further, so
+  what poured under the hold stays in the record — **known gap, not
+  handled:** a drop still there when the hold lets go ends the shot as a
+  lift with the peak, jump included, as its yield, though the cup never
+  left, and a `stop_ms` ~2.6 s after pump-off, which can push the PWA's
+  3 s timer-under-`p` window (`web/src/shotTime.js`) into rejecting the
+  right timer (it needs the sink to outlast the pump); a flat stop is not
+  taken before the hold lets go either. A lift, swap or tare
+  (below half the peak) ends the shot as on 0a.8.
+  **A hold that prevented an ending sets `disturbed`** — a flat stop, a
+  sub-5 g abort or a lift, at a sample where the timer was visibly counting
+  (one inside a frame gap or the 1.5 s bridge is not flagged) — because the merged
+  shot keeps the jump and sink in its curve, with t0 at the jump, so its
+  `mean_flow_gps` (about half the pour's) and `first_drip_ms` are not the
+  pour's. A choked shot that sits flat while the pump runs is flagged too.
+  **Why:** shots 228/229 and 242/243 (and probably 201) — ~8 s into a 2Cup
+  brew the cup weight jumped 12–16 g at ~10 g/s and sank 2–5 g, never below
+  6.9 g; the sink read as a flat stop or a lift, and the real pour became a
+  second record under the same press (the server's fragment rule,
+  *Weighing attribution*, repairs the dose on those, not the curve).
+  **Why the lead, from the run's own start:** a knock — the lever press
+  jolting the scale (232, 257) — crosses as the run starts; held, its
+  ~5 g would land in the shot's yield, so it ends as on 0a.8. **Falls back
+  to 0a.8** with the display tap off or stale and on a hot-water draw (not
+  timed). What the jump is (a hand, the cup shifting, a gush) is unknown.
+  `replay` does not set `PumpRun`, so it replays 0a.8's endings.
 - **SETTLING** — keep sampling 5 s more → `yield_final_g`.
   `settle_offset_g = final − at_stop`. **Not on a disturbed settle**
   (0a.7, the **disturbed** entry below): there `yield_final_g` is the peak
@@ -1860,7 +1908,9 @@ State machine `IDLE → ARMED → POURING → SETTLING → DONE`:
     the jump after the stop.
 
   Kept and flagged (`SPOOL_FLAG_DISTURBED` 0x80, `shot.disturbed`,
-  migration 013 — NULL before 0a.7). **The flag alone never excludes**; a
+  migration 013 — NULL before 0a.7). **From 0a.9 it is also set when the
+  pump hold prevented an ending** (the entry above), with nothing set on
+  the scale. **The flag alone never excludes**; a
   disturbed record that is also a placement (more than 20 g above its
   earlier peak within 1 s, during the pour or after a forced stop) is
   still excluded as one.
@@ -1896,8 +1946,10 @@ State machine `IDLE → ARMED → POURING → SETTLING → DONE`:
   except after a dip that recovered while settling, or a scale gone quiet
   while settling, where 0a.8 reads the last weight and 0a.7 the peak —
   rare, re-check as 0a.8 shots accumulate; a pour whose scale was lost is
-  a fault on 0a.8 and excluded, where 0a.7 stored a shot) — but
-  **not for shot time**: `total_s` is `stop_ms / 1000`, which 0a.8 stores
+  a fault on 0a.8 and excluded, where 0a.7 stored a shot; **not 0a.9**
+  yet — its merged split shots read a wrong mean flow and are flagged
+  `disturbed`, except one held inside a display frame gap — the hold
+  entry above) — but **not for shot time**: `total_s` is `stop_ms / 1000`, which 0a.8 stores
   up to ~7 s earlier on a lift while settling, so it pairs `total_s` only
   within sessions on one side of 0a.8 and tabulates it for 0a.6/0a.7
   only — and leaves disturbed shots out — not because the

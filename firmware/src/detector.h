@@ -68,6 +68,10 @@ struct ShotResult {
   // where the placement scan is not cut. The lift paths were unchanged in
   // 0a.7 -- a lift during SETTLING still overwrote stop_ms; 0a.8 fixed that
   // (stop_ms, below).
+  //   0a.9 also sets it when the pump hold PREVENTED an ending -- the curve
+  // went flat or sank while the machine's timer counted (setPumpRun()) --
+  // with nothing set on the scale: the merged shot's mean flow and
+  // first_drip_ms are not its pour's.
   bool     disturbed;
   uint32_t started_at_ms;  // millis() of t=0 (backdated to the flow crossing)
   // Where the detector judged the pour to have ended. HOW that is derived
@@ -339,6 +343,88 @@ public:
   // 2026-11-23).
   static constexpr uint32_t SCALE_QUIET_MS = 3000;
 
+  // 0a.9: NO STOP WHILE THE PUMP RUNS. What the machine's shot timer says,
+  // as main.cpp last read it, ALL TIMES ON THIS DETECTOR'S CLOCK (millis()).
+  // Judged per sample, against the sample's own time -- not "is it counting
+  // now" -- so samples queued during a stalled loop() are judged for when
+  // they were taken (review of 6d0a02d).
+  struct PumpRun {
+    bool     known = false;     // a timed run on a live display, as of read_until_ms
+    uint32_t start_ms = 0;      // when the run started (the tracker's date for it)
+    uint32_t last_rise_ms = 0;  // when it last counted up
+    uint32_t read_until_ms = 0; // the last DECODED display frame (not the last poll)
+  };
+  // Call before each sample drain. known = false (the display tap off or
+  // stale, no run, the replay tool) leaves the detector exactly as 0a.8.
+  //   The pump counts as running at sample time t from start_ms until
+  // PUMP_GAP_MS after the last rise -- and past that, until frames have
+  // been decoded PUMP_READ_PAST_MS beyond it with no rise: pump-off needs
+  // a second of display after the bridge (the display holds the final value
+  // ~5 s, so it comes), so neither a stalled loop() nor a run of dropped
+  // frames up to DISPLAY_FRESH_US reads as one. A display silent for over
+  // 2 s is not known: 0a.8 then, so a dead tap cannot hold -- and that
+  // includes a loop() stalled over 2 s (the display ring keeps only ~80 ms
+  // of the oldest edges, so the newest frame after it is ~2 s old): the
+  // hold is released for good and the shot can split as on 0a.8. Accepted:
+  // stalls that long are rare since the BLE connect left loop() (0.11.1). The price: the
+  // hold lets go ~2.5 s after the last rise (plus the tracker's second
+  // frame and a poll), so a flat stop taken then (backdated STOP_WINDOW_MS)
+  // can sit up to ~0.7 s after pump-off (pump_run_test: 0.70 s).
+  //   A pour whose flow crossing came at least PUMP_LEAD_MIN_MS after the
+  // run started is HELD while that run runs: no flat stop and no sub-5 g
+  // abort, and no lift while the weight is still at least half its peak.
+  // The hold lets go -- for good, for this pour -- once the pump has
+  // stopped, when another run is counting (its start more than
+  // PUMP_NEW_RUN_MS away: a flush), when the run is no longer known, at
+  // MAX_SHOT_MS, or when the curve rises like a placement (20 g above its
+  // earlier peak within 1 s: a cup set down, risesLikeAPlacement()). The
+  // 0a.8 rules then apply to everything that has accumulated. A held drop
+  // starts no lift: a lift counts from when the hold lets go and is trimmed
+  // back no further, so what poured under the hold stays in the record --
+  // and if the drop is still there then, the shot ends as a lift with the
+  // peak (jump included) as its yield, though the cup never left.
+  //   A hold that actually PREVENTED an ending -- a flat stop, a sub-5 g
+  // abort, or a lift (a held drop lasting LIFT_HOLD_MS), at a sample where
+  // the timer was visibly counting (pumpCountingAt) -- marks the shot
+  // disturbed. One prevented inside a frame gap or the PUMP_GAP_MS bridge
+  // is not flagged: the bridge also covers an ordinary shot's flat tail
+  // just after the lever stops it. Flagged because the shot that would have been split
+  // carries its jump and sink in the curve, with t0 at the jump, so its
+  // mean flow and first_drip_ms are not the pour's.
+  //   Why (shots 228/229, 242/243, 2026-11-27 and -29): ~8 s into a 2Cup
+  // brew the cup weight shot up 12-16 g at ~10 g/s and sank 2-5 g over
+  // several seconds, never below 6.9 g; the sink read as a flat stop (228)
+  // or a lift (242), and the real pour that followed became a second record
+  // under the same press. Every one of those endings came while the pump ran.
+  //   Why the lead, dated from the run's own start: a knock -- the lever
+  // press jolting the scale (257, 232) -- crosses at the press, as the run
+  // starts. Held, its +5 g would land in the shot's yield; ending it as on
+  // 0a.8 leaves a sub-5 g reject or a fragment the server hands the dose on
+  // from. Dated from the first sample processed instead, a stalled loop()
+  // made the run look seconds older and let a knock through (review).
+  //   Why a lift is held only above half the peak: a cup taken off, swapped
+  // or tared drops to around zero or below and must end the shot as on
+  // 0a.8 -- held, a swap lost the second cup's pour and a lift-and-put-back
+  // kept the dip in the curve (review of 388d8e5).
+  //   Why it never comes back, and a new run ends it: a flush pressed after
+  // the shot's pump-off is another timed run, and holding on it put stop_ms
+  // ~10 s late (review of 388d8e5).
+  //   Why a placement drops it: a cup set down slowly enough to start a
+  // record (shot 180) was closed by the flat stop on 0a.8 and the espresso
+  // after it became its own shot; held, the espresso was folded into the
+  // excluded placement record and lost (invariant 6).
+  void setPumpRun(const PumpRun& r) { pump = r; }
+  static constexpr uint32_t PUMP_LEAD_MIN_MS = 1000;
+  static constexpr uint32_t PUMP_GAP_MS      = 1500;
+  // Pump-off also needs this much of decoded display beyond the bridge with
+  // no rise (pumpOnAt): with DISPLAY_FRESH_US = 2 s, any gap that could
+  // outlast it is already "not known".
+  static constexpr uint32_t PUMP_READ_PAST_MS = 1000;
+  static constexpr uint32_t PUMP_NEW_RUN_MS  = 1000;
+  // A suppressed ending marks the shot disturbed only where the timer
+  // counted at that sample: its last rise at most this long before it.
+  static constexpr uint32_t PUMP_COUNTING_MS = 500;
+
   ShotState state() const { return st; }
   const ShotResult& result() const { return res; }
   int32_t flowNowMgps() const { return flow_now; }
@@ -376,6 +462,12 @@ private:
   uint32_t last_t = 0;           // this sample's time
   uint32_t prev_t = 0;           // the previous sample's time
   uint32_t gap_at = 0;           // first sample after the last > 1 s gap; 0 = none
+  PumpRun  pump;                 // setPumpRun(): the timer, as last read
+  bool     pump_at_onset = false;  // POURING: held; cleared for good when the hold lets go
+  uint32_t held_start_ms = 0;    // the held run's start
+  uint32_t held_drop_since = 0;  // a drop below the peak the hold is keeping from a lift; 0 = none
+  bool pumpOnAt(uint32_t t) const;      // the pump ran at sample time t (detector.h, PumpRun)
+  bool pumpCountingAt(uint32_t t) const; // ...and the timer was visibly counting then
 
   void ringPush(uint32_t t, int32_t w);
   int32_t computeFlow(uint32_t t, int32_t w) const;

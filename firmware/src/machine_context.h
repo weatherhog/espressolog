@@ -477,6 +477,30 @@ public:
     watch_since_ms = now_ms;
   }
 
+  // Is the machine's shot timer counting NOW -- a run that counted up
+  // within TIMER_LIVE_US -- i.e. a pump running a timed brew or flush? The
+  // same test onPourStart() carries a run by. Not "the display is in TIMER
+  // mode": it holds the final value ~5 s after pump-off. A hot-water draw
+  // is not timed, so it never reads true. The detector's hold (0a.9) uses
+  // runFacts() below instead, judged per sample.
+  bool timerCounting(uint32_t now_us, bool display_live) const {
+    return display_live && have_glass_run
+        && (uint32_t)(now_us - run_seen_us) <= RUN_RECENT_US
+        && (uint32_t)(now_us - last_rise_us) <= TIMER_LIVE_US;
+  }
+
+  // The run on the glass, for ShotDetector::PumpRun (0a.9): when it
+  // started -- refined by a fraction of a second as frames arrive; a new
+  // run (a flush pressed after a shot) moves it by its whole distance --
+  // and when it last counted up, both in micros(). False when there is no
+  // run, or it was last seen more than RUN_RECENT_US before at_us.
+  bool runFacts(uint32_t at_us, uint32_t& start_us, uint32_t& rise_us) const {
+    if (!have_glass_run || (uint32_t)(at_us - run_seen_us) > RUN_RECENT_US) return false;
+    start_us = run_start_us;
+    rise_us = last_rise_us;
+    return true;
+  }
+
   // Call when the detector reaches POURING. Takes the temperature from
   // before the pump started, which is the only time it is readable, and
   // keeps whatever the timer has reached for this brew.
@@ -507,9 +531,7 @@ public:
     pour_t0_us = t0_us ? t0_us : now_us;
     // Unsigned differences; a run unseen for RUN_RECENT_US is retired in
     // onTimerFrame, so a rise one micros() wrap ago cannot look recent.
-    const bool run_live = display_live && have_glass_run
-                       && (uint32_t)(now_us - run_seen_us) <= RUN_RECENT_US
-                       && (uint32_t)(now_us - last_rise_us) <= TIMER_LIVE_US;
+    const bool run_live = timerCounting(now_us, display_live);
     uint16_t timer_carry = run_live ? run_dl : 0;
     n_runs = 0;
     if (timer_carry > 0) {

@@ -1467,6 +1467,42 @@ int main() {
     printf("a +3 early-hold misread leaves the hold recognised OK\n");
   }
 
+  // timerCounting() (0a.9): true while the run counts up, false within
+  // TIMER_LIVE_US of the last rise although the display holds the final
+  // value in TIMER mode, and false without a live display.
+  {
+    MachineContextTracker m;
+    uint32_t t = 1000000;
+    m.onReading(temp(95, t), false);
+    assert(!m.timerCounting(t, true));
+    t += 1000000;
+    for (uint16_t d = 1; d <= 100; d++) feed(m, d, d, t + d * 100000);
+    const uint32_t last = t + 100 * 100000 + 41000;
+    assert(m.timerCounting(last + 10000, true));
+    assert(!m.timerCounting(last + 10000, false));     // display tap off or stale
+    // pump off: the display holds 10.0 s for ~5 s, still TIMER mode
+    for (uint32_t k = 1; k <= 120; k++) m.onReading(timer(100, last + k * 41000), false);
+    assert(!m.timerCounting(last + 120 * 41000 + 1000, true));
+    // runFacts(): the run's start and last rise; a flush pressed after the
+    // hold is another run, its start where the flush began (detector.h,
+    // PUMP_NEW_RUN_MS); a run unseen for RUN_RECENT_US is not reported.
+    uint32_t shot_start = 0, rise = 0;
+    assert(m.runFacts(last + 120 * 41000, shot_start, rise));
+    assert((shot_start > t ? shot_start - t : t - shot_start) < 200000);
+    assert(rise >= t + 100 * 100000 && rise <= last);
+    const uint32_t f = last + 120 * 41000 + 500000;
+    for (uint16_t d = 1; d <= 30; d++) feed(m, d, d, f + d * 100000);
+    assert(m.timerCounting(f + 30 * 100000 + 50000, true));
+    uint32_t flush_start = 0;
+    assert(m.runFacts(f + 30 * 100000 + 50000, flush_start, rise));
+    printf("runFacts: shot %u, flush %u (pressed at %u)\n", shot_start, flush_start, f);
+    assert(flush_start - shot_start > 1000000);
+    assert(flush_start > f - 200000 && flush_start < f + 200000);
+    assert(rise > f + 29 * 100000);
+    assert(!m.runFacts(f + 30 * 100000 + MachineContextTracker::RUN_RECENT_US + 1000000, flush_start, rise));
+    printf("timerCounting: counting, held, display off; a flush is a new run OK\n");
+  }
+
   printf("\nall machine context tests passed\n");
   return 0;
 }

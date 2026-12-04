@@ -1630,7 +1630,7 @@ func TestSetpointPendingStopsOnlyTheTemperatureCarry(t *testing.T) {
 	}
 }
 
-// Migration 016: v_shot_end tells a settle that ran its full window from one
+// Migrations 016/017: v_shot_end tells a settle that ran its full window from one
 // a lift ended, from the stored samples alone -- 7 s after a flat stop, 5 s
 // after a forced one (stop_ms >= 60000), capped below the t_ms ceiling --
 // and says NULL where it cannot, including any detector it does not name.
@@ -1662,7 +1662,9 @@ func TestShotEndView(t *testing.T) {
 		{"0a.8-rc", "0a.8-rc", 18000, 23000, sql.NullInt64{Int64: 5000, Valid: true}, sql.NullInt64{Int64: 1, Valid: true}},
 		{"empty version", "", 18000, 23000, sql.NullInt64{Int64: 5000, Valid: true}, sql.NullInt64{}},
 		{"dev build", "dev", 18000, 23000, sql.NullInt64{Int64: 5000, Valid: true}, sql.NullInt64{}},
-		{"a later detector", "0a.9", 18000, 23000, sql.NullInt64{Int64: 5000, Valid: true}, sql.NullInt64{}},
+		{"0a.9 (017)", "0a.9", 18000, 23000, sql.NullInt64{Int64: 5000, Valid: true}, sql.NullInt64{Int64: 1, Valid: true}},
+		{"0a.9 full settle", "0a.9", 18000, 25000, sql.NullInt64{Int64: 7000, Valid: true}, sql.NullInt64{Int64: 0, Valid: true}},
+		{"a later detector", "0a.10", 18000, 23000, sql.NullInt64{Int64: 5000, Valid: true}, sql.NullInt64{}},
 		{"0a.50 is not 0a.5", "0a.50", 18000, 23000, sql.NullInt64{Int64: 5000, Valid: true}, sql.NullInt64{}},
 	} {
 		r, err := st.db.Exec(`INSERT INTO shot (started_at, stop_ms, detector_version, created_at)

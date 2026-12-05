@@ -18,7 +18,7 @@ at **8 × photoMOS (4 in service, 4 spare) and 3 × 2-pin header**, decided
 
 ## 1. Order status — don't buy twice
 
-### The PCB — ORDERED 2026-11-25, and it supersedes the perfboard
+### The PCB — ORDERED 2026-11-25, RECEIVED 2026-12-05, and it supersedes the perfboard
 
 **One PCB replaces the hand-wired perfboard** (sense and drive, devkit
 socketed, the T-pieces replaced by on-board IN/OUT pass-through headers, J3
@@ -26,7 +26,8 @@ NTC tap reserved and unfitted). Designed in `hardware/pcb/`, merged as
 PR #34 (`d68446d`). **Ordered at JLCPCB on 2026-11-25: 5 bare boards**,
 2 layers, 1.6 mm FR-4, 1 oz, HASL leaded, EuroPacket DDP; the operator
 solders them. Assembly was checked and dropped: all 26 BOM lines are JLC
-"Extended" with no stock, ~$78 in loading fees alone. **Not yet received.**
+"Extended" with no stock, ~$78 in loading fees alone. **Received 2026-12-05, none built yet.**
+*("Not yet received" until then.)*
 
 **The perfboard's drive side stops at its three DIP-16 sockets**
 (soldered 2026-11-24). The perfboard stays on the machine, logging, until
@@ -1249,7 +1250,7 @@ over.
 Connectors are **bought** — the mixed balance-lead pack was €6.99 and
 should cover J5, J2 and J4, pending the seat check in section 1.
 
-**The PCB order is in transit and four small items are outstanding for it
+**The PCB arrived 2026-12-05 and four small items are outstanding for it
 (2026-11-26). §1 is normative on what was bought, what has arrived and what
 has not.** *(Until 2026-11-26: "ONE ITEM IS OUTSTANDING — the second
 balance-lead pack (~€7)", withdrawn in §1.)*

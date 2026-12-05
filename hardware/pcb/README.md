@@ -118,7 +118,9 @@ this board; ground is TP1.
 photoMOS 1) is on **GPIO11** (signal column position 17), and **GPIO1**
 (opposite column position 4) is the NTC's ADC input (`30beb28`).
 
-## Not settled. Check before ordering
+## Not settled. Check before building
+
+*(Headed "Check before ordering" until the board arrived, 2026-12-05.)*
 
 - **J4: `+` is the MIDDLE pin; which outer pin is `T` is `J4_T_PIN`.** The
   first T-piece commit (`ee2795e`) took `docs/phase-0-status.md`'s "`T`
@@ -609,8 +611,12 @@ edge or at H2).
 
 ## Ordering
 
+**Ordered 2026-11-25 from JLCPCB (five bare boards), received 2026-12-05.**
+Step 1 is how it was ordered, kept for a re-order; step 2 is still open, for
+the build.
+
 Done: the layout reviews in fresh contexts (five, 2026-11-24) and the paper
-test (above). What is left:
+test (above). The steps:
 1. Upload `fab/espressolog-board-gerbers.zip`: 2 layers, 1.6 mm FR-4,
    100 × 100 mm, defaults otherwise.
 2. Parts to check against the drawer: vertical XH headers (2, 3, 4 and

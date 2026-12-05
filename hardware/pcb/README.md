@@ -609,6 +609,9 @@ edge or at H2).
 
 ## Ordering
 
+**Ordered 2026-11-25 from JLCPCB (five bare boards), received 2026-12-05.**
+The steps below are how it was ordered, kept for a re-order.
+
 Done: the layout reviews in fresh contexts (five, 2026-11-24) and the paper
 test (above). What is left:
 1. Upload `fab/espressolog-board-gerbers.zip`: 2 layers, 1.6 mm FR-4,

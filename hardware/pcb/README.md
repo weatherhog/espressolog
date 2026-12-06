@@ -28,8 +28,8 @@ not committed.
 Each machine connector has two headers on the top edge:
 - **IN** (J5, J4, J3, J2): side-entry, opening at the edge. The machine's
   **original harness plug** mates here.
-- **OUT** (J25, J24, J23, J22): vertical, right behind its IN. An XH cable runs from here to the machine
-  board's own header — made with the crimp set (decided 2026-12-06; this
+- **OUT** (J25, J24, J23, J22): vertical, right behind its IN. An XH
+  cable runs from here to the machine board's own header — made with the crimp set (decided 2026-12-06; this
   said "ready-made" until then, and the buying advice below applies only
   to a bought one).
   **It must map pin 1 to pin 1.** Don't buy by the direction word: in

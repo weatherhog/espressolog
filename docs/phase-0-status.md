@@ -2115,7 +2115,9 @@ this paragraph said the opposite** ("the jumpers come out when Phase 1 is a
 deliberate decision"), inverting the safety state in the sentence meant to
 protect it. The specified Phase 0 state is **a 2-pin header with NO shunt
 fitted** — `docs/phase-0-plan.md` calls that the specified state, and
-`docs/shopping-list.md` says *"buy no shunts — open is the specified state"*.
+`docs/shopping-list.md` said *"buy no shunts — open is the specified state"*
+until 2026-12-06, when three were bought for bench tests only, kept outside
+the box.
 Phase 1 is what **fits** the shunt and closes the path. Open is the resting
 state; closing it is the deliberate act, with the RC chosen first.
 

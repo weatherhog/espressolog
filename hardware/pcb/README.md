@@ -29,8 +29,8 @@ Each machine connector has two headers on the top edge:
 - **IN** (J5, J4, J3, J2): side-entry, opening at the edge. The machine's
   **original harness plug** mates here.
 - **OUT** (J25, J24, J23, J22): vertical, right behind its IN. An XH
-  cable runs from here to the machine board's own header — made with the crimp set (decided 2026-12-06; this
-  said "ready-made" until then, and the buying advice below applies only
+  cable runs from here to the machine board's own header — made with the
+  crimp set (decided 2026-12-06; this said "ready-made" until then, and the buying advice below applies only
   to a bought one).
   **It must map pin 1 to pin 1.** Don't buy by the direction word: in
   同向 / 反向 ("same" / "reverse") listings, the pin-1-to-pin-1 cable is
@@ -571,8 +571,9 @@ From the final and pre-order reviews:
   them.
 - **Mounting holes against the box standoffs:** unchecked.
 - **Not in the BOM** (it lists only the schematic parts): DIL16 sockets ×3,
-  DIL08 sockets ×4, jumper shunts ×3, the four OUT cables, the devkit and its
-  1×22 female headers ×2.
+  DIL08 sockets ×4, jumper shunts ×3, the OUT cables (three now, J23 for
+  the J3 run) and the devkit. Its 1×22 female headers are in it, as J11 and
+  J12 *("the devkit and its 1×22 female headers ×2" until 2026-12-06)*.
 - **Firmware:** this board reads the 1Cup photoMOS 1 `Q` on GPIO11. **Go by
   the pin, not the version number: before any `drive` bench run,
   `drive status` must print `Q(GPIO11)` for channel 1.** `main`'s 0.15.2
@@ -622,5 +623,5 @@ test (above). The steps:
 1. Upload `fab/espressolog-board-gerbers.zip`: 2 layers, 1.6 mm FR-4,
    100 × 100 mm, defaults otherwise.
 2. Parts to check against the drawer: vertical XH headers (2, 3, 4 and
-   5 pin), a 2-pin side-entry XH header. The four OUT cables are made with
-   the crimp set (decided 2026-12-06; "four XH cables" to buy until then).
+   5 pin), a 2-pin side-entry XH header. The OUT cables (J23's only for the
+   J3 run) are made with the crimp set (decided 2026-12-06; "four XH cables" to buy until then).

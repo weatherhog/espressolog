@@ -123,8 +123,8 @@ def C(ref, value, a, b, fp, dnp=False):
 # --- harness headers: the T-pieces live on the board (decided 2026-11-24).
 # Each machine connector gets an IN header (side-entry, top edge) that the
 # ORIGINAL harness plug mates, and an OUT header (vertical, right behind it)
-# with an XH cable to the machine board (made with the crimp set). IN pin k -> OUT pin k,
-# straight through, for EVERY line; the taps branch off the pass-through.
+# with an XH cable to the machine board (made with the crimp set).
+# IN pin k -> OUT pin k, straight through, for EVERY line; the taps branch off the pass-through.
 # A plug mates a header the same way whatever its style, so with a
 # same-direction cable the machine sees exactly its own harness.
 #

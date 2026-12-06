@@ -25,8 +25,9 @@ socketed, the T-pieces replaced by on-board IN/OUT pass-through headers, J3
 NTC tap reserved and unfitted). Designed in `hardware/pcb/`, merged as
 PR #34 (`d68446d`). **Ordered at JLCPCB on 2026-11-25: 5 bare boards**,
 2 layers, 1.6 mm FR-4, 1 oz, HASL leaded, EuroPacket DDP; the operator
-solders them. Assembly was checked and dropped: all 26 lines of the BOM
-JLC quoted (the operator's download, not the repo CSV) were JLC "Extended" with no stock, ~$78 in loading fees alone. **Received 2026-12-05, none built yet.**
+solders them. Assembly was checked and dropped: every one of the 26 lines
+in JLC's quote was "Extended" with no stock, ~$78 in loading fees alone
+(JLC's line count, from the operator's download, not the repo CSV's). **Received 2026-12-05, none built yet.**
 *("Not yet received" until then.)*
 
 **The perfboard's drive side stops at its three DIP-16 sockets**
@@ -39,8 +40,10 @@ meter it").
 DNP, quantity; the copy with LCSC numbers is the operator's JLC download and
 is not in the repo). *(This said "it is not in the repo" until 2026-12-06;
 it is, in `fab/`.)* **It lists only schematic parts**: the DIP-16
-×3 and DIP-8 ×4 sockets, jumper shunts, OUT cables, devkit and its two 1×22
-female headers are not in it (`hardware/pcb/README.md`). The DIP-8 sockets
+×3 and DIP-8 ×4 sockets, jumper shunts, OUT cables and the devkit itself
+are not in it. The devkit's two 1×22 female headers are (J11, J12).
+*(This said they were not, as did `hardware/pcb/README.md`, until
+2026-12-06.)* The DIP-8 sockets
 go on **whole** — the PCB has a footprint for the unused half — so the
 `DIL08PZ` no longer have to be cut, which never worked.
 
@@ -52,11 +55,14 @@ service until the PCB takes over, so every value it holds is held twice.
 1 µF MKT ×5, 100 nF ×3, BC547B ×4, `CD74HC221E` ×2 (U3 stays out),
 AQY212EH ×4, 2-pin headers ×4 (JP1–JP4), test loops ×2 (TP1, TP2), the XH
 headers for J2/J4/J5 IN (`S5B`/`S3B`/`S4B`-XH-A, side-entry) and OUT
-(`B5B`/`B3B`/`B4B`-XH-A, vertical) — plus the sockets and devkit headers
-above, which the BOM leaves out. What is not recorded is how many of each
-are left after the perfboard build; the purchase counts are in *Received*
-below. The perfboard took 13 of the 25 8.2 K held, which leaves 12 against
-the 10 needed unless some went elsewhere. *(Until 2026-12-06
+(`B5B`/`B3B`/`B4B`-XH-A, vertical), the devkit's 1×22 female headers ×2
+(J11, J12) — plus the DIP sockets above, which the BOM leaves out. J3 and
+J23 are fitted rows in the BOM and are left out here on purpose: they are
+needed only for the J3 measuring run (*Outstanding — for the PCB*). What is
+not recorded is how many of each are left after the perfboard build; the
+purchase counts are in *Received* below. Of the 25 8.2 K held before the
+build, the perfboard took 10 and the analyser taps 4 (0b ×3, J4 ×1), which
+leaves ~11 against the 10 needed: count them. *(Until 2026-12-06
 this named only "220 K ×5 and 150 K ×4" as possibly short.)*
 
 **THE PERFBOARD ORDER CLOSED 2026-10-28, and what it bought has arrived;
@@ -251,7 +257,7 @@ candidate.** The other four were not measured.
 |---|---|
 | **XH 2-pin, side-entry `S2B-XH-A` ×1 and vertical `B2B-XH-A` ×1** | J3 IN and OUT, the PID sensor pass-through — needed only for the J3 measuring run; the NTC plug stays on the machine's own J3 until then, so the board can be built and run without them |
 | **`XHP-2` housings, a few** | the J3 OUT cable — only if the crimp set has no 2-pin housings (unchecked) |
-| **2.54 mm jumper shunts ×3, closed-top, with a pull tab** (decided 2026-12-06) | **bench tests only**: JP3 (LED supply) for the drive bench test, JP1/JP2 only for a drive test on the bench, JP4 for `selftest` with the J24 OUT cable off the machine. **Kept outside the box**: JP1, JP2 and JP4 stay open on the machine through Phase 0 (invariant 1), and JP4 is never fitted in service. Whether JP3 is closed on the machine after the bench test is not decided anywhere (the README says only "OPEN until the bench test"); until it is, it stays open there too |
+| **2.54 mm jumper shunts ×3, closed-top, with a pull tab** (decided 2026-12-06) | one for **JP3** (LED supply), fitted in the drive bench test and **left fitted** when the board goes back on the machine (`docs/drive-bench.md` steps 6–7; `docs/phase-0-plan.md`: the LED jumper is fitted first and kept, the drive-leg jumpers last); two **spares, kept outside the box**, for JP1/JP2 in a drive test on the bench and JP4 for `selftest` with the J24 OUT cable off the machine. JP1, JP2 and JP4 stay open on the machine through Phase 0 (invariant 1), and JP4 is never fitted in service |
 | **Nylon M3 standoff, screw and wide washer** | mounting hole H2, top right, ~2 mm from the pos 1 jumper pin — nothing conductive at that corner (`hardware/pcb/README.md`) |
 
 **Not to buy yet: the J3 NTC tap parts** — the table in
@@ -294,7 +300,10 @@ spans 0.08–1 mm² (AWG 28–18); `SXH-001T-P0.6` spans **AWG 28–22
 The tool's AWG 18 end is unusable with XH contacts, so do not size wire
 from the tool's label.
 
-**NOT settled: the male cable end** *("…, so the balance leads stay" until 2026-11-26: the PCB's on-board pass-throughs need no male cable end, so no balance lead is needed — *Outstanding — for the PCB* above)*. This is
+**NOT settled, and moot since the PCB: the male cable end.** *(Until
+2026-12-06: "…, so the balance leads stay". The PCB's on-board
+pass-throughs need no male cable end, so no balance lead is needed;
+withdrawn 2026-11-26, see "Outstanding — for the PCB" above.)* This is
 the inference to not make. **XH is a wire-to-board series — there is no
 cable-mount male housing at all** (§2, "The male end of the T"), and no
 crimp tool creates one. 550 XH housings are the **female** side; if the
@@ -1018,7 +1027,7 @@ keeps its need and says so in the cell. *(Two rows read 0 for a day on
 | **`CD74HC221E`, PDIP-16** | **3 on the board** — 10 bought, see §1 | **DECIDED 2026-10-29: one CHANNEL per photoMOS → four channels → two dual '221s. A third carries the proposed arm-window gate, 2026-10-30, footprint reserved** (one channel; the other terminated). *(Read "2 on the board" until then.)* The per-device test the series pair exists for needs independent firing, and the plan's "three are on the order" was an estimate never ordered as three. **Verified 2026-10-12** against TI and Farnell: dual monostable, PDIP-16, 2–6 V, non-retriggerable ("once triggered, the outputs are independent of further trigger inputs"), active lifecycle, 5.2 mA output drive. `SN74HC221N` is scarce — TI is retiring PDIP. **A draft also listed `MC74HC221AN`, `TC74HC221AP` and `HD74HC221P` as equivalents; none could be verified**, and the nearest real hit, `MM74HC221AN`, is obsolete. Those were recollection. The `N`/`E`/`P` suffixes are through-hole; `D`/`PW`/`NS` are SMD. |
 | **BC547 or 2N3904, TO-92** | 10 | **LED drivers, one per photoMOS.** **NOT the 2N7000**, which a draft of this row specified: its V_GS(th) is 0.8–3.0 V, so a worst-case part driven from 3.3 V logic has **0.2 V of overdrive** and R_DS(on) is only characterised at V_GS = 4.5/10 V. That is the same works-on-the-bench-fails-in-service trap as the 1 kΩ below, in the part bought to avoid it. A bipolar has no threshold lottery — 0.7 V of V_BE, cleared with enormous margin. **Base resistor 8.2 kΩ and base-emitter 100 kΩ, both in stock.** |
 | **330 Ω, 1 %** *(390 Ω only for a box that stays cool — "cool" is undefined: no ambient has been measured inside the box, so read this as "only after measuring it")* | 20 | **ORDERED 2026-10-27 — ×25 on the Reichelt order, RECEIVED by 2026-11-03, see §1.** *(This said "the one resistor value not in stock" until 2026-10-29. "Not in stock" was true — ordered is not held. "The one" was false: 330 K and 470 K were equally out and went on the same order. A retraction here then called that "wrong three ways" and said the line was "reflowed by the commit that ordered it" — `git blame` says otherwise: the line was split on 2026-10-20 at `9e03a30`, the ordering commit carried it as unchanged context, and a 2026-10-29 commit re-joined it. The true part survives: two commits handled this line without reading it.)* See the LED arithmetic below **and the 85 °C note under "Datasheet read"** — the operate guarantee is 3.0 mA at 25 °C only, so the drive is sized with margin: both values clear the plotted 85 °C curve, 330 Ω at 1.85× and 390 Ω at 1.57×, and neither clears the extrapolated criterion B. <!-- fact:led-drive-resistor 330 Ω, 1 % --> <!-- fact:photomos-guarantee-25c@2 3.0 mA at 25 °C --> |
-| **2-pin male header** | **4** *(3 for the perfboard; the PCB adds JP4, the selftest jumper)* | the disables, and on the PCB the selftest link. Cut from a 1×40 male strip. **Three shunts, for bench tests only, kept outside the box** (§1, *Outstanding — for the PCB*). *(Until 2026-12-06: "**Buy no shunts** — open is the specified state and a loose shunt in the box is a hazard". Open stays the specified state on the machine; the bench test of the drive needs them closed.)* |
+| **2-pin male header** | **4 per board, 8 with both** *(3 until 2026-12-06, which counted only the three disables and left out the selftest header both boards carry)* | the three disables and the selftest link (JP1–JP4 on the PCB; on the perfboard the selftest header is at L33–M33). Cut from a 1×40 male strip. **Three shunts** (§1, *Outstanding — for the PCB*): one stays on JP3 after the drive bench test, two are spares kept outside the box. *(Until 2026-12-06: "**Buy no shunts** — open is the specified state and a loose shunt in the box is a hazard". Open stays the specified state on the machine; the bench test of the drive needs them closed.)* |
 | ~~DIP-16 socket~~ **ALREADY HELD, TWICE OVER — see §1** | 0 | wire the socket, verify, *then* insert the '221 — 16 hand-wired joints with no heat near the part. Pulling the IC is also a third disable, stronger than an open jumper. **Twenty are on hand against the three this needs** *(three until 2026-10-29, two until the gate on 2026-10-30 — see the '221 row above)* (round-hole ×10 and `DIL16PZ` ×10, both received); §1 records the duplicate. |
 | ~~Machined **round-pin** SIP socket strip 1×40~~ → **`DIL08PZ`, cut in half — ORDERED ×10, see §1** | 2 | **DIP-4 sockets are not a stocked item, and a SIP strip is not the only answer — SETTLED 2026-10-28.** A DIP-8 precision socket is 4+4 on **7.62 mm rows — the same row spacing and 2.54 mm pitch as the AQY212EH, which is itself 2+2**; cut one crosswise and each half is a 2+2 DIP-4 socket. *(This row said 4+4 "is exactly the AQY212EH footprint" until 2026-10-29. It is not — 4+4 is the DIP-8's own layout, and what matches is the row spacing and pitch, which is all the cut needs. The geometry was right and the sentence named the wrong part.)* Ten were ordered, giving twenty against the **four** DIP-4 sockets needed, so a ragged cut costs nothing. <!-- fact:dip4-sockets four DIP-4 --> *(The Qty cell read **3** until 2026-10-29, then **0** for a day, then **4** until 2026-10-30. **[SUPERSEDED 2026-10-30: "neither the ten ordered nor the four DIP-8s that eight DIP-4 sockets require. Three would have been short"]** — the board has four photoMOS in service, so it needs four DIP-4 sockets, which is two DIP-8s, and three was over rather than short. Where the eight came from is **INFERRED, not recorded**: the SIP row it replaced (`1885247`) cut "two per photoMOS", and two SIP pieces per photoMOS looks to have been carried over as two sockets.)* Soldering the photoMOS directly is still acceptable: a socket contact going intermittent fails **open**, which is the safe direction here. |
 | ~~Film capacitors, ~0.47 / 1 / 2.2 µF~~ **ORDERED 2026-10-27 as a deliberate sweep, RECEIVED — see §1** | few | one-shot RC. **MKT 470 nF / 680 nF / 1 µF ×10 each, with 330 K and 470 K ×10**, which is the six-point 109–329 ms sweep §1 sets out; **2.2 µF was never ordered and 150 kΩ is no longer the resistor for this job.** **FIXED 2026-11-03: 330 K / 1 µF, measured 220 ms at 3.3 V** *("Do not fix the value yet — the sweep exists to be run" until then)*. **MOUNTING DECIDED 2026-10-29: 2-pin headers for the bench sweep, then SOLDERED for the build, never a socket in service** — an intermittent `R_ext` fails toward a HOLD, the opposite direction to the photoMOS socket this list accepts; `docs/phase-0-plan.md` has the reasoning under "Two things that bound the firmware-side failures". The caveats below are why the value was measured rather than calculated; only the chosen drive pair and the gate candidate (470 K / 1 µF, 315 ms) were measured. `t_W = 0.7 · R_x · C_x` **characterised at V_CC = 4.5 V** — and this build runs the '221 at **3.3 V**, where the coefficient is not guaranteed; Fairchild's version of the same part documents `PW = R·C` with no 0.7 at all, and part-to-part spread is ±5 %. *(Kept as a retraction: at the 150 kΩ this row used to assume, 1 µF gives **105 ms**, not the ~120 ms a draft stated — 120 ms needs 1.14 µF, or 171 kΩ at 1 µF. The ordered pair starts at 330 K, so neither number is live.)* It was measured on the bench and is the pair closest to the **~250 ms target** (decided 2026-10-31). Minimum R_x ≈ 500 Ω. |
@@ -1276,7 +1285,7 @@ perfboard-era plan.)*
 
 **The PCB arrived 2026-12-05. Outstanding for it: the J3 headers (only for
 the measuring run), maybe `XHP-2` housings, three jumper shunts and the H2
-nylon hardware; the four OUT cables are to be made; and the drawer is to be
+nylon hardware; the OUT cables are to be made (three now, J23 for the J3 run); and the drawer is to be
 counted against the BOM. §1 is normative on what was bought, what has arrived and what
 has not.** *(Until 2026-11-26: "ONE ITEM IS OUTSTANDING — the second
 balance-lead pack (~€7)", withdrawn in §1.)*
@@ -1341,5 +1350,5 @@ and the calibration weigh-off.
 Add calipers (~€15) if you want the connector
 question settled by measurement rather than re-derived from photographs.
 ~~The pre-crimped kit (~€10)~~ **— not bought; a crimp set was bought instead, §2.** The Ascaso `I.4312` harness
-(~€15) is not needed: it was contingent on a balance lead disappointing,
-and the balance leads were withdrawn on 2026-11-26.
+(~€15) was the T-pieces' fallback; the PCB's pass-throughs replace the
+T-pieces, so it is not needed for the PCB.

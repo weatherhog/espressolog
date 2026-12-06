@@ -129,7 +129,9 @@ every trigger idle, AQY212EH pins 3–4 read open on each device (the static
 check in the board doc). Then `drive fire <ch>` with a meter in continuity,
 or the analyser through a pull-up, on that device's pins 3–4: they close for
 one pulse and open again. This is where a firmware fault gets found under
-observation, which is the reason (b) is fitted first.
+observation, which is the reason (b) is fitted first. **(b) stays fitted
+when the board goes back on the machine** (decided 2026-12-06); (a1) and
+(a2) are what keep the drive open.
 
 **7. Back on.** `display on`, `flow on`, then `status`: both taps on.
 Every `drive` summary ends with this reminder, because the board boots with

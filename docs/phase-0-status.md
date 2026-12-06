@@ -2118,7 +2118,7 @@ fitted** — `docs/phase-0-plan.md` calls that the specified state, and
 `docs/shopping-list.md` said *"buy no shunts — open is the specified state"*
 until 2026-12-06, when three were bought. That state is the drive-leg
 jumpers' (a1, a2) and, on the PCB, JP4's; the LED-supply jumper (b) is
-fitted in the drive bench test and, by the plan's sequencing, stays fitted
+fitted in the drive bench test and stays fitted (decided 2026-12-06)
 (`docs/shopping-list.md`, *Outstanding — for the PCB*).
 Phase 1 is what **fits** the shunt and closes the path. Open is the resting
 state; closing it is the deliberate act, with the RC chosen first.

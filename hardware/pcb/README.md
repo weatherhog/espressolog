@@ -28,8 +28,10 @@ not committed.
 Each machine connector has two headers on the top edge:
 - **IN** (J5, J4, J3, J2): side-entry, opening at the edge. The machine's
   **original harness plug** mates here.
-- **OUT** (J25, J24, J23, J22): vertical, right behind its IN. A
-  ready-made XH cable runs from here to the machine board's own header.
+- **OUT** (J25, J24, J23, J22): vertical, right behind its IN. An XH cable runs from here to the machine
+  board's own header — made with the crimp set (decided 2026-12-06; this
+  said "ready-made" until then, and the buying advice below applies only
+  to a bought one).
   **It must map pin 1 to pin 1.** Don't buy by the direction word: in
   同向 / 反向 ("same" / "reverse") listings, the pin-1-to-pin-1 cable is
   probably the one whose latches face OPPOSITE sides when laid flat. Two
@@ -550,8 +552,8 @@ R36–R25 (gate readback – `ARM`) and JP4–R26 (selftest – GND) are now
 
 From the final and pre-order reviews:
 - **Wrong-header plugs:** closed for the harness plugs by the paper test
-  (2026-11-25, below). Still try each OUT cable in each wrong OUT header when
-  the cables arrive; the worst pairing is a smaller plug in J22.
+  (2026-11-25, below). Still try each OUT cable in each wrong OUT header once
+  the cables are made; the worst pairing is a smaller plug in J22.
 - **Plug clearance:** mate a plug on each OUT header with its IN header
   fitted (~1.2 mm between bodies), and check adjacent OUT plugs (~2 mm).
 - **The `2CUP_RAW` lane runs 1.2 mm from the right edge, with A2_LEG above
@@ -620,4 +622,5 @@ test (above). The steps:
 1. Upload `fab/espressolog-board-gerbers.zip`: 2 layers, 1.6 mm FR-4,
    100 × 100 mm, defaults otherwise.
 2. Parts to check against the drawer: vertical XH headers (2, 3, 4 and
-   5 pin), a 2-pin side-entry XH header, four XH cables for the OUT side.
+   5 pin), a 2-pin side-entry XH header. The four OUT cables are made with
+   the crimp set (decided 2026-12-06; "four XH cables" to buy until then).

@@ -571,8 +571,8 @@ edge) that the original harness plug mates, and an OUT header (vertical,
 right behind it) with an XH cable to the machine board (made with the
 crimp set, 2026-12-06), joined pin k to pin k for every line. **J4 `+`
 and J5 `Disp-P4` then cross the board as isolated pass-through traces: no
-pad but their own header pins, no test point, via stub or pour near them, 2 mm from everything of ours, and still
-read-only — nothing connects to them.** The J3 NTC gets a fourth
+pad but their own header pins, no test point, via stub or pour near them,
+2 mm from everything of ours, and still read-only — nothing connects to them.** The J3 NTC gets a fourth
 pass-through, its tap footprints-only, **but the NTC plug stays on the
 machine's own J3 header until the measuring run** (`hardware/pcb/README.md`,
 "The J3 NTC tap"): an open pass-through reads cold and keeps the heater on.

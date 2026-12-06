@@ -112,7 +112,7 @@ this board; ground is TP1.
 | U4–U7 | AQY212EH in a DIP-8 footprint, with the chip at the pin-1 end of an uncut DIL08PZ (or soldered straight in). Pads 3–6 are not connected |
 | Q1–Q4 + R40–R51 | LED-driver cells: 330 Ω, BC547B, 100 K, 8.2 K |
 | JP1 (a1), JP2 (a2) | in series with the photoMOS outputs. **OPEN through Phase 0** (invariant 1) |
-| JP3 (b) | LED supply. **OPEN until the bench test** |
+| JP3 (b) | LED supply. **OPEN on the machine; fitted only for the drive bench test** (the schematic value and silkscreen say "OPEN until bench", which predates that, 2026-12-06) |
 | JP4 | selftest GPIO8–GPIO6. **Never fitted in service** |
 | TP1 / TP2 | GND and 3V3 test loops for the scope and analyser |
 
@@ -573,7 +573,8 @@ From the final and pre-order reviews:
 - **Not in the BOM** (it lists only the schematic parts): DIL16 sockets ×3,
   DIL08 sockets ×4, jumper shunts ×3, the 3, 4 and 5-pin OUT cables (the
   2-pin J23 only for the J3 run) and the devkit. Its 1×22 female headers
-  are in it, as J11 and J12 *("the devkit and its 1×22 female headers ×2" until 2026-12-06)*.
+  are in it, as J11 and J12 *("the devkit and its 1×22 female headers ×2"
+  until 2026-12-06)*.
 - **Firmware:** this board reads the 1Cup photoMOS 1 `Q` on GPIO11. **Go by
   the pin, not the version number: before any `drive` bench run,
   `drive status` must print `Q(GPIO11)` for channel 1.** `main`'s 0.15.2

@@ -1098,6 +1098,14 @@ does not work:
   of being discovered by the machine. **Fit it first, on the bench; fit the
   drive-leg jumpers last, at the machine.**
 
+  **In Phase 0 the bench shunt on (b) comes off again before the board goes
+  back on the machine — DECIDED 2026-12-06.** Phase 0 never lights the
+  LEDs, and with (b) fitted one solder bridge at R7.1–R40.2 puts 3V3 on the
+  Steam line past both drive-leg jumpers (`hardware/pcb/README.md`,
+  bridge-prone pads). So Phase 1 fits (b) again, at the machine, after the
+  bench run has already found what it can; the order above still holds for
+  the first fit, and the two-faults argument below holds in service.
+
   **And between those two: solder the timing RC — DECIDED 2026-10-29.** The
   sweep runs on 2-pin headers, on the bench, with every drive-leg jumper
   open. The chosen `R_ext`/`C_ext` pair is then **soldered before any
@@ -1114,7 +1122,9 @@ does not work:
 
   *(A draft said "remove the LED one last", which inverts this and is also
   unbuildable — the specified state is headers with no shunt fitted, so there
-  is nothing to remove. The act is fitting.)*
+  is nothing to remove. The act is fitting. *Since 2026-12-06 there is one
+  removal — (b)'s bench shunt, before the board goes back on the machine —
+  and it restores that specified state rather than being the last act.*)*
 
   **"Two electrical domains" was overstated.** A draft argued that machine
   5 V against our 3.3 V logic means "one contaminated pad cannot close both".
@@ -1129,7 +1139,7 @@ does not work:
   **Use 2-pin headers with NO shunt fitted — not DIP switches.** The
   invariant's virtue is being checkable by eye, and bare pins with nothing on
   them is the most visible open state there is; a DIP position is small and
-  easy to misread. **Keep spare shunts out of the box.** Note the check means
+  easy to misread. **Keep every shunt out of the box** *("spare shunts" until 2026-12-06)*. Note the check means
   opening a glanded, cable-tied enclosure.
 
   Note the drive-leg jumpers are not firmware-side bounds, despite this list's

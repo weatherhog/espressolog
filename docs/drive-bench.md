@@ -38,8 +38,8 @@ built.
    check: it cannot see a harness plugged into a machine that is off, nor
    J4 with the turbine parked closed, nor J2 unless a lever is held (J2 has
    no ground of its own, so its lines read LOW unplugged or not).
-2. **Drive-leg jumpers (a1) and (a2) OPEN**: bare pins, no shunt. Keep spare
-   shunts out of the box.
+2. **Drive-leg jumpers (a1) and (a2) OPEN**: bare pins, no shunt. Keep every
+   shunt out of the box.
 3. **LED jumper (b) open** for the timing runs. It is fitted only in step 6.
 4. **U3 and its readback 1 K in, together** (board doc: "U3 and its readback
    1 K always go in or come out together"). Without U3 every channel stays
@@ -134,7 +134,7 @@ again before the board goes back on the machine** (decided 2026-12-06):
 Phase 0 never lights the LEDs, and with (b) fitted one solder bridge at
 R7.1–R40.2 puts 3V3 on the Steam line past (a1) and (a2)
 (`hardware/pcb/README.md`, bridge-prone pads). The shunt goes back
-outside the box. *(Earlier the same day this said (b) stays fitted.)*
+outside the box.
 
 **7. Back on.** `display on`, `flow on`, then `status`: both taps on.
 Every `drive` summary ends with this reminder, because the board boots with

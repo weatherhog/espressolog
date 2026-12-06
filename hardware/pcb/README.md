@@ -30,8 +30,8 @@ Each machine connector has two headers on the top edge:
   **original harness plug** mates here.
 - **OUT** (J25, J24, J23, J22): vertical, right behind its IN. An XH
   cable runs from here to the machine board's own header — made with the
-  crimp set (decided 2026-12-06; this said "ready-made" until then, and the buying advice below applies only
-  to a bought one).
+  crimp set *(decided 2026-12-06; this said "ready-made" until then, and
+  the buying advice below applies only to a bought one)*.
   **It must map pin 1 to pin 1.** Don't buy by the direction word: in
   同向 / 反向 ("same" / "reverse") listings, the pin-1-to-pin-1 cable is
   probably the one whose latches face OPPOSITE sides when laid flat. Two
@@ -226,7 +226,8 @@ Board unpowered, devkit out, DNP parts unfitted, the NTC plug left on the
 machine.
 
 0. **The jumpers are open.** Each of JP1, JP2, JP3 and JP4 reads open across
-   its two posts. J22 pin 1 reads open to U4 pad 8 and to U6 pad 8. The posts
+   its two posts (JP3 reads closed once the drive bench test has fitted it;
+   `docs/shopping-list.md`). J22 pin 1 reads open to U4 pad 8 and to U6 pad 8. The posts
    are 0.84 mm apart and hand-soldered, and a bridged JP1 or JP2 is invisible
    from the connectors. Invariant 1 rests on this.
 
@@ -571,8 +572,8 @@ From the final and pre-order reviews:
   them.
 - **Mounting holes against the box standoffs:** unchecked.
 - **Not in the BOM** (it lists only the schematic parts): DIL16 sockets ×3,
-  DIL08 sockets ×4, jumper shunts ×3, the OUT cables (three now, J23 for
-  the J3 run) and the devkit. Its 1×22 female headers are in it, as J11 and
+  DIL08 sockets ×4, jumper shunts ×3, the 3, 4 and 5-pin OUT cables (the
+  2-pin J23 only for the J3 run) and the devkit. Its 1×22 female headers are in it, as J11 and
   J12 *("the devkit and its 1×22 female headers ×2" until 2026-12-06)*.
 - **Firmware:** this board reads the 1Cup photoMOS 1 `Q` on GPIO11. **Go by
   the pin, not the version number: before any `drive` bench run,
@@ -624,4 +625,5 @@ test (above). The steps:
    100 × 100 mm, defaults otherwise.
 2. Parts to check against the drawer: vertical XH headers (2, 3, 4 and
    5 pin), a 2-pin side-entry XH header. The OUT cables (J23's only for the
-   J3 run) are made with the crimp set (decided 2026-12-06; "four XH cables" to buy until then).
+   J3 run) are made with the crimp set *(decided 2026-12-06; "four XH
+   cables" to buy until then)*.

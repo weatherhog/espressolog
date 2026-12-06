@@ -262,7 +262,7 @@ instead of soldering to the board.
 | Perfboard **10 × 10 cm FR-4 ×5** + **female** headers ×5 + sockets | 2.54 mm confirmed by mating. **SUPERSEDES "7 × 9 ×2", 2026-10-28** — 7 × 9 was picked for soldering room against a nominal 27 × 35, and the boards actually sold are 24 × 30. See `docs/board-and-perfboard.md` for the table and `shopping-list.md` §5 for the reasoning; `shopping-list.md` is normative on parts and prices. **The boards alone are €10**; the female strips are €4.59 and the sockets €2.19, both priced separately in §1, so this row understated at €10 until 2026-10-29 | 16.78 |
 | Heat-shrink assortment | | 5 |
 | ~~Small ABS project box~~ **PRINTED** | the 120 × 80 size was chosen for a 5 × 7 board and would not have fitted the 70 × 90 one — **and 70 × 90 is no longer the board either: it is 10 × 10 since 2026-10-28.** The ~110 × 100 plan dimensions that replaced 120 × 80 are **withdrawn** for the same reason and have no successor — the box is printed last and sized to the finished board; **the 40 mm height alone is retained, as an upper bound**. `shopping-list.md` §5, "The box has no dimensions any more", is normative | 0 |
-| **`CD74HC221E`** **×3** *(×3 until 2026-10-29, then ×2 — one channel per photoMOS, four channels, two dual chips; see "The one-shot channels WERE the constraint" below — and ×3 again from 2026-10-30 for the arm-window gate, a different third chip from the one first estimated)*, **AQY212EH DIP-4 ×8** (4 on the board, 4 spare), **BC547/2N3904 ×10**, **330 Ω**, one-shot caps, **3 × 2-pin header** (no shunts), DIP sockets | **moved into this order 2026-10-12** — the build populates them behind open jumpers rather than leaving footprints. `shopping-list.md` is normative on part numbers and prices; **this file is normative on counts and placement** | ~25 |
+| **`CD74HC221E`** **×3** *(×3 until 2026-10-29, then ×2 — one channel per photoMOS, four channels, two dual chips; see "The one-shot channels WERE the constraint" below — and ×3 again from 2026-10-30 for the arm-window gate, a different third chip from the one first estimated)*, **AQY212EH DIP-4 ×8** (4 on the board, 4 spare), **BC547/2N3904 ×10**, **330 Ω**, one-shot caps, **4 × 2-pin header per board** (three disables plus the selftest link; *"3 × 2-pin header (no shunts)" until 2026-12-06*, counted before the selftest header existed. Three shunts from 2026-12-06, for bench tests only, kept outside the box; (b) is fitted for the bench test and taken off before the board goes back on the machine — `shopping-list.md`, `drive-bench.md` step 6), DIP sockets | **moved into this order 2026-10-12** — the build populates them behind open jumpers rather than leaving footprints. `shopping-list.md` is normative on part numbers and prices; **this file is normative on counts and placement** | ~25 |
 
 ### Tools, if you don't have them
 
@@ -1098,6 +1098,14 @@ does not work:
   of being discovered by the machine. **Fit it first, on the bench; fit the
   drive-leg jumpers last, at the machine.**
 
+  **In Phase 0 the bench shunt on (b) comes off again before the board goes
+  back on the machine — DECIDED 2026-12-06.** Phase 0 never lights the
+  LEDs, and with (b) fitted one solder bridge at R7.1–R40.2 puts 3V3 on the
+  Steam line past both drive-leg jumpers (`hardware/pcb/README.md`,
+  bridge-prone pads). So Phase 1 fits (b) again, at the machine, after the
+  bench run has already found what it can; the order above still holds for
+  the first fit, and the two-faults argument below holds in service.
+
   **And between those two: solder the timing RC — DECIDED 2026-10-29.** The
   sweep runs on 2-pin headers, on the bench, with every drive-leg jumper
   open. The chosen `R_ext`/`C_ext` pair is then **soldered before any
@@ -1114,7 +1122,9 @@ does not work:
 
   *(A draft said "remove the LED one last", which inverts this and is also
   unbuildable — the specified state is headers with no shunt fitted, so there
-  is nothing to remove. The act is fitting.)*
+  is nothing to remove. The act is fitting. *Since 2026-12-06 there is one
+  removal — (b)'s bench shunt, before the board goes back on the machine —
+  and it restores that specified state rather than being the last act.*)*
 
   **"Two electrical domains" was overstated.** A draft argued that machine
   5 V against our 3.3 V logic means "one contaminated pad cannot close both".
@@ -1129,7 +1139,7 @@ does not work:
   **Use 2-pin headers with NO shunt fitted — not DIP switches.** The
   invariant's virtue is being checkable by eye, and bare pins with nothing on
   them is the most visible open state there is; a DIP position is small and
-  easy to misread. **Keep spare shunts out of the box.** Note the check means
+  easy to misread. **Keep every shunt out of the box** *("spare shunts" until 2026-12-06)*. Note the check means
   opening a glanded, cable-tied enclosure.
 
   Note the drive-leg jumpers are not firmware-side bounds, despite this list's

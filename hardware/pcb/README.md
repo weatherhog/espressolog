@@ -28,8 +28,10 @@ not committed.
 Each machine connector has two headers on the top edge:
 - **IN** (J5, J4, J3, J2): side-entry, opening at the edge. The machine's
   **original harness plug** mates here.
-- **OUT** (J25, J24, J23, J22): vertical, right behind its IN. A
-  ready-made XH cable runs from here to the machine board's own header.
+- **OUT** (J25, J24, J23, J22): vertical, right behind its IN. An XH
+  cable runs from here to the machine board's own header — made with the
+  crimp set, decided 2026-12-06 *("ready-made" until then)*. The buying
+  advice below applies only to a bought one.
   **It must map pin 1 to pin 1.** Don't buy by the direction word: in
   同向 / 反向 ("same" / "reverse") listings, the pin-1-to-pin-1 cable is
   probably the one whose latches face OPPOSITE sides when laid flat. Two
@@ -110,7 +112,7 @@ this board; ground is TP1.
 | U4–U7 | AQY212EH in a DIP-8 footprint, with the chip at the pin-1 end of an uncut DIL08PZ (or soldered straight in). Pads 3–6 are not connected |
 | Q1–Q4 + R40–R51 | LED-driver cells: 330 Ω, BC547B, 100 K, 8.2 K |
 | JP1 (a1), JP2 (a2) | in series with the photoMOS outputs. **OPEN through Phase 0** (invariant 1) |
-| JP3 (b) | LED supply. **OPEN until the bench test** |
+| JP3 (b) | LED supply. **OPEN on the machine; fitted only for the drive bench test** (the schematic value and silkscreen say "OPEN until bench", which predates that, 2026-12-06) |
 | JP4 | selftest GPIO8–GPIO6. **Never fitted in service** |
 | TP1 / TP2 | GND and 3V3 test loops for the scope and analyser |
 
@@ -550,8 +552,8 @@ R36–R25 (gate readback – `ARM`) and JP4–R26 (selftest – GND) are now
 
 From the final and pre-order reviews:
 - **Wrong-header plugs:** closed for the harness plugs by the paper test
-  (2026-11-25, below). Still try each OUT cable in each wrong OUT header when
-  the cables arrive; the worst pairing is a smaller plug in J22.
+  (2026-11-25, below). Still try each OUT cable in each wrong OUT header once
+  the cables are made; the worst pairing is a smaller plug in J22.
 - **Plug clearance:** mate a plug on each OUT header with its IN header
   fitted (~1.2 mm between bodies), and check adjacent OUT plugs (~2 mm).
 - **The `2CUP_RAW` lane runs 1.2 mm from the right edge, with A2_LEG above
@@ -569,8 +571,10 @@ From the final and pre-order reviews:
   them.
 - **Mounting holes against the box standoffs:** unchecked.
 - **Not in the BOM** (it lists only the schematic parts): DIL16 sockets ×3,
-  DIL08 sockets ×4, jumper shunts ×3, the four OUT cables, the devkit and its
-  1×22 female headers ×2.
+  DIL08 sockets ×4, jumper shunts ×3, the 3, 4 and 5-pin OUT cables (the
+  2-pin J23 only for the J3 run) and the devkit. Its 1×22 female headers
+  are in it, as J11 and J12 *("the devkit and its 1×22 female headers ×2"
+  until 2026-12-06)*.
 - **Firmware:** this board reads the 1Cup photoMOS 1 `Q` on GPIO11. **Go by
   the pin, not the version number: before any `drive` bench run,
   `drive status` must print `Q(GPIO11)` for channel 1.** `main`'s 0.15.2
@@ -620,4 +624,6 @@ test (above). The steps:
 1. Upload `fab/espressolog-board-gerbers.zip`: 2 layers, 1.6 mm FR-4,
    100 × 100 mm, defaults otherwise.
 2. Parts to check against the drawer: vertical XH headers (2, 3, 4 and
-   5 pin), a 2-pin side-entry XH header, four XH cables for the OUT side.
+   5 pin), a 2-pin side-entry XH header. The OUT cables (J23's only for the
+   J3 run) are made with the crimp set *(decided 2026-12-06; "four XH
+   cables" to buy until then)*.

@@ -568,11 +568,12 @@ connected at or beside it.**
 **THE PCB DOES THIS DIFFERENTLY — decided 2026-11-24.** The T-pieces move
 onto the board: each machine connector gets an IN header (side-entry, top
 edge) that the original harness plug mates, and an OUT header (vertical,
-right behind it) with a ready-made XH cable to the machine board, joined pin
-k to pin k for every line. **J4 `+` and J5 `Disp-P4` then cross the board as
-isolated pass-through traces: no pad but their own header pins, no test
-point, via stub or pour near them, 2 mm from everything of ours, and still
-read-only — nothing connects to them.** The J3 NTC gets a fourth
+right behind it) with an XH cable to the machine board (made with the
+crimp set, 2026-12-06), joined pin k to pin k for every line. **J4 `+`
+and J5 `Disp-P4` then cross the board as isolated pass-through traces: no
+pad but their own header pins, no test point, via stub or pour near them,
+2 mm from everything of ours, and still read-only — nothing connects to
+them.** The J3 NTC gets a fourth
 pass-through, its tap footprints-only, **but the NTC plug stays on the
 machine's own J3 header until the measuring run** (`hardware/pcb/README.md`,
 "The J3 NTC tap"): an open pass-through reads cold and keeps the heater on.
@@ -899,7 +900,9 @@ their proposed values and are not settled by this layout.
   trigger pin moves" without the 1 K condition until review, 2026-11-04.)*
 - The order from `docs/phase-0-plan.md` stands: fit (b) first, on the bench,
   watching the '221 outputs with J2 unplugged; fit the (a) jumpers last, at
-  the machine. **For that bench step U3 and its 1 K must go in**, or every
+  the machine. **On the PCB, (b)'s shunt comes off again before the board
+  goes back on the machine** (decided 2026-12-06, `docs/phase-0-plan.md`).
+  **For that bench step U3 and its 1 K must go in**, or every
   channel stays in reset and the board looks dead, with J2 unplugged.
 - **U3 and its readback 1 K always go in or come out together.** Never one
   without the other.

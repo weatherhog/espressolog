@@ -23,7 +23,10 @@ ALTER TABLE bean ADD COLUMN loaded_at TEXT;
 --   loaded    attributed at ingest from the loaded bag. A good default, and
 --             wrong only if a bag was swapped without pressing Load.
 --   user      a human set or confirmed it, via Capture or an edit.
---   backfill  filled retroactively from a neighbouring shot in time.
+--   backfill  filled retroactively from a neighbouring shot in time, by
+--             analysis/backfill_recipe.py. That one-off script is no longer
+--             in the tree; its rule and the SQL to reverse it are at the
+--             archive/pre-cleanup tag.
 --
 -- Mirrors dose_source. An analysis needing certainty can require 'user';
 -- 0f decides for itself whether an inferred bean is good enough. Without

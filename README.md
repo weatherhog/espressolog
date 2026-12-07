@@ -64,6 +64,8 @@ analysis/   Notebooks and scripts reading the SQLite file directly.
 docs/       Getting started, the phase plan and status, and one file per
             hardware subsystem (display bus, switches, flowmeter, dividers,
             board layout, hydraulics).
+hardware/   The PCB (generator scripts, KiCad files, Gerbers, BOM) and a draft
+            printed case.
 tools/      Display-bus decoder, and check-facts.py (a CI job).
 ```
 
@@ -83,9 +85,10 @@ Hardware-specific and not packaged for reuse, but nothing is hidden. The
 commands are in [docs/getting-started.md](docs/getting-started.md); the
 hardware caveats are here:
 
-- Copy `firmware/include/secrets.h.example` to `secrets.h` and fill it in. Those
-  are seed defaults only — on first boot they go into NVS, which is the runtime
-  truth thereafter and editable over the serial CLI without reflashing.
+- Copy `firmware/include/secrets.h.example` to `secrets.h` and fill it in. WiFi,
+  endpoint and scale bindings are seed defaults only — on first boot they go
+  into NVS, which is the runtime truth thereafter and editable over the serial
+  CLI without reflashing. The time zone is the exception: it is compiled in.
 - Hostnames, IPs and MAC addresses in the docs and configs are **placeholders**
   (`espressolog.lan`, `espresso.example.com`, `aa:bb:cc:dd:ee:01`). Substitute
   your own. `server/Makefile`'s `HOST` is `?=`-overridable.

@@ -13,33 +13,41 @@ hardware.
 
 | You changed | Run |
 |---|---|
-| `server/` | `cd server && make test` |
-| `firmware/src/` | `cd firmware/test/host && make test`, then `cd firmware && pio run` |
-| `web/` | `cd web && npm run lint && npm run build` |
+| `server/` | `cd web && npm ci`, then `cd ../server && go vet ./... && make test` |
+| `firmware/` | `cd firmware/test/host && make test`, then `cd firmware && pio run` |
+| `web/` | `cd web && npm ci && npm run lint && npm run build` |
 | any document or a tagged constant | `python3 tools/check-facts.py` |
 
-CI runs all of these on every pull request.
+`make test` in `server/` builds the PWA first, which is why it needs `npm ci`.
+CI runs all of these on every pull request. The scripts in `tools/`,
+`analysis/` and `hardware/pcb/` have no automated checks yet; say in the pull
+request how you ran them.
 
 ## Rules that are not negotiable
 
-- **The hard invariants in [CLAUDE.md](CLAUDE.md) apply to every change.** The
-  first one matters most: nothing in Phase 0 may drive a machine signal. A
-  change that adds an output on a machine-facing pin will not be merged.
-- **Never bake a calibration into stored data.** Records hold raw values
-  (flowmeter pulses, milligrams); conversions happen at read time.
-- **A change to the on-flash record format** needs a new format version, a
-  decoder for it in `server/internal/record`, and the old versions still
-  decoding. The server is deployed before the firmware.
-- **Applied migrations are never edited.** Add a new one.
+- **The six hard invariants in [CLAUDE.md](CLAUDE.md) apply to every change.**
+  That file is the normative text; read it there, because paraphrases of
+  invariant 1 have gone stale before. A pull request that touches a pin, the
+  flash spool, a stored value or the upload path says which invariant it
+  bears on.
+- **A change to the layout of the on-flash record** needs a new format
+  version, a decoder for it in `server/internal/record`, and the old versions
+  still decoding. A new flag bit needs no new version. Either way the server
+  is deployed before the firmware.
+- **The SQL of an applied migration never changes.** Migrations are applied by
+  number, so an edit is silently skipped on every existing database. Add a new
+  one. Comments may be corrected.
 
 ## Documentation
 
-- One home per fact. If a number appears in a second document, link to the
-  first instead of repeating it.
 - Say how you know: measured, from a datasheet, inferred, or unresolved. An
   open question stays visible as an open question.
-- Values that exist in both a document and the code carry a `fact` marker and
-  are checked by `tools/check-facts.py`.
+- Some numbers are stated in more than one place on purpose (in `CLAUDE.md`
+  and in the document that derives them, or in a document and the code). Those
+  carry a `fact` marker, and `tools/check-facts.py` fails when the copies
+  disagree. If you change a tagged value, change every copy.
+- The documents are being reduced to one home per fact; until that is done,
+  search for a number before you change it.
 
 ## Hardware changes
 

@@ -65,9 +65,7 @@ Makefile looks like it says.** `CXX ?= clang++` never fires: `?=` assigns
 only when a variable's origin is `undefined`, and `CXX` already has origin
 `default` from make's built-in rules. So the line is inert and you get
 clang++ on macOS, g++ on most Linux. Both compile it. Pin one with
-`make CXX=clang++` — a command-line assignment does override. *(The
-prerequisites table claimed "clang++ by default" until 2026-10-27, which
-was true only by accident, on macOS.)*
+`make CXX=clang++` — a command-line assignment does override.
 
 **Flashing is the one step that needs hardware**, and specifically this
 hardware: an ESP32-S3-DevKitC-1 clone, N16R8 (16 MB flash, 8 MB octal

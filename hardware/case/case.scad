@@ -22,6 +22,7 @@
 //     NYLON M3 screw and nylon nut in a hex pocket, no brass insert
 //   - nothing conductive along the board's right edge: the lid screws sit in
 //     ears OUTSIDE the walls
+// This design's own choice:
 //   - H1, H3, H4: M3 brass heat-set inserts (d 4.0) in the standoffs
 //
 // Coordinates: X along the bar, Y from the machine (-) to the wall (+),
@@ -37,8 +38,10 @@ rail_d        = 5.0;   // rail rod diameter
 bar_above_top = 25;    // machine top surface up to the back bar (taken as to its underside)
 bar_to_wall   = 70;    // back bar to the wall
 
+/* [Measured roughly 2026-12-01 — the adjustable feet take up the error] */
+bar_to_machine_back = 25;  // horizontally, bar centre to the machine's back panel at the foot's height
+
 /* [NOT measured — check before printing] */
-bar_to_machine_back = 25;  // horizontally, bar centre to the machine's back panel at the foot's height; measured ~25 (2026-12-01)
 stub_clear          = 60;  // hook spacing, centre to centre; the stub sits between them
 
 /* [Anti-rattle] */

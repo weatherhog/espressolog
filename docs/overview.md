@@ -16,10 +16,9 @@ recipe, which is what "repeatable" actually looks like.
 
 The badge on each row (`0A.6` in this screenshot) is the **detector version**
 that measured it. That is not decoration: the algorithm has been through
-several versions, each drawing
-the line between "pouring" and "stopped" slightly differently. Mixing them in an
-analysis inflates the variance for no physical reason, so every row carries the
-provenance of its own numbers.
+several versions, each drawing the line between "pouring" and "stopped"
+slightly differently. Mixing them in an analysis inflates the variance for no
+physical reason, so every row carries the provenance of its own numbers.
 
 ---
 

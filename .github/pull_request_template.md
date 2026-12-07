@@ -2,5 +2,5 @@
 
 - [ ] Tests for the part I touched pass locally (see CONTRIBUTING.md)
 - [ ] `python3 tools/check-facts.py` passes
-- [ ] No machine signal is driven by this change (invariant 1), or the PR says why this is not Phase 0 work
+- [ ] If this touches a pin, the spool, a stored value or the upload path: the description says which hard invariant (CLAUDE.md) it bears on
 - [ ] Hardware changes: built and measured / only drawn (delete one)

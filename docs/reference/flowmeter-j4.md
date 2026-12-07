@@ -33,7 +33,7 @@ the machine's own control board; "the logger board" is the perfboard or
 PCB.
 
 Related: the divider arithmetic and tolerance corners are in
-[`taps-and-dividers.md`](../taps-and-dividers.md); the water circuit is in
+[`taps-and-dividers.md`](taps-and-dividers.md); the water circuit is in
 [`hydraulics.md`](hydraulics.md).
 
 ---
@@ -159,7 +159,7 @@ calculated from is measured).
 
 - **Never 150 kΩ in the series leg.** It looks fine nominally and fails its
   tolerance corner by 45 mV. The corner arithmetic is in
-  [`taps-and-dividers.md`](../taps-and-dividers.md).
+  [`taps-and-dividers.md`](taps-and-dividers.md).
 - **The series resistor sits between the GPIO and the machine line.** That is
   what keeps the tap passive. It is on the logger board, so the cable from the
   machine carries the raw `#` line with nothing in series: a cable fault

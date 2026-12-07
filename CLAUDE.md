@@ -29,8 +29,8 @@ the thing you do not know yet.
 |---|---|---|
 | **touch any machine signal at all** | the invariants, immediately below — nothing else first | Phase 0 never actuates; drive hardware may exist only behind an **open jumper in series with its OUTPUT** |
 | **put anything on the J4 `+` conductor** | the `##` block directly under the invariants | **read-only, high-impedance meter, nothing else.** This rule has been lost three times |
-| **choose or substitute a divider resistor** | `docs/taps-and-dividers.md` | J2 **150 K / 220 K**, J4 **100 K + 220 K**, J5 **8.2 K / 16.4 K**, `Disp-P4` **no shunt ever** |
-| **write actuation or one-shot code** | `docs/machine-switches-j2.md` | a hold **> ~2 s REPROGRAMS** the stored duration; use a **74HC221**, never a '123; the pulse target is **~250 ms** (decided 2026-10-31), the RC is **330 K / 1 µF, measured 220 ms at 3.3 V** (2026-11-03), and failing short is **silent** |
+| **choose or substitute a divider resistor** | `docs/reference/taps-and-dividers.md` | J2 **150 K / 220 K**, J4 **100 K + 220 K**, J5 **8.2 K / 16.4 K**, `Disp-P4` **no shunt ever** |
+| **write actuation or one-shot code** | `docs/reference/switches-j2.md` | a hold **> ~2 s REPROGRAMS** the stored duration; use a **74HC221**, never a '123; the pulse target is **~250 ms** (decided 2026-10-31), the RC is **330 K / 1 µF, measured 220 ms at 3.3 V** (2026-11-03), and failing short is **silent** |
 | **trust `BREW_GUARD_MS`** | `firmware/src/brew_guard.h`, then the **LEVER B LATCHES** bullet in *Machine: Ascaso Dream PID* | it is 75 s, it is too short for a lever-B draw, **and it can fail to ARM entirely** — an unguarded invariant-2 exposure |
 | **parse or re-capture the display bus** | `docs/machine-display-bus.md` | 67/66 pair, **not** 133-bit frames; GPIO4 clock, GPIO5 data, and a swap is **silent** (`frames=0`, levels perfect) |
 | **read `boiler_temp_start_c`** | `docs/machine-display-bus.md` | at ` 95` it is indistinguishable from the **setpoint**, and that is normally the only range it is sampled in; **during steam, for seconds after it, and after a setpoint change it is unreliable on any firmware**, and a single misread frame can be stored |
@@ -78,7 +78,7 @@ Violating any of these is a bug, not a design choice.
    **AND IT WAS PINNED TO A SHUNT THIS FILE TELLS YOU NOT TO FIT, until
    2026-10-19.** 4.16 V / 17 % / 179 µA is the **bench rig's 15 K** (8.2 + 15
    against the 4.7 K pull-up). The display-bus entry below, together with
-   `docs/taps-and-dividers.md` and `docs/shopping-list.md`, supersedes that
+   `docs/reference/taps-and-dividers.md` and `docs/shopping-list.md`, supersedes that
    in favour of **16.4 K**, which fails no tolerance corner — so the
    project's top-line invariant was quoting the value the build is meant to
    move away from. Both, for the record:
@@ -303,7 +303,7 @@ likely unwired on a Dream"*. Both wrong:
 All four are wired, and both levers share conductor 1 as their common.
 **All four conductor→function assignments are functional** — but **lever A's
 is a one-link claim and lever B's is a three-link one**, and
-`docs/machine-switches-j2.md` keeps the difference. The conclusion is sound
+`docs/reference/switches-j2.md` keeps the difference. The conclusion is sound
 either way; the grades are not interchangeable.
 
 **Two consequences of lever B, found 2026-10-04 and not yet designed for:**
@@ -455,12 +455,11 @@ has published a wrong one twice.**
 and nobody has walked it through a two-lever, shared-common topology. The
 conclusions look unaffected; they were derived from a one-switch model.
 
-**`docs/machine-switches-j2.md` is normative on the rest** — the full
-pulse-width record and its grading, the latching evidence, the quantisation
-trap and the draft that sized a drive path with an 80 ms reading from an
-instrument the same commit called unusable below ~100 ms, and the
-citation-table saga that is this repo's best worked example of why a line
-number in a document is wrong by the time the document is saved.
+**`docs/reference/switches-j2.md` is normative on the rest** — the
+connector and its evidence, how the firmware reads the levers, the full
+press-width record with the poll gap each session was measured at, the
+brew guard's two hot-water gaps, and what a circuit that presses a lever
+must do.
 
 **Display bus — DECODED 2026-09-28 (0b done), and the decode is 500 lines
 of evidence that now lives in `docs/machine-display-bus.md`.** Captures and
@@ -507,11 +506,10 @@ machine since 2026-11-13.** The **bench rig's 15 K is superseded** — it fails 
 tolerance corner at −70 to −87 mV, worse than the −45 mV that got 150 K / 220 K
 rejected at J4. 16.4 K comes out at **+18 mV**.
 
-**`docs/taps-and-dividers.md` is normative on the arithmetic** — the corner
-table, the 23.2 K and fit-nothing drafts that were both wrong in opposite
-directions, the untested drive-type question and how to meter it, and why
-this paragraph once said the opposite of what it says now. The two values
-above are the live conclusion; everything that justifies them is there.
+**`docs/reference/taps-and-dividers.md` is normative on the arithmetic** — the corner
+table for five shunt values, the untested drive-type question and how to
+meter it. The two values above are the live conclusion; everything that
+justifies them is there.
 
 **GPIO4 is the CLOCK and GPIO5 is the DATA, and getting it backwards is
 silent** — both lines still idle high, `pins` looks perfect, and `frames=0`.
@@ -838,11 +836,11 @@ web/               Vite + React PWA
   src/
 analysis/          Jupyter notebooks, reads the SQLite file
 docs/              overview · phase-0-status · phase-0-plan · shopping-list
-                   machine-display-bus · machine-switches-j2
-                   taps-and-dividers · board-and-perfboard · drive-bench
+                   machine-display-bus · board-and-perfboard · drive-bench
                    (the Reference section at the foot says what each is for)
-docs/reference/    flowmeter-j4 · hydraulics -- rewritten reference docs;
-                   the other machine docs move here as they are rewritten
+docs/reference/    flowmeter-j4 · hydraulics · switches-j2 ·
+                   taps-and-dividers -- rewritten reference docs; the
+                   display-bus doc moves here when it is rewritten
 hardware/pcb/      the PCB that replaces the perfboard: generator scripts
                    (gen_schematic · gen_pcb · route · finish), design rules,
                    README (pin map, metering, NTC tap), fab/ (Gerbers, BOM,
@@ -1189,10 +1187,9 @@ pressed. **And do not "correct" this pair to J4's 100 K / 220 K**: 0d rejects
 150 K / 220 K and 0c keeps it, and that is not a contradiction — J2's source is
 100 Ω, J4's is 9.4 kΩ.
 
-**`docs/taps-and-dividers.md` is normative on the arithmetic** — both corners,
+**`docs/reference/taps-and-dividers.md` is normative on the arithmetic** — both corners,
 the 80 mV that is still unexplained between the predicted 2.97 V and the
-measured 2.89 V, the analyser-leakage question and why one bench reading does
-not retire a datasheet worst case, and the VIH figure a draft got wrong.
+measured 2.89 V, and the analyser-leakage question.
 
 **Not an optocoupler either**: its mA would drop ~1 V across the 1 K series
 network and could break the board's own threshold.
@@ -1374,10 +1371,9 @@ those are the tagged values. A draft of this parenthetical wrote "134 mV is
 the exact figure, 4.681 against 4.548" — which subtracts to 133, in the one
 sentence telling readers to quote the mV when precision matters.)*
 
-**`docs/taps-and-dividers.md` is normative on the arithmetic** — the four-way
+**`docs/reference/taps-and-dividers.md` is normative on the arithmetic** — the four-way
 divider comparison, the full tolerance corner, the low side, the over-rail
-corner, drift on the board's own resistors, and the 120 K that was specified
-until the bag was opened.
+corner and drift on the machine board's own resistors.
 
 **The `+` conductor's read-only rule is NOT here.** It lives with the
 invariants at the top of this file, deliberately, because it has been lost
@@ -1415,7 +1411,7 @@ ground direct, `Disp-P4` unterminated.
 
 **The bench rig's 15 K shunt decoded and FAILS its tolerance corner**, and the
 specified value — what the perfboard carries — is above, in the display-bus entry — stated once, not twice.
-The corner tables are in `docs/taps-and-dividers.md` and
+The corner tables are in `docs/reference/taps-and-dividers.md` and
 `docs/phase-0-status.md`.
 
 **NEVER 10 nF ON `ESD1`/`ESD4`.** It is a 69 µs time constant against 36 µs
@@ -1425,9 +1421,9 @@ specified it and was corrected to **~470 pF** the same day. The 470 pF is
 still only a **candidate**: the drops it was meant to fix are **not** pump
 coupling, their cause is unidentified, and `worst poll gap` is the
 discriminator — record it on the next capture before fitting anything.
-*(And the 470 pF has not been re-sized since the shunt went to 16.4 K: the
-source moves 6.9 kΩ → 7.2 kΩ.)* **`docs/taps-and-dividers.md` is normative
-on that arithmetic.**
+**`docs/reference/taps-and-dividers.md` is normative on that arithmetic**,
+re-sized for the 16.4 K shunt: the source is 5.5 kΩ while the line is driven
+and 7.2 kΩ while it is pulled up, both calculated.
 
 **The GPIO4/5 swap signature and what `boiler_temp_start_c` means are both
 in the display-bus entry above.** The latter is the open half of this
@@ -2191,9 +2187,9 @@ cited inline a dozen times across the file and introduced nowhere, and
 | `docs/phase-0-plan.md` | the build plan, stage by stage | planning the next stage |
 | `docs/shopping-list.md` | what to buy; **supersedes** the plan's parts tables | before ordering anything |
 | `docs/machine-display-bus.md` | the J5 decode in full | opening a capture, or changing `display.cpp` |
-| `docs/machine-switches-j2.md` | the press-width record, the one-shot derivation | designing anything that presses a lever |
+| `docs/reference/switches-j2.md` | the press-width record, the one-shot derivation | designing anything that presses a lever |
 | `docs/reference/flowmeter-j4.md` | the sensor, the J4 connector and tap, how the firmware counts, the counts investigation, the OPV, the experiments, the `E01` incidents | anything to do with J4 or `inlet_pulses` |
-| `docs/taps-and-dividers.md` | every corner table, in one place | choosing or substituting a resistor |
+| `docs/reference/taps-and-dividers.md` | every corner table, in one place | choosing or substituting a resistor |
 | `docs/board-and-perfboard.md` | the pin enumeration and the mechanics | laying out or drilling the board |
 | `docs/reference/hydraulics.md` | the inlet side and the gauge branch | with the case open |
 | `docs/drive-bench.md` | the drive block's bench bring-up and the gate sweep (`drive` command) — DRAFT | bringing up or measuring the drive side |

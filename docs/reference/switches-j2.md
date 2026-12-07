@@ -1,0 +1,348 @@
+# The lever switches (J2)
+
+The machine has two front levers. Their harness plugs into **J2** on the
+machine's control board. The logger senses all four lever directions, which
+gives it the moment the pump was started and which function ran. A later
+phase is meant to press the brew lever electrically; the part of that design
+that follows from how the levers behave is here too.
+
+**What works:** sensing. All four lines are tapped, polled and logged, and
+each shot stores which lever started the pump and how long before the first
+drip.
+
+**What to know before anything else:**
+
+- **Holding a lever line high for about 2 s reprograms the machine.** The
+  stored brew time for that direction is overwritten with the hold time.
+  Anything that can hold a line can do this silently.
+- **J2 position 1 is +5 V.** It sits 2.5 mm from the four lever lines. A
+  bridge from it to a line is a lever press.
+- **The logger only senses in Phase 0.** Drive hardware may be on the board,
+  but only behind an open jumper in series with its output (the first
+  invariant, [`CLAUDE.md`](../../CLAUDE.md)).
+
+Grades used below: **measured**, **datasheet**, **observed** (seen, not
+instrumented), **calculated**, **inferred**, **assumed**, **decided**,
+**unresolved**.
+
+Terms: **lever A** is the brew lever (up = 1Cup, down = 2Cup); **lever B**
+is the hot-water (up) and steam (down) lever. "The machine board" is the
+machine's own control board; "the logger board" is the perfboard or PCB.
+The **bench rig** is the breadboard tap used on the machine from 2026-10-08
+until the perfboard replaced it on 2026-11-13.
+
+Related: the divider arithmetic is in
+[`taps-and-dividers.md`](taps-and-dividers.md).
+
+---
+
+## The connector
+
+J2 (silkscreen `BOTONE`) is a 5-pin JST XH: `B5B-XH-A` header on the machine
+board, `XHP-5` plug on the harness. Positions, counted on the harness
+(measured 2026-10-04: unpowered continuity through the switches, then a
+powered DC check):
+
+| Position | Net | MCU pin | How it is known |
+|---|---|---|---|
+| **1** | **+5 V, switch common** | | in all four continuity pairs; reads 5.0 V |
+| 2 | Steam | PA10 | lever B down logged `steam` through the tap, 2026-10-08 |
+| 3 | 2Cup | PB6 | continuity with lever A down |
+| 4 | 1Cup | PB5 | continuity with lever A up |
+| 5 | Hot water | PB4 | lever B up logged `water` through the tap, 2026-10-08 |
+
+- **2Cup comes before 1Cup.** Reading the functions in the order "Steam,
+  1Cup, 2Cup, Water" swaps the shot with the cleaning flush.
+- **J2 carries no ground.** The logger's ground reaches the machine only
+  through J5 (`VSS`) or J4 (`T`). With both of those unplugged the lever
+  taps have no reference: each input is held low by its own shunt and a
+  press does not read.
+- The MCU is an STM32F030R8T6 (read off the chip). The MCU pins are from the
+  community schematic (`techdregs/Ascaso_Dream_PID_Electronics`), not traced
+  on this board. That repository bundles the datasheet of a different
+  package; use the F030x8 datasheet.
+
+### Electrical
+
+Measured 2026-10-04:
+
+```
++5 V ── R45 (100 Ω) ── position 1 ── lever contact ── direction line ── MCU
+```
+
+- Position 1 reads 5.0 V against the machine's ground. All four direction
+  lines read 0 V at rest.
+- A lever closes position 1 to its direction line. **Pressed is high, idle
+  is low.** 5 V logic; nothing on J2 is mains.
+- The 5 V rail comes from an isolated supply module (IRM-03-5, 3 W). The
+  logger shares the machine's ground, which is safe as long as the logger's
+  own supply is isolated. The realistic way to break that is a USB data
+  cable to an earthed computer: reflash with the taps unplugged.
+- **The machine board's pull-down on a direction line is not determined.**
+  The drop across R45 with a lever held read as zero on the meter. If the
+  meter resolves 100 mV that means at least about 5 kΩ; if it resolves
+  10 mV, at least about 50 kΩ. The MCU's internal pull-downs are 30 to
+  50 kΩ (datasheet). So a press draws roughly 0.1 to 1 mA (calculated).
+  R45 limits a dead short from position 1 to 50 mA.
+
+### The two levers
+
+Both are momentary ON-OFF-ON switches with spring return to centre (SCI
+R13-29), and both use position 1 as their common.
+
+| Lever | up | down | evidence |
+|---|---|---|---|
+| A | 1Cup | 2Cup | the lever was operated and continuity observed on its position |
+| B | hot water | steam | each direction logged its own name through the fitted tap (2026-10-08); that the lines are hot water and steam rests on what the machine did (pump ran; boiler went to 165 °C) |
+
+All four assignments are confirmed by function. Lever A's is a one-step
+check. Lever B's is a longer chain (conductor, tap, GPIO, firmware name,
+observed machine behaviour) and is sound, but it is not the same kind of
+evidence.
+
+---
+
+## How the machine reacts
+
+Observed behaviour, not a specification.
+
+- **A short press starts the stored program for that direction, or stops
+  one that is running.** The machine latches: the line is high only while
+  the lever is held, so the line level never means "a shot is running".
+- **A hold of about 2 s or more reprograms that direction**: the stored
+  time becomes the hold time.
+- **The stored times are settings, not constants.** Factory defaults are
+  15 s (1Cup) and 60 s (2Cup). On the machine this project was built on
+  they are about 10.5 s and 45 s. Never treat a captured duration as a
+  property of the model.
+- **There is no way to stop the machine by opening a lever line.** Stopping
+  is another press. No fail-safe-open design exists on this path.
+- **Lever B latches too** (observed 2026-10-19). A short press up starts
+  the pump for hot water; it keeps running after release and a second press
+  stops it. Left alone it runs "a couple of minutes" and then stops by
+  itself; that time is a recollection, not a measurement. Steam behaves the
+  same way.
+- **Hot water runs the pump and moves the flowmeter** (observed). The
+  machine's display does not run its shot timer during a hot-water draw.
+- **Steam takes the boiler to about 165 °C.** The display shows it: it
+  blinks `165` during steam (49 s in the 2026-10-05 capture) and then
+  blinks the brew setpoint while cooling. That makes the steam tap
+  redundant for detecting steam; it is fitted because all four functions
+  were wanted.
+
+**Unreconciled:** on 2026-11-13 a 1Cup flush ended at 11.7 s, not the
+stored 10.5 s, and a flush during which the flowmeter signal was shorted
+overran to 13.6 s and faulted with `E01`
+([`flowmeter-j4.md`](flowmeter-j4.md#e01-incidents)). That suggests the
+machine uses the flow count during a cycle and not only a stored time. The
+reasoning in this document treats the stored value as a time. Nothing
+reconciles the two.
+
+---
+
+## The tap
+
+Each direction line goes through **150 kΩ in series, then 220 kΩ to
+ground, with the junction on a GPIO**:
+
+| Line | GPIO |
+|---|---|
+| 1Cup | 7 |
+| 2Cup | 15 |
+| Steam | 16 |
+| Hot water | 17 |
+
+- A pressed line gives 2.89 V at the junction (measured 2026-10-19; 2.97 V
+  calculated), 0 V at rest. The arithmetic, the tolerance corner and the
+  reasons for these values are in
+  [`taps-and-dividers.md`](taps-and-dividers.md#j2-the-lever-lines).
+- **Never 220 kΩ / 220 kΩ.** It leaves 25 mV of margin and a pressed lever
+  reads as not pressed.
+- The 150 kΩ sits on the logger board, between the GPIO and the machine
+  line. It is what keeps the tap passive: GPIO15 to 18 emit a low pulse of
+  about 60 µs at power-up, and through 150 kΩ that can sink at most about
+  33 µA from a line the machine drives through 100 Ω.
+- **Never enable an internal pull-up or pull-down on these pins.**
+- Position 1 is not tapped for sensing. It comes to the logger board only
+  as the source for the drive stage, and it ends at open jumpers there.
+- The pins are named in `firmware/src/main.cpp` (`SW_PINS`). The firmware's
+  line order is 1Cup, 2Cup, steam, hot water, which is not J2's order.
+
+### The +5 V conductor in the cable
+
+Position 1 travels in the cable to the logger with the four lines. No
+jumper on the logger board protects against a fault in that cable: a
+whisker, a chafed wire or a solder bridge from position 1 to a line starts
+a cycle, and reprograms the stored time if it lasts 2 s. The protection is
+physical: keep position 1 apart from the lines in the cable and at both
+connectors. On the PCB the machine's J2 harness passes through the board,
+so the same care applies to the board's J2 headers.
+
+---
+
+## How the firmware reads the levers
+
+Source: `firmware/src/machine_io.{h,cpp}`, `firmware/src/main.cpp`.
+
+- **The lines are polled** from `loop()`, nominally every 5 ms. They are not
+  interrupt inputs.
+- **A level counts once two polls at least 20 ms apart agree**
+  (`DEBOUNCE_MS`). A press seen high on one poll and low on the next is
+  never reported.
+- **An event is produced on release.** It carries the line, the time the
+  press began (backdated to the first high poll) and the duration.
+- **A line already high at the first poll is adopted, not reported as a
+  press**: nobody saw it rise. It never raises the reprogram warning and
+  the brew guard ignores it.
+- **A press of 2000 ms or more is flagged as a reprogram** (`REPROGRAM_MS`)
+  and logged as a warning.
+- **Durations are quantised by the poll.** A duration is the difference of
+  two poll times, so both ends are late by up to one poll gap. `status`
+  prints the worst poll gap since `switches on`. With a worst gap of 42 to
+  57 ms, a logged 80 ms means a true width between about 23 and 137 ms.
+  Below about 100 ms the log is not an instrument.
+- **The log is biased long.** A press shorter than the poll gap can be
+  missed entirely, so short presses are under-represented.
+- **`events dropped` counts only overflow of the 8-entry event queue.** A
+  press the poller never confirmed is not counted anywhere. Zero dropped
+  does not mean nothing was missed.
+- **A missed press is not invisible for a brew**: the display's timer still
+  shows the pump running. For a hot-water draw nothing else shows it.
+- **`switches on` / `switches off`** enable the tap; the setting is stored.
+  `switches on` also resets the debounce state and the worst-gap figure. To
+  attribute a gap figure to a run, issue `switches on` just before and read
+  `status` just after.
+- **What is stored:** presses go to the serial log and the live stream.
+  Each shot stores the lever that started its pump and the time from that
+  press to the first drip (`pump_line`, `first_drip_ms`,
+  `switch_direction`; see "Shot detection" in
+  [`CLAUDE.md`](../../CLAUDE.md)). Single presses are not stored: the
+  `machine_event` table in the schema is unused, and its `direction` column
+  could not tell lever A from lever B.
+
+---
+
+## Press widths
+
+All by hand on the levers, as logged by the firmware.
+
+| Date | Presses | Logged width | Worst poll gap |
+|---|---|---|---|
+| 2026-10-08 | ordinary, several | 345 to 480 ms | 10 ms |
+| 2026-10-19 | ordinary 1Cup, ten | 195 to 295 ms | 42 to 57 ms |
+| 2026-10-19 | 1Cup, as fast as possible, six | four logged: 90, 80, 85, 80 ms; two not logged | 42 to 57 ms |
+| 2026-11-13 | ordinary, start and stop on each of the four lines | 287 to 469 ms | 75 ms |
+
+- **All six fast presses started or stopped the pump** (observed). This is
+  the only evidence of what width the machine latches: for the other rows
+  nobody noted whether the machine reacted to each press.
+- With the quantisation above, the fast presses were at most about 137 ms
+  long. So **the machine latches a press somewhere below about 140 ms**.
+  The shortest press it latches is not known.
+- Two of the six fast presses were lost by the poller. They fell in moments
+  when `loop()` was slow.
+- No row is "the machine's press range". Each is one session.
+
+---
+
+## The brew guard
+
+The firmware must not write flash while the pump runs (the second
+invariant). `firmware/src/brew_guard.{h,cpp}` decides whether the pump may
+be running, from three things:
+
+1. **A pump lever held right now** (1Cup, 2Cup, hot water), for at most
+   `BREW_GUARD_MS`.
+2. **A brew:** if the display is being decoded, its shot timer decides in
+   both directions. Only without a usable display does a 1Cup or 2Cup press
+   count as "pump running" for `BREW_GUARD_MS` after the press.
+3. **Hot water:** the display does not time it, so a hot-water press always
+   counts for `BREW_GUARD_MS` after the press.
+
+<!-- fact:brew-guard-ms@1 75 s -->
+`BREW_GUARD_MS` is **75 s**: the 2Cup factory default of 60 s plus margin.
+It is a guess, not a measurement. The guard runs from the start of the
+press. Steam is left out because steam does not run the pump.
+
+**Two known gaps, both for hot water, neither fixed:**
+
+- **75 s is shorter than a hot-water draw left to run**, which goes on for
+  "a couple of minutes". After 75 s the guard reports the pump as stopped
+  while it runs.
+- **The guard can fail to arm at all.** If the poller misses the hot-water
+  press (see the debounce rule above), no event is produced and nothing
+  else stands in for it. Flash writes then proceed for the whole draw. This
+  is rare with an ordinary press and more likely whenever `loop()` is slow.
+  A brew does not have this gap, because the display's timer covers it.
+
+An obvious fix does not work alone: treating the time from one press to the
+next as "pump running" would never clear when the machine stops a draw by
+itself. Any such design needs an upper bound, and the bound needs the real
+self-stop time, which is not measured.
+
+---
+
+## Pressing a lever electrically
+
+Not built into the machine. The drive stage exists on the logger board
+behind open jumpers and has only been exercised on the bench. Its circuit
+(the one-shot ICs, their pins, the arm gate) is described in
+[`phase-0-plan.md`](../phase-0-plan.md) and
+[`drive-bench.md`](../drive-bench.md). What follows is the part that comes
+from the levers.
+
+- **Only 1Cup and 2Cup are driven** (decided). The machine latches, so one
+  pulse starts a brew and a second stops it; stopping at a target weight is
+  a pulse on the same line. Hot water and steam gain nothing from a drive.
+- **A press is a solid-state relay closing position 1 to the direction
+  line**, which is what the lever does. Two relays in series per line, so a
+  single shorted part does not press.
+- **Firmware must be able to trigger a press but never to hold one.** A
+  held line reprograms the machine after 2 s. So the pulse length is set in
+  hardware, by a one-shot.
+- **The one-shot is a 74HC221, never a 74HC123.** The '123 is
+  retriggerable: a trigger input toggling faster than its pulse (a boot
+  loop, a brown-out, a floating pin) holds its output high indefinitely.
+  The '221 ignores its trigger until the pulse has ended (datasheet). A 555
+  has the opposite trap: a trigger held low holds its output high.
+<!-- fact:oneshot-target@1 250 ms -->
+- **The pulse target is about 250 ms** (decided 2026-10-31). It is well
+  above the 137 ms that is known to latch and far below the 2 s that
+  reprograms.
+<!-- fact:oneshot-rc@1 330 K / 1 µF|220 ms -->
+- **The timing parts are 330 K / 1 µF, which measured 220 ms at 3.3 V**
+  (2026-11-03: eight pulses of one channel on a breadboard, 219.8 to
+  221.0 ms). The datasheet formula (0.7 × R × C, given at 4.5 V) predicts
+  231 ms; these parts came out at about 0.67. Of the resistors and
+  capacitors bought for the build it is the pair closest to the target;
+  the next, 470 K / 680 nF, is predicted at about 213 ms.
+- **The press the machine sees is shorter than 220 ms.** The two relays in
+  series are fired by two separate one-shot channels, and the line is high
+  only while both are closed. That overlap has not been measured.
+- **A pulse that is too short fails silently.** The machine does not react,
+  but the sense tap still shows the pulse, so it looks as if it worked.
+  Always check that the machine reacted.
+- **The front buttons have a hold hazard as well.** Holding the display's
+  right button alone for about 3 s gives `PrS`, a factory reset. A pulse
+  sized for the levers is clear of it. It also rules out reaching the
+  machine's set-up menu, which needs a 3 s hold, with the same circuit.
+- This reasoning was worked out for one lever line at a time. It has not
+  been walked through for two levers sharing one common.
+
+---
+
+## Open questions
+
+- The shortest press the machine latches. A logic analyser on a tap
+  junction would measure it.
+- The width of the press the machine sees from two overlapping one-shot
+  pulses.
+- How long a hot-water or steam draw runs before the machine stops it.
+- A brew guard that covers a hot-water draw, and one that cannot fail to
+  arm.
+- Whether the machine doses by time, by flow count, or both (the 11.7 s
+  flush).
+- The machine board's pull-down on the lever lines.
+- What the four DIP switches on the machine board (SW1, on PB0 to PB3) do.
+- Whether the one-shot reasoning holds unchanged for two levers on a shared
+  common.

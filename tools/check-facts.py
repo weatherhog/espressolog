@@ -150,7 +150,7 @@ REQUIRED = {
     # three it names. It is the number that was wrong in status.md.
     "j4-node-disturbance": {"min_files": 3, "claude_md": True},
     # The three fitted dividers. Values, not arithmetic -- the corner tables
-    # live in docs/taps-and-dividers.md.
+    # live in docs/reference/taps-and-dividers.md.
     "divider-j2":          {"min_files": 3, "claude_md": True},
     "divider-j4":          {"min_files": 3, "claude_md": True},
     # J5's shunt is the highest-risk number in the repo: it was stated in

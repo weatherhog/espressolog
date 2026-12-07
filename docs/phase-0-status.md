@@ -48,7 +48,7 @@ not built**; nothing on the board can actuate.
 |---|---|
 | J5 | decodes: heat-up followed `20 → 66 °C` one degree at a time, `dropped_edges=0` over minutes. **~20 decoded digit frames/s against the ~24/s a 41 ms digit frame implies** — about 18 % short with no dropped edge, unexplained. Merged pairs are not the cause — `decodeFrame` decodes a 133-bit merge as a digit frame; off-length merges and garbled glyphs, which are dropped, remain candidates |
 | J4 | a 1Cup flush counted **257 pulses** and the machine ended the cycle itself, no `E01` — after the incident below |
-| J2 | each lever logged its own name, start and stop: 1cup 327/297 ms, 2cup 469/442 ms, water 340/305 ms, steam 332/287 ms (also recorded in `docs/machine-switches-j2.md`); 0 events dropped. **Worst poll gap 75 ms** — above the 42–57 ms behind CLAUDE.md's quantisation range for the 2026-10-19 presses; CLAUDE.md's brew-guard fail-to-arm note already says a stretched `loop()` makes that failure more likely |
+| J2 | each lever logged its own name, start and stop: 1cup 327/297 ms, 2cup 469/442 ms, water 340/305 ms, steam 332/287 ms (also recorded in `docs/reference/switches-j2.md`); 0 events dropped. **Worst poll gap 75 ms** — above the 42–57 ms behind CLAUDE.md's quantisation range for the 2026-10-19 presses; CLAUDE.md's brew-guard fail-to-arm note already says a stretched `loop()` makes that failure more likely |
 
 **The J4 header is at I3–K3, not G3–I3** (`#` I3, J3 empty, `T` K3): the two
 side-entry XH bodies did not fit side by side at the original positions —
@@ -1543,7 +1543,7 @@ number at three times, and the load-bearing bound depends on which:**
 
 **FOUR, NOT THREE — and a draft listed only the lower three.** The 113 ms sits
 in the bench-rig entry above and was left out, which matters because
-`docs/machine-switches-j2.md`'s **[23, 137] ms** press-width bound *(CLAUDE.md's until 2026-10-31)* and the plan's **"below
+`docs/reference/switches-j2.md`'s **[23, 137] ms** press-width bound *(CLAUDE.md's until 2026-10-31)* and the plan's **"below
 ~140 ms"** are computed from 57 ms being the worst. At 113 the band would be
 roughly [−33, 193] ms and bound nothing.
 
@@ -1924,7 +1924,7 @@ attached.**
 
 **Do not carry this over to the pump-start burst.** That is a different
 event — one burst of ~6086 edges at pump start, +164 across 30 s of
-pumping — and `docs/taps-and-dividers.md` is normative on it and retracted
+pumping — and `docs/reference/taps-and-dividers.md` is normative on it and retracted
 "serial polling" as its cause: a 3 s poll would drop *periodically*, not in
 one burst, and idle rows polled at the same cadence had the counter frozen.
 Its cause is **unidentified**; the candidates are the spool/BLE work at
@@ -2023,7 +2023,7 @@ unidentified, both marked "do not buy yet".)*
 **Only the first is doable tonight** — the rig is semi-permanent and the
 three T-pieces carry their series resistors.
 
-**Grade the analyser clearance as `docs/taps-and-dividers.md` grades it, not
+**Grade the analyser clearance as `docs/reference/taps-and-dividers.md` grades it, not
 as "harmless", which a draft of this line wrote.** The reading is 2.89 V
 probe-on and probe-off, a difference under meter resolution — but that file
 is explicit that **one reading on one line at one temperature does not retire
@@ -3104,7 +3104,7 @@ state; closing it is the deliberate act, with the RC chosen first.
      model is right and the source impedance is R_pu ∥ R_pd = **9.4 kΩ**.
 
      **The corner analysis for this divider lives in
-     `docs/taps-and-dividers.md` and is NOT repeated here — it used to be,
+     `docs/reference/taps-and-dividers.md` and is NOT repeated here — it used to be,
      verbatim, and the two copies had already drifted.** *(It was in
      CLAUDE.md when this was written and moved out on 2026-10-19; CLAUDE.md
      still carries the fitted value and the 134 mV.)* This file said the chosen divider disturbs the node by
@@ -3133,7 +3133,7 @@ state; closing it is the deliberate act, with the RC chosen first.
      deleted rather than corrected, because correcting both leaves two things
      to keep in step.
 
-     **Normative home: `docs/taps-and-dividers.md` for the arithmetic,
+     **Normative home: `docs/reference/taps-and-dividers.md` for the arithmetic,
      CLAUDE.md for the fitted value and the 134 mV (2.9 %).** What stays here is
      the *measurement* above (10.04 kΩ, 147.4 kΩ, 4.69 V) — this file is the
      bench record — and the fitted value: **100 K + 220 K since 2026-10-08**,

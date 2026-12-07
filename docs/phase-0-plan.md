@@ -364,7 +364,7 @@ count) and the J5 case rests on drops whose cause is **unidentified**.
 `docs/phase-0-status.md`.
 
 *(This said the J5 drops "look like serial polling rather than coupling"
-until 2026-10-27. `docs/taps-and-dividers.md` is normative and retracts
+until 2026-10-27. `docs/reference/taps-and-dividers.md` is normative and retracts
 that: a 3 s poll would drop periodically, not in one burst, and idle rows
 polled at the same cadence had the counter frozen. Coupling is still
 excluded; what replaces polling is "a one-off stall around pour start",
@@ -860,7 +860,7 @@ does not work:
     at or above 2.475 V either way. **So the honest
     statement is: probably not high at 25 °C, INDETERMINATE at box temperature
     and across the diode estimate's own uncertainty.** Between VIL (0.25·VDD =
-    0.784 V at a 5 %-low rail, as `docs/taps-and-dividers.md` uses; 0.825 V at
+    0.784 V at a 5 %-low rail, as `docs/reference/taps-and-dividers.md` uses; 0.825 V at
     nominal 3.3 V) and VIH a GPIO read is
     **undefined**, not "LOW" — a first version of this paragraph said "LOW".
     The old ~4.2 V figure gave ~2.50 V at the pin, i.e. exactly on the

@@ -346,7 +346,7 @@ at all. That asymmetry is unexplained.
 
 **The J5 conditioning is NOT described here.** The divider values and the
 `Disp-P4` prohibition are live conclusions and stay in CLAUDE.md; the corner
-arithmetic is in `docs/taps-and-dividers.md`. This file is about what the bus
+arithmetic is in `docs/reference/taps-and-dividers.md`. This file is about what the bus
 says, not about how to get it into a GPIO safely.
 
 Two traps, both of which cost time on 2026-09-28:

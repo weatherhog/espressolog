@@ -36,7 +36,7 @@ have logged `steam`. It logged.
 
 **Do NOT call the functional chain "a higher grade" than the silkscreen read,
 as a first draft of this paragraph did.** By this repo's own standard — see
-the lever A/B grades in `docs/machine-switches-j2.md` — a silkscreen read is
+the lever A/B grades in `docs/reference/switches-j2.md` — a silkscreen read is
 a **one-link**
 observation of exactly the claim being made (what is printed beside this
 pin). The functional chain is longer: operator picked by label (recalled, not
@@ -66,12 +66,11 @@ A 2026-10-12 review read the written bench procedure — *"jumper each of
 GPIO7/15/16/17 to 3V3 and back"* — and inferred the taps were header touches.
 I applied that as a correction. **The operator confirms they were lever
 presses on the machine.** The procedure records what was planned; the levers
-are what happened. Restored, and the divergence is now recorded in
-`docs/machine-switches-j2.md`, with the pulse-width record, so the procedure
-is not cited this way again.
+are what happened. Restored. The pulse-width record is in
+`docs/reference/switches-j2.md`.
 
 So GPIO7/15 were exercised the same way as 16/17. **But the record is one
-link short of saying so**, and `docs/machine-switches-j2.md` spends a
+link short of saying so**, and `docs/reference/switches-j2.md` spends a
 paragraph insisting on exactly that distinction: lever B has its own row quoting what was logged
 (`B up logged water, B down logged steam`), while lever A's evidence is the
 summary row "All four switches | correct GPIO mapping" — a conclusion, not an
@@ -608,7 +607,7 @@ a board seen from above with the opening away:
 
 | Header | Pins | Notes |
 |---|---|---|
-| J5, 4-pin | B3 `VSS` · C3 `ESD1` · D3 `ESD4` · E3 *empty* | **`Disp-P4` is not branched** (2026-11-05): it passes through the T-piece only, and the plug's cavity 4 is left **without a contact** — kept 4-pin so it cannot go into the 3-pin J4 header. E3 connects to nothing. **Both signals arrive RAW** and meet their 8.2 K on the board, below the header ("Series legs", below) — so a bridge between C3 and D3 joins the bus lines directly, and one from B3 to either holds that line at ground — and if J5 is push-pull (untested, `docs/taps-and-dividers.md`), either bridge shorts a display-driver output, into ground or into the other output *(until 2026-11-05 E3 took a `Disp-P4` branch behind 8.2 K, terminated at nothing; and both signals arrived behind their 8.2 K in the T-piece)* |
+| J5, 4-pin | B3 `VSS` · C3 `ESD1` · D3 `ESD4` · E3 *empty* | **`Disp-P4` is not branched** (2026-11-05): it passes through the T-piece only, and the plug's cavity 4 is left **without a contact** — kept 4-pin so it cannot go into the 3-pin J4 header. E3 connects to nothing. **Both signals arrive RAW** and meet their 8.2 K on the board, below the header ("Series legs", below) — so a bridge between C3 and D3 joins the bus lines directly, and one from B3 to either holds that line at ground — and if J5 is push-pull (untested, `docs/reference/taps-and-dividers.md`), either bridge shorts a display-driver output, into ground or into the other output *(until 2026-11-05 E3 took a `Disp-P4` branch behind 8.2 K, terminated at nothing; and both signals arrived behind their 8.2 K in the T-piece)* |
 | J4, 3-pin | I3 `#` · J3 *empty* · K3 `T` *(G3–I3 until 2026-11-09: J5's and J4's side-entry XH bodies did not fit side by side there — observed while fitting; the mechanism is not measured, and nominal body widths leave only ~0.3 mm between them)* | **`+` never enters the box**: the T-piece's branch to the board carries `T` (yellow) and `#` (black) only — **`#` arrives RAW** and meets its 100 K on the board ("Series legs", below) — and the plug's **middle** cavity is left **without a contact**. **`T` and `#` take the two outer pins so a hole separates them**: a bridge between them now **shorts the machine's `#` node to ground**, holding the flowmeter signal low — the `E01` dose-control class. *(With the 100 K in the T-piece, until 2026-11-05, the same bridge hung 100 K to ground on the node, ~4.68 V → ~4.28 V, ~8.6 %.)* `+` (green) runs machine-to-sensor inside the T-piece. J3 is soldered and connects to nothing; the holes in columns I–K, rows 4–5, stay empty — `#` at I3 sits in the bus column three holes above the bus's top end at I6, so **the bus must not be extended upward**. A branch wrongly built with all three wires is caught by the pre-power check below, which requires `+` to read open *(T sat in the middle, beside `#`, for part of 2026-11-03)* |
 | J2, 5-pin | E′3 Water · F′3 1Cup · G′3 2Cup · H′3 Steam · **I′3 +5 V (pos 1)** | in the top-right corner since 2026-11-04, with every machine-voltage net of the drive side — see "Drive-side layout". Pos 1 at the right end, beside the drive-leg jumpers *(P3–T3 until then)* |
 
@@ -640,7 +639,7 @@ flowmeter's plug is off**: no meter row reliably reveals it now. `#` reads
 ~0 Ω whatever else is attached *(until 2026-11-05, with the 100 K in the
 T-piece, a forgotten flowmeter pulled the `#` reading toward ~69 kΩ)*, and
 the `+` row may still read open with the flowmeter on —
-`docs/taps-and-dividers.md` treats the 10.04 K pull-up as the machine
+`docs/reference/taps-and-dividers.md` treats the 10.04 K pull-up as the machine
 board's own, so with the machine disconnected the only path is through
 the sensor's electronics, which may read finite or OL. Then meter
 from each conductor at the T-piece's crimped plug that mates the machine header (the soldered header end reads the same) to the board hole

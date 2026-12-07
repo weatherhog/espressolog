@@ -1,7 +1,7 @@
 // Host-side test for DisplayBus, milestone 0b.
 //
-// Every frame below is REAL — lifted verbatim from the captures in
-// analysis/captures/, recorded off the machine on 2026-09-28 while the
+// Every frame below is REAL — lifted verbatim from the captures
+// (docs/reference/display-bus.md, "Captures"), recorded off the machine on 2026-09-28 while the
 // display showed 95 degrees and then ran its shot timer during a flush.
 // Synthetic frames would only prove the decoder agrees with itself.
 #undef NDEBUG   // these suites assert with bare assert(); see the Makefile
@@ -51,7 +51,7 @@ static const char FRAME_169[] =
   "1100000000000000000000000000000000000001000110000011011111001111"
   "01100";
 
-// --- 2026-10-03, through the J5 T-piece. See analysis/captures/. ---
+// --- 2026-10-03, through the J5 T-piece. ---
 
 // 66 bits: a STANDALONE digit frame, the half that used to be thrown away
 // whenever the gap to its button frame ran over 1 ms. Reads " 95".
@@ -696,7 +696,7 @@ int main() {
   //     2026-11-13, when the new cases 20-23 and 25-29 were added; this one
   //     stays last in the file.) Power-on carries 32-33
   //     single-bit frames (32 clock pulses, plus the rail rise on some boots;
-  //     docs/machine-display-bus.md, power-on table), and decodeFrame() rejects
+  //     docs/reference/display-bus.md, power-on table), and decodeFrame() rejects
   //     those anyway — so if one consumed skip_first, the real misaligned
   //     fragment would be handed straight through, which is the exact
   //     opposite of the intent. Attaching with the machine off and powering

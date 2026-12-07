@@ -51,7 +51,7 @@ static size_t pending_w_n = 0;
 
 // ---------------------------------------------------------------- display bus
 // Milestone 0b: the machine's own front display, tapped read-only at J5.
-// Protocol and bit offsets are in display.h; the probe point is in CLAUDE.md.
+// Protocol and bit offsets are in display.h; the probe point is in docs/reference/display-bus.md.
 // Idle it carries boiler temperature; during a brew it carries the machine's
 // own shot timer, which is a truer pump-on/pump-off boundary than a scale can
 // infer.
@@ -107,7 +107,7 @@ static bool display_on = false;
 struct DbusEdge { uint32_t t_us; uint8_t bit; };
 static constexpr uint16_t DBUS_RING = 512;      // 511 usable slots: ~50 ms of a burst at 9.9 kHz, but the bus
                                                  // averages 3244 edges/s (133 per 41 ms), so a loop() stall must
-                                                 // exceed ~158 ms to drop edges (docs/phase-0-status.md)
+                                                 // exceed ~158 ms to drop edges (docs/reference/display-bus.md)
 static volatile DbusEdge dbus_ring[DBUS_RING];
 static volatile uint16_t dbus_head = 0, dbus_tail = 0;
 static volatile uint32_t dbus_dropped = 0;

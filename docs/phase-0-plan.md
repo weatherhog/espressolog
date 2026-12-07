@@ -61,7 +61,7 @@ Two candidate lines, each with a 100 R series resistor and a 4.7 K
 pull-up to +5 V, routed through the ESDA6V1SC6 array (U26) as nets
 `ESD1` / `ESD4`. Either hardware I²C on PB8/PB9 or a bit-banged
 two-wire link on PB7/PB8. *(It is I²C — settled 2026-10-31,
-`docs/machine-display-bus.md`; which MCU pins carry it is still open.)*
+`docs/reference/display-bus.md`; which MCU pins carry it is still open.)*
 
 Capture while the machine heats up and while pulling a shot. You're
 looking for a byte that tracks the displayed temperature.
@@ -556,7 +556,7 @@ from the capture files.
 **What is settled.** The buttons are **bits 49 and 58 of the 67-bit frame,
 active low** — bit 49 LEFT (enters `PrG`, then decreases), bit 58 RIGHT
 (increases). Semantics are from the Ascaso manual, not inference, and all
-four payload combinations have been observed. `docs/machine-display-bus.md`
+four payload combinations have been observed. `docs/reference/display-bus.md`
 is normative.
 
 **THE FIRMWARE DECODES THE BUTTON BITS AND DOES ESSENTIALLY NOTHING WITH
@@ -1494,7 +1494,7 @@ does not work:
     <!-- fact:gate-rc-candidate@1 470 K / 1 µF|315 ms -->
     - **The gate RC candidate is 470 K / 1 µF, measured 315 ms at 3.3 V on
       2026-11-03** (13 pulses, 313.1–316.5 ms,
-      `analysis/captures/2026-11-03-oneshot-470k-1u.sr`). It is the only
+      `2026-11-03-oneshot-470k-1u.sr`). It is the only
       ordered pair between the drive's 220 ms and the 500 ms cap. It is a
       candidate, not a choice: the gate itself is still PROPOSED. Both
       measured pairs share one 1 µF capacitor, so the matching ~0.67

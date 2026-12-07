@@ -131,7 +131,7 @@ def C(ref, value, a, b, fp, dnp=False):
 #
 # Pin k is the JST pin number (pad 1 = the RIGHT pin, opening at the edge):
 #   J5  1 Disp-P4 (the machine's square pad) · 2 ESD4 · 3 ESD1 · 4 VSS
-#       -- docs/machine-display-bus.md: VSS is the spoked-pad end
+#       -- docs/reference/display-bus.md: VSS is the spoked-pad end
 #   J4  2 = + (the MIDDLE conductor, GREEN: Lucas, 2026-11-24, on the
 #       T-piece's machine-side plug; docs/phase-0-status.md's "T (middle)"
 #       was wrong, and ee2795e tied + to our GND because of it).

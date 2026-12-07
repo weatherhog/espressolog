@@ -56,29 +56,26 @@ outlasted its nominal dose count.
 The Ascaso's mainboard drives its front display over a two-wire link. It is
 **I²C** at address `0x00`, which is exactly what sigrok's I²C decoder says
 when you point it at the pins, and the chip on the far end is almost
-certainly an AS1115 LED driver with keyscan. (This
-page said "not I²C" until 2026-10-31 and called that decoder output "how you
-know you're on the wrong track"; the wrong track was ours.) ~9.9 kHz SCL, a
-67-bit frame then a 66-bit frame every ~41 ms — a keyscan read, then a
-three-byte digit write — with three seven-segment fields at fixed bit
+certainly an AS1115 LED driver with keyscan. ~9.9 kHz SCL, a
+67-bit frame about 25 times a second and, after four in five of them, a
+66-bit frame — a keyscan read, then a three-byte digit write — with three seven-segment fields at fixed bit
 offsets. (They usually arrive glued together — a "133-bit frame" is that
 merge artefact, not a frame.)
 
 Idle it carries **boiler temperature**. During a brew the machine takes the
 display over for its **own shot timer, in tenths of a second** — which is a
-truer pump-on/pump-off boundary than anything a scale can infer.
+truer start and stop of the cycle than anything a scale can infer.
 
 The decode validates against itself: the timer ran `001` → `169` across
 16.8915 s of capture time. That is 168 displayed steps — 16.8 s — so the
 error is **+92 ms**, of the order of the display's own 100 ms tick plus the
-~41 ms frame period. (An earlier version of this line claimed "eight
-milliseconds of agreement" by comparing against the *final displayed value*
-rather than the interval. The same mistake is recorded, and corrected, in
-CLAUDE.md for the 2026-10-03 captures.)
+spacing of the digit writes (41 or 75 ms).
 
-Protocol and probe point in [CLAUDE.md](../CLAUDE.md), decoder in
-[tools/decode-display-bus.py](../tools/decode-display-bus.py), raw captures in
-[analysis/captures](../analysis/captures).
+Protocol and probe point in
+[docs/reference/display-bus.md](reference/display-bus.md), decoder in
+[tools/decode-display-bus.py](../tools/decode-display-bus.py). The raw
+captures are attached to the
+[archive/pre-cleanup release](https://github.com/weatherhog/espressolog/releases/tag/archive/pre-cleanup).
 
 ### The noise floor
 

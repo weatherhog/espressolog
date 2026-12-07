@@ -6,7 +6,7 @@
 #                  This recovered a live shot on 2026-08-28.
 #
 # DisplayBus is pure logic too, and its test frames are real ones recorded
-# off the machine (analysis/captures/), not synthetic bit patterns.
+# off the machine (docs/reference/display-bus.md, "Captures"), not synthetic bit patterns.
 CXX ?= clang++
 # -UNDEBUG and the per-file #undef NDEBUG are belt and braces, NOT a fix for a
 # live hole — a draft of this comment claimed the latter. NDEBUG was never

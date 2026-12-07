@@ -3,14 +3,14 @@
 #include <stddef.h>
 
 // Ascaso Dream PID front-display bus. Decoded over 0b (2026-09-28) and
-// 0e (2026-10-03). See CLAUDE.md for the probe point and the measured
-// protocol; the captures everything here was derived from, with their
-// channel mapping and sample rates, are in analysis/captures/.
+// 0e (2026-10-03). See docs/reference/display-bus.md for the probe point,
+// the measured protocol, and where the captures everything here was derived
+// from are kept, with their channel mapping and sample rates.
 //
 // The bus is I²C: the mainboard is the master, the display board's LED
 // driver is the slave at address 0x00 — almost certainly an AS1115 with
 // keyscan at its factory address, though no chip on this machine has been
-// read (I²C observed, AS1115 inferred, 2026-10-31, from the captures; docs/machine-display-bus.md has the
+// read (I²C observed, AS1115 inferred, 2026-10-31, from the captures; docs/reference/display-bus.md has the
 // transaction anatomy). ~9.9 kHz SCL on ESD4, SDA on ESD1. This decoder
 // does not speak I²C: it counts SCL rising edges, samples SDA on each, and
 // reads segment bits by offset — which works because the mainboard's
@@ -83,7 +83,7 @@ public:
   //
   // TARGET is a number shown during the SLOW blink — steam (`165`) and the
   // cooldown after it (` 95`): "a target it has not reached"
-  // (docs/machine-display-bus.md). Not the boiler either, and not an edit.
+  // (docs/reference/display-bus.md). Not the boiler either, and not an edit.
   // Appended last so the existing values keep their numbers.
   enum class Mode : uint8_t { NONE, TEMPERATURE, TIMER, TEXT, BLANK, SETPOINT, TARGET };
 
@@ -92,7 +92,7 @@ public:
   // value shown for at least MIN_SHOWN_US (below) — never between blank
   // frames: one blank lasts several
   // frames 41 ms apart, and counting frames latched every steam cycle until
-  // 2026-11-13. Measured (docs/machine-display-bus.md):
+  // 2026-11-13. Measured (docs/reference/display-bus.md):
   //   setpoint edit       onset-to-onset ~410 ms   -> adjusting, latches
   //   steam / cooldown    onset-to-onset 1.021-1.101 s -> target, no latch
   // One onset alone is nothing — which is what keeps a cold boot's single
@@ -215,7 +215,7 @@ public:
   // was first attributed here and that was wrong twice over: a clean
   // attach yields one fragment, one blank cannot latch, and fragments do
   // not decode as blanks anyway. The cause was reproduced on the bench
-  // instead — see docs/phase-0-status.md.
+  // instead — see docs/reference/display-bus.md, "Tapping it".
   //
   // It also drops a half-frame left behind by a previous detach, which
   // used to be flushed on the next attach stamped with the pre-detach

@@ -194,7 +194,7 @@ bool DisplayBus::finishFrame(uint32_t t_us) {
     // Spend the guard only on a frame that WOULD have been decoded. The
     // power-on activity is full of one-bit blips (32-33 of them: 32 clock
     // pulses before the init sequence, plus the rail rise on some boots; see
-    // the power-on table in docs/machine-display-bus.md) and decodeFrame()
+    // the power-on table in docs/reference/display-bus.md) and decodeFrame()
     // rejects those anyway; letting one
     // consume the guard would hand the real misaligned fragment straight
     // through, which is the opposite of the intent.

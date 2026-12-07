@@ -26,19 +26,19 @@ A visual tour is in [docs/overview.md](docs/overview.md).
 
 **The front display bus is decoded.** The Ascaso's mainboard talks to its
 display over **I²C, at address 0x00, to what the evidence says is an AS1115
-LED driver with keyscan** (no chip on this machine has been read)
-(this README said "not I²C, whatever sigrok's decoder claims" until
-2026-10-31; sigrok's decoder was right). ~9.9 kHz SCL, and a **67-bit frame
-followed by a 66-bit frame** every ~41 ms — the 67 is a read of the keyscan
+LED driver with keyscan** (no chip on this machine has been read).
+~9.9 kHz SCL, and a **67-bit frame about 25 times a second, followed four
+times in five by a 66-bit frame** — the 67 is a read of the keyscan
 registers and carries the button state, the 66 a write of the three digit
 registers, at known bit offsets. (The two usually arrive glued together; a "133-bit frame" is that
 merge artefact, not a frame, and a parser keyed on 133 bits throws away digit
 readings exactly when the machine is working hardest.) Idle it carries boiler
 temperature; during a brew it carries the
 machine's own shot timer in tenths of a second. The full decode is in
-[docs/machine-display-bus.md](docs/machine-display-bus.md); the decoder is
+[docs/reference/display-bus.md](docs/reference/display-bus.md); the decoder is
 [tools/decode-display-bus.py](tools/decode-display-bus.py) and the raw logic
-analyser captures it was derived from are in [analysis/captures](analysis/captures).
+analyser captures it was derived from are attached to the
+[archive/pre-cleanup release](https://github.com/weatherhog/espressolog/releases/tag/archive/pre-cleanup).
 As far as I can tell nobody had published this.
 
 **The noise floor is measured, not guessed.** 46 shots on a fixed recipe, one

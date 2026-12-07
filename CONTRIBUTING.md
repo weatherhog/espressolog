@@ -32,11 +32,12 @@ checks yet; say in the pull request how you ran them.
   bears on.
 - **A change to the layout of the on-flash record** needs a new format
   version, a decoder for it in `server/internal/record`, and the old versions
-  still decoding. All eight bits of the header's flag byte are in use, so a
-  new flag is a layout change too. A field or flag that older records lack
-  must read as "unknown" for them, not as zero or "no": the decoder gates it
-  on the format or detector version. The server is deployed before the
-  firmware.
+  still decoding. All eight bits of the header's main `flags` byte are in
+  use, so a new flag there is a layout change too. A new field or flag must
+  read as "unknown" on records written before it existed, not as zero or
+  "no": gate it on the format or detector version, in the decoder or at
+  ingest (`Disturbed()` in `record.go` is the pattern to copy). The server is
+  deployed before the firmware.
 - **The SQL of an applied migration never changes.** Migrations are applied by
   number, so an edit is silently skipped on every existing database. Add a new
   one. Comments may be corrected.
@@ -49,10 +50,11 @@ checks yet; say in the pull request how you ran them.
   and in the document that derives them, or in a document and the code). Those
   carry a `fact` marker. `tools/check-facts.py` fails when two markers for one
   fact disagree, when the prose beside a marker no longer contains the
-  marker's value, and when a fact appears in fewer files than its registered
-  minimum. So if you change a tagged value, change every copy, marker and
-  prose both; and do not delete a tagged copy without reading the registry at
-  the top of the script.
+  marker's value, when a marker is malformed, and when a fact drops below what
+  the script's `REQUIRED` registry asks for: a minimum number of files or
+  markers, and for most facts a copy in `CLAUDE.md`. So if you change a tagged
+  value, change every copy, marker and prose both; and read `REQUIRED` before
+  you delete a tagged copy.
 - Search for a number before you change it: not every repeated value is
   tagged.
 

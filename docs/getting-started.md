@@ -122,9 +122,11 @@ python3 tools/check-facts.py
 ## A note on how this repo is written
 
 Claims carry evidence grades (measured / datasheet / inferred / assumed), and
-flattening those loses the point. Load-bearing numbers are repeated across
-documents on purpose and tied together by the fact markers above. The
-documents also carry dated retractions (*"this said X until <date>"*). A
-cleanup that reduces both is planned; the state before it is kept at the
-`archive/pre-cleanup` tag. The rules for a change are in
+flattening those loses the point. Some load-bearing numbers are repeated
+across documents on purpose; the tagged ones are tied together by the fact
+markers above, and not every repeated value is tagged. The documents also
+carry dated retractions (*"this said X until <date>"*). A cleanup that
+reduces both is planned, and the state before it is kept at the
+`archive/pre-cleanup` tag. Until then: add no new retraction notes, and leave
+the existing ones where they are. The rules for a change are in
 [CONTRIBUTING.md](../CONTRIBUTING.md).

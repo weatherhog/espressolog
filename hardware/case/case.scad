@@ -1,6 +1,6 @@
 // espressolog case — DRAFT. Only the rail clip has been printed and fitted;
 // the base and lid have not. Render one part at a time, e.g.
-//   openscad -D 'part="base"' -o out/base.stl case.scad
+//   mkdir -p out && openscad -D 'part="base"' -o out/base.stl case.scad
 // out/ is ignored by git; an STL exported anywhere else is not.
 //
 // The PCB (hardware/pcb) stands upright in a box that hangs from the back
@@ -31,7 +31,7 @@
 // Coordinates: X along the bar, Y from the machine (-) to the wall (+),
 // Z up. Box bottom at Z = 0, back plate's outer face at Y = 0.
 //
-// Print: base standing on its bottom wall (the foot and the plate's bottom
+// Print: base standing on its bottom wall (the feet and the plate's bottom
 // edge sit on the bed); lid flat, outside face down. PETG.
 
 part = "assembly";   // [assembly, base, lid, clip]
@@ -54,6 +54,7 @@ stub_clear          = 60;  // hook spacing, centre to centre; the stub sits betw
 
 hook_clamp = 0.2;
 hook_liner = 0;
+snap_bite  = 0.7;     // the clip's opening is this much narrower than the (lined) rod
 // Feet: an M4 button-head screw in a heat-set insert at the tip of a printed
 // boss, rubber bumper on the head. Screw it out until the box hangs a few
 // degrees off vertical and presses on the machine back: that preload is what
@@ -82,8 +83,9 @@ bottom_clear = 4;
 top_clear   = 26;          // above the connector edge: IN plugs + cable bend
 
 /* [Hidden] */
-// Everything below is derived or tied to the PCB (hole positions, which hole
-// is H2, jumper windows): not for the customizer.
+// Not for the customizer: everything below is derived, tied to the PCB (hole
+// positions, which hole is H2, jumper windows) or fixed clip and ear geometry.
+// Edit the file to change those.
 $fn = 48;
 
 inner_x = board + 2*side_clear;
@@ -127,7 +129,7 @@ clip_dz     = 9;                     // screws this far above and below the bar
 clip_h      = 2*(clip_dz + 4);
 bar_y   = -(pad_t + clip_flange + bar_gap + rail_r);
 bar_z   = H - bar_below_box_top;
-snap    = rail_d + 2*hook_liner - 0.7;   // opening narrower than the rod: snaps on
+snap    = rail_d + 2*hook_liner - snap_bite;   // opening narrower than the rod: snaps on
 hook_len = 12;
 hook_x  = [W/2 - stub_clear/2, W/2 + stub_clear/2];
 

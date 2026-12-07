@@ -122,7 +122,7 @@ board doc now says the plug looks mirrored, and adds a `#` → K3 row
 (~320 kΩ right, ~0 Ω swapped) as a single-reading cross-check.
 
 **This does not explain 2026-10-03.** That `E01` came with the logic analyser
-on `#` through 8.2 K, not a short; the two share a symptom, not a shown
+on J4, probe positions and series value unrecorded; the two share a symptom, not a shown
 cause.
 
 **THE J5 FIRST FIT CHANGED WHAT THE MACHINE DID** — its display stayed
@@ -641,8 +641,8 @@ Everything on the breadboard, all three T-pieces in the machine, firmware
 | **Lever B** | **plug inspection → functional.** B up logged `water`, B down logged `steam` |
 | **J4 first contact** | **no `E01`.** The 100 K + 220 K is energised and the machine has not noticed — the tap that faulted it on 2026-10-03 |
 | **Worst poll gap** | **10 ms** on 2026-10-08 against that session's ~400 ms presses — **both halves of that ratio are superseded.** 2026-10-19 measured **42-57 ms** against **80-90 ms** presses, and missed two of six. The 40:1 headroom this row claimed is ~1.6:1. See the poll-gap reconciliation below; polling still stays, for reasons that are no longer this number |
-| 0d end to end | the PATH works — `inlet_pulses` reaches `shot_sample`. **What the numbers mean is unresolved**; see `docs/flowmeter-j4.md` |
-| **K-factor** | datasheet **2382 pulses/L** for our exact part. In-circuit counts are ~5× that and **what they are is unresolved** — see `docs/flowmeter-j4.md` |
+| 0d end to end | the PATH works — `inlet_pulses` reaches `shot_sample`. **What the numbers mean is unresolved**; see `docs/reference/flowmeter-j4.md` |
+| **K-factor** | datasheet **2382 pulses/L** for our exact part. In-circuit counts are ~5× that and **what they are is unresolved** — see `docs/reference/flowmeter-j4.md` |
 
 **The 0d chain is proven by the data, not by inspection.** Shot 109 (fw
 0.8.2, no tap) stores `inlet_pulses` NULL; shots 110–112 (fw 0.9.0, tap live)
@@ -699,7 +699,7 @@ counters and a per-event figure is obtainable.
 
 **Settling the K-factor without the analyser — `flow filter <us>`, 0.9.1.**
 The glitch window is now runtime-settable, because the obvious instrument is
-the wrong one: the logic analyser tap on `#` is what produced the `E01` fault
+the wrong one: the logic analyser on J4 (probe positions unrecorded) is what produced the `E01` fault
 on 2026-10-03, and its corrected 8.2 K conditioning has never been re-tested,
 while the ESP tap at 100 K + 220 K now has been. So reuse the proven tap and
 vary the filter instead.
@@ -738,7 +738,7 @@ so the scale sees maybe 60 % of it. Per-second needs no volume at all.
 
 **THIS TEST HAS BEEN RUN — 2026-10-09 — and the table below is kept only as
 the prediction it made.** Two shots measured **~22 Hz**, which is none of the
-three columns. The 50 Hz column is **dead** (see `docs/flowmeter-j4.md`), the 5915
+three columns. The 50 Hz column is **dead** (see `docs/reference/flowmeter-j4.md`), the 5915
 column rests on a figure now withdrawn, and what the counts measure is
 unresolved. Do not re-run this expecting it to decide anything.
 
@@ -1697,7 +1697,7 @@ Everything here runs on the breadboard with the machine closed.
    whether polling survives into the perfboard, and `dropped=0` on the
    display bus confirms the new ISR did not cost the old one anything.
 
-### What still needs the machine — ALL BUT ONE DONE 2026-10-08
+### What still needs the machine — ALL DONE (the last one 2026-12-07)
 
 **This list was stale within one session and is kept as a record of that.**
 Four of its five items were completed on 2026-10-08 and the first write-up
@@ -1713,16 +1713,14 @@ file, by the commit that was documenting the fix for it.
 | J4 first contact, watch for `E01` | **DONE** — energised, no fault |
 | Calibrate against weighed water | **WITHDRAWN** — in-circuit counts are ~5× the datasheet and what they measure is unresolved |
 
-**Still open, and it needs the flowmeter counting during a lever-B draw:**
-whether a **hot-water draw** pulses the meter at all. CLAUDE.md records this
-as a prediction. **The plumbing IS traced (2026-10-09)** — tank → T-piece →
+**A hot-water draw does pulse the meter** (observed; recorded 2026-12-07).
+**The inlet plumbing is traced (2026-10-09)** — tank → T-piece →
 flowmeter → pump, with the other T branch going to `I.2821`, an
 over-pressure valve whose relief leg returns upstream of the meter; and the
 datasheet confirms the part is designed to sit "between the water container
-and the vibratory pump (on the suction side)". What remains open is only
-whether a lever-B draw routes through it. 0d scopes its counting to
-shot boundaries either way, so nothing depends on the answer — but it decides
-whether a tap draw shows up as inlet flow.
+and the vibratory pump (on the suction side)". Where a lever-B draw branches off downstream of the pump is not traced.
+0d scopes its counting to shot boundaries, so a tap draw is not attributed
+to a shot.
 
 **Both of these are now done** — the LED on 2026-10-15, the display tap on
 2026-10-19:
@@ -1770,7 +1768,7 @@ same circuit anyway:
   the counters and one flush with the scale disconnected
 - the **logic analyser on `#`** — and **this entry is the wrong instrument,
   which the same file says 400 lines above.** See *"Settling the K-factor
-  without the analyser"*: the analyser tap on `#` produced the `E01` fault on
+  without the analyser"*: the analyser on J4 (probe positions unrecorded) produced the `E01` fault on
   2026-10-03, its corrected 8.2 K conditioning has never been re-tested, and
   the ESP tap at 100 K + 220 K now has been. *(A draft dated 2026-10-17
   promoted this to "the single most valuable measurement in the project" on
@@ -1996,7 +1994,7 @@ halves have very different costs.
 
 *(A draft said "every DECISION is closed", which is too strong. **Three are
 still open and none blocks the build**: whether invariant 1 covers plumbing
-(UNDECIDED, `docs/hydraulics.md`), the J4 10 nF candidate and the J5 470 pF
+(UNDECIDED, `docs/reference/hydraulics.md`), the J4 10 nF candidate and the J5 470 pF
 candidate — the last two untested remedies for symptoms whose cause is
 unidentified, both marked "do not buy yet".)*
 
@@ -2330,7 +2328,7 @@ state; closing it is the deliberate act, with the RC chosen first.
    margin is unchanged, the divider being the same — and **pickup on the
    cable now couples straight onto the machine's own bus line** rather than
    through 8.2 K. The same holds at J4 — the 100 K/220 K junction moves off
-   the cable — so glitch counts in `docs/flowmeter-j4.md`, taken on the
+   the cable — so glitch counts in `docs/reference/flowmeter-j4.md`, taken on the
    bench geometry, are not directly comparable with build counts. Keep the
    cable away from the mains loom either way.
 
@@ -2705,8 +2703,10 @@ state; closing it is the deliberate act, with the RC chosen first.
    | J3 | — | 2 | NTC thermistor — **2-pin JST XH, and the sensor reads 109 kΩ between its two wires** (operator, 2026-11-24, plug off the machine board; presumably at room temperature, which was not recorded). That fits a 100 kΩ NTC. Which pin is the divider node, the pull-up and the node voltage are unmeasured (`hardware/pcb/README.md`, "The J3 NTC tap"). |
    | J1 | — | 9 | **mains and loads — never touch** |
 5. **0d — flowmeter — FIRST ATTEMPT FAILED, 2026-10-03.** Recorded because
-   it is the **only time Phase 0 has violated hard invariant 1**, and the
-   mechanism is still not established.
+   it is the **first of two J4 incidents that violated hard invariant 1**
+   (the second: 2026-11-13, top of this file; the J5 fit of the same day
+   may be a third), and the mechanism is still
+   not established.
 
    **What was measured, and nothing beyond it:**
 
@@ -3046,7 +3046,7 @@ state; closing it is the deliberate act, with the RC chosen first.
 
    **What 0d can and cannot deliver. These figures were derived from the
    sourced ~2400 and the datasheet now says 2382 — so they stand.** Each
-   pulse is **0.41 ml** (datasheet exactly), an espresso shot at ~2 ml/s
+   pulse is **0.41 ml** as the datasheet prints it (1000/2382 is 0.42), an espresso shot at ~2 ml/s
    pulses at **~4.8 Hz**, and the ceiling is **15.9 Hz** at the rated max
    flow of 0.40 L/min. An intermediate version of this paragraph recomputed
    them against the disputed in-circuit 5915 and got ~12 Hz; that figure is
@@ -3065,8 +3065,8 @@ state; closing it is the deliberate act, with the RC chosen first.
    not rate: at ~50 % duty and a 16 Hz ceiling the half-period is ~31 ms,
    so even 1 kHz sampling is ample and 100 kHz is ~6000× the rate.
 
-   Per invariant 3 the K-factor is never baked in: log raw pulses and
-   calibrate ml/pulse by weighing water on a Bookoo. The datasheet itself
+   Per invariant 3 the K-factor is never baked in: log raw pulses;
+   calibrating ml/pulse by weighing water waits for experiment 0d-i. The datasheet itself
    says the same — "we recommend to calibrate the number of pulses per
    litre".
 

@@ -12,6 +12,11 @@
   #include "secrets.h"
 #endif
 
+// Local time zone as a POSIX TZ string; override in secrets.h.
+#ifndef TIMEZONE_POSIX
+  #define TIMEZONE_POSIX "CET-1CEST,M3.5.0,M10.5.0/3"
+#endif
+
 static Preferences net_prefs;
 static WebSocketsClient ws;
 static bool ws_up = false;
@@ -90,8 +95,8 @@ void Net::tick(uint32_t now, bool detector_quiet) {
   if (!detector_quiet) return;
 
   if (wifiUp() && !tz_configured) {
-    // Berlin with DST rules; tz_offset_min in spool headers derives from this.
-    configTzTime("CET-1CEST,M3.5.0,M10.5.0/3", "pool.ntp.org", "time.cloudflare.com");
+    // tz_offset_min in spool headers derives from this.
+    configTzTime(TIMEZONE_POSIX, "pool.ntp.org", "time.cloudflare.com");
     tz_configured = true;
     Serial.printf("# net: WiFi up, %s — SNTP started\n", WiFi.localIP().toString().c_str());
   }

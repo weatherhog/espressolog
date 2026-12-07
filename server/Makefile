@@ -2,8 +2,8 @@
 #
 #   make test           run all Go tests
 #   make build          native binary (development)
-#   make build-linux    static linux/amd64 binary (the deploy target is a
-#                       Debian LXC on Proxmox; pure-Go SQLite means no CGO)
+#   make build-linux    static linux/amd64 binary (pure-Go SQLite,
+#                       so no CGO and any Linux host will do)
 #   make deploy         build-linux + install to $(HOST) + restart service
 #
 # The database lives on the target in /var/lib/espressolog/ and is never

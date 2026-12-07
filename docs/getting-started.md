@@ -27,7 +27,7 @@ cd web && npm ci && cd ../server && make web && go run ./cmd/espressolog
 ```
 
 That listens on `:8080` and creates `espressolog.db` in `server/`, applying
-all nine migrations. Both are flags: `-addr`, `-db`.
+all migrations. Both are flags: `-addr`, `-db`.
 
 **It will be an empty database.** There is no seed or demo data in the repo,
 so the UI comes up working but with nothing in it. Shots arrive from the
@@ -91,9 +91,9 @@ file and sqlite silently creates an empty one, so the error you actually get
 is `no such table: v_shot`.
 
 **Point `DB` at a local database instead** — e.g. the `server/espressolog.db`
-the steps above create, which has all nine migrations applied and therefore
+the steps above create, which has all migrations applied and therefore
 the view. It will be empty, so the notebook runs and computes nothing. The
-standalone scripts (`overshoot.py`, `backfill_recipe.py`) use only the
+standalone scripts (`overshoot.py`, `session_warmup.py`) use only the
 standard library but need the same file.
 
 ## What CI checks
@@ -122,12 +122,8 @@ python3 tools/check-facts.py
 
 ## A note on how this repo is written
 
-Superseded claims are kept, marked as superseded, together with the
-reasoning that retired them — so a passage reading *"this said X until
-<date>, which was wrong because Y"* is doing a deliberate job and should not
-be tidied away. Claims also carry evidence grades (measured / datasheet /
-inferred / assumed), and flattening those loses the point.
-
-The reason is in `CLAUDE.md`: this project's most-logged defect is a fact
-corrected in one place while a stale copy survives in another. The retraction
-history and the fact tags are the two mechanisms against it.
+Claims carry evidence grades (measured / datasheet / inferred / assumed), and
+flattening those loses the point. Each fact has one home; other documents link
+to it. The older documents still carry dated retractions (*"this said X until
+<date>"*); those are being removed, and the full record is kept at the
+`archive/pre-cleanup` tag. See [CONTRIBUTING.md](../CONTRIBUTING.md).

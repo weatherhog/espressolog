@@ -1,4 +1,4 @@
-// Design tokens from the prototype: strip-chart recorder — pen on
+// Design tokens: strip-chart recorder — pen on
 // measurement paper. Light on purpose: read at arm's length in a kitchen.
 export const T = {
   paper: "#F2F3EE",

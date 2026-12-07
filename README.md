@@ -96,7 +96,9 @@ hardware caveats are here:
 
 ## Licence
 
-[MIT](LICENSE). Take the display-bus decoder and use it.
+[MIT](LICENSE), for everything in this repository: the code, the PCB and case
+design files under `hardware/`, and the documentation. Take the display-bus
+decoder and use it.
 
 `firmware/lib/remote_scales/` keeps its own MIT licence and copyright
 (© 2023 kstam) — see that directory's `LICENSE` and `VENDORED.md`.

@@ -838,7 +838,7 @@ server/            Go
                    web    = embed.FS for the built PWA
   migrations/0*.sql         17 migrations; 001_init.sql is the base
 web/               Vite + React PWA
-  src/ · prototype/
+  src/
 analysis/          Jupyter notebooks, reads the SQLite file
 docs/              overview · phase-0-status · phase-0-plan · shopping-list
                    machine-display-bus · machine-switches-j2 · flowmeter-j4

@@ -130,8 +130,9 @@ Violating any of these is a bug, not a design choice.
    weeks earlier than this invariant said**, which is the direction that
    matters: it is live now, not at Phase 1.
 
-   **Drive hardware may be PRESENT on the board**, and from the perfboard
-   onward it is. It is permitted only while an **open jumper in series with
+   **Drive hardware may be PRESENT on the board** (designed for the
+   perfboard and the PCB; populated on neither as of 2026-12-07). It is
+   permitted only while an **open jumper in series with
    its OUTPUT** leaves it unable to conduct: not merely unpowered, not
    merely un-commanded. **A disable that only cuts a control input does not
    satisfy this**, because it does not survive the controlled part failing
@@ -458,7 +459,7 @@ conclusions look unaffected; they were derived from a one-switch model.
 **`docs/reference/switches-j2.md` is normative on the rest** — the
 connector and its evidence, how the firmware reads the levers, the full
 press-width record with the poll gap each session was measured at, the
-brew guard's two hot-water gaps, and what a circuit that presses a lever
+brew guard's known gaps, and what a circuit that presses a lever
 must do.
 
 **Display bus — DECODED 2026-09-28 (0b done), and the decode is 500 lines
@@ -1192,8 +1193,8 @@ pressed. **And do not "correct" this pair to J4's 100 K / 220 K**: 0d rejects
 the 80 mV that is still unexplained between the predicted 2.97 V and the
 measured 2.89 V, and the analyser-leakage question.
 
-**Not an optocoupler either**: its mA would drop ~1 V across the 1 K series
-network and could break the board's own threshold.
+**Not an optocoupler either**: it needs around a milliamp from the lever
+line, about 75 times what the divider draws, and gains nothing.
 
 The switch harness is **J2** (silkscreen `BOTONE`), 5 pins — **POSITIONAL,
 as a `B5B-XH-A` is wired: 1 = +5 V common · 2 = Steam · 3 = 2Cup · 4 = 1Cup

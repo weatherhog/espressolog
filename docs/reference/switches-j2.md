@@ -29,9 +29,6 @@ instrumented), **calculated**, **inferred**, **assumed**, **decided**,
 Terms: **lever A** is the brew lever (up = 1Cup, down = 2Cup); **lever B**
 is the hot-water (up) and steam (down) lever. "The machine board" is the
 machine's own control board; "the logger board" is the perfboard or PCB.
-The **bench rig** is the breadboard tap used on the machine from 2026-10-07
-(the display tap; the lever and flowmeter taps followed on 2026-10-08)
-until the perfboard replaced it on 2026-11-13.
 
 Related: the divider arithmetic is in
 [`taps-and-dividers.md`](taps-and-dividers.md).
@@ -85,8 +82,10 @@ Measured 2026-10-04:
   held was across the closed contact, which is zero whatever the pull-down
   is. If the line has only the MCU's internal pull-down, a few tens of kΩ
   (datasheet, about 40 kΩ typical), a press draws about 0.1 mA (calculated,
-  not checked). To measure it, read the voltage across R45, or position 1
-  against ground, with a lever held. R45 limits a dead short from
+  not checked). To measure it, read position 1 against ground at the J2
+  plug with the machine on and a lever held: the drop from 5.0 V is the
+  drop across R45. Do not probe R45 itself; it is on the powered machine
+  board, which carries mains. R45 limits a dead short from
   position 1 to 50 mA.
 
 ### The two levers
@@ -129,7 +128,8 @@ Observed behaviour, not a specification.
 - **Hot water runs the pump and moves the flowmeter** (observed). The
   machine's display does not run its shot timer during a hot-water draw.
 - **Steam takes the boiler to about 165 °C.** The display shows it: `165`
-  blinks while the boiler heats (49 s in the 2026-10-05 capture), stays
+  blinks while the boiler heats (inferred; 49 s in the 2026-10-05
+  capture), stays
   steady for as long as steam holds temperature (about 2.7 min on
   2026-11-14), and afterwards `95` blinks while it cools. `95` is the brew
   setpoint on this machine; that the display shows the setpoint there is
@@ -201,7 +201,8 @@ Source: `firmware/src/machine_io.{h,cpp}`, `firmware/src/main.cpp`.
   never reported.
 - **An event is produced on release.** It carries the line, the time the
   press began (backdated to the first high poll) and the duration.
-- **A line already high at the first poll is adopted**: nobody saw it
+- **A line already high at the first poll after boot or `switches on` is
+  adopted**: nobody saw it
   rise. Its release is logged and sent to the live stream, marked as
   synthetic. It never raises the reprogram warning, and the brew guard and
   the shot record ignore it.
@@ -278,7 +279,8 @@ be running, from three things:
 <!-- fact:brew-guard-ms@1 75 s -->
 `BREW_GUARD_MS` is **75 s**: the 2Cup factory default of 60 s plus margin.
 It is a guess, not a measurement. The guard runs from the start of the
-press. Steam is left out because steam does not run the pump.
+press. Steam is left out on the assumption that steam does not run the
+pump, which is not established (see the open questions).
 
 **Known gaps, all for hot water unless the display is missing too, none
 fixed:**
@@ -293,7 +295,8 @@ fixed:**
   A brew does not have this gap while the display is being decoded,
   because the display's timer covers it. Without a usable display, a
   missed 1Cup or 2Cup press fails to arm the guard in the same way.
-- **With `switches off` a hot-water draw is not guarded at all.**
+- **With `switches off` a hot-water draw is never guarded**, and a brew is
+  guarded only while the display is being decoded.
 
 An obvious fix does not work alone: treating the time from one press to the
 next as "pump running" would never clear when the machine stops a draw by
@@ -365,6 +368,7 @@ from the levers.
 - Whether the machine doses by time, by flow count, or both (the 11.7 s
   flush).
 - The machine board's pull-down on the lever lines.
+- Whether steam runs the pump. The brew guard assumes it does not.
 - What the four DIP switches on the machine board (SW1, on PB0 to PB3) do.
 - Whether the one-shot reasoning holds unchanged for two levers on a shared
   common.

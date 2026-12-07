@@ -60,14 +60,14 @@ until the perfboard replaced it on 2026-11-13.
 - **Never enable an internal pull-up or pull-down on a tap pin.** They are
   about 45 kΩ and change the divider.
 - **Ground takes no series resistor.** 8.2 kΩ in the ground wire would lift
-  the logger's ground by about 1.9 V and couple the two bus lines together
+  the logger's ground by about 1.8 to 2.0 V and couple the two bus lines together
   (calculated).
 - **The absolute maximum on a pin is VDD + 0.3 V**, but through a series
   resistor this is a current limit on the pin's clamp diode, not a hard
   voltage limit. The clamp does not conduct meaningfully below about 0.4 V.
 - **With the logger unpowered and the machine on**, each tap feeds a small
   current into the dead 3.3 V rail through the clamp: about 35 µA at J4,
-  about 0.5 mA at most per J5 line (calculated). Nothing is actuated by it.
+  about 0.5 to 0.6 mA at most per J5 line (calculated). Nothing is actuated by it.
 - **How much each tap disturbs the machine:**
 
   | Tap | Effect on the machine's line | Grade |
@@ -105,7 +105,7 @@ plain ratio holds.
   fine here; the difference is the source impedance (100 Ω here, 9.4 kΩ
   there).
 - **Not an optocoupler.** It needs around a milliamp from the lever line,
-  a hundred times what the divider draws, and gains nothing here.
+  about 75 times what the divider draws, and gains nothing here.
 - **The measured 2.89 V is 80 mV below the calculated 2.97 V, and that is
   not explained.** Candidates, none checked:
   - Resistor tolerance: at most about 24 mV.
@@ -121,10 +121,10 @@ plain ratio holds.
   position 1 and the junction together with the lever held.
 - **A logic analyser on a junction** changed the reading by less than the
   meter could show (under about 10 mV; 2.89 V with and without, on the
-  bench). The junction's source impedance is 89 kΩ, so the datasheet
+  bench rig at room temperature). The junction's source impedance is 89 kΩ, so the datasheet
   worst-case input leakage of the analyser (1 µA over its temperature
-  range) could cost up to 89 mV. One bench reading at room temperature does
-  not retire that worst case. Put an analyser on a junction, never on a raw
+  range) could cost up to 89 mV. One reading at room temperature does not
+  retire that worst case. Put an analyser on a junction, never on a raw
   5 V line.
 - J2 has no ground conductor; see [`switches-j2.md`](switches-j2.md).
 
@@ -232,15 +232,15 @@ All calculated:
 **The shunt is 16.4 K**: two 8.2 kΩ in series.
 
 - At nominal values it gives 2.80 V at the pin if the lines are open-drain
-  (+325 mV) and 3.33 V if push-pull. The machine's line sits at 4.20 V when
+  (+324 mV) and 3.33 V if push-pull. The machine's line sits at 4.20 V when
   high.
 - Its worst-case margin is small, **+18 mV**. It is the only value in the
   table that clears the floor and also stays below the point where the
   clamp conducts at the ceiling (the clamp starts at about 3.53 V with the
   rail 5 % low). The ceiling is a gradient, not a wall: 17.4 and 18 kΩ put
-  10 to 16 µA through the clamp, which is tolerable; 23.2 kΩ puts 33 to
+  10 to 17 µA through the clamp, which is tolerable; 23.2 kΩ puts 33 to
   60 µA through it continuously.
-- **Never 15 kΩ.** It decodes on the bench and fails its corner by more
+- **Never 15 kΩ.** It decodes on the bench rig and fails its corner by more
   than the pair rejected at J4.
 - **Never 23.2 kΩ, and never no shunt.**
 - **Build errors to check for by meter:**
@@ -253,9 +253,10 @@ All calculated:
   - On the logger board the 8.2 kΩ, 100 kΩ and 220 kΩ parts sit close
     together. Check each value before soldering: a swapped part changes a
     divider.
-- **The choice of 16.4 kΩ does not wait for the pull-up measurement.** The
-  push-pull ceiling has no pull-up in it, and an error in the pull-up
-  moves the open-drain floor the same way for every shunt value.
+- **16.4 kΩ is safe to fit before the pull-up is measured.** If the lines
+  are push-pull the pull-up does not enter. If they turn out to be
+  open-drain, a pull-up above about 5.1 kΩ would fail the floor at
+  16.4 kΩ (calculated), and the next bullet applies.
 - **If the lines turn out to be open-drain**, the ceiling no longer applies
   and a larger shunt gives more room: the worst-case margin is +127 mV at
   18 kΩ and about +356 mV at 22 kΩ, against +18 mV.
@@ -331,5 +332,6 @@ None is fitted and none is justified at present.
 - What loading `Disp-P4` would do; its pull-up strength.
 - The 80 mV between the calculated and measured J2 junction voltage.
 - The J4 margin under drift of the machine's own resistors.
-- Whether an analyser on a J2 junction is safe with the machine hot.
+- How much an analyser on a J2 junction shifts its level at machine
+  temperature (up to 89 mV worst case).
 - The cause of the display edge-ring burst at pump start.

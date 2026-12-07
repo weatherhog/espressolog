@@ -1,5 +1,7 @@
 // espressolog case — DRAFT. Only the rail clip has been printed and fitted;
-// the base and lid have not. Render with OpenSCAD; STLs go to out/ (ignored).
+// the base and lid have not. Render one part at a time, e.g.
+//   openscad -D 'part="base"' -o out/base.stl case.scad
+// out/ is ignored by git; an STL exported anywhere else is not.
 //
 // The PCB (hardware/pcb) stands upright in a box that hangs from the back
 // bar of the Ascaso Dream's top rail, BEHIND the machine, centred on the
@@ -12,17 +14,18 @@
 //   - component side faces the WALL (+Y); the lid is on that side
 //   - USB-C at the bottom, exits through a slot open to the lid edge
 //   - harness cables leave through the slot in the top wall
-//   - two snap hooks on the 5 mm bar carry the weight; a foot at the bottom
-//     rests against the machine's back panel and stops the box swinging
+//   - two snap hooks on the 5 mm bar carry the weight; two feet at the bottom
+//     rest against the machine's back panel and stop the box swinging
 //   - clear windows in the lid over the jumpers (JP1/JP2 drive legs, JP3
 //     LED supply, JP4 selftest): glue a clear sheet into each recess
 //
 // Hardware rules from hardware/pcb/README.md:
-//   - H2 (machine corner, top right seen from the component side) gets a
-//     NYLON M3 screw and nylon nut in a hex pocket, no brass insert
-//   - nothing conductive along the board's right edge: the lid screws sit in
-//     ears OUTSIDE the walls
-// This design's own choice:
+//   - H2 (machine corner, top right seen from the component side) gets
+//     NYLON hardware, no brass insert
+//   - nothing conductive along the board's right edge
+// This design's own choices:
+//   - H2: a nylon M3 screw into a nylon nut in a hex pocket
+//   - the lid screws sit in ears OUTSIDE the walls
 //   - H1, H3, H4: M3 brass heat-set inserts (d 4.0) in the standoffs
 //
 // Coordinates: X along the bar, Y from the machine (-) to the wall (+),
@@ -31,14 +34,14 @@
 // Print: base standing on its bottom wall (the foot and the plate's bottom
 // edge sit on the bed); lid flat, outside face down. PETG.
 
-part = "assembly";   // "assembly" | "base" | "lid" | "clip"
+part = "assembly";   // [assembly, base, lid, clip]
 
 /* [Measured 2026-11-27] */
 rail_d        = 5.0;   // rail rod diameter
 bar_above_top = 25;    // machine top surface up to the back bar (taken as to its underside)
 bar_to_wall   = 70;    // back bar to the wall
 
-/* [Measured roughly 2026-12-01 — the adjustable feet take up the error] */
+/* [Measured roughly 2026-12-01 — re-measure, the feet take up little] */
 bar_to_machine_back = 25;  // horizontally, bar centre to the machine's back panel at the foot's height
 
 /* [NOT measured — check before printing] */
@@ -48,17 +51,20 @@ stub_clear          = 60;  // hook spacing, centre to centre; the stub sits betw
 // Hooks clamp the bar: the bore is hook_clamp smaller than the rod (on the
 // diameter). With a TPU sleeve or tape on the bar, set hook_liner to its
 // wall thickness and the bore grows to match.
+
 hook_clamp = 0.2;
 hook_liner = 0;
 // Feet: an M4 button-head screw in a heat-set insert at the tip of a printed
 // boss, rubber bumper on the head. Screw it out until the box hangs a few
 // degrees off vertical and presses on the machine back: that preload is what
-// stops the hooks rattling, and it absorbs the error in the measured ~25 mm bar_to_machine_back.
+// stops the hooks rattling. At the defaults (boss 26.8 mm, M4 x 30) the screw
+// shows 4 mm fully screwed in, so the feet reach only ~1 mm CLOSER than
+// bar_to_machine_back; further out they have plenty of travel. If the back
+// panel is nearer than measured, lower bar_to_machine_back and re-render.
+
 bumper_t    = 2.5;    // rubber bumper (e.g. 3M SJ5302) or printed TPU cap
 m4_head_h   = 2.2;    // ISO 7380 button head
-adjust_mid  = 5;      // screw showing at bar_to_machine_back; at the defaults it
-                      // travels from ~3 to ~11 mm showing, so it reaches ~2 mm
-                      // closer and ~6 mm further than bar_to_machine_back
+adjust_mid  = 5;      // screw showing when the foot sits at bar_to_machine_back
 m4_insert_d = 5.6;    // check your insert's datasheet
 m4_insert_l = 5;
 
@@ -75,6 +81,9 @@ side_clear  = 1.5;
 bottom_clear = 4;
 top_clear   = 26;          // above the connector edge: IN plugs + cable bend
 
+/* [Hidden] */
+// Everything below is derived or tied to the PCB (hole positions, which hole
+// is H2, jumper windows): not for the customizer.
 $fn = 48;
 
 inner_x = board + 2*side_clear;
@@ -111,6 +120,7 @@ bar_gap = 0.6;                       // clip flange face to the bar's surface
 // start its machine-side lip in mid-air, and flex across its layers when it
 // snaps on). Each clip screws to a pad on the back plate: two M3 screws from
 // the machine side into heat-set inserts in the pad, away from the board.
+
 pad_t       = 5;                     // pad on the plate's outer face
 clip_flange = 3.5;
 clip_dz     = 9;                     // screws this far above and below the bar

@@ -7,21 +7,21 @@ connector, a capture that does not decode.
 
 ## Before you open a pull request
 
-Build and test what you touched. The commands are in
-[docs/getting-started.md](docs/getting-started.md); none of them needs the
-hardware.
+Build and test what you touched. Prerequisites and the full build sequence are
+in [docs/getting-started.md](docs/getting-started.md); none of this needs the
+hardware. Each command below starts from the repository root.
 
 | You changed | Run |
 |---|---|
-| `server/` | `cd web && npm ci`, then `cd ../server && go vet ./... && make test` |
-| `firmware/` | `cd firmware/test/host && make test`, then `cd firmware && pio run` |
-| `web/` | `cd web && npm ci && npm run lint && npm run build` |
+| `server/` | `(cd web && npm ci)`, then `(cd server && go vet ./... && make test)` |
+| `firmware/` | `(cd firmware/test/host && make test)`, then `(cd firmware && pio run)` |
+| `web/` | `(cd web && npm ci && npm run lint && npm run build)` |
 | any document or a tagged constant | `python3 tools/check-facts.py` |
 
 `make test` in `server/` builds the PWA first, which is why it needs `npm ci`.
-CI runs all of these on every pull request. The scripts in `tools/`,
-`analysis/` and `hardware/pcb/` have no automated checks yet; say in the pull
-request how you ran them.
+CI runs all of these on every pull request. Apart from `check-facts.py`
+itself, the scripts in `tools/`, `analysis/` and `hardware/` have no automated
+checks yet; say in the pull request how you ran them.
 
 ## Rules that are not negotiable
 
@@ -32,22 +32,29 @@ request how you ran them.
   bears on.
 - **A change to the layout of the on-flash record** needs a new format
   version, a decoder for it in `server/internal/record`, and the old versions
-  still decoding. A new flag bit needs no new version. Either way the server
-  is deployed before the firmware.
+  still decoding. All eight bits of the header's flag byte are in use, so a
+  new flag is a layout change too. A field or flag that older records lack
+  must read as "unknown" for them, not as zero or "no": the decoder gates it
+  on the format or detector version. The server is deployed before the
+  firmware.
 - **The SQL of an applied migration never changes.** Migrations are applied by
   number, so an edit is silently skipped on every existing database. Add a new
   one. Comments may be corrected.
 
 ## Documentation
 
-- Say how you know: measured, from a datasheet, inferred, or unresolved. An
-  open question stays visible as an open question.
+- Say how you know: measured, from a datasheet, inferred, assumed, or
+  unresolved. An open question stays visible as an open question.
 - Some numbers are stated in more than one place on purpose (in `CLAUDE.md`
   and in the document that derives them, or in a document and the code). Those
-  carry a `fact` marker, and `tools/check-facts.py` fails when the copies
-  disagree. If you change a tagged value, change every copy.
-- The documents are being reduced to one home per fact; until that is done,
-  search for a number before you change it.
+  carry a `fact` marker. `tools/check-facts.py` fails when two markers for one
+  fact disagree, when the prose beside a marker no longer contains the
+  marker's value, and when a fact appears in fewer files than its registered
+  minimum. So if you change a tagged value, change every copy, marker and
+  prose both; and do not delete a tagged copy without reading the registry at
+  the top of the script.
+- Search for a number before you change it: not every repeated value is
+  tagged.
 
 ## Hardware changes
 

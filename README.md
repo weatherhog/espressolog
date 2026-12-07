@@ -91,7 +91,7 @@ hardware caveats are here:
   CLI without reflashing. The time zone is the exception: it is compiled in.
 - Hostnames, IPs and MAC addresses in the docs and configs are **placeholders**
   (`espressolog.lan`, `espresso.example.com`, `aa:bb:cc:dd:ee:01`). Substitute
-  your own. `server/Makefile`'s `HOST` is `?=`-overridable.
+  your own. `server/Makefile`'s `HOST` and `DEPLOY_GOARCH` are `?=`-overridable.
 - **Do not copy the wiring without reading the warnings.** The J5 display tap is
   5 V and the ESP32 is not 5 V tolerant; the divider values in
   `firmware/src/main.cpp` are chosen to be safe whether the bus is driven
@@ -99,11 +99,11 @@ hardware caveats are here:
 
 ## Licence
 
-[MIT](LICENSE), for everything in this repository: the code, the PCB and case
-design files under `hardware/`, and the documentation. Take the display-bus
-decoder and use it.
+[MIT](LICENSE), for everything in this repository except vendored code: the
+code, the PCB and case design files under `hardware/`, and the documentation.
+Take the display-bus decoder and use it.
 
-`firmware/lib/remote_scales/` keeps its own MIT licence and copyright
+The vendored `firmware/lib/remote_scales/` keeps its own MIT licence and copyright
 (© 2023 kstam) — see that directory's `LICENSE` and `VENDORED.md`.
 
 ## Credits

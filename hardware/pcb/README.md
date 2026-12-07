@@ -569,7 +569,8 @@ From the final and pre-order reviews:
 - **Antenna:** the J5 `VSS` ground anchor, R1 and the hand-laid 3V3 trunk
   (y 33.3) sit under the module end, ~10 mm below it. If it matters, move
   them.
-- **Mounting holes against the box standoffs:** unchecked.
+- **Mounting holes against the box standoffs:** unchecked. A draft case is in
+  `hardware/case/case.scad`; its base has not been printed.
 - **Not in the BOM** (it lists only the schematic parts): DIL16 sockets ×3,
   DIL08 sockets ×4, jumper shunts ×3, the 3, 4 and 5-pin OUT cables (the
   2-pin J23 only for the J3 run) and the devkit. Its 1×22 female headers
@@ -608,7 +609,8 @@ and upright resistors; the 2-pin jumper header.
 - **A plug on a vertical OUT header clears the plug in the side-entry header
   in front of it.**
 
-**Not checked: the box.** There is none yet; it gets designed around the
+**Not checked: the box.** A draft is in `hardware/case/case.scad`, not yet
+printed apart from its rail clip; it is designed around the
 board (mounting holes 3.5 mm in from each corner, 3.2 mm; 20–25 mm headroom
 above the board for the vertical plugs; nothing conductive along the right
 edge or at H2).

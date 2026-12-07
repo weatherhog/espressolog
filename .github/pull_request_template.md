@@ -3,4 +3,5 @@
 - [ ] Tests for the part I touched pass locally (see CONTRIBUTING.md)
 - [ ] `python3 tools/check-facts.py` passes
 - [ ] If this touches a pin, the spool, a stored value or the upload path: the description says which hard invariant (CLAUDE.md) it bears on
-- [ ] Hardware changes: built and measured / only drawn (delete one)
+
+<!-- Hardware changes only: say whether this was built and measured, or only drawn. -->

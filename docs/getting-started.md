@@ -92,7 +92,8 @@ is `no such table: v_shot`.
 the steps above create, which has all migrations applied and therefore
 the view. It will be empty, so the notebook runs and computes nothing. The
 standalone scripts (`overshoot.py`, `session_warmup.py`) use only the
-standard library but need the same file.
+standard library; they read the same file, and `session_warmup.py` can read
+a running server instead (`--api`).
 
 ## What CI checks
 
@@ -121,7 +122,9 @@ python3 tools/check-facts.py
 ## A note on how this repo is written
 
 Claims carry evidence grades (measured / datasheet / inferred / assumed), and
-flattening those loses the point. Each fact has one home; other documents link
-to it. The older documents still carry dated retractions (*"this said X until
-<date>"*); those are being removed, and the full record is kept at the
-`archive/pre-cleanup` tag. See [CONTRIBUTING.md](../CONTRIBUTING.md).
+flattening those loses the point. Load-bearing numbers are repeated across
+documents on purpose and tied together by the fact markers above. The
+documents also carry dated retractions (*"this said X until <date>"*). A
+cleanup that reduces both is planned; the state before it is kept at the
+`archive/pre-cleanup` tag. The rules for a change are in
+[CONTRIBUTING.md](../CONTRIBUTING.md).

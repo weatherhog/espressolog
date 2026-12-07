@@ -2186,6 +2186,7 @@ cited inline a dozen times across the file and introduced nowhere, and
 | **this file** | live conclusions, invariants, architecture | every session, automatically |
 | `README.md` | the public front page | writing about the project |
 | `docs/getting-started.md` | **prerequisites and the clone-to-running sequence for all four components**, plus what CI checks | anyone who has to *build* something, and the first thing to hand an outside contributor |
+| `CONTRIBUTING.md` | what to run before a pull request, and the rules a change must keep | sending or reviewing a change |
 | `docs/overview.md` | a visual tour of the PWA | explaining what it looks like |
 | `docs/phase-0-status.md` | **the bench record and the resume point** | before continuing any hardware work. Every bare "see `docs/phase-0-status.md`" above points here |
 | `docs/phase-0-plan.md` | the build plan, stage by stage | planning the next stage |

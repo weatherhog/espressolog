@@ -311,7 +311,7 @@ None is fitted and none is justified at present.
   ring dropped 6086 edges in one burst at pump start on one shot, then 164
   over the following 30 s, and a similar burst on another shot. That is not
   pump coupling: it does not scale with pump time, and the display's timer
-  decoded cleanly throughout. It looks like one stall of about 1.9 s around
+  decoded cleanly throughout. It looks like one stall of about 2 s around
   the start of a pour. The cause is not identified; the work done at pour
   start and serial traffic are both candidates. Periodic polling over the
   serial console does not explain it by itself: it would drop edges

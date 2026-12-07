@@ -336,7 +336,7 @@ from the levers.
   far below the 2 s that reprograms.
 <!-- fact:oneshot-rc@1 330 K / 1 µF|220 ms -->
 - **The timing parts are 330 K / 1 µF, which measured 220 ms at 3.3 V**
-  (2026-11-03: eight pulses of one channel on a breadboard, 219.8 to
+  (2026-11-03: eight full pulses of one channel on a breadboard, 219.8 to
   221.0 ms). The datasheet formula (0.7 × R × C, given at 4.5 V) predicts
   231 ms; these parts came out at about 0.67. Of the resistors and
   capacitors bought for the build it is the pair closest to the target;
@@ -346,10 +346,10 @@ from the levers.
   wire touched to `A̅`; in the capture (`2026-11-03-oneshot-330k-1u.sr`,
   1 MHz, in the [captures archive](display-bus.md#captures)) D0 is `1Q`
   (pin 13) and D1 is `1A̅` (pin 1). **There are twice as many pulses as
-  touches**: the wire was held longer than the pulse, and the bounce at its
-  release fired a second one. That is normal for a part that cannot be
-  retriggered during a pulse, and it means a bouncing trigger gives two
-  presses. The companion capture with 470 K and the same 1 µF
+  touches**. The wire was held longer than the pulse, and a second pulse
+  followed each one; bounce at the wire's release is the likely cause
+  (inferred: in some pairs the second pulse starts before any edge the
+  capture shows on `A̅`). The companion capture with 470 K and the same 1 µF
   (`…-470k-1u.sr`: 13 pulses of 313.1 to 316.5 ms in 60 s) has two pulses
   back to back, the second fired by a falling edge on `A̅` 41 µs after the
   first ended.

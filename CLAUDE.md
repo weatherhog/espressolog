@@ -539,13 +539,13 @@ no chip on this machine has been read. `docs/reference/display-bus.md` has
 the anatomy, the grades and the datasheet cross-check.)* The firmware
 decodes by offset and is unchanged.
 
-**It sends a 67-bit frame about every 41 ms and a 66-bit frame after about
+**It sends a 67-bit frame every 41 or 34 ms and a 66-bit frame after about
 four in five of them (25.4 and 19.9 per second, measured).** The 67
 carries the button state, the 66 carries the digits. **A "133-bit frame" is a
 merge artefact, not a frame** — the two usually arrive glued together.
 **Parse the 67/66 pair directly rather than keying on 133 bits**, because the
-pair splits more often the harder the machine is working (of all frames: 1.2 % idle, 8.3 %
-heating from cold), so a 133-keyed parser throws away digit readings exactly
+pair splits more often when the machine is working (of all frames: 1.2 % idle, 6.5 %
+while the boiler recovers after a flush, cause unresolved), so a 133-keyed parser throws away digit readings exactly
 when it matters.
 
 **What the bus gives you, and the firmware already reads all of it:**
@@ -586,7 +586,7 @@ invalidates the boiler reading it left (`machine_context.h`).
 0.9.8, decoded as `setpoint 165` (`docs/phase-0-status.md` has what the
 board runs now). **BEFORE
 0.9.9 THE CODE DID NOT IMPLEMENT THE DESIGN — found 2026-11-13.** `display.cpp` latched on two blank FRAMES
-within 600 ms, and one blank lasts several frames 41 ms apart, so **every
+within 600 ms, and one blank lasts several frames 41 to 75 ms apart, so **every
 steam cycle latched `setpoint_touched`**. Replayed through both decoders,
 `2026-10-05-display-bus-steam.sr` latches on the old one and not the new;
 the setpoint captures latch identically on both. **Shots from earlier
@@ -2069,7 +2069,7 @@ and run predate the edit. The run is re-derived at every server start. **Header 
 display frame, see below), and the pump idle, at this shot's pump press — for the first-shot warm-up question (0f). On-time
 comes from the display bus: after power-on it is frame-silent until +4.1 s
 (init burst, then `U2.4` on the glass), while a running machine sends a
-frame every 41 ms. So the first display activity (any frame of a
+frame every 34 to 41 ms. So the first display activity (any frame of a
 recognised length) after ≥ 0.5 s of whole capture, judged on the frame's
 own timestamp, is a power-up — including
 board and machine on one switched strip, where the board misses the burst

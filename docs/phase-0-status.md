@@ -46,7 +46,7 @@ not built**; nothing on the board can actuate.
 
 | Tap | Result on the machine |
 |---|---|
-| J5 | decodes: heat-up followed `20 → 66 °C` one degree at a time, `dropped_edges=0` over minutes. **~20 decoded digit frames/s against the ~24/s a 41 ms digit frame implies** — about 18 % short with no dropped edge, unexplained. Merged pairs are not the cause — `decodeFrame` decodes a 133-bit merge as a digit frame; off-length merges and garbled glyphs, which are dropped, remain candidates |
+| J5 | decodes: heat-up followed `20 → 66 °C` one degree at a time, `dropped_edges=0` over minutes. **~20 decoded digit frames/s**, which is the bus's own digit-write rate (19.9/s, `docs/reference/display-bus.md`, "The two frames"), so nothing is missing |
 | J4 | a 1Cup flush counted **257 pulses** and the machine ended the cycle itself, no `E01` — after the incident below |
 | J2 | each lever logged its own name, start and stop: 1cup 327/297 ms, 2cup 469/442 ms, water 340/305 ms, steam 332/287 ms (also recorded in `docs/reference/switches-j2.md`); 0 events dropped. **Worst poll gap 75 ms** — above the 42–57 ms behind CLAUDE.md's quantisation range for the 2026-10-19 presses; CLAUDE.md's brew-guard fail-to-arm note already says a stretched `loop()` makes that failure more likely |
 
@@ -2485,7 +2485,7 @@ state; closing it is the deliberate act, with the RC chosen first.
    **The T-piece is built and verified** (2026-10-03). The machine runs
    normally through it and the tap decodes the live display with 0 %
    corrupt frames — which holds with or without the shunts; see
-   `docs/reference/display-bus.md`, "The 133-bit merge".
+   `docs/reference/display-bus.md`, "How well this fits the captures".
 
    **BUILT WITH 22 AWG, NOT THE 26 AWG THE DIAGRAM ABOVE SPECIFIES — operator,
    2026-10-29.** No 26 AWG was owned until 2026-10-28 (`docs/shopping-list.md`

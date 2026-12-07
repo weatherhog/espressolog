@@ -2,14 +2,17 @@
 #
 #   make test           run all Go tests
 #   make build          native binary (development)
-#   make build-linux    static linux/amd64 binary (the deploy target is a
-#                       Debian LXC on Proxmox; pure-Go SQLite means no CGO)
+#   make build-linux    static linux binary, amd64 by default (pure-Go SQLite,
+#                       so no CGO); DEPLOY_GOARCH=arm64 for e.g. a Raspberry Pi
 #   make deploy         build-linux + install to $(HOST) + restart service
 #
 # The database lives on the target in /var/lib/espressolog/ and is never
 # touched by a deploy.
 
 HOST ?= root@espressolog.lan
+# Architecture of the deploy target. Its own variable on purpose: a GOARCH
+# exported in your shell must not change what `make deploy` installs.
+DEPLOY_GOARCH ?= amd64
 BIN  = espressolog-server
 
 # DEPENDS ON web ON PURPOSE. internal/web/dist is gitignored, so in a clean
@@ -35,7 +38,7 @@ build:
 	go build -o $(BIN) ./cmd/espressolog
 
 build-linux:
-	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o $(BIN)-linux ./cmd/espressolog
+	CGO_ENABLED=0 GOOS=linux GOARCH=$(DEPLOY_GOARCH) go build -trimpath -ldflags="-s -w" -o $(BIN)-linux ./cmd/espressolog
 
 deploy: web build-linux
 	scp $(BIN)-linux $(HOST):/usr/local/bin/$(BIN).new

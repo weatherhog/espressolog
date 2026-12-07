@@ -838,7 +838,7 @@ server/            Go
                    web    = embed.FS for the built PWA
   migrations/0*.sql         17 migrations; 001_init.sql is the base
 web/               Vite + React PWA
-  src/ · prototype/
+  src/
 analysis/          Jupyter notebooks, reads the SQLite file
 docs/              overview · phase-0-status · phase-0-plan · shopping-list
                    machine-display-bus · machine-switches-j2 · flowmeter-j4
@@ -850,6 +850,7 @@ hardware/pcb/      the PCB that replaces the perfboard: generator scripts
                    (gen_schematic · gen_pcb · route · finish), design rules,
                    README (pin map, metering, NTC tap), fab/ (Gerbers, BOM,
                    1:1 print)
+hardware/case/     case.scad: a printed case for the PCB, DRAFT
 ```
 
 ---
@@ -2184,7 +2185,8 @@ cited inline a dozen times across the file and introduced nowhere, and
 |---|---|---|
 | **this file** | live conclusions, invariants, architecture | every session, automatically |
 | `README.md` | the public front page | writing about the project |
-| `docs/getting-started.md` | **prerequisites and the clone-to-running sequence for all four components**, plus what CI checks and why retractions are kept | anyone who has to *build* something, and the first thing to hand an outside contributor |
+| `docs/getting-started.md` | **prerequisites and the clone-to-running sequence for all four components**, plus what CI checks | anyone who has to *build* something, and the first thing to hand an outside contributor |
+| `CONTRIBUTING.md` | what to run before a pull request, and the rules a change must keep | sending or reviewing a change |
 | `docs/overview.md` | a visual tour of the PWA | explaining what it looks like |
 | `docs/phase-0-status.md` | **the bench record and the resume point** | before continuing any hardware work. Every bare "see `docs/phase-0-status.md`" above points here |
 | `docs/phase-0-plan.md` | the build plan, stage by stage | planning the next stage |

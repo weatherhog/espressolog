@@ -18,9 +18,7 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  // prototype/ is the original single-file sketch the app was cut from. It is
-  // kept for reference and is not built.
-  globalIgnores(['dist', 'prototype']),
+  globalIgnores(['dist']),
   // The config files at the root run in node, not the browser. Without this
   // block they match no `files` pattern, which means zero rules — and eslint
   // reports a file with zero rules exactly like a file that passed.

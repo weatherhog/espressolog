@@ -34,7 +34,8 @@ tank ── T ── flowmeter ── pump
   It is adjustable, and measured at 11 bar at full flow (2026-10-19); the
   details and what follows from them are in
   [`flowmeter-j4.md`](flowmeter-j4.md#the-over-pressure-valve).
-- The pump is a vibratory pump on 50 Hz mains.
+- The pump is a vibratory pump on 50 Hz mains (observed).
+- Where the over-pressure valve's pressure side connects is not traced.
 - Where a hot-water draw (the second lever, up) branches off is not traced.
   It runs the pump, moves the flowmeter, and the water leaves at the steam
   valve (observed).
@@ -76,9 +77,9 @@ thread is the M6 end of `I.4234`.
   - Which end goes where is observed on the part, not checked
     independently. The catalogue name lists the threads in the same order
     (thermoblock, then gauge).
-- **The gauge end cannot be teed** (observed 2026-10-05). The thread on the
-  back of the gauge is clamped to the bracket by a hex nut and only holds
-  the gauge. Pressure arrives through a copper capillary soldered in at the
+- **The gauge end cannot be teed** (observed 2026-10-05). The brass thread on the
+  back of the gauge is clamped to the bracket by a steel hex nut and only holds
+  the gauge. Pressure arrives through a thin copper capillary soldered in at the
   base of that thread. Anything that wants pressure has to connect at
   `I.4234`.
 - The capillary is about 10 cm long (measured) and ends in a compression

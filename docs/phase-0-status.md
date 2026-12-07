@@ -122,7 +122,7 @@ board doc now says the plug looks mirrored, and adds a `#` → K3 row
 (~320 kΩ right, ~0 Ω swapped) as a single-reading cross-check.
 
 **This does not explain 2026-10-03.** That `E01` came with the logic analyser
-on J4, probe positions and series value unrecorded, not a short; the two share a symptom, not a shown
+on J4, probe positions and series value unrecorded; the two share a symptom, not a shown
 cause.
 
 **THE J5 FIRST FIT CHANGED WHAT THE MACHINE DID** — its display stayed
@@ -699,7 +699,7 @@ counters and a per-event figure is obtainable.
 
 **Settling the K-factor without the analyser — `flow filter <us>`, 0.9.1.**
 The glitch window is now runtime-settable, because the obvious instrument is
-the wrong one: the logic analyser tap on `#` is what produced the `E01` fault
+the wrong one: the logic analyser on J4 (probe positions unrecorded) is what produced the `E01` fault
 on 2026-10-03, and its corrected 8.2 K conditioning has never been re-tested,
 while the ESP tap at 100 K + 220 K now has been. So reuse the proven tap and
 vary the filter instead.
@@ -1768,7 +1768,7 @@ same circuit anyway:
   the counters and one flush with the scale disconnected
 - the **logic analyser on `#`** — and **this entry is the wrong instrument,
   which the same file says 400 lines above.** See *"Settling the K-factor
-  without the analyser"*: the analyser tap on `#` produced the `E01` fault on
+  without the analyser"*: the analyser on J4 (probe positions unrecorded) produced the `E01` fault on
   2026-10-03, its corrected 8.2 K conditioning has never been re-tested, and
   the ESP tap at 100 K + 220 K now has been. *(A draft dated 2026-10-17
   promoted this to "the single most valuable measurement in the project" on
@@ -2703,8 +2703,9 @@ state; closing it is the deliberate act, with the RC chosen first.
    | J3 | — | 2 | NTC thermistor — **2-pin JST XH, and the sensor reads 109 kΩ between its two wires** (operator, 2026-11-24, plug off the machine board; presumably at room temperature, which was not recorded). That fits a 100 kΩ NTC. Which pin is the divider node, the pull-up and the node voltage are unmeasured (`hardware/pcb/README.md`, "The J3 NTC tap"). |
    | J1 | — | 9 | **mains and loads — never touch** |
 5. **0d — flowmeter — FIRST ATTEMPT FAILED, 2026-10-03.** Recorded because
-   it is the **first of two times Phase 0 has violated hard invariant 1**
-   (the second: 2026-11-13, top of this file), and the mechanism is still
+   it is the **first of two J4 incidents that violated hard invariant 1**
+   (the second: 2026-11-13, top of this file; the J5 fit of the same day
+   may be a third), and the mechanism is still
    not established.
 
    **What was measured, and nothing beyond it:**
@@ -3045,7 +3046,7 @@ state; closing it is the deliberate act, with the RC chosen first.
 
    **What 0d can and cannot deliver. These figures were derived from the
    sourced ~2400 and the datasheet now says 2382 — so they stand.** Each
-   pulse is **0.41 ml** (datasheet exactly), an espresso shot at ~2 ml/s
+   pulse is **0.41 ml** as the datasheet prints it (1000/2382 is 0.42), an espresso shot at ~2 ml/s
    pulses at **~4.8 Hz**, and the ceiling is **15.9 Hz** at the rated max
    flow of 0.40 L/min. An intermediate version of this paragraph recomputed
    them against the disputed in-circuit 5915 and got ~12 Hz; that figure is

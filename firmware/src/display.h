@@ -215,7 +215,7 @@ public:
   // was first attributed here and that was wrong twice over: a clean
   // attach yields one fragment, one blank cannot latch, and fragments do
   // not decode as blanks anyway. The cause was reproduced on the bench
-  // instead — see docs/phase-0-status.md.
+  // instead — see docs/reference/display-bus.md, "Tapping it".
   //
   // It also drops a half-frame left behind by a previous detach, which
   // used to be flushed on the next attach stamped with the pre-detach

@@ -283,11 +283,8 @@ All calculated:
 - Route the cable away from the mains wiring in the machine, and twist each
   signal with a ground. The open-drain margin is small, and a spike coupled
   from the heater or pump switching could corrupt frames.
-- The first fit of the J5 cable on 2026-11-13 blanked the machine's
-  display. Refitting the original harness restored it, and a second fit,
-  after the wiring was re-checked, decoded normally. The cause was not
-  recorded. The suspect, unconfirmed, is `Disp-P4` landing on a branch
-  wire.
+- The first fit of the J5 cable blanked the machine's display; see
+  [`display-bus.md`](display-bus.md#tapping-it).
 
 ### Filter capacitors on J5
 

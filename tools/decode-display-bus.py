@@ -12,10 +12,10 @@ times are silently wrong, which is worse than failing.
     ... | tools/decode-display-bus.py 1e6
 
 To capture in the first place (SG-NANO-DLA-A / fx2lafw), with the T-piece
-dividers on D0/D1 and Disp-P4 on D2:
+dividers on D0/D1 (nothing goes on Disp-P4):
 
     sigrok-cli -d fx2lafw --config samplerate=1m \
-               --channels D0,D1,D2 --samples 5M -o capture.sr
+               --channels D0,D1 --samples 5M -o capture.sr
 
 Enable ONLY the channels in use. Unused inputs float and pick up 50 Hz
 mains hum that looks exactly like signal -- during 0b that got misread as
@@ -66,7 +66,7 @@ PROTOCOL (measured, not guessed -- see docs/reference/display-bus.md)
                 START, adds one counted edge: three in the digit frame,
                 four in the keyscan frame, hence 66 and 67 rather than 63. A "133-bit frame" is the two
                 merged because the gap between them usually falls under
-                FRAME_GAP_S. See CLAUDE.md. This decoder only handles the
+                FRAME_GAP_S. See docs/reference/display-bus.md. This decoder only handles the
                 merged form, so it drops standalone 66-bit frames and the
                 digit reading they carry.
   Digits      : three 7-segment fields, MSB = segment a, order abcdefg.

@@ -24,14 +24,16 @@ the signs that the brew temperature is being edited or that steam is in use.
 - **The logger only listens.** Nothing in the project's current phase drives
   a machine signal (invariant 1 in [`CLAUDE.md`](../../CLAUDE.md)).
 
-Grades used below: **measured**, **datasheet**, **observed** (seen, not
-instrumented), **calculated**, **inferred**, **assumed**, **decided**,
-**unresolved**.
+Grades used below: **measured** (a figure from a capture or a meter),
+**datasheet**, **manual** (the Ascaso user manual), **observed** (seen in
+the captures, in firmware output or on the machine, with no figure
+attached), **reported** (someone else's account, not checked here),
+**calculated**, **inferred**, **assumed**, **decided**, **unresolved**.
 
 Terms: "the machine board" is the machine's own control board; "the display
 board" is the board behind the front panel; "the logger board" is the
-perfboard or PCB. A **frame** is a run of clock edges with no gap of 1 ms or
-more inside it, which is how the firmware and the decoder script split the
+perfboard or PCB. A **frame** is a run of clock edges with no gap of more than
+1 ms inside it, which is how the firmware and the decoder script split the
 bus. **Bit n** is the n-th rising clock edge of a frame, counted from 0.
 
 Related: the resistor values and their arithmetic are in
@@ -199,15 +201,31 @@ sigrok's stock `i2c` decoder reads the bus correctly.
 
 ## The two frames
 
-About every 41 ms the control board sends two frames: a **67-bit frame**
-that reads the two keyscan registers (the buttons), then a **66-bit frame**
-that writes the three digit registers (the display).
+The control board sends two kinds of frame: a **67-bit frame** that reads
+the two keyscan registers (the buttons), and a **66-bit frame** that writes
+the three digit registers (the display) and follows a keyscan read
+directly.
+
+**Cadence** (measured on the steady captures):
+
+- The keyscan read comes about 25.4 times a second. Most intervals are
+  41 ms.
+- **The digit write comes only about 19.9 times a second.** Every fourth or
+  fifth keyscan read has no digit write after it, and the next read then
+  follows after 34 ms instead of 41. Digit writes are therefore 41 ms or
+  75 ms apart (in the 1Cup capture: 849 intervals of 41 ms, 326 of 75 ms).
+- While `PrG` is on the display there are no digit writes at all and the
+  keyscan read comes every 34 ms (one capture: 101 frames in 3.4 s, all
+  keyscan reads). The driver keeps showing what it was last sent.
 
 Each frame is three I²C transactions. The first two are empty writes
 (START, address `0x00` + write, ACK, STOP: ten clock edges each); the third
 carries the payload. The counts are 66 and 67 rather than a multiple of nine
 because each STOP is set up by raising SCL with SDA low, which a counter of
 rising edges sees as one more bit, and so is the repeated START in the read.
+
+Inside a frame, a STOP and the next START share one SCL high of about
+137 µs, so SCL never idles low between the three transactions.
 
 In the tables, `S` is START, `P` STOP, `Sr` repeated START, `A` ACK, `N`
 NACK.
@@ -240,28 +258,31 @@ NACK.
 
 ### The 133-bit merge
 
-The gap between the two frames usually falls under the 1 ms that ends a
-frame, so they arrive as one run of 133 bits: the 67 followed by the 66. In
-that merged form the digits sit at bits 106, 115 and 124 and the middle
-decimal point at bit 114 (each 67 higher).
+When a digit write follows a keyscan read, the gap between them usually
+falls under the 1 ms that ends a frame, so the two arrive as one run of 133
+bits: the 67 followed by the 66. In that merged form the digits sit at bits
+106, 115 and 124 and the middle decimal point at bit 114 (each 67 higher).
 
-**A parser must accept all three lengths (66, 67 and 133).** When the gap
-runs long the pair arrives split, and a parser that knows only the merged
-form loses that digit reading. How often the pair splits follows how hard
-the heater is working. Within one capture
-(`2026-10-03-display-bus-flush-timer.sr`):
+**A parser must accept all three lengths (66, 67 and 133).** A 67 alone is
+normal (a keyscan read with no digit write). A 66 alone is a pair whose gap
+ran long, and a parser that knows only the merged form loses that digit
+reading. How often that happens follows how hard the heater is working.
+Within one capture (`2026-10-03-display-bus-flush-timer.sr`), counting
+66-bit frames against all frames in the window, keyscan reads alone
+included:
 
-| Window | Split pairs |
+| Window | 66-bit frames alone |
 |---|---|
-| idle before the flush | 1 of 84 (1.19 %) |
+| idle before the flush | 1 of 84 frames (1.19 %) |
 | during the flush | 20 of 552 (3.62 %) |
 | settling | 7 of 135 (5.19 %) |
 | idle after, boiler recovering | 54 of 825 (6.55 %) |
 
-Other captures: 0.03 % at steady idle, 8.26 % during a warm-up.
-Whether the shunt resistors of the tap change the split rate is not
-settled: of two idle captures, the one without shunts split 9 of 817 pairs
-and the one with shunts 0 of 1058, but they were not a controlled pair.
+Counted the same way, other captures give 0.03 % at steady idle and 8.26 %
+during a warm-up. As a share of digit writes the rates are about a third
+higher. Whether the shunt resistors of the tap change the rate is not
+settled: of two idle captures, the one without shunts had 9 in 817 frames
+and the one with shunts 0 in 1058, but they were not a controlled pair.
 
 The timer's first value, `000`, is shown once per brew and has only been
 seen in a split 66-bit frame.
@@ -273,9 +294,11 @@ anatomies above edge for edge, with only the payload bytes varying (15,307
 merged, 5,816 keyscan reads alone, 344 digit writes alone). The other 76
 are power-on activity (64 bare clock pulses, the two initialisation
 sequences, two scraps as the supply comes up) and fragments at the start
-or end of a capture, plus one keyscan read with a stray leading edge.
+or end of a capture, plus one keyscan read with a stray leading edge. No
+capture contains a corrupted digit frame, with or without the shunts.
 
-To reproduce with stock tooling:
+To reproduce with stock tooling, with the archive unzipped (it unpacks into
+`captures/`):
 
     sigrok-cli -i captures/2026-10-03-display-bus-setup-menu.sr \
       -P i2c:scl=D1:sda=D0 \
@@ -312,10 +335,11 @@ with the digit's decimal point in the bit before them.
 | `d` | 0111101 | `Ud` |
 | `C` | 1001110 | `Cr` |
 | `F` | 1000111 | `OFF` |
-| `-` | 0000001 | in the firmware's table; where it was seen is not recorded |
+| `-` | 0000001 | in the firmware's table; a reader attached mid-frame can decode fragments as `-88` and the like |
 
 - **`S` and `5` are the same segments, and so are `O` and `0`.** `SET`
-  arrives as `5Et` and `OFF` as `0FF`. Only context tells them apart.
+  arrives as `5Et`, `OFF` as `0FF` and `PrS` as `Pr5`. Only context tells
+  them apart.
 - `n`, needed for the timer parameter's `ON` value, has not been captured.
 - A frame with a field that matches no glyph is dropped whole by the
   firmware.
@@ -326,6 +350,8 @@ with the digit's decimal point in the bit before them.
 the merged frame) is lit in the brew-timer frames and in no temperature
 frame.** The display reads `16.9`, not `169`. So a three-digit reading is
 never ambiguous between a timer and a temperature of 100 °C or more.
+
+Counting merged frames:
 
 | Capture | point lit | point clear |
 |---|---|---|
@@ -351,7 +377,7 @@ only when two timer frames arrive in a row.
 | State | Display | Firmware mode |
 |---|---|---|
 | idle | a temperature in °C, leading field blank (` 95`) | `TEMPERATURE` |
-| pump running on lever A | the shot timer in tenths, point lit (`16.9`) | `TIMER` |
+| a lever-A cycle running (1Cup or 2Cup) | the shot timer in tenths, point lit (`16.9`) | `TIMER` |
 | brew temperature being edited | the value, blinking fast | `SETPOINT` |
 | steam, and cooling after it | `165`, then ` 95`, blinking slowly | `TARGET` |
 | blank phase of a blink | nothing | `BLANK` |
@@ -384,7 +410,7 @@ temperature.
   timer does not (observed by the operator on the glass, not captured).
 - **The final value stays on the display for about 5 s** after the stop
   (`105` from 12.07 s to 17.22 s, `210` from 24.33 s to 29.45 s), then the
-  temperature returns.
+  temperature returns 41–75 ms later.
 - **It does not say which lever direction ran.** 1Cup and 2Cup produce
   identical keyscan frames. Telling a shot from a cleaning flush needs the
   lever lines ([`switches-j2.md`](switches-j2.md)).
@@ -398,8 +424,9 @@ showing the final value:
 | 2Cup `001`→`210` | 20.9 s | 21.0061 s | +106 ms |
 | 1Cup `001`→`105` | 10.4 s | 10.4303 s | +30 ms |
 
-The display's clock runs about 0.5 % slow against the analyser. Compare
-intervals, not the final value against the elapsed time.
+By this table the display's clock runs 0.3–0.5 % slow against the analyser
+(calculated). Compare intervals, not the final value against the elapsed
+time.
 
 ### Blinking
 
@@ -426,9 +453,10 @@ in both.
 
 From the Ascaso Dream PID user manual, confirmed against the captures:
 
-- **LEFT** (manual's button 22) enters temperature programming, where the
-  display shows `PrG` for a frame or two; further presses **decrease** the
-  setpoint.
+- **LEFT** (manual's button 22) enters temperature programming and the
+  display shows `PrG`; further presses **decrease** the setpoint. On the
+  bus `PrG` is written once or twice and then nothing is written while it
+  shows (3.6 s in one capture), so very few frames carry it.
 - **RIGHT** (button 23) **increases** it. Pressed alone outside programming
   it does nothing.
 - Held, either button steps the value once per frame (95 to 120 in 41 ms
@@ -461,7 +489,7 @@ times.
 | +204.7 ms | `Disp-P4` is released high and stays high |
 | +305.6 ms | SDA is released high |
 | +411.4 ms | SCL is released high |
-| +0.41 to +0.93 s | 32 bare SCL pulses with SDA high: two groups of 16 at 99 Hz, 207 ms apart. Not I²C transactions; purpose unresolved |
+| +0.41 to +0.93 s | 32 bare SCL pulses with SDA high: two groups of 16 at 99 Hz (5.04 ms high, 5.04 ms low), 207 ms apart. The first group is high pulses from a low line, the second low pulses from a high line, and SCL idles high afterwards. Not I²C transactions; purpose unresolved |
 | +1.03 to +1.11 s | **the driver initialisation: twelve I²C writes**, each preceded by the two empty writes |
 | +1.1 to +4.1 s | **no bus activity at all.** The display shows `U2.4`, which the driver holds by itself |
 | +4.1 s | normal framing begins |
@@ -479,9 +507,12 @@ The twelve writes, in order: Feature ← `02` · Shutdown ← `00` · Feature �
   and no `888`.
 - A parser that expects frames gets one 48-bit run and one 564-bit run from
   the initialisation. The firmware rejects both by length.
-- A running machine sends a frame every 41 ms. The firmware treats a first
-  frame after at least 0.5 s of silence as the machine being switched on
-  (`firmware/src/display_watch.h`).
+- The firmware uses this silence to tell when the machine was switched on
+  (`firmware/src/display_watch.h`, used by `machine_context.h`). A running
+  machine sends a frame every 34–41 ms. The first frame of a recognised
+  length after at least 0.5 s in which the reader was capturing without a
+  gap counts as a power-up, and so does a frame after more than 10 s of
+  silence that the firmware watched.
 
 ---
 
@@ -504,7 +535,7 @@ host against frames copied from the captures
 ### The blink rule (firmware 0.9.9 and later)
 
 The firmware times the interval between **blank onsets**. A blank frame is
-an onset when the frame before it was not blank and either no earlier onset
+an onset when the previous decoded digit frame was not blank and either no earlier onset
 is being tracked, or the value before it had been showing for at least
 120 ms (`MIN_SHOWN_US`). The 120 ms keeps a stray decodable frame inside
 one long blank from counting as a second blink.
@@ -512,13 +543,14 @@ one long blank from counting as a second blink.
 | Interval to the previous onset | Meaning | Effect |
 |---|---|---|
 | under 600 ms (`BLINK_WINDOW_US`) | an edit | numbers read `SETPOINT`; **latches "setpoint touched"** |
-| 600 ms to 1.6 s | steam or cooldown | numbers read `TARGET`; no latch |
+| 600 ms to 1.6 s (`TARGET_BLINK_MAX_US`) | steam or cooldown | numbers read `TARGET`; no latch |
 | 1.6 s or more | unrelated | starts over |
 
 - 600 ms sits between the two measured rates with 186 ms to spare below
   (414 ms) and 420 ms above (1020 ms).
 - The edit state ends 600 ms after the last blank frame. The slow-blink
-  state and the tracked onset end 1.6 s after it. Both are checked on every
+  state and the tracked onset end 1.6 s after it (`TARGET_END_US`). Both
+  are checked on every
   shown frame and when the bus is silent, so a machine switched off
   mid-blink leaves nothing armed.
 - **A blink is recognised only at its second onset.** The first cycle of an
@@ -536,7 +568,9 @@ reason. Whether any stored shot was affected has not been checked.
 
 ### What the stored boiler temperature means
 
-`boiler_temp_start_c` is the last `TEMPERATURE` reading before the pour.
+`boiler_temp_start_c` is the last `TEMPERATURE` reading as it stood when
+the pour was confirmed, if that reading is less than 60 s old
+(`BOILER_MAX_AGE_US`); otherwise nothing is stored.
 
 - It is normally taken at ` 95`, the range where the display cannot be told
   from the setpoint. **A ` 95` means "at setpoint", not a verified boiler
@@ -558,27 +592,32 @@ reason. Whether any stored shot was affected has not been checked.
 ### Dropped edges
 
 The interrupt handler puts edges in a 512-slot ring that `loop()` drains.
-The bus averages about 3,240 edges per second (133 every 41 ms), so the
-ring overflows only if `loop()` stalls for more than about 158 ms
-(calculated). `status` prints the count as `dropped_edges` with a
-percentage.
+The bus averages about 3,000 edges per second (25.4 keyscan reads of 67
+and 19.9 digit writes of 66), so the ring overflows only if `loop()` stalls
+for more than about 170 ms (calculated; the comment in `main.cpp` assumes
+133 edges every 41 ms and says 158 ms). `status` prints the count as
+`dropped_edges` with a percentage.
 
-- Polling the board over serial in a tight loop is enough to cause drops
-  (0 to 10,266 during one polling run, none after it stopped).
+- Serial traffic can cause drops: during one run of repeated `status`
+  polling the count went from 0 to 10,266 and stayed there after the
+  polling stopped. Polling every 3 s on other runs dropped none.
 - A burst of about 6,000 dropped edges at pump start was seen on two shots.
   Its cause is unresolved; [`taps-and-dividers.md`](taps-and-dividers.md)
   has what is known.
-- On the machine the firmware decoded about 20 digit frames per second
-  against the 24 that a 41 ms period implies, with no dropped edge
-  (observed 2026-11-13; unresolved).
+- On the machine the firmware decodes about 20 digit frames per second.
+  That is the bus's own rate of digit writes (19.9 per second), not a
+  loss.
 
 ## What the firmware stores as the shot timer
 
 `MachineContextTracker` (`firmware/src/machine_context.h`) turns the `TIMER`
 frames into a shot's `machine_timer_dl`. This section describes firmware
 0.16.1 and later. Up to 0.16.0 the stored value could be another run's: the
-previous brew's on a hot-water draw, or a flush's when the lever was pressed
-while the shot was settling.
+previous brew's on a hot-water draw or with the display tap off, or a
+flush's when the lever was pressed while the shot was settling.
+
+"Pump-off" in this section means the end of the timer's run. The timer
+counts through the pre-infusion pause, so a pause is not a pump-off here.
 
 - **A run is identified by its start date**: frame time minus reading. A
   frame counts only when the frame before it was `TIMER` with the same date
@@ -630,10 +669,12 @@ high:
   first frames after a blind spot at pump-off, and a draw confirmed within
   0.5 s of that carries it). After such a blind spot a
   second, date-matched misread can raise it by seconds and reach a draw
-  started in the hold (replayed with injected misreads: 26.0 s for 21.0 s).
+  started in the hold (replayed with injected misreads: 26.0 s for 21.0 s;
+  it takes two misreads and is rare).
 - With a slow `loop()` (about 150 ms, one frame per tick) a misread pair
   late in the run can mark it held while the pump still runs, freezing it
-  short (replayed with an injected misread: 15.6 s for 16.9 s).
+  short (replayed with an injected misread on the 2026-09-28 flush capture
+  at a 150 ms loop: 15.6 s for 16.9 s; rare).
 - Eight or more new runs between the stop and its freeze lose the shot's run
   (stored as 0).
 - The stop time is the scale sample's arrival over BLE, about 100–200 ms
@@ -642,14 +683,16 @@ high:
   period ending within 30 s of a multiple of 71.6 min (the `micros()` wrap)
   could make an old run look recent; carrying it would also need a pour
   within 0.5 s of that wrap.
-- A cap on how far one rise may go was tried against the two misread cases.
-  It locked runs out after multi-second stalls and was removed.
+- A cap on how far one rise may go does not fix the two misread cases: it
+  locks runs out after multi-second stalls and lets idle glitches in.
 
 Tested by replaying all twelve display captures through the tracker: normal
 shots, stops at and before pump-off, the scale going flat while the pump
 runs, and pours inside and after the hold all stored what the glass showed.
 The steam, button, menu and boot captures stored nothing. About 6,300
-single-frame misread injections never raised a stored value. Host tests:
+single-frame misread injections never raised a stored value, and runs
+spliced back to back reproduced only the flush-before-the-scale's-stop
+case above. Host tests:
 `firmware/test/host/machine_context_test.cpp`.
 
 ---
@@ -664,7 +707,8 @@ load it.
   transistor lets the MCU pull the line low and the other lets it sense the
   line being pulled low from the display end. What pulls the line high is
   not recorded.
-- **It moves only at power-on** (measured). Across the seven captures of
+- **It has been seen moving only at power-on, apart from one pair of
+  glitches** (measured). Across the seven captures of
   2026-10-03 and the boot capture of 2026-10-05, covering idle, every
   button, the whole `SET UP` menu, both brew directions and two power
   cycles, its only edges are in the first 205 ms after the supply comes up.
@@ -672,8 +716,10 @@ load it.
   about 0.4 ms after SCL and SDA, and is released 201.273 ms and 201.3 ms
   later. Three lines pulled low within half a millisecond looks like the MCU
   initialising its pins (inferred). The first boot also shows a burst of
-  short edges in the first 3 ms as the supply settles (25 edges in all);
-  the second shows almost none.
+  short edges in the first 3 ms as the supply settles (25 edges in all),
+  starting 194 µs after the bus lines move; the second shows almost none.
+  The bus lines settle within about 5 µs on their 4.7 kΩ pull-ups, and this
+  line sits behind 100 kΩ.
 - **One capture shows it move outside power-on:** the 2026-09-28 flush
   capture has two 1 µs glitches on it mid-flush.
 - **It is not the button line and the display does not answer on it.**
@@ -681,31 +727,43 @@ load it.
   low when the keyscan registers change and is released when they are read.
   Across three captures with 79 changes of the key bytes over 130 s,
   `Disp-P4` has no edge. A 1 MHz capture would not miss a pulse of up to
-  41 ms. The AS1115 has no reset input, so a reset line is not a reading of
-  it either.
+  41 ms. The datasheet names two things that disturb keyscan,
+  self-addressing and blink, and the initialisation leaves both off. The
+  AS1115 has no reset input, so a reset line is not a reading of it
+  either.
 
 ### Checking it with a meter
 
 This needs the display board out of the front panel, so it waits for a
-reason to open the machine. Machine off and unplugged, J5 harness off its
-header, meter in resistance mode (a continuity beeper stays silent through a
-series resistor).
+reason to open the machine. Use a meter in resistance mode: a continuity
+beeper stays silent through a series resistor.
 
-1. Mark pin 4 on the plug before unplugging, or orient the plug by the pads.
-2. Measure J5 pin 2 to the driver's SDA pin and J5 pin 3 to its SCL pin.
-   Both must connect before the pin 4 readings count: a reversed plug makes
-   "pin 4" ground.
-3. Measure pin 4 to the driver's `IRQ` pin.
-4. Measure pin 4 to the display board's supply. This is the pull-up whose
+1. Switch the machine off and unplug it from the mains.
+2. Mark pin 4 on the J5 plug while it is still on its header (or orient the
+   loose plug by the pads afterwards).
+3. Lift the J5 harness off the header and take any T-piece off it. Probe
+   the plug's own contacts: a tap branch with a series resistor adds its
+   value to every reading.
+4. Measure J5 pin 2 to the driver's SDA pin and J5 pin 3 to its SCL pin,
+   and write the values down. Both must connect before the pin 4 readings
+   count: a reversed plug makes "pin 4" ground.
+5. Measure pin 4 to the driver's `IRQ` pin and write the value down.
+6. Measure pin 4 to the display board's supply. This is the pull-up whose
    value is not recorded.
-5. Read the chip marking.
+7. Read the chip marking.
 
 AS1115 pins (datasheet): in QSOP-24, `IRQ` is pin 24, SDA 1, SCL 14; in
-TQFN-24, `IRQ` 21, SDA 22, SCL 11. Confirm the package first.
+TQFN-24, `IRQ` 21, SDA 22, SCL 11. Confirm the package first. On a TQFN the
+pads are under the body; probe the traces they fan out to.
 
-A low resistance to `IRQ` makes it the interrupt, and the question becomes
-why it never asserted. A finite value is still a path. No continuity is
-inconclusive until the trace has been followed.
+- A low resistance to `IRQ` makes it the interrupt, and the question
+  becomes why it never asserted.
+- A finite value means a part in series. It is still a path.
+- No continuity is inconclusive until the trace has been followed.
+  Continuity probing on this machine board has given a false "no
+  connection" before (the J4 header pins against the J5 ground pad).
+- A traced path to somewhere else rules the interrupt out and leaves the
+  question open.
 
 ---
 
@@ -723,32 +781,34 @@ All are sigrok `.sr` files from an fx2lafw analyser.
 
 | File | Rate | Clock on | Channels | Tap | Holds |
 |---|---|---|---|---|---|
-| `2026-09-28-display-bus-95c-static.sr` | 2 MHz | D0 | 8 | stubs | steady idle, ` 95` in all 2267 frames |
+| `2026-09-28-display-bus-95c-static.sr` | 2 MHz | D0 | 8 | stubs | 114 s of steady idle, ` 95` in all 2267 digit frames |
 | `2026-09-28-display-bus-flush-timer.sr` | 1 MHz | D0 | 8 | stubs | a flush, timer `001`→`169` |
 | `2026-10-03-display-bus-95c-poweron.sr` | 1 MHz | D1 | 3 | series only | 8 s mid-warm-up (` 88`, then ` 95`); not a power-on despite the name |
-| `2026-10-03-display-bus-buttons.sr` | 1 MHz | D1 | 3 | series only | 30 s: short and held presses of both buttons, a setpoint ramp 95→120 and back, the edit blink |
-| `2026-10-03-display-bus-buttons-separated.sr` | 1 MHz | D1 | 3 | divider | 40 s: five RIGHT presses alone (nothing), then five LEFT (`PrG` each) |
-| `2026-10-03-display-bus-setup-menu.sr` | 1 MHz | D1 | 3 | divider | 60 s through the whole `SET UP` menu; the letter glyphs; the both-buttons payload |
+| `2026-10-03-display-bus-buttons.sr` | 1 MHz | D1 | 3 | series only | 30 s: LEFT short at 2.06 s, RIGHT short at 5.69 s, LEFT held 2.8 s, RIGHT held 2.65 s, repeated LEFT presses from 18.25 s; a setpoint ramp 95→120 and back; the edit blink |
+| `2026-10-03-display-bus-buttons-separated.sr` | 1 MHz | D1 | 3 | divider | 40 s: five RIGHT presses alone at 5.2–12.5 s (nothing), then five LEFT at 18.8–25.9 s (`PrG` each) |
+| `2026-10-03-display-bus-setup-menu.sr` | 1 MHz | D1 | 3 | divider | 60 s through the whole `SET UP` menu; the letter glyphs; the both-buttons payload; the setpoint stepped 92→95 from 46.7 s |
 | `2026-10-03-display-bus-flush-timer.sr` | 1 MHz | D1 | 3 | divider | 60 s with a 2Cup cycle stopped by hand, `001` at 3.326 s to `210` at 24.332 s |
 | `2026-10-03-display-bus-1cup-clean.sr` | 1 MHz | D1 | 3 | divider | 60 s with a 1Cup cycle, `001` at 1.638 s to `105` at 12.068 s |
-| `2026-10-03-display-bus-cold-boot.sr` | 1 MHz | D1 | 3 | divider | 90 s from switched off, through power-on, to a steady ` 95`; the boiler was still hot |
+| `2026-10-03-display-bus-cold-boot.sr` | 1 MHz | D1 | 3 | divider | 90 s from switched off to a steady ` 95`; first edge at 4.022235 s; the boiler was still hot |
 | `2026-10-05-display-bus-warmup.sr` | 1 MHz | D1 | 2 | T-piece | 114 s of warm-up, ` 46` to ` 88`, then ` 95` |
-| `2026-10-05-display-bus-steam.sr` | 1 MHz | D1 | 2 | T-piece | 113 s across a steam cycle: `165` blinking to 49.487 s, ` 95` blinking from 54.647 s |
-| `2026-10-05-display-bus-boot-version.sr` | 1 MHz | D1 | 3 | T-piece | 90 s, switched on at 56.34 s with a hot boiler |
+| `2026-10-05-display-bus-steam.sr` | 1 MHz | D1 | 2 | T-piece | 113 s across a steam cycle: `165` blinking to 49.487 s, ` 95` blinking from 54.647 s. 102 blank onsets; of the 101 intervals one is cut short by the start of the capture (0.707 s), one is the 5.77 s gap between the phases, and 99 are 1.021–1.101 s |
+| `2026-10-05-display-bus-boot-version.sr` | 1 MHz | D1 | 3 | T-piece | 90 s, switched on with a hot boiler; first edge at 56.336406 s |
 | `2026-10-03-flowmeter-j4-idle.sr`, `…-null.sr` | 100 kHz | | 2 | | J4; see [`flowmeter-j4.md`](flowmeter-j4.md) |
 | `2026-11-03-oneshot-330k-1u.sr`, `…-470k-1u.sr` | 1 MHz | | 2 | | a one-shot on a breadboard; see [`switches-j2.md`](switches-j2.md) |
 
 - **Clock on D0** means D0 = `ESD4`, D1 = `ESD1`. **Clock on D1** means
   D0 = `ESD1`, D1 = `ESD4`, and D2 = `Disp-P4` where there are three
   channels.
-- **Tap:** "stubs" were wires soldered to the J5 pads with 8.2 kΩ in series
-  per channel. "Series only" is the T-piece with 8.2 kΩ in series into the
+- **Tap:** "stubs" were four wires soldered to the J5 pads with 8.2 kΩ in
+  series per channel and 1.5 kΩ in the ground lead. "Series only" is the T-piece with 8.2 kΩ in series into the
   analyser. "Divider" adds a 15 kΩ shunt on `ESD1` and `ESD4`. `Disp-P4`
   has 8.2 kΩ in series and no shunt in every capture. For the "T-piece"
   rows, 8.2 kΩ in series is recorded and whether the shunt was fitted is
   not. These are analyser arrangements, not the values to build.
 - **Channels** is the number of enabled channels, which is the number of
-  CSV columns. In the two 8-channel files only D0 and D1 are connected.
+  CSV columns. In the two 8-channel files D2 idles high like `Disp-P4`
+  (which stub went to which channel was not written down; inferred) and
+  D3–D7 are unconnected.
 - An unconnected analyser channel carries mains hum or sits steady, and
   looks like signal.
 - The archive's own `README.md` predates this document. Where they
@@ -779,7 +839,7 @@ For a three-channel capture with the clock on D1:
 
 For a two-channel one, print `f'{p[1]},{p[0]}'`.
 
-To take a new capture through the tap. Put the clock (`ESD4`) on D0 so
+To take a new capture through the tap, put the clock (`ESD4`) on D0 so
 that nothing needs swapping:
 
     sigrok-cli -d fx2lafw --config samplerate=1m \
@@ -799,6 +859,7 @@ frame pairs.
   (PB7 as SDA, PB8 as SCL), so either pair fits a hardware peripheral
   provided PB8 is the clock, and a bit-banged bus would look the same at
   J5.
+- **Why every fourth or fifth keyscan read has no digit write.**
 - **The two empty writes** before every payload. SDA is low from the START
   to the STOP set-up, so a capture cannot tell whether the ACK is the
   driver's.
@@ -813,7 +874,6 @@ frame pairs.
 - **`E01` on the display.** The manual writes `E01`; on the glass it was
   read as `E.01`. No capture has caught an error code, so whether a point is
   lit on the left digit is not known.
-- **The 20 against 24 digit frames per second** seen on the machine.
 - **The dropped-edge burst at pump start.**
 - **Whether the tap's shunts affect how often the frame pair splits.**
 - **The blank display at the first fit** of the T-piece.

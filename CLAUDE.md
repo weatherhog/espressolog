@@ -526,7 +526,7 @@ captures, no new hardware contact. SCL
 ~9.9 kHz on `ESD4`, SDA on `ESD1`. The 66-bit frame is a write of the three
 digit registers, the 67-bit frame a read of the two keyscan registers, each
 preceded by two empty address-only writes, and every one of the 21,467
-regular frames in the repo fits that anatomy edge for edge. sigrok's `i2c`
+regular frames in the captures fits that anatomy edge for edge. sigrok's `i2c`
 decoder reads it correctly. *(Until 2026-10-31 this said "The bus is not
 I²C — plain synchronous serial … sigrok's `i2c` decoder will happily
 'decode' it as endless writes to address 0x00; that output is the symptom
@@ -539,11 +539,12 @@ no chip on this machine has been read. `docs/reference/display-bus.md` has
 the anatomy, the grades and the datasheet cross-check.)* The firmware
 decodes by offset and is unchanged.
 
-**It sends a 67-bit frame then a 66-bit frame, about every 41 ms.** The 67
+**It sends a 67-bit frame about every 41 ms and a 66-bit frame after about
+four in five of them (25.4 and 19.9 per second, measured).** The 67
 carries the button state, the 66 carries the digits. **A "133-bit frame" is a
 merge artefact, not a frame** — the two usually arrive glued together.
 **Parse the 67/66 pair directly rather than keying on 133 bits**, because the
-pair splits more often the harder the machine is working (1.2 % idle, 8.3 %
+pair splits more often the harder the machine is working (of all frames: 1.2 % idle, 8.3 %
 heating from cold), so a 133-keyed parser throws away digit readings exactly
 when it matters.
 

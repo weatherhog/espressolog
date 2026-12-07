@@ -71,10 +71,7 @@ truer start and stop of the cycle than anything a scale can infer.
 The decode validates against itself: the timer ran `001` → `169` across
 16.8915 s of capture time. That is 168 displayed steps — 16.8 s — so the
 error is **+92 ms**, of the order of the display's own 100 ms tick plus the
-~41 ms frame period. (An earlier version of this line claimed "eight
-milliseconds of agreement" by comparing against the *final displayed value*
-rather than the interval. The same mistake is recorded, and corrected, in
-CLAUDE.md for the 2026-10-03 captures.)
+~41 ms frame period.
 
 Protocol and probe point in
 [docs/reference/display-bus.md](reference/display-bus.md), decoder in

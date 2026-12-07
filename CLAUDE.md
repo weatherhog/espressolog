@@ -94,8 +94,8 @@ Violating any of these is a bug, not a design choice.
    *(17 % was the 15 K number rounded; 16.8 % is what it actually is.)*
 
    J2's ~1 mV is
-   likewise calculated; **J4's 2.9 % is the only one of the three backed by a
-   meter**, and there the same model predicted 4.681 V against a measured
+   likewise calculated; **J4's 2.9 % is the only one of the three whose model is
+   checked by a meter**, and there the same model predicted 4.681 V against a measured
    4.69 V, which is the reason to trust the J5 number while still grading it
    honestly. An earlier draft of this clause said
    "microamps against the machine's own milliamps", which is false for J5.
@@ -673,8 +673,8 @@ nobody who is not standing in front of an open machine.
 
 The live conclusions, which are the ones that change what you do:
 
-- **The whole circuit is 1/8**, including the solenoid. There are no odd
-  threads in this machine.
+- **Every fitting listed is 1/8**, including the solenoid; the one other
+  thread is the M6 end of `I.4234`.
 - **The thermoblock presents an M6 female gauge port** via `I.4234`
   (M6 at the block, G1/8 at the gauge). The G1/8 end is **measured**
   (9.55 mm); the M6 end is catalogue-plus-photo and `M6×1.0` in particular
@@ -903,8 +903,8 @@ the placement, so the photoMOS sees no voltage in Phase 0; see
 
 The supporting arguments, neither settled: **Steam** drives the boiler to
 165 °C, which would contaminate `boiler_temp_start_dc` — though the display
-may already show that, see above. **Hot Water** runs the pump, which
-probably pulses the flowmeter — though the plumbing is untraced. Both are
+may already show that, see above. **Hot Water** runs the pump, and
+the flowmeter pulses during a draw (observed). Both are
 worth having; neither should be written up as a necessity derived from
 behaviour nobody has watched.
 
@@ -1207,8 +1207,8 @@ shot boundaries, flush events, and a true `first_drip_ms`.
 ### 0d — flowmeter
 
 **TWO FITS HAVE CAUSED AN INVARIANT-1 VIOLATION — 2026-10-03 and 2026-11-13
-— read `docs/phase-0-status.md` before touching J4.** The second, a branch
-plug with `#` on ground, is described below. **The first (2026-10-03):** a tap on
+— read `docs/reference/flowmeter-j4.md`, "E01 incidents", before touching J4.** The second, a branch
+plug with `#` on ground, is described there. **The first (2026-10-03):** a tap on
 J4 made the machine fault with `E01` while a 2Cup cycle was running;
 disconnecting it and power-cycling cleared the fault. **Nothing is known to have been
 damaged — the analyser's D1 input has not been re-checked**, and the
@@ -1258,7 +1258,7 @@ useful thing to carry into a session that is not about it. What follows is
 only what changes a decision.
 
 **The counts are ~5× the datasheet and nobody knows why.** Shot 2: 736
-pulses bracketed, 761 honest total over a 33.2 s pump window, against a
+pulses bracketed over 33.2 s sampled, 761 for the whole pump run, against a
 ~150 predicted from the datasheet at an assumed inlet. Two readings fit:
 
 | reading | status |
@@ -1365,7 +1365,7 @@ it fails its corner at −45 mV.
 <!-- fact:j4-node-disturbance@1 134 mV|2.9 % -->
 The chosen divider disturbs the node by **134 mV (2.9 %)**, which leaves the
 machine's own reading unambiguously high — and which is the figure hard
-invariant 1 cites as the only one of its three backed by a meter. *(The exact
+invariant 1 cites as the only one of its three whose model is checked by a meter. *(The exact
 figures are **133.4 mV** and **2.851 %** — 4.681 V unloaded against
 **4.5476 V** loaded, the divider's 320 K sitting across the node's 147.4 K
 pull-down. This repo renders them **134 mV** and **2.9 %** everywhere, and

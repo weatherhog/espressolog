@@ -35,14 +35,15 @@ tank ── T ── flowmeter ── pump
   details and what follows from them are in
   [`flowmeter-j4.md`](flowmeter-j4.md#the-over-pressure-valve).
 - The pump is a vibratory pump on 50 Hz mains.
-- Where a hot-water draw (lever B) branches off is not traced. It does move
-  the flowmeter (observed).
+- Where a hot-water draw (the second lever, up) branches off is not traced.
+  It runs the pump, moves the flowmeter, and the water leaves at the steam
+  valve (observed).
 
 ---
 
 ## Parts
 
-From Ascaso's parts diagram (catalogue):
+From Ascaso's parts diagram (catalogue), except the last two rows:
 
 | Part | Catalogue name | What it is |
 |---|---|---|
@@ -53,8 +54,8 @@ From Ascaso's parts diagram (catalogue):
 | `I...90` | RACOR CODO MACHO 1/8 LATON | brass 1/8 male elbow |
 | `I..259` / `I..706` | ELECTROV. 3 VIAS 1/8-1/8 0-15BAR | 3-way solenoid |
 | `I.2237` / `I.2238` | CJTO INTERCAMBIADOR INOX | the thermoblock |
-| `I.2821` | | over-pressure valve |
-| `I.2560` | | flowmeter (Digmesa FHKSC) |
+| `I.2821` | (source of the number not recorded) | over-pressure valve |
+| `I.2560` | (from vendor listings) | flowmeter (Digmesa FHKSC) |
 
 **Every fitting listed is 1/8**, the solenoid included; the one other
 thread is the M6 end of `I.4234`.
@@ -69,7 +70,8 @@ thread is the M6 end of `I.4234`.
     2026-10-05). That is inside G1/8's tolerance (minimum about 9.51 mm)
     and below M10×1's minimum (about 9.79 mm). The thread is parallel, so
     it is not 1/8 NPT.
-  - The M6 end is not measured. It is the catalogue designation.
+  - The M6 end is not measured. It is the catalogue designation, and the
+    proportions in photos agree.
     **The pitch (M6×1.0) is assumed.**
   - Which end goes where is observed on the part, not checked
     independently. The catalogue name lists the threads in the same order
@@ -83,7 +85,7 @@ thread is the M6 end of `I.4234`.
   nut with a separate conical olive (Ascaso's product photo of `I.4220`).
   The joint can be re-made, and the gauge comes off as one assembly. Keep
   it with its olive and the M6 seal and the machine can go back to stock.
-- **The circuit is rigid tube with compression fittings** (observed, in the
+- **The circuit is rigid stainless tube with compression fittings** (observed, in the
   areas photographed). Opening a joint means a new olive and possibly a
   re-cut tube end.
 - **There are no spare ports** in the areas photographed.

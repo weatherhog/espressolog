@@ -133,7 +133,7 @@ specified 10 nF. Both parts were wrong:
 
   **But "serial polling" does not follow, and an earlier version asserted
   it.** A 3 s poll would drop *periodically*, not in one burst — and the idle
-  rows of the shot-2 measurement table (now in `docs/reference/flowmeter-j4.md`, under
+  stretches of the shot-2 measurement (now in `docs/reference/flowmeter-j4.md`, under
   *Measurements*) were polled at the same cadence with the drop counter
   **frozen**. What the evidence supports is "a one-off stall around
   pour start"; candidates are the spool/BLE work at that moment or the serial

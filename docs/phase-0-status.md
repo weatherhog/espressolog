@@ -122,7 +122,7 @@ board doc now says the plug looks mirrored, and adds a `#` → K3 row
 (~320 kΩ right, ~0 Ω swapped) as a single-reading cross-check.
 
 **This does not explain 2026-10-03.** That `E01` came with the logic analyser
-on `#` through 8.2 K, not a short; the two share a symptom, not a shown
+on J4, probe positions and series value unrecorded, not a short; the two share a symptom, not a shown
 cause.
 
 **THE J5 FIRST FIT CHANGED WHAT THE MACHINE DID** — its display stayed
@@ -1697,7 +1697,7 @@ Everything here runs on the breadboard with the machine closed.
    whether polling survives into the perfboard, and `dropped=0` on the
    display bus confirms the new ISR did not cost the old one anything.
 
-### What still needs the machine — ALL BUT ONE DONE 2026-10-08
+### What still needs the machine — ALL DONE (the last one 2026-12-07)
 
 **This list was stale within one session and is kept as a record of that.**
 Four of its five items were completed on 2026-10-08 and the first write-up
@@ -2703,8 +2703,9 @@ state; closing it is the deliberate act, with the RC chosen first.
    | J3 | — | 2 | NTC thermistor — **2-pin JST XH, and the sensor reads 109 kΩ between its two wires** (operator, 2026-11-24, plug off the machine board; presumably at room temperature, which was not recorded). That fits a 100 kΩ NTC. Which pin is the divider node, the pull-up and the node voltage are unmeasured (`hardware/pcb/README.md`, "The J3 NTC tap"). |
    | J1 | — | 9 | **mains and loads — never touch** |
 5. **0d — flowmeter — FIRST ATTEMPT FAILED, 2026-10-03.** Recorded because
-   it is the **only time Phase 0 has violated hard invariant 1**, and the
-   mechanism is still not established.
+   it is the **first of two times Phase 0 has violated hard invariant 1**
+   (the second: 2026-11-13, top of this file), and the mechanism is still
+   not established.
 
    **What was measured, and nothing beyond it:**
 
@@ -3063,8 +3064,8 @@ state; closing it is the deliberate act, with the RC chosen first.
    not rate: at ~50 % duty and a 16 Hz ceiling the half-period is ~31 ms,
    so even 1 kHz sampling is ample and 100 kHz is ~6000× the rate.
 
-   Per invariant 3 the K-factor is never baked in: log raw pulses and
-   calibrate ml/pulse by weighing water on a Bookoo. The datasheet itself
+   Per invariant 3 the K-factor is never baked in: log raw pulses;
+   calibrating ml/pulse by weighing water waits for experiment 0d-i. The datasheet itself
    says the same — "we recommend to calibrate the number of pulses per
    litre".
 

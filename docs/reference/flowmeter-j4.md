@@ -8,7 +8,7 @@ logger taps the signal conductor and counts pulses.
 stored raw per sample and uploaded with the shot.
 
 **What is unresolved:** what the counts mean. In circuit, the tap counts
-about 2.5 times the datasheet rate on a free flush, and a shot counts about
+about 2.5 times the datasheet's pulses per litre on a free flush, and a shot counts about
 5 times what the datasheet predicts for an *assumed* inlet volume. Pump
 electrical noise is ruled out as the cause. Two readings remain and the
 measurement that separates them has not been taken. **Until it has, a pulse
@@ -19,6 +19,17 @@ Grades used below: **measured** (an instrument reading, with its date),
 **datasheet**, **observed** (seen, not instrumented), **calculated**,
 **inferred**, **assumed**, **unresolved**.
 
+The meter is there to measure what goes *into* the machine, against the
+scale's measure of what comes out.
+
+Terms: **1Cup** and **2Cup** are the two directions of the brew lever
+(lever A); **lever B** is the hot-water (up) and steam (down) lever. The
+**bench rig** is the breadboard tap used for the 2026-10-08 and 2026-10-09
+measurements. The **perfboard** is the soldered board in the machine since
+2026-11-13; the **PCB** (`hardware/pcb`) replaces it and is not yet in a
+machine. A **branch** is the cable from the machine's harness to the
+logger's board.
+
 Related: the divider arithmetic and tolerance corners are in
 [`taps-and-dividers.md`](../taps-and-dividers.md); the water circuit is in
 [`hydraulics.md`](hydraulics.md).
@@ -27,9 +38,9 @@ Related: the divider arithmetic and tolerance corners are in
 
 ## Before touching J4
 
-- **The `+` conductor has a rule of its own.** It is stated once, in
-  [`CLAUDE.md`](../../CLAUDE.md) under "The J4 `+` rule", and it is not
-  repeated here. Read it first. Nothing in this document connects anything
+- **The `+` conductor has a rule of its own.** It is stated in
+  [`CLAUDE.md`](../../CLAUDE.md) under "The J4 `+` rule" (with a deliberate
+  second copy in `docs/phase-0-status.md`), and it is not repeated here. Read it first. Nothing in this document connects anything
   to `+`.
 - **Two fits of a J4 tap have faulted the machine with `E01`.** Both are
   described under [E01 incidents](#e01-incidents). Meter the tap before it
@@ -43,7 +54,7 @@ Digmesa `#932-9525-B`: an FHKSC with a 1.00 mm orifice in the 0° variant.
 Identified twice: by the label on the part (`DIGMESA IPSACH / 932-9525-B /
 14/01/20 / 1.0mm`, read 2026-10-09) and by the datasheet that names that part
 number (`932-952x-Bxxx_GB_20V_V04.pdf`, Digmesa AG). Ascaso's part number for
-it is `I.2560`.
+it is `I.2560` (from vendor listings).
 
 | | | grade |
 |---|---|---|
@@ -89,7 +100,7 @@ untraced.
 
 | Marking | Role | Lead colour | Reading (measured 2026-10-04) |
 |---|---|---|---|
-| `T` | ground | yellow | continuity to J5 pin 1 (`VSS`) |
+| `T` | ground | yellow | continuity beep to the machine's J5 ground (`VSS`); no resistance value recorded |
 | `+` | +5 V sensor supply | green | 5.0 V, steady through a flush |
 | `#` | signal | black | 0.3 V parked; 2.5 V averaged during flow |
 
@@ -102,6 +113,14 @@ untraced.
   continuity test.
 - **Positions come from the physical plug, never from a list in prose.** A
   mirrored plug puts `#` on ground and faults the machine (incident 2 below).
+- **J5's ground is the pad with thermal-relief spokes**: pin 1 in the
+  machine's numbering, pad 4 on the PCB, whose pad 1 is a line that must
+  never be loaded. Never clip a ground by pin number alone.
+- J4's `T` is one of the logger's two ground connections to the machine
+  (the other is J5's ground). The lever connector J2 carries no ground, so
+  with both unplugged the lever taps have no reference.
+- A J4 plug is 3-pin and cannot take the 4-pin or 5-pin plugs. Whether a
+  smaller plug can be forced, offset, into a larger header is untested.
 - Continuity from the board header's pins to the J5 ground pad gave no beep;
   the same test in the harness lead worked. The cause is not known. If you
   need continuity to J4, probe the harness.
@@ -138,30 +157,34 @@ calculated from is measured).
   [`taps-and-dividers.md`](../taps-and-dividers.md).
 - **The series resistor sits between the GPIO and the machine line.** That is
   what keeps the tap passive. It is on the board, so the cable from the
-  machine carries the raw `#` line: a cable fault to ground holds `#` low,
-  which the machine reports as `E01`.
+  machine carries the raw `#` line with nothing in series: a cable fault
+  from `#` to ground or to its neighbour stops the pulses, which the machine
+  reports as `E01`. On the PCB that cable also carries `+`, so a fault from
+  `+` to `T` would short the machine's sensor supply.
 - **Never enable an internal pull-up or pull-down on the pin.** About 45 kΩ
   across the shunt collapses the level.
 - **`+` is not tapped.** On the PCB it crosses the board as an isolated
   pass-through track with nothing connected to it.
 - **An unplugged J4 cable counts mains hum.** With the cable out and counting
   on, the pin is a 220 kΩ node on an open lead: 546 counts and 9416 rejected
-  edges in one case, 78,488 and 1,450,274 in another (measured). Switch
-  counting off (`flow off`) whenever J4 is unplugged, and do not read a count
-  taken in that state.
+  edges in one case, 78,488 and 1,450,274 with 834 ring drops in another
+  (measured). It also costs interrupt time: the worst gap between lever
+  polls was 57 ms in that state and 42 ms after `flow off`. Switch counting
+  off (`flow off`) whenever J4 is unplugged, and do not read a count taken
+  in that state. The setting is stored, so a reboot does not switch it off.
 - **The record cannot tell an unplugged tap from a live one.** The flag
   stored with a shot says counting was enabled, not that the sensor was
   connected. A shot pulled with `flow on` and J4 unplugged is stored as a
   measurement of noise. Nothing in firmware guards against this.
 - Other conditioning, for reference: a logic analyser on `#` needs 8.2 kΩ in
-  series (about 146 µA into its clamp, calculated) and has not been tried
-  again since incident 1. A tap at the MCU pins instead of J4 would need
+  series (about 146 µA into its clamp, calculated); that arrangement has
+  never been tested. A tap at the MCU pins instead of J4 would need
   1 kΩ; that is a different point in the circuit and is not built.
 
 **Counts taken on the bench rig and on the built board are separate
 series.** For the 2026-10-09 measurements below the 100 kΩ sat at the
-machine end of the cable; on the built board it is at the board end, so the
-cable carries a different node and picks up differently. Do not compare
+machine end of the cable; on the perfboard and the PCB it is at the board
+end, so the cable carries a different node and picks up differently. Do not compare
 rejected-edge counts across the two.
 
 ---
@@ -178,36 +201,47 @@ Source: `firmware/src/machine_io.{h,cpp}`, `firmware/src/main.cpp`,
   closer than that to the last counted one is rejected and counted as a
   glitch. The filter limits the *rate* of false counts, not their number:
   sustained hash still counts once every 2 ms. `status` warns when rejected
-  edges exceed a quarter of the counts.
-- **`flow on` / `flow off`** enable and disable counting. `flow on` resets
-  the glitch and drop counters but **not** `pulses=`, so read the count
+  edges exceed a quarter of the counts (and number more than 20).
+- **`flow on` / `flow off`** enable and disable counting; the setting is
+  stored and survives a reboot. `flow on` resets the glitch and drop
+  counters and the recent-pulse log but **not** `pulses=`, so read the count
   before and after a run and subtract.
 - **`flow filter <µs>`** changes the filter width for a bench run (0 to
   100000; 0 disables filtering). It is refused during a shot and is not
   persisted: a reboot restores 2 ms.
 - **`selftest`** proves the counting path with a known pulse train. Jumper
   GPIO8 to GPIO6, `flow on`, then `selftest`: it drives 500 pulses at
-  100 Hz (arguments: count 1 to 5000, rate 1 to 400 Hz) and must report
-  500 counted, 0 glitches, 0 ring drops (measured pass, 2026-10-08). It is
-  the only command that makes a pin an output on a net that can reach the
-  machine. **Disconnect the machine from J4 first.** On the PCB that means
+  100 Hz and must report 500 counted, 0 glitches, 0 ring drops (measured
+  pass, 2026-10-08). Arguments: count 1 to 5000, rate 1 to 400 Hz; a value
+  outside those is replaced by the default without a message. It is the
+  only command that drives a pin which can reach a machine line with no
+  open jumper in between (the bench `drive` command also drives pins, but
+  those reach the machine only through the drive stage behind its open
+  jumpers). **Disconnect the machine from J4 first.** On the PCB that means
   the OUT cable (J24) to the machine: pulling only the flowmeter's plug
   leaves GPIO8 on the machine's `#` line through 100 kΩ. It is refused
-  during a shot and clears the recent-pulse log.
+  unless counting is on, refused unless the shot detector is idle (so also
+  with a cup waiting on the scale), and refused if the run would block for
+  more than 30 s. It clears the recent-pulse log.
 - **Per shot**, each sample stores the pulses counted since the pour was
   confirmed (`inlet_pulses`, cumulative). The pulses between the lever press
   and that point are stored separately, as times after the press (up to 256,
   from firmware 0.11.0), with their total in `pre_pulse_total`. The two
-  together count every pulse from the press to the stop.
+  together count every pulse from the press to the stop, provided the
+  pre-pour log lost none (`pre_pulse_complete = 1`).
 - **A flag says the tap was enabled** (`SPOOL_FLAG_FLOW_TAP`, latched at pour
   start). Without it the server stores NULL instead of 0, because a 0 from a
   board that was not counting is not a measurement.
-- **No field marks a bad count.** Ring overflows and rejected edges are
-  serial-console counters only. A shot whose ring overflowed is stored like
-  any other.
+- **No field marks a bad per-sample count.** Ring overflows and rejected
+  edges are serial-console counters only, and a shot whose ring overflowed
+  during the pour is stored like any other. Only the pre-pour pulses have a
+  quality bit: `pre_pulse_complete` is 0 when an overflow or a `flow on`
+  fell between the press and pour confirmation.
 - **Pump idle time** (`pump_idle_ms`, from firmware 0.15.0) is the gap from
-  the last counted pulse to the lever press. Any counted pulse resets it: a
-  shot, a flush, a hot-water draw, or noise that passes the filter.
+  the last counted pulse to the lever press; the server stores it as
+  `s_since_flush`. Any counted pulse resets it: a shot, a flush, a hot-water
+  draw, or noise that passes the filter. It is reported unknown when under
+  1 s, and after `selftest` or `flow on` until the pump has run again.
 
 The record layout is described in [`CLAUDE.md`](../../CLAUDE.md), "On-flash
 format".
@@ -217,7 +251,8 @@ format".
 ## What moves the meter
 
 - **A brew or a flush** (1Cup, 2Cup): yes.
-- **A hot-water draw** (lever B up): yes (observed). The machine's display
+- **A hot-water draw** (lever B up): yes (observed). The pump runs and the
+  water leaves at the steam valve. The machine's display
   timer does not run during one, so the timer and the flow count disagree
   about what happened. Per-shot counting starts at the shot, so a draw taken
   beforehand is not attributed to it.
@@ -231,9 +266,19 @@ format".
 
 ## Measurements
 
-All of 2026-10-09 unless dated, on the bench rig, counters polled every 3 s.
+On the bench rig unless stated. Counts are the serial console's `pulses=`
+for the whole pump run unless stated.
+
+**The time windows below come from the machine's display timer and from
+3 s polling.** The timer keeps counting through a pre-infusion pause, and
+whether pre-infusion was set for these runs is not recorded. If it was, each
+window includes a few seconds without the pump, and the rates are averages
+that understate the pump-on rate (shot 179 below shows about 25 pulses/s
+with the pump on). The conclusions drawn from the rates hold either way.
 
 ### Shots
+
+2026-10-09, counters polled every 3 s.
 
 | run | yield | counted | rejected : counted |
 |---|---|---|---|
@@ -258,7 +303,8 @@ Shot 2 in detail:
   pump start and 164 more during the run, and none in either idle stretch.
   The cause is not identified.
 - The bracket separates pump-running from idle and nothing finer. The pump
-  and the 3-way solenoid are on for the same window.
+  and the 3-way solenoid are on for the same window (inferred), and whether
+  the heater fired during the idle stretches was not established.
 
 The run without water: the machine's timer ran 19.3 s; the first sample came
 2.6 s in and no value was recorded before the run, so the 11 counts and 86
@@ -267,7 +313,8 @@ bound for the whole run.
 
 ### Free flushes
 
-Water collected in a jug on the scale, no portafilter:
+Water collected in a jug on the scale, no portafilter. The 1209-count run
+is from 2026-10-08:
 
 | counted | collected | pulses per litre |
 |---|---|---|
@@ -278,13 +325,16 @@ Durations were not recorded. **Neither figure is a usable K-factor**: they
 are 2.5 to 2.7 times the datasheet value and the cause is not known. The two
 runs differ by about 10 %, so a smaller effect cannot be seen in single runs.
 
-### On the built board
+### On the perfboard
 
-Dated counts with the tap live in the machine, for scale only:
+Counts with the tap live in the machine. **These are not comparable with
+the bench totals above, or with each other**: they count different windows.
 
-- 2026-11-13, 1Cup flush: 257 pulses.
+- 2026-11-13, 1Cup flush: 257 pulses (serial count, whole run).
 - 2026-11-14, two 2Cup shots stopped by hand: 288 and 371 pulses, 7.46 and
-  7.56 per gram of yield.
+  7.56 per gram of yield. These are the stored `inlet_pulses`, which start
+  at pour confirmation; the firmware of that day did not yet store the
+  pulses before it, so pre-infusion is missing from them.
 - 2026-11-15, shot 179 (pre-infusion set to 5 s): the pulse times show the
   pump running from 0.1 to 5.1 s after the press at about 25 pulses/s, a
   trickle to 6.3 s, nothing until 8.2 s, then the pump again; first drip at
@@ -321,7 +371,7 @@ moved through the meter, or the counts are not volume.
   33.2 s) against 5.15 per second without (86 / 16.7 s), a factor of 24.9.
   One caution on the argument: a pump that cannot draw water is a different
   electrical load, so coupling need not be identical in the two runs. A
-  factor of 25 to 34 is too large for that to explain.
+  factor of 25 to 34 is almost certainly too large for that to explain.
 - **One count per pump stroke (50 Hz).** It fitted the two flushes; the
   shots came in at 22 Hz.
 - **The rejected-to-counted ratio as a signature of anything.** It was the
@@ -357,21 +407,29 @@ Reading (a) does not explain the free-flush over-count, where nothing
 relieves. If (a) holds for shots, something else still over-counts on a
 flush.
 
-**If the meter over-counts, the mechanism is not identified.** Electrical
-coupling is ruled out. One candidate, from reasoning only: the turbine sits
-on the suction side of a vibratory pump, and flutter or cavitation would
-produce extra real optical edges that an electrical glitch filter passes.
-Against it: the run without water should be its best case and gave 11
-counts (unless nothing moved through the meter at all in that run, which
-the record does not settle). A capture of the waveform on `#` would decide
-it: the datasheet promises a square wave near 50 % duty.
+**If the meter over-counts, the mechanism is not identified.** Coupling
+from the pump is ruled out. Two candidates:
 
-Also unexplained: the rejected edges and ring overflows (128 per second,
-629 overflows on shot 2) appear only when water moves with the pump.
+- **Ringing on real edges.** The 1209-count flush is equally consistent
+  with about 490 real pulses each ringing past the 2 ms filter, about 2.47
+  counts per real pulse. The run without water cannot rule this out: no
+  real edges, no ringing. The filter-width runs below test it.
+- **Flutter or cavitation**, from reasoning only: the turbine sits
+  on the suction side of a vibratory pump, and flutter or cavitation would
+  produce extra real optical edges that an electrical glitch filter passes.
+  Against it: the run without water should be its best case and gave 11
+  counts (unless nothing moved through the meter at all in that run, which
+  the record does not settle). A capture of the waveform on `#` would decide
+  it: the datasheet promises a square wave near 50 % duty.
 
-**What the data does not show:** that counts scale with water. Shot 1 gave
-752 counts for 36.5 g and shot 2 gave 736 for 37.9 g. The data supports
-"water moving or not", nothing finer.
+Also unexplained: the rejected edges (128 per second with water against 5
+without) and the 629 ring overflows on shot 2.
+
+**What the shot data does not show:** that counts scale with the water in
+the cup. Shot 1 gave 752 counts for 36.5 g and shot 2 gave 736 for 37.9 g.
+For shots the data supports "water moving or not", nothing finer. (The two
+flushes do scale with volume, but they ran at the same flow rate, so they
+scale with time just as well.)
 
 ### The over-pressure valve
 
@@ -380,7 +438,7 @@ Also unexplained: the rejected edges and ring overflows (128 per second,
   output goes through the valve and the gauge reads the valve.
 - **That is not the cracking pressure.** A spring relief valve opens below
   its full-flow pressure; 10 to 25 % override is typical, which would put
-  cracking between about 9 and 10 bar. That range is general valve
+  cracking between about 8.8 and 10 bar. That range is general valve
   behaviour, not a measurement of this valve.
 - So a shot at about 9 bar is **not clearly below cracking**. Whether a
   normal shot opens the valve is unresolved.
@@ -401,22 +459,25 @@ Also unexplained: the rejected edges and ring overflows (128 per second,
 
 ## Experiments that would settle it
 
-In this order. Both need the J4 tap live.
+In this order. Both need the J4 tap live. Other documents in this repo call
+them 0d-i and 0d-ii.
 
-### 1. Weigh the split
+### 1. Weigh the split (0d-i)
 
 `inlet = yield + puck retention + 3-way dump`.
 
 Weigh the loaded portafilter dry. Pull a normal shot with the cup on the
 scale. Weigh the portafilter again (wet minus dry is the retention). Catch
 and weigh what the 3-way valve dumps into the drip tray. Record the pulse
-count for the same shot.
+count for the whole cycle: the serial `pulses=` read before the lever press
+and after the dump, or `pre_pulse_total` plus the last `inlet_pulses` of
+the stored shot if `pre_pulse_complete` is 1.
 
 That gives counts per litre of measured inlet, which can be compared with
 the free-flush 5915 to 6508. Near that range supports (b); far above it
 supports (a).
 
-### 2. Raise the over-pressure valve and pull one shot
+### 2. Raise the over-pressure valve and pull one shot (0d-ii)
 
 Set the valve to about 14 bar (blind basket, gauge), pull one otherwise
 normal shot, set it back to 11 and re-read it with the blind basket.
@@ -457,14 +518,16 @@ None of these decides the question alone.
   with weight and duration, at least two runs per width). If 2 ms and 10 ms
   agree, ringing inside a few milliseconds is not being counted. A plateau
   does not prove the counts are water: any periodic source slower than every
-  width tried looks the same. Do not use 20 ms; it starts rejecting real
-  pulses at flush flow rates.
+  width tried looks the same. Be careful with 20 ms: if the flush counts are
+  real pulses, a free flush is already near 50 Hz and 20 ms would reject
+  them.
 - **The waveform on `#`**, with a logic analyser through 8.2 kΩ, ground to
   `T`, one channel. Irregular widths or a duty cycle far from 50 % point to
-  flutter. This arrangement has not been used since incident 1; build it,
-  record it and watch for `E01` on first contact.
+  flutter. This arrangement has never been tested, and an analyser on J4
+  is what incident 1 was; build it, record it and watch for `E01` on first
+  contact.
 
-**Calibration against weighed water waits for experiment 1.** A K-factor
+**Calibration against weighed water waits for experiment 1 (0d-i).** A K-factor
 fitted to counts whose meaning is unknown would not transfer from a flush
 to a shot.
 
@@ -475,8 +538,9 @@ to a shot.
 `E01` is the machine's dose-control fault (Ascaso manual `MAN.29-V10`:
 "Dose control fault"); `E02` is the probe fault. `E01` is what the machine
 shows when the volumetric path does not behave: for instance when no pulses
-arrive during a cycle. Disconnecting the tap and power-cycling cleared it
-both times, and nothing is known to have been damaged.
+arrive during a cycle. Incident 1 cleared after disconnecting the tap and
+power-cycling, incident 2 after the plug was corrected. Nothing is known to
+have been damaged.
 
 ### Incident 1, 2026-10-03: logic analyser on J4
 
@@ -493,13 +557,16 @@ power-cycled, the next 2Cup ran clean.
 - Leading hypothesis (inferred): one probe was on `+`. The analyser's inputs
   are not 5 V tolerant, and its clamp would pull the sensor's supply toward
   3.3 V, below the 3.8 V minimum, at up to about 12 mA with no series
-  resistor. The sensor then stops pulsing. Other explanations fit the same
-  data.
+  resistor. The sensor then stops pulsing. The hypothesis has a gap: 12 mA
+  should not pull down a 3 W supply unless something limits the current
+  into `+`, and nothing is known that does. Other explanations fit the same
+  data: for instance one probe on `#` (parked low, never pulsing) and one on
+  `+`, which would be a direct record that no pulses came during the cycle.
 - The analyser input used has not been re-checked.
 
 ### Incident 2, 2026-11-13: mirrored branch plug
 
-The first fit of the J4 branch on the built board. On a 1Cup flush the
+The first fit of the J4 branch on the perfboard. On a 1Cup flush the
 display timer ran to 13.6 s and the machine showed `E01`. The logger counted
 no pulses.
 
@@ -521,8 +588,10 @@ established.
 
 ### What to take from them
 
-- **Meter a tap before it touches the machine**, pin by pin, against the
-  table in [`hardware/pcb/README.md`](../../hardware/pcb/README.md). `#` to
+- **Meter a tap before it touches the machine**, pin by pin: for the PCB
+  against the steps in [`hardware/pcb/README.md`](../../hardware/pcb/README.md),
+  for the perfboard against the pre-power table in
+  [`board-and-perfboard.md`](../board-and-perfboard.md). `#` to
   board ground must read about 320 kΩ, not 0.
 - **Record the tap as built before powering it**: series value, shunt, which
   conductor each wire is on. Incident 1 cannot be diagnosed because this was

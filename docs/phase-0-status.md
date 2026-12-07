@@ -156,7 +156,7 @@ machine's display.)
   dates its run's start (frame time minus reading); a frame counts only when
   the one before it gives the same date, a new run must count up before it
   replaces the old one, and `onPourStop()` freezes the value at the shot's
-  stop (`docs/machine-display-bus.md`, "What the firmware stores as the
+  stop (`docs/reference/display-bus.md`, "What the firmware stores as the
   shot timer"). An idle glitch, single or repeated, never counts up, so it
   can no longer become a run; a misread repeated on two frames of a real
   run can still move its value by a tenth or two.
@@ -2014,7 +2014,7 @@ unidentified, both marked "do not buy yet".)*
 | | needs | gates |
 |---|---|---|
 | **Minimum latching press width** — **no longer gates the RC** <!-- fact:oneshot-target 250 ms --> | analyser on a J2 junction, machine on | not the one-shot RC since 2026-10-31: the pulse target is **250 ms**, above the ~137 ms upper bound on the latching threshold that the poller readings already give. It still feeds the proposed gate's `t_min` (next row), which is OPEN with the gate. *(Gated the one-shot RC until 2026-10-31)* |
-| ~~**The '221's pulse at 3.3 V**~~ **DONE 2026-11-03** <!-- fact:oneshot-rc 330 K / 1 µF|220 ms --> | the parts, a breadboard | closed: **330 K / 1 µF measures 220 ms** at 3.3 V (eight pulses, 219.8–221.0 ms; effective coefficient ~0.67 against the datasheet's 0.7 at 4.5 V). `analysis/captures/2026-11-03-oneshot-330k-1u.sr`. *(Gated the drive RC until then)* |
+| ~~**The '221's pulse at 3.3 V**~~ **DONE 2026-11-03** <!-- fact:oneshot-rc 330 K / 1 µF|220 ms --> | the parts, a breadboard | closed: **330 K / 1 µF measures 220 ms** at 3.3 V (eight pulses, 219.8–221.0 ms; effective coefficient ~0.67 against the datasheet's 0.7 at 4.5 V). `2026-11-03-oneshot-330k-1u.sr`. *(Gated the drive RC until then)* |
 | **The proposed arm-window gate** *(added 2026-10-30)* <!-- fact:gate-rc-candidate 470 K / 1 µF|315 ms --> | the same sweep, after the drive RC | whether the gate is kept at all, and if so its RC — **candidate 470 K / 1 µF, measured 315 ms at 3.3 V (2026-11-03)** — the minimum gap between gate pulses, the margin ordering, and `t_min` against the latching width. `docs/phase-0-plan.md`, "OPEN — the gate, readback and `drivetest`", is the list; the layout reserves the gate's footprint, and dropping it later is one wire from GPIO38 to the `R̅` net plus a firmware change, **and the gate's `Q` readback removed or repurposed in the same rework** (left in, it taps the `R̅` net, so a readback pin mis-set as an output HIGH arms all four channels whenever GPIO38 is not holding the net low). **Re-fitting a gate chip afterwards means removing the GPIO38 wire first**, or GPIO38 fights the gate's push-pull `Q`. The readback series value is open too |
 | **0d-i — weigh the split** | portafilter, scale, drip tray | **every "~5×" in this repo.** The figure divides by an *assumed* inlet |
 | **`boiler_temp_start_c`'s meaning** | a capture with the boiler pulled off setpoint | 0e's open half |
@@ -2047,7 +2047,7 @@ tens of ohms, so a series resistor on the display board would read as no
 path.
 
 1. **Mark pin 4 before unplugging**, or orient the loose plug by the pads
-   as `docs/machine-display-bus.md` describes; the wire colours alone do
+   as `docs/reference/display-bus.md` describes; the wire colours alone do
    not orient it. Probe the plug's own contacts with the T-piece off:
    through the bench T-piece's branch every reading carries its 8.2 K
    series resistor (the build T-piece has none, from 2026-11-05).
@@ -2070,7 +2070,7 @@ fan out to.
 
 - **A low Ω from pin 4 to `IRQ`** makes it the interrupt. The open question
   then becomes why it never asserted across 79 key changes in the button
-  captures (`docs/machine-display-bus.md`, the `Disp-P4` section).
+  captures (`docs/reference/display-bus.md`, the `Disp-P4` section).
 - **A finite value** means a series part on the way. That is still a path.
 - **No continuity is INCONCLUSIVE, not "not `IRQ`"**, until the trace has
   been followed. Probing near J5 has produced a false null before: the J4
@@ -2079,7 +2079,7 @@ fan out to.
 - **A traced path to somewhere else** retires the interrupt reading, and
   what the line is then stays open.
 
-What is known of its behaviour, from `docs/machine-display-bus.md`: driven
+What is known of its behaviour, from `docs/reference/display-bus.md`: driven
 low at +3.4 ms, ~0.4 ms after SCL and SDA; released at +204.7 ms; high in
 every sample afterwards on both boots. The bus doc reads that as MCU pin
 initialisation. It is not perfectly silent afterwards either:
@@ -2167,9 +2167,9 @@ state; closing it is the deliberate act, with the RC chosen first.
 2. **0b — display bus — DONE 2026-09-28.** The bus is decoded and the
    display is readable from the wire. Protocol and probe point are in
    CLAUDE.md; **the bit offsets and the full decode are in
-   `docs/machine-display-bus.md`** (they were in CLAUDE.md until
+   `docs/reference/display-bus.md`** (they were in CLAUDE.md until
    2026-10-19); the decoder is `tools/decode-display-bus.py`
-   and the raw captures are in `analysis/captures/`. Validation: the
+   and the raw captures are in the captures archive (`docs/reference/display-bus.md`, "Captures"). Validation: the
    decoded shot timer ran `001`→`169` over 16.892 s of capture time.
    That is 168 displayed steps, i.e. **16.8 s against 16.892 s — +92 ms**.
    An earlier draft here said "8 ms of agreement" by comparing against the
@@ -2193,7 +2193,7 @@ state; closing it is the deliberate act, with the RC chosen first.
    decoder output — endless writes to address 0x00 — **is correct, and this
    entry called it "confident garbage on what is actually plain synchronous
    serial" until 2026-10-31** (the bus is I²C at 0x00, observed, to a driver inferred to be an AS1115;
-   `docs/machine-display-bus.md` is normative); and J5 carries **no +5 V**
+   `docs/reference/display-bus.md` is normative); and J5 carries **no +5 V**
    — it is ground plus three signals, so the constant-high channel is an
    idle signal, not a supply (pinout now in CLAUDE.md, from the traced
    schematic in `techdregs/Ascaso_Dream_PID_Electronics`).
@@ -2221,7 +2221,7 @@ state; closing it is the deliberate act, with the RC chosen first.
    framing is done by the same `feedEdge()` the host tests exercise and no
    flash read can happen in the ISR. `firmware/test/host/display_test.cpp`
    runs 18 scenarios against **real recorded frames** from
-   `analysis/captures/`, not synthetic bit patterns.
+   the captures, not synthetic bit patterns.
 
    **Wiring — BUILT and live since 2026-10-07.** Two GPIOs, one divider per line, because the
    bus is 5 V and the ESP32 is not 5 V tolerant:
@@ -2485,7 +2485,7 @@ state; closing it is the deliberate act, with the RC chosen first.
    **The T-piece is built and verified** (2026-10-03). The machine runs
    normally through it and the tap decodes the live display with 0 %
    corrupt frames — which holds with or without the shunts; see
-   `analysis/captures/README.md`.
+   `docs/reference/display-bus.md`, "The 133-bit merge".
 
    **BUILT WITH 22 AWG, NOT THE 26 AWG THE DIAGRAM ABOVE SPECIFIES — operator,
    2026-10-29.** No 26 AWG was owned until 2026-10-28 (`docs/shopping-list.md`
@@ -2557,7 +2557,7 @@ state; closing it is the deliberate act, with the RC chosen first.
    `boiler_temp_start_dc`.** That argument was made on 2026-10-04 and
    **disproved on 2026-10-05**: captured through a steam cycle, the display
    blinks **`165`** for 49 s and then blinks **` 95`** while cooling
-   (`analysis/captures/2026-10-05-display-bus-steam.sr`). The bus already
+   (`2026-10-05-display-bus-steam.sr`). The bus already
    reports steam, and better than a switch line could — it says how hot and
    when the boiler came back, not merely that a press happened. Fit the
    Steam divider by preference; do not cite necessity.

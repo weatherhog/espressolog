@@ -32,8 +32,8 @@ the thing you do not know yet.
 | **choose or substitute a divider resistor** | `docs/reference/taps-and-dividers.md` | J2 **150 K / 220 K**, J4 **100 K + 220 K**, J5 **8.2 K / 16.4 K**, `Disp-P4` **no shunt ever** |
 | **write actuation or one-shot code** | `docs/reference/switches-j2.md` | a hold **> ~2 s REPROGRAMS** the stored duration; use a **74HC221**, never a '123; the pulse target is **~250 ms** (decided 2026-10-31), the RC is **330 K / 1 µF, measured 220 ms at 3.3 V** (2026-11-03), and failing short is **silent** |
 | **trust `BREW_GUARD_MS`** | `firmware/src/brew_guard.h`, then the **LEVER B LATCHES** bullet in *Machine: Ascaso Dream PID* | it is 75 s, it is too short for a lever-B draw, **and it can fail to ARM entirely** — an unguarded invariant-2 exposure |
-| **parse or re-capture the display bus** | `docs/machine-display-bus.md` | 67/66 pair, **not** 133-bit frames; GPIO4 clock, GPIO5 data, and a swap is **silent** (`frames=0`, levels perfect) |
-| **read `boiler_temp_start_c`** | `docs/machine-display-bus.md` | at ` 95` it is indistinguishable from the **setpoint**, and that is normally the only range it is sampled in; **during steam, for seconds after it, and after a setpoint change it is unreliable on any firmware**, and a single misread frame can be stored |
+| **parse or re-capture the display bus** | `docs/reference/display-bus.md` | 67/66 pair, **not** 133-bit frames; GPIO4 clock, GPIO5 data, and a swap is **silent** (`frames=0`, levels perfect) |
+| **read `boiler_temp_start_c`** | `docs/reference/display-bus.md` | at ` 95` it is indistinguishable from the **setpoint**, and that is normally the only range it is sampled in; **during steam, for seconds after it, and after a setpoint change it is unreliable on any firmware**, and a single misread frame can be stored |
 | **believe a flowmeter pulse count** | `docs/reference/flowmeter-j4.md` | counts are **~5× the datasheet and UNRESOLVED** — and the 5× itself divides by an **assumed** inlet |
 | **plan a flowmeter experiment** | `docs/reference/flowmeter-j4.md` | **0d-i first** (weigh the split). And check whether the operator already does it every morning — three for three so far |
 | **compare flow data across sessions** | `docs/reference/flowmeter-j4.md` | the **OPV is adjustable state and nothing records it** — invariant-5 class; and **bench and build glitch counts are not comparable**, since the build moved the 100 K off the cable (2026-11-05) |
@@ -240,7 +240,7 @@ mainboard's power-on initialisation of the display driver, so it is the
 STM32 firmware's own string and `v2.4` is the natural reading *(until
 2026-10-31: "probably a firmware version, but all anyone has seen is the
 string")*. It matters as a provenance marker: **every decode in
-`docs/machine-display-bus.md` came from this machine in this state**, so if
+`docs/reference/display-bus.md` came from this machine in this state**, so if
 a future capture disagrees with the glyph table or the bit offsets, check
 whether `U2.4` still shows before assuming the protocol changed.
 
@@ -265,7 +265,7 @@ Pin map, from the traced schematic:
 | Pump_Ctrl | PA15 | → FODM3053 → BTA204S triac (random-phase) |
 | Solenoid_CTRL | PB12 | |
 | HTR_CTRL | PB15 | |
-| display link | PB7/PB8 or PB8/PB9 | **UNRESOLVED, and nothing in this repo resolves it.** Checked 2026-10-19: `PB7`/`PB8`/`PB9` appear in exactly one other place, `docs/phase-0-plan.md`, which is where the ambiguity came from — *"either hardware I²C on PB8/PB9 or a bit-banged two-wire link on PB7/PB8"*. `docs/machine-display-bus.md` decodes the bus completely without ever establishing which MCU pins it lands on, and does not need to. The cell said "see below" until 2026-10-19, pointing at nothing. *(Since 2026-10-31 `docs/machine-display-bus.md` names the group too, so "exactly one other place" is dated.)* **The protocol on those pins is I²C (settled 2026-10-31, `docs/machine-display-bus.md`). That does not pick a pair: on the F030x8 both PB6/PB7 and PB8/PB9 carry I2C1 under AF1 — PB7 is `I2C1_SDA`, PB8 `I2C1_SCL` — so PB7/PB8 can be the hardware peripheral as well as PB8/PB9 provided PB8 is the SCL (`ESD4`) net, and a bit-bang looks the same at J5. Still untraced.** *(For part of 2026-10-31 this cell leaned to PB8/PB9 on the false premise that PB7/PB8 could only be a bit-bang.)* |
+| display link | PB7/PB8 or PB8/PB9 | **UNRESOLVED, and nothing in this repo resolves it.** Checked 2026-10-19: `PB7`/`PB8`/`PB9` appear in exactly one other place, `docs/phase-0-plan.md`, which is where the ambiguity came from — *"either hardware I²C on PB8/PB9 or a bit-banged two-wire link on PB7/PB8"*. `docs/reference/display-bus.md` decodes the bus completely without ever establishing which MCU pins it lands on, and does not need to. The cell said "see below" until 2026-10-19, pointing at nothing. *(Since 2026-10-31 `docs/reference/display-bus.md` names the group too, so "exactly one other place" is dated.)* **The protocol on those pins is I²C (settled 2026-10-31, `docs/reference/display-bus.md`). That does not pick a pair: on the F030x8 both PB6/PB7 and PB8/PB9 carry I2C1 under AF1 — PB7 is `I2C1_SDA`, PB8 `I2C1_SCL` — so PB7/PB8 can be the hardware peripheral as well as PB8/PB9 provided PB8 is the SCL (`ESD4`) net, and a bit-bang looks the same at J5. Still untraced.** *(For part of 2026-10-31 this cell leaned to PB8/PB9 on the false premise that PB7/PB8 could only be a bit-bang.)* |
 
 **Switch electrical — MEASURED 2026-10-04**, not taken from the schematic:
 +5 V → R45 (100 R) → switch common. The common (J2 conductor 1) reads
@@ -404,7 +404,7 @@ as an event — which is why 0d scopes counting to shot boundaries.
 - **hold > ~2 s → reprograms that direction's timer to the hold duration**
 
 **So the stored durations are user-modifiable state, not machine
-constants.** `analysis/captures/2026-10-03-display-bus-1cup-clean.sr` runs
+constants.** The capture `2026-10-03-display-bus-1cup-clean.sr` runs
 `001`→`105` — 10.5 s, not the 15 s default — because the operator had
 reprogrammed it. Do not treat a captured duration as a property of the
 model, and do not "correct" one against the other: record which machine
@@ -435,7 +435,7 @@ threshold.
 <!-- fact:oneshot-rc@1 330 K / 1 µF|220 ms -->
 **THE RC IS 330 K / 1 µF, MEASURED 220 ms at 3.3 V — picked 2026-11-03.**
 Eight pulses on one '221 channel on a breadboard read 219.8–221.0 ms
-(`analysis/captures/2026-11-03-oneshot-330k-1u.sr`), so the effective
+(`2026-11-03-oneshot-330k-1u.sr`), so the effective
 coefficient for those parts is ~0.67, not the datasheet's 0.7 at 4.5 V. It
 is the ordered pair closest to 250 ms; the next is 470 K / 680 nF at a
 predicted ~213 ms. 220 ms is one channel's width, 1.6× the ~137 ms bound;
@@ -462,10 +462,12 @@ press-width record with the poll gap each session was measured at, the
 brew guard's known gaps, and what a circuit that presses a lever
 must do.
 
-**Display bus — DECODED 2026-09-28 (0b done), and the decode is 500 lines
-of evidence that now lives in `docs/machine-display-bus.md`.** Captures and
-the decoder are in the repo: `analysis/captures/2026-09-28-display-bus-*.sr`,
-`tools/decode-display-bus.py`. Read the doc before touching this again.
+**Display bus — DECODED 2026-09-28 (0b done), and the decode lives in
+`docs/reference/display-bus.md`.** The decoder is
+`tools/decode-display-bus.py`. **The captures left the tree on 2026-12-07**:
+they are a zip on the release `archive/pre-cleanup`, and the doc's
+"Captures" section lists each file with its sample rate and channel order.
+Read the doc before touching this again.
 
 **Where to tap:** **J5**, 4 pins, **JST XH** (`XHP-4` plug,
 `SXH-001T-P0.6` contacts, `B4B-XH-A` header). **Every connector on this board
@@ -533,7 +535,7 @@ seemed to rule I²C out include one set-up edge per STOP and one per
 repeated START — three in the digit frame, four in the keyscan frame, 63
 bit-clocks of real bytes in each. The protocol is OBSERVED; the chip identity is INFERRED from a
 six-point datasheet match plus a repairer's chip read on another unit, and
-no chip on this machine has been read. `docs/machine-display-bus.md` has
+no chip on this machine has been read. `docs/reference/display-bus.md` has
 the anatomy, the grades and the datasheet cross-check.)* The firmware
 decodes by offset and is unchanged.
 
@@ -547,9 +549,10 @@ when it matters.
 
 **What the bus gives you, and the firmware already reads all of it:**
 
-- **a shot timer in tenths**, which is the machine's own pump-on to pump-off
-  measurement — but it does **NOT** say which direction ran, so J2 is still
-  required to tell a shot from a clean cycle
+- **a shot timer in tenths**, which is the machine's own measurement of the
+  cycle from start to stop — it counts through the pre-infusion pause — but
+  it does **NOT** say which direction ran, so J2 is still required to tell a
+  shot from a clean cycle
 - **bit 114 is the middle digit's DECIMAL POINT** — D7 of the AS1115's
   digit-1 byte — lit in exactly the brew-timer frames (the display reads
   `16.9`) and clear in every temperature frame, so `100` is never
@@ -590,7 +593,7 @@ firmware may carry a steam-caused `setpoint_touched = 1`**, and
 `server/internal/store/store.go` stops carrying `brew_temp_c` and
 `preinfusion_s` forward from such a shot — and later shots carry only from
 it onward — so those columns can be NULL for that reason. Whether any shot
-actually picked one up is unchecked. Details in `docs/machine-display-bus.md`.
+actually picked one up is unchecked. Details in `docs/reference/display-bus.md`.
 
 **WHAT `boiler_temp_start_c` MEANS IS NARROWER THAN MIGRATION 008 CLAIMS.**
 Below ~88 °C the display tracks the real boiler and jitters ±1 °C. At ` 95` it
@@ -653,16 +656,16 @@ loses everything after the last frame seen, and a steady loop period of
 earlier keep the old behaviour**, so the PWA's trust rule
 (`web/src/shotTime.js`) keeps a window for them — and for 0.16.1 records
 too, because of the first exception.
-**`docs/machine-display-bus.md`, "What the firmware stores as the shot
+**`docs/reference/display-bus.md`, "What the firmware stores as the shot
 timer", is normative on the mechanism**, its limits and the capture replays
 that tested it.
 
-**`docs/machine-display-bus.md` is normative on everything else** — the JST
-identification by measurement, the `Disp-P4` bidirectional-handshake
-hypothesis and the 344 s of live bus that disproved it, the full glyph table,
-the exact bit offsets, the power-on sequence, the ` 88` that took three
-stories to solve, the 67/66-pair verification, and the timer-agreement
-arithmetic. Do not re-derive any of it from the captures; it is all there.
+**`docs/reference/display-bus.md` is normative on everything else** — the JST
+identification by measurement, what is and is not known about `Disp-P4` and
+the meter check for it, the frame anatomy, the full glyph table, the exact
+bit offsets, the power-on sequence, the warm-up jump from ` 88` to ` 95`,
+the timer-agreement arithmetic, and the list of captures. Do not re-derive
+any of it from the captures; it is all there.
 
 ### Hydraulics
 
@@ -837,11 +840,10 @@ web/               Vite + React PWA
   src/
 analysis/          Jupyter notebooks, reads the SQLite file
 docs/              overview · phase-0-status · phase-0-plan · shopping-list
-                   machine-display-bus · board-and-perfboard · drive-bench
+                   board-and-perfboard · drive-bench
                    (the Reference section at the foot says what each is for)
-docs/reference/    flowmeter-j4 · hydraulics · switches-j2 ·
-                   taps-and-dividers -- rewritten reference docs; the
-                   display-bus doc moves here when it is rewritten
+docs/reference/    display-bus · flowmeter-j4 · hydraulics · switches-j2 ·
+                   taps-and-dividers -- rewritten reference docs
 hardware/pcb/      the PCB that replaces the perfboard: generator scripts
                    (gen_schematic · gen_pcb · route · finish), design rules,
                    README (pin map, metering, NTC tap), fab/ (Gerbers, BOM,
@@ -2188,7 +2190,7 @@ cited inline a dozen times across the file and introduced nowhere, and
 | `docs/phase-0-status.md` | **the bench record and the resume point** | before continuing any hardware work. Every bare "see `docs/phase-0-status.md`" above points here |
 | `docs/phase-0-plan.md` | the build plan, stage by stage | planning the next stage |
 | `docs/shopping-list.md` | what to buy; **supersedes** the plan's parts tables | before ordering anything |
-| `docs/machine-display-bus.md` | the J5 decode in full | opening a capture, or changing `display.cpp` |
+| `docs/reference/display-bus.md` | the J5 connector, the I²C decode, what the display shows, what the firmware stores from it, where the captures are | opening a capture, or changing `display.cpp` |
 | `docs/reference/switches-j2.md` | the press-width record, the one-shot derivation | designing anything that presses a lever |
 | `docs/reference/flowmeter-j4.md` | the sensor, the J4 connector and tap, how the firmware counts, the counts investigation, the OPV, the experiments, the `E01` incidents | anything to do with J4 or `inlet_pulses` |
 | `docs/reference/taps-and-dividers.md` | every corner table, in one place | choosing or substituting a resistor |

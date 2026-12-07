@@ -82,7 +82,7 @@ this board; ground is TP1.
 
 | Conn | Pin 1 | Pin 2 | Pin 3 | Pin 4 | Pin 5 | Source |
 |---|---|---|---|---|---|---|
-| J5 / J25 | `Disp-P4` (P4) | `ESD4` clock (CK) | `ESD1` data (DA) | `VSS` (0V) | | pad 1 read off the plug (2026-11-24); the rest positional, `docs/machine-display-bus.md` |
+| J5 / J25 | `Disp-P4` (P4) | `ESD4` clock (CK) | `ESD1` data (DA) | `VSS` (0V) | | pad 1 read off the plug (2026-11-24); the rest positional, `docs/reference/display-bus.md` |
 | J4 / J24 | `#` | **`+`** (middle, green) | `T` | | | read off the machine-side plug, Lucas, 2026-11-24 (`J4_T_PIN = "3"` in `gen_schematic.py`) |
 | J3 / J23 | NTC P1 | NTC P2 | | | | 109 kΩ between the two (2026-11-24); which is the divider node is unmeasured; the tap is DNP |
 | J2 / J22 | pos 1 +5 V | Steam | 2Cup | 1Cup | Water | pad 1 read off the plug (2026-11-24); the rest positional (`CLAUDE.md`, J2 table) |

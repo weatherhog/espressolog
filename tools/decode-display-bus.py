@@ -25,16 +25,16 @@ ample; 5M samples is ~5 s, or ~120 frames at 41 ms.
 Column 0 of the CSV is taken as the clock, and THE CLOCK IS ESD4 (J5 pin
 3); ESD1 (pin 2) is the data. Settled 2026-10-03. Capture ESD4 on the lower
 channel number and the CSV needs no rearranging; **the 2026-10-03 AND
-2026-10-05 files in analysis/captures/ were taken the other way round and
-need their first two columns swapped** -- see that directory's README,
-which has the snippet in both two- and three-column forms. The 2026-10-05
-captures are TWO-column, so the three-column swap snippet raises
+2026-10-05 captures were taken the other way round and need their first
+two columns swapped** -- see docs/reference/display-bus.md, "Captures",
+which lists every file and has the swap snippet. The 2026-10-05 warm-up
+and steam captures are TWO-column, so the three-column swap snippet raises
 IndexError on them.
 
 Reads a two-column CSV (clock, data) on stdin and prints what the machine's
 front display was showing, with a timestamp for every change.
 
-PROTOCOL (measured, not guessed -- see docs/phase-0-status.md)
+PROTOCOL (measured, not guessed -- see docs/reference/display-bus.md)
 
   Probe point : J5 on the main control board, 4 pins.
                 pad with thermal-relief spokes into the copper pour = GND
@@ -46,7 +46,7 @@ PROTOCOL (measured, not guessed -- see docs/phase-0-status.md)
                 LED driver is the slave at address 0x00 -- almost certainly
                 an AS1115 with keyscan, though no chip on this machine has
                 been read (I2C observed, AS1115 inferred, 2026-10-31;
-                docs/machine-display-bus.md
+                docs/reference/display-bus.md
                 has the anatomy). sigrok's i2c decoder reads it correctly:
                   sigrok-cli -i capture.sr -P i2c:scl=D1:sda=D0
                 (scl=D0:sda=D1 for the 2026-09-28 files.) This script does
@@ -90,7 +90,7 @@ import sys
 
 # Letters the machine actually shows. The display is NOT digits-only: a
 # short press of button A puts it into programming mode, which renders
-# 'PrG' (measured 2026-10-03, analysis/captures/2026-10-03-*-buttons.sr).
+# 'PrG' (measured 2026-10-03, the 2026-10-03-*-buttons.sr captures).
 # Reporting those as '?' makes a normal display state look like frame
 # corruption, which is exactly how it was first misread.
 SEG_ALPHA = {

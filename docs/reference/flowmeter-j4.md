@@ -577,7 +577,8 @@ power-cycled, the next 2Cup ran clean.
 
 - **Which conductors the probes were on, and what series resistance was
   fitted, was not recorded.** The mechanism is therefore not established.
-- The two captures in `analysis/captures/`
+- The two captures in the captures archive
+  ([`display-bus.md`](display-bus.md#captures))
   (`2026-10-03-flowmeter-j4-idle.sr`, 2 s, and `…-null.sr`, 90 s across the
   cycle) show no edges on either channel, one steady low and one steady high. Unconnected
   channels in the same captures look the same, so the captures cannot show

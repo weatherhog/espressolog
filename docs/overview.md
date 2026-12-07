@@ -66,7 +66,7 @@ merge artefact, not a frame.)
 
 Idle it carries **boiler temperature**. During a brew the machine takes the
 display over for its **own shot timer, in tenths of a second** — which is a
-truer pump-on/pump-off boundary than anything a scale can infer.
+truer start and stop of the cycle than anything a scale can infer.
 
 The decode validates against itself: the timer ran `001` → `169` across
 16.8915 s of capture time. That is 168 displayed steps — 16.8 s — so the
@@ -76,9 +76,11 @@ milliseconds of agreement" by comparing against the *final displayed value*
 rather than the interval. The same mistake is recorded, and corrected, in
 CLAUDE.md for the 2026-10-03 captures.)
 
-Protocol and probe point in [CLAUDE.md](../CLAUDE.md), decoder in
-[tools/decode-display-bus.py](../tools/decode-display-bus.py), raw captures in
-[analysis/captures](../analysis/captures).
+Protocol and probe point in
+[docs/reference/display-bus.md](reference/display-bus.md), decoder in
+[tools/decode-display-bus.py](../tools/decode-display-bus.py). The raw
+captures are attached to the
+[archive/pre-cleanup release](https://github.com/weatherhog/espressolog/releases/tag/archive/pre-cleanup).
 
 ### The noise floor
 

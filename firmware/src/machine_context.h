@@ -123,7 +123,7 @@ public:
   static constexpr uint32_t RUN_AGREE_US = 300000;     // 0.3 s
   // A run's latest counted frame must be this recent for a frame to continue
   // it or to be judged against it. Dropouts last seconds; the display clock
-  // is ~0.5 % off real time (docs/machine-display-bus.md), so a run's date
+  // is ~0.5 % off real time (docs/reference/display-bus.md), so a run's date
   // would drift ~0.25 s over this (112-175 ms measured over 10-21 s runs on
   // the 2026-10-03 captures), just inside RUN_AGREE_US; a dropout that long
   // is not known to happen. And micros() wraps every
@@ -211,7 +211,7 @@ public:
       // (~71.6 min) and an old run's times could look recent again (review
       // of 9734611). With the machine off the bus is silent and nothing
       // retires it; carrying it then needs a pour within 0.5 s of a wrap
-      // (docs/machine-display-bus.md, known limits).
+      // (docs/reference/display-bus.md, known limits).
       if (have_glass_run && (uint32_t)(r.at_us - run_seen_us) > RUN_RECENT_US)
         have_glass_run = false;
       return;
@@ -398,7 +398,7 @@ public:
   // adds nothing to it (reviews 2026-11-22: a flag for "the board was blind"
   // lingered while the machine was off and hid the next real power-on, and
   // missed stalls just under 10 s).
-  //   THE POWER-ON SHAPE (docs/machine-display-bus.md, power-on table, two
+  //   THE POWER-ON SHAPE (docs/reference/display-bus.md, power-on table, two
   // boots byte-identical): rails up at 0; a ~1.1 s initialisation burst the
   // decoder rejects; then ~3 s with NO transactions while U2.4 shows; the
   // first counted frame at +4.1 s. A running machine sends a frame every

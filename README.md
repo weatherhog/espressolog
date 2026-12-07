@@ -36,9 +36,10 @@ merge artefact, not a frame, and a parser keyed on 133 bits throws away digit
 readings exactly when the machine is working hardest.) Idle it carries boiler
 temperature; during a brew it carries the
 machine's own shot timer in tenths of a second. The full decode is in
-[docs/machine-display-bus.md](docs/machine-display-bus.md); the decoder is
+[docs/reference/display-bus.md](docs/reference/display-bus.md); the decoder is
 [tools/decode-display-bus.py](tools/decode-display-bus.py) and the raw logic
-analyser captures it was derived from are in [analysis/captures](analysis/captures).
+analyser captures it was derived from are attached to the
+[archive/pre-cleanup release](https://github.com/weatherhog/espressolog/releases/tag/archive/pre-cleanup).
 As far as I can tell nobody had published this.
 
 **The noise floor is measured, not guessed.** 46 shots on a fixed recipe, one

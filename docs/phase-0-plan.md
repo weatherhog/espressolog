@@ -341,7 +341,7 @@ and the display bus dropped 6086 edges at pump start. Across 13 idle samples
 either side, both taps were perfectly silent.
 
 **Do not read "hash" into those counts.** What they measure is unresolved —
-`docs/flowmeter-j4.md` carries the live account (CLAUDE.md 0d has the
+`docs/reference/flowmeter-j4.md` carries the live account (CLAUDE.md 0d has the
 conclusion); a published reading that they were
 pump noise has been withdrawn.
 

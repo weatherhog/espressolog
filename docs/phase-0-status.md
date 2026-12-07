@@ -641,8 +641,8 @@ Everything on the breadboard, all three T-pieces in the machine, firmware
 | **Lever B** | **plug inspection → functional.** B up logged `water`, B down logged `steam` |
 | **J4 first contact** | **no `E01`.** The 100 K + 220 K is energised and the machine has not noticed — the tap that faulted it on 2026-10-03 |
 | **Worst poll gap** | **10 ms** on 2026-10-08 against that session's ~400 ms presses — **both halves of that ratio are superseded.** 2026-10-19 measured **42-57 ms** against **80-90 ms** presses, and missed two of six. The 40:1 headroom this row claimed is ~1.6:1. See the poll-gap reconciliation below; polling still stays, for reasons that are no longer this number |
-| 0d end to end | the PATH works — `inlet_pulses` reaches `shot_sample`. **What the numbers mean is unresolved**; see `docs/flowmeter-j4.md` |
-| **K-factor** | datasheet **2382 pulses/L** for our exact part. In-circuit counts are ~5× that and **what they are is unresolved** — see `docs/flowmeter-j4.md` |
+| 0d end to end | the PATH works — `inlet_pulses` reaches `shot_sample`. **What the numbers mean is unresolved**; see `docs/reference/flowmeter-j4.md` |
+| **K-factor** | datasheet **2382 pulses/L** for our exact part. In-circuit counts are ~5× that and **what they are is unresolved** — see `docs/reference/flowmeter-j4.md` |
 
 **The 0d chain is proven by the data, not by inspection.** Shot 109 (fw
 0.8.2, no tap) stores `inlet_pulses` NULL; shots 110–112 (fw 0.9.0, tap live)
@@ -738,7 +738,7 @@ so the scale sees maybe 60 % of it. Per-second needs no volume at all.
 
 **THIS TEST HAS BEEN RUN — 2026-10-09 — and the table below is kept only as
 the prediction it made.** Two shots measured **~22 Hz**, which is none of the
-three columns. The 50 Hz column is **dead** (see `docs/flowmeter-j4.md`), the 5915
+three columns. The 50 Hz column is **dead** (see `docs/reference/flowmeter-j4.md`), the 5915
 column rests on a figure now withdrawn, and what the counts measure is
 unresolved. Do not re-run this expecting it to decide anything.
 
@@ -1713,16 +1713,14 @@ file, by the commit that was documenting the fix for it.
 | J4 first contact, watch for `E01` | **DONE** — energised, no fault |
 | Calibrate against weighed water | **WITHDRAWN** — in-circuit counts are ~5× the datasheet and what they measure is unresolved |
 
-**Still open, and it needs the flowmeter counting during a lever-B draw:**
-whether a **hot-water draw** pulses the meter at all. CLAUDE.md records this
-as a prediction. **The plumbing IS traced (2026-10-09)** — tank → T-piece →
+**A hot-water draw does pulse the meter** (observed; recorded 2026-12-07).
+**The inlet plumbing is traced (2026-10-09)** — tank → T-piece →
 flowmeter → pump, with the other T branch going to `I.2821`, an
 over-pressure valve whose relief leg returns upstream of the meter; and the
 datasheet confirms the part is designed to sit "between the water container
-and the vibratory pump (on the suction side)". What remains open is only
-whether a lever-B draw routes through it. 0d scopes its counting to
-shot boundaries either way, so nothing depends on the answer — but it decides
-whether a tap draw shows up as inlet flow.
+and the vibratory pump (on the suction side)". Where a lever-B draw branches off downstream of the pump is not traced.
+0d scopes its counting to shot boundaries, so a tap draw is not attributed
+to a shot.
 
 **Both of these are now done** — the LED on 2026-10-15, the display tap on
 2026-10-19:
@@ -1996,7 +1994,7 @@ halves have very different costs.
 
 *(A draft said "every DECISION is closed", which is too strong. **Three are
 still open and none blocks the build**: whether invariant 1 covers plumbing
-(UNDECIDED, `docs/hydraulics.md`), the J4 10 nF candidate and the J5 470 pF
+(UNDECIDED, `docs/reference/hydraulics.md`), the J4 10 nF candidate and the J5 470 pF
 candidate — the last two untested remedies for symptoms whose cause is
 unidentified, both marked "do not buy yet".)*
 
@@ -2330,7 +2328,7 @@ state; closing it is the deliberate act, with the RC chosen first.
    margin is unchanged, the divider being the same — and **pickup on the
    cable now couples straight onto the machine's own bus line** rather than
    through 8.2 K. The same holds at J4 — the 100 K/220 K junction moves off
-   the cable — so glitch counts in `docs/flowmeter-j4.md`, taken on the
+   the cable — so glitch counts in `docs/reference/flowmeter-j4.md`, taken on the
    bench geometry, are not directly comparable with build counts. Keep the
    cable away from the mains loom either way.
 

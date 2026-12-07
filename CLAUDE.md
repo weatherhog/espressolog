@@ -874,9 +874,10 @@ position 1 at the board as the switching source — a photoMOS closes it to a
 direction line, which is what the lever does. That is a drive path, not a
 tap. It is **bounded** at ≤50 mA by the machine's own R45 — but that bound is
 not the operating point: a press pulls the line high through the board's
-pull-down, which is **not determined** (~0.1-1 mA depending on which meter
-resolution the 2026-10-04 reading is credited with; `docs/phase-0-plan.md` is
-normative on this figure). Note this is **not
+pull-down, which is **not measured and bounded by no reading** (about
+0.1 mA if it is only the MCU's internal pull-down; the 2026-10-04 reading
+across the closed contact is zero whatever the pull-down is;
+`docs/reference/switches-j2.md`). Note this is **not
 the J4 `+` net**, which the standalone read-only rule names and which remains
 untouchable; they are different conductors on different connectors that
 happen to share the IRM-03-5 rail.
@@ -1414,7 +1415,7 @@ specified value — what the perfboard carries — is above, in the display-bus 
 The corner tables are in `docs/reference/taps-and-dividers.md` and
 `docs/phase-0-status.md`.
 
-**NEVER 10 nF ON `ESD1`/`ESD4`.** It is a 69 µs time constant against 36 µs
+**NEVER 10 nF ON `ESD1`/`ESD4`.** It is a ~70 µs time constant against 36 µs
 clock highs — the clock never settles and **the bus stops decoding**, which
 presents as a wiring fault rather than a filter error. A 2026-10-09 edit
 specified it and was corrected to **~470 pF** the same day. The 470 pF is

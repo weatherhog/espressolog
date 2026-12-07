@@ -1,15 +1,17 @@
 # Taps and dividers
 
-Every connection the logger makes to a machine signal is a resistive
+Every connection the logger makes to sense a machine signal is a resistive
 divider: a series resistor from the machine line, a shunt resistor to
 ground, and the junction on an ESP32 input. This document gives the values,
-what each is sized against, and the margins.
+what each is sized against, and the margins. Grounds are joined directly.
+The planned drive stage's connection to J2 is not a tap and is in
+[`switches-j2.md`](switches-j2.md).
 
 ## The fitted values
 
 | Tap | Series | Shunt | At the pin (high) | Worst-case margin |
 |---|---|---|---|---|
-| **J2**, four lever lines | **150 kΩ** | **220 kΩ** | 2.89 V measured | +203 mV |
+| **J2**, four lever lines | **150 kΩ** | **220 kΩ** | 2.89 V measured (on 1Cup) | +203 mV |
 | **J4**, flowmeter `#` | **100 kΩ** | **220 kΩ** | 3.13 V calculated | +348 mV |
 | **J5**, `ESD1` and `ESD4` | **8.2 kΩ** | **16.4 kΩ** (two 8.2 kΩ in series) | 2.80 V or 3.33 V calculated, by drive type | +18 mV |
 
@@ -35,7 +37,8 @@ fails at another.
 Grades used below: **measured**, **datasheet**, **calculated**,
 **inferred**, **assumed**, **unresolved**. Terms: "the machine board" is
 the machine's control board; "the logger board" is the perfboard or PCB;
-the **bench rig** is the breadboard tap used on the machine from 2026-10-08
+the **bench rig** is the breadboard tap used on the machine from 2026-10-07
+(the display tap; the lever and flowmeter taps followed on 2026-10-08)
 until the perfboard replaced it on 2026-11-13.
 
 ---
@@ -63,7 +66,7 @@ until the perfboard replaced it on 2026-11-13.
   resistor this is a current limit on the pin's clamp diode, not a hard
   voltage limit. The clamp does not conduct meaningfully below about 0.4 V.
 - **With the logger unpowered and the machine on**, each tap feeds a small
-  current into the dead 3.3 V rail through the clamp: about 24 µA at J4,
+  current into the dead 3.3 V rail through the clamp: about 35 µA at J4,
   about 0.5 mA at most per J5 line (calculated). Nothing is actuated by it.
 - **How much each tap disturbs the machine:**
 
@@ -90,7 +93,7 @@ plain ratio holds.
 | | |
 |---|---|
 | calculated at the junction | 5 V × 220 / 370 = 2.97 V |
-| **measured at the junction** (2026-10-19, lever held) | **2.89 V**; 0 V at rest |
+| **measured at the junction** (2026-10-19, 1Cup, lever held) | **2.89 V**; 0 V at rest. The other three lines are the same divider and were not measured |
 | margin over 2.475 V | +415 mV (from the measured value) |
 | worst-case margin | +203 mV |
 | current from the machine | 13.5 µA, 1.35 mV across the 100 Ω |
@@ -101,15 +104,21 @@ plain ratio holds.
 - **Do not "correct" this pair to J4's 100 kΩ.** 150 kΩ fails at J4 and is
   fine here; the difference is the source impedance (100 Ω here, 9.4 kΩ
   there).
-- **Not an optocoupler.** Its milliamps would drop about a volt in the
-  machine's own switch network.
+- **Not an optocoupler.** It needs around a milliamp from the lever line,
+  a hundred times what the divider draws, and gains nothing here.
 - **The measured 2.89 V is 80 mV below the calculated 2.97 V, and that is
-  not fully explained.** Resistor tolerance accounts for at most about
-  24 mV. A meter with 10 MΩ input on this 89 kΩ node would read about 26 mV
-  low (the meter's input resistance was not recorded). A rail of 4.86 V
-  would explain all of it, but the rail was measured at 5.0 V. Nothing
-  depends on it at +415 mV of margin; re-read the rail and the junction
-  together when convenient.
+  not explained.** Candidates, none checked:
+  - Resistor tolerance: at most about 24 mV.
+  - Meter loading on this 89 kΩ node: about 13 mV with a 20 MΩ meter,
+    26 mV with a 10 MΩ one. Which meter was used is not recorded.
+  - The lever line sitting below 5.0 V during a press. The 5.0 V was read
+    at rest; with a lever held, the machine's own pull-down draws current
+    through R45. A line at 4.86 V would explain the whole gap, but needs
+    about 1.4 mA, a pull-down near 3.5 kΩ. A 40 kΩ internal pull-down
+    gives about 7 mV at the junction. The pull-down is not measured.
+
+  Nothing depends on it at +415 mV of margin. To settle it, read
+  position 1 and the junction together with the lever held.
 - **A logic analyser on a junction** changed the reading by less than the
   meter could show (under about 10 mV; 2.89 V with and without, on the
   bench). The junction's source impedance is 89 kΩ, so the datasheet
@@ -146,17 +155,18 @@ not the answer:
 All calculated. The worst case is the common corner plus ±1 % on the two
 measured resistances.
 
-- **Never 150 kΩ.** It is a common value, it looks fine nominally, and it
-  fails the corner.
+<!-- fact:divider-j4@1 100 K + 220 K -->
+- **The fitted pair is 100 K + 220 K. Never 150 kΩ**: it is a common
+  value, it looks fine nominally, and it fails the corner.
 - A smaller series resistor gives more margin here, because it stiffens the
   divider against the 9.4 kΩ source.
 - **The over-rail corner** (machine rail 5 % high, ESP32 rail 5 % low,
   tolerances aligned) puts the pin 174 mV above VDD. That is inside the
   VDD + 0.3 V limit with 126 mV to spare and below where the clamp
   conducts. It is the one respect in which 100 kΩ is worse than 120 kΩ.
-- **Low side:** the pin sits at 0.19 V against the 0.784 V threshold,
-  +590 mV. Even at the sensor's datasheet maximum saturation of 0.7 V the
-  pin is at 0.45 V, +331 mV.
+- **Low side:** the pin sits at 0.21 V against the 0.784 V threshold,
+  +578 mV. Even at the sensor's datasheet maximum saturation of 0.7 V the
+  pin is at 0.48 V, +303 mV (calculated).
 <!-- fact:j4-node-disturbance 134 mV|2.9 % -->
 - **Effect on the machine:** the divider's 320 kΩ across the pull-down
   lowers the idle-high level from 4.681 V to 4.548 V, **134 mV (2.9 %)**
@@ -190,8 +200,10 @@ It is bidirectional and reaches the MCU through 100 kΩ (R32, schematic).
 Its pull-up strength is not known, so what a load would do to it is not
 known. In 344 s of captured bus it moved only in the first 0.2 s after
 power-up, and it is not the button line. Fit nothing to it: no divider, no
-shunt, no pull. The cable to the logger does not carry it; on the PCB it
-crosses the board as an isolated track.
+shunt, no pull. On the perfboard build the cable to the logger does not
+carry it. On the PCB the display harness plugs into the board, and it
+crosses the board to the machine as an isolated track connected to nothing
+else.
 
 ### Sizing
 
@@ -232,28 +244,36 @@ All calculated:
   than the pair rejected at J4.
 - **Never 23.2 kΩ, and never no shunt.**
 - **Build errors to check for by meter:**
-  - A shunt made of one 8.2 kΩ puts the junction at 1.94 V, under the
-    threshold. The bus then reads nothing or intermittently (`frames=0`).
+  - A shunt made of one 8.2 kΩ puts the junction at 1.94 V if the lines
+    are open-drain and 2.50 V if push-pull: under the threshold, or level
+    with it. The bus then reads nothing or intermittently (`frames=0`).
   - A shunt with one half missing is no shunt. The pin is pushed into its
     clamp whenever the line is high, and the bus probably still decodes
     (inferred, not tried).
-  - The 8.2 kΩ, 100 kΩ and 220 kΩ parts sit close together on the board.
+  - On the logger board the 8.2 kΩ, 100 kΩ and 220 kΩ parts sit close
+    together. Check each value before soldering: a swapped part changes a
+    divider.
+- **The choice of 16.4 kΩ does not wait for the pull-up measurement.** The
+  push-pull ceiling has no pull-up in it, and an error in the pull-up
+  moves the open-drain floor the same way for every shunt value.
 - **If the lines turn out to be open-drain**, the ceiling no longer applies
-  and a shunt of 18 to 22 kΩ would triple the margin.
+  and a larger shunt gives more room: the worst-case margin is +127 mV at
+  18 kΩ and about +356 mV at 22 kΩ, against +18 mV.
 
 ### Two measurements worth taking
 
-Both with the machine off and unplugged from the mains.
-
-- **The pull-up value, and with it the drive type:** unplug J5 and J2 from
-  the machine board and measure resistance from J5's data or clock pin to
+- **The pull-up value, and with it the drive type.** Machine off and
+  unplugged from the mains. Unplug J5 and J2 from the machine board and
+  measure resistance from J5's data or clock pin to
   **J2 position 1**, which is the 5 V rail. About 4.7 kΩ confirms the
   pull-up. J5 has no 5 V pin of its own, so a measurement "against 5 V" on
   J5 alone finds nothing and looks like push-pull. A DC voltage reading on
   the live line is no use either: the lines switch constantly. Never use
   J4's `+` as the reference.
-- A reading of the high level on the line with the tap fitted would check
-  the calculated 4.20 V; no such reading exists.
+- **The high level of a line with the tap fitted.** It would check the
+  calculated 4.20 V; no such reading exists. It needs the machine on and
+  an oscilloscope, because the lines switch constantly and a logic
+  analyser shows only logic levels.
 
 ### Cable
 
@@ -262,8 +282,11 @@ Both with the machine off and unplugged from the mains.
 - Route the cable away from the mains wiring in the machine, and twist each
   signal with a ground. The open-drain margin is small, and a spike coupled
   from the heater or pump switching could corrupt frames.
-- The first fit of the J5 cable on 2026-11-13 blanked the machine's display
-  until it was re-seated. The cause was not recorded.
+- The first fit of the J5 cable on 2026-11-13 blanked the machine's
+  display. Refitting the original harness restored it, and a second fit,
+  after the wiring was re-checked, decoded normally. The cause was not
+  recorded. The suspect, unconfirmed, is `Disp-P4` landing on a branch
+  wire.
 
 ### Filter capacitors on J5
 
@@ -276,15 +299,27 @@ None is fitted and none is justified at present.
 - **470 pF per line is a candidate only.** The impedance the capacitor sees
   is 5.5 kΩ while the line is driven and 7.2 kΩ while it is pulled up
   (calculated for the 16.4 kΩ shunt), so the time constant is 2.6 to
-  3.4 µs, a tenth of a clock high. Do not go much above 1 nF.
+  3.4 µs, a tenth of a clock high.
+- **A capacitor also slows the machine's own line** if the lines are
+  open-drain. Each rising edge then starts at 3.18 V (the 4.7 kΩ pull-up
+  against the 8.2 kΩ into the empty capacitor), below the 3.5 V the
+  display driver needs for a high (0.7 × 5 V; the driver chip is itself
+  inferred). The line crosses 3.5 V after about 1.3 µs with 470 pF and
+  2.7 µs with 1 nF (calculated). That is small against a 36 µs clock high,
+  but it changes what the machine sees, which a plain divider does not.
+- **Not above 1 nF.** There the pin needs the whole clock high to settle
+  (five time constants of 7.2 µs).
 - **What it would be for is not established.** The firmware's display edge
   ring dropped 6086 edges in one burst at pump start on one shot, then 164
   over the following 30 s, and a similar burst on another shot. That is not
   pump coupling: it does not scale with pump time, and the display's timer
   decoded cleanly throughout. It looks like one stall of about 1.9 s around
   the start of a pour. The cause is not identified; the work done at pour
-  start and serial traffic are both candidates. Record `worst poll gap`
-  from `status` on such a run before fitting anything.
+  start and serial traffic are both candidates. Periodic polling over the
+  serial console does not explain it by itself: it would drop edges
+  periodically, not in one burst, and idle stretches polled at the same
+  rate dropped none. Record `worst poll gap` from `status` on such a run,
+  with the serial console detached, before fitting anything.
 
 ---
 

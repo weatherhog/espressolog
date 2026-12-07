@@ -66,9 +66,8 @@ A 2026-10-12 review read the written bench procedure — *"jumper each of
 GPIO7/15/16/17 to 3V3 and back"* — and inferred the taps were header touches.
 I applied that as a correction. **The operator confirms they were lever
 presses on the machine.** The procedure records what was planned; the levers
-are what happened. Restored, and the divergence is now recorded in
-`docs/reference/switches-j2.md`, with the pulse-width record, so the procedure
-is not cited this way again.
+are what happened. Restored. The pulse-width record is in
+`docs/reference/switches-j2.md`.
 
 So GPIO7/15 were exercised the same way as 16/17. **But the record is one
 link short of saying so**, and `docs/reference/switches-j2.md` spends a

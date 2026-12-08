@@ -96,7 +96,7 @@ the cleaner repeatability metric — it's a rate, independent of where you stopp
 Why it matters: any closed-loop controller trying to resolve differences smaller
 than ~12 % is chasing noise. That's a demanding floor, and it's the honest
 go/no-go this project exists to produce. Workings in
-[analysis/0f-noise-floor.ipynb](../analysis/0f-noise-floor.ipynb).
+[analysis/noise-floor.ipynb](../analysis/noise-floor.ipynb).
 
 ---
 

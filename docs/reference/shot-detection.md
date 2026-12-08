@@ -463,7 +463,7 @@ trusted. The database is not in the repository.
 
 ### Noise floor
 
-`analysis/0f-noise-floor.ipynb`, 46 shots on a fixed recipe, detector 0a.6:
+`analysis/noise-floor.ipynb`, 46 shots on a fixed recipe, detector 0a.6:
 
 | | Mean | σ | |
 |---|---|---|---|

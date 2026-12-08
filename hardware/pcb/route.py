@@ -44,10 +44,10 @@ ROUTE_KEEPOUT_ON = True
 def add_route_keepout(board):
     """The header block, the corridor between the J3 IN and OUT rows, plus a
     frame along every board edge: with the drive-side clearance the router
-    took a readback along the bottom edge at 0.37 mm (2026-11-24). The
+    took a readback along the bottom edge at 0.37 mm. The
     hand-laid 2Cup lane (x 98.6) is just left of the right-hand frame.
     The J3 corridor: the router ran NTC_ADC between the rows, under both NTC
-    pass-throughs (fix-pass check, SHOULD 1). Closing the whole block to x 48
+    pass-throughs. Closing the whole block to x 48
     left nets open; the corridor alone routes."""
     areas = [[(7.5, 0.5), (36.0, 0.5), (36.0, 21.8), (7.5, 21.8)],
              [(38.5, 13.0), (47.0, 13.0), (47.0, 17.9), (38.5, 17.9)],
@@ -59,7 +59,7 @@ def add_route_keepout(board):
     jobs = [(pts, both) for pts in areas]
     # No crossing UNDER a machine track: a strip on the opposite layer along
     # every hand-laid machine segment. Clearance rules see one layer only,
-    # and on 2026-11-24 a re-route took Q_2CUP_1 between the J2 rows, under
+    # and a re-route has taken Q_2CUP_1 between the J2 rows, under
     # all five lever pass-throughs. finish.py checks the result.
     pads = {(f.GetReference(), p.GetNumber()): G.pad_xy(f, p.GetNumber())
             for f in board.GetFootprints() for p in f.Pads()}
@@ -183,8 +183,8 @@ ROUTED = os.path.join(BUILD, "routed.kicad_pcb")
 SES = os.path.join(BUILD, "board.ses")
 if "--strip" not in sys.argv:
     # Nothing stale may survive a failed run: finish.py starts from ROUTED,
-    # and an old session would import onto a new placement (fix-pass check,
-    # SHOULD 5). ROUTED is written again only by a run that got to the end.
+    # and an old session would import onto a new placement.
+    # ROUTED is written again only by a run that got to the end.
     for stale in (ROUTED, SES, UNROUTED):
         if os.path.exists(stale):
             os.remove(stale)

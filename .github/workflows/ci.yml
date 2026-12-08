@@ -12,14 +12,9 @@
 #                    asserts that a misconfigured non-/api/ POST answers 200
 #                    with HTML — the whole reason the X-Espressolog-Ingest
 #                    marker exists — and without the build that premise is
-#                    absent and the test fails. It passed on a developer
-#                    machine, where dist is left populated by `make web`, and
-#                    was broken for FOUR commits -- f26a2c8^..16f5b76, i.e.
-#                    f26a2c8 (which introduced the assertion), 5941a55,
-#                    389743c, 16f5b76. Only THREE runs failed: 5941a55 was
-#                    pushed together with 389743c, so only the tip got a run.
-#                    Quote the inclusive range; `f26a2c8..16f5b76` excludes the
-#                    commit that broke it and sends a bisect one commit late.
+#                    absent and the test fails. It passes on a developer
+#                    machine, where dist is left populated by `make web`, so
+#                    only a clean checkout shows the difference.
 #   firmware-logic — detector_test.cpp encodes every real-world shot loss as
 #                    a scenario. These are the tests that exist because a shot
 #                    was actually lost, and they are the reason not to lose it
@@ -37,11 +32,10 @@
 #   web            — catches a PWA that no longer builds, which would
 #                    otherwise only surface at `make deploy`, and lints the
 #                    React. The lint is here because `vite build` is blind to
-#                    the class of bug that actually broke this app: a hook
-#                    declared below an early return compiles, bundles and
-#                    deploys, then throws at runtime the first time the hook
-#                    count changes. Four review rounds missed one. eslint
-#                    finds it in 300 ms.
+#                    one class of bug: a hook declared below an early return
+#                    compiles, bundles and deploys, then throws at runtime
+#                    the first time the hook count changes. eslint finds it
+#                    in 300 ms.
 
 name: CI
 
@@ -51,40 +45,36 @@ on:
   pull_request:
 
 # ACTION MAJORS ARE AT THE FIRST NODE-24 RELEASE OF EACH, not the newest tag
-# (2026-10-15). Every action here was emitting "targets Node.js 20 but is being
-# forced to run on Node.js 24"; these majors are the ones that fix it. Newer
-# majors exist -- checkout v6/v7, setup-node v6/v7, setup-go v7, setup-python
-# v7, cache v6 -- so this is TWO majors behind on checkout and setup-node, not
-# one. They are deliberately not taken: checkout v6 changed credential
-# persistence and v7 blocks fork-PR checkout under pull_request_target and
-# workflow_run, which is a security-shaped change that deserves its own look.
-# "Mostly dependency churn" is true of cache v6 and false of checkout.
+# (as of 2026-10-15). The majors before them emit "targets Node.js 20 but is
+# being forced to run on Node.js 24". Newer majors exist -- checkout v6/v7,
+# setup-node v6/v7, setup-go v7, setup-python v7, cache v6 -- and are
+# deliberately not taken: checkout v6 changed credential persistence and v7
+# blocks fork-PR checkout under pull_request_target and workflow_run, which
+# is a security-shaped change that deserves its own look.
 #
-# ALL FIVE need runner >= 2.327.1, not just cache -- the hosted runner reported
-# 2.337.0 on the last green run.
+# ALL FIVE need runner >= 2.327.1, not just cache (the hosted runner reported
+# 2.337.0 when these were pinned).
 #
-# THE ONE REAL BEHAVIOUR CHANGE, found by review after a draft of this comment
-# claimed the bumps were checked: setup-go@v6 calls setGoToolchain()
-# unconditionally and `core.exportVariable`s **GOTOOLCHAIN=local** into the
-# whole job env. server/go.mod says `go 1.27.0` with no `toolchain` directive,
-# so Go is pinned to exactly that: a dependency that declares a newer Go now
-# FAILS here, where v5 would silently download a toolchain and stay green.
+# ONE BEHAVIOUR TO KNOW: setup-go@v6 calls setGoToolchain() unconditionally
+# and `core.exportVariable`s **GOTOOLCHAIN=local** into the whole job env.
+# server/go.mod says `go 1.27.0` with no `toolchain` directive, so Go is
+# pinned to exactly that: a dependency that declares a newer Go FAILS here,
+# where setup-go@v5 would silently download a toolchain and stay green.
 # That is the better behaviour for a repo that pins its BLE stack for the same
 # reason -- but if `go vet` ever reports "go.mod requires go >= 1.28", this is
 # why, and the fix is a `toolchain` line in go.mod, not a workflow edit.
 #
-# setup-node@v5's own breaking change does NOT reach us, and a draft gave the
-# wrong reason for that. It is not that web/package.json lacks a
-# `packageManager` field (it does lack one, but that is not the guard): main.ts
+# setup-node@v5's own breaking change does NOT reach us. Not because
+# web/package.json lacks a `packageManager` field (it does lack one, but that
+# is not the guard): main.ts
 # reads `if (cache && ...) {...} else if (resolvedPackageManager && ...)`, so an
 # explicit `cache:` ALWAYS wins and auto-detection can never override it. The
 # knob that would disable it is `package-manager-cache: false`.
 #
-# ALSO DUE: ubuntu-latest migrates to Ubuntu 26 from 2026-10-19. Nothing here
-# looks exposed, but the PlatformIO cache key below is `runner.os` ("Linux" on
-# both), so a toolchain cached on 24 will restore on 26. That is a pre-existing
-# property of the key, not something this change introduced. If `pio run`
-# starts failing oddly that week, bust it before looking anywhere else.
+# RUNNER IMAGE: the PlatformIO cache key below is `runner.os` ("Linux" on
+# every Ubuntu release), so a toolchain cached on one image restores on the
+# next. If `pio run` starts failing oddly after ubuntu-latest moves to a new
+# release, bust the cache before looking anywhere else.
 
 # A newer push makes an in-flight run irrelevant; don't leave it running.
 concurrency:

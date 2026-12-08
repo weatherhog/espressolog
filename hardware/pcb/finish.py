@@ -56,10 +56,10 @@ MACHINE_AREA = [(66, 0), (W, 0), (W, 86), (87.5, 86), (87.5, 35.5),
 # (to y 26: the J3 tap's raw pads R60.1/R61.1 at y 23.4 sit inside it)
 HEADER_AREA = [(7.5, 0.5), (48.0, 0.5), (48.0, 26.0), (7.5, 26.0)]
 # Devkit 5Vin (J11.21) sits beside its GND (J11.22): keep the pour >= 2 mm
-# from J11.20-22 (CLAUDE.md "5Vin ... Leave the gap"; final review S3).
+# from J11.20-22 (docs/reference/board.md).
 FIVEV_AREA = [(3.0, 77.3), (9.0, 77.3), (9.0, 88.3), (3.0, 88.3)]
 # No pour within 4 mm of a mounting hole: a screw head or metal standoff
-# must not sit on masked ground copper (pre-order review S11). H2 is in the
+# must not sit on masked ground copper. H2 is in the
 # machine corner, which has no pour anyway.
 def _octagon(cx, cy, r):
     k = r * 0.4142
@@ -174,22 +174,21 @@ text("tap: all DNP", 60.0, 3.2)
 text("(b) OPEN until bench", 77.0, 93.0)
 text("SELFTEST: never fit", 26.0, 93.0)
 text("U3 + R36 OUT while gate PROPOSED", 57.0, 97.9)
-text("espressolog v2", 85.0, 97.9)     # v1 was the perfboard
+text("espressolog v2", 85.0, 97.9)     # v1 was the hand-wired prototype
 # rotated 90 it reads bottom to top: USB end at the bottom, antenna at pin 1
 text("USB end    ESP32 devkit    ANTENNA end", 2.0, 58.5, angle=90)
 
 # Each IN/OUT pair named on the board, on the LEFT of the pair, once beside
 # the IN header and once beside the OUT header, so that a plug or OUT cable
-# moved later goes back where it belongs (pre-order review S10; fix-pass
-# check NIT 11). The paper test of 2026-11-25 showed the harness plugs do
-# not seat in a larger header; the OUT cables are all-new and unkeyed by size
+# moved later goes back where it belongs. A paper test showed the harness
+# plugs do not seat in a larger header; the OUT cables are all-new and unkeyed by size
 # only.
 for name, x in [("DISPLAY", 7.2), ("FLOW", 22.75), ("NTC", 37.7),
                 ("LEVERS", 68.7)]:
     text(name, x, 11.8, 1.2, angle=90)
     text(name, x, 19.2, 1.0, angle=90)
 
-# J3 tap: the build rule on the board itself (final review S4); doubles as
+# J3 tap: the build rule on the board itself; doubles as
 # R61's and R60's reference, left and right of it
 text("fit ONE", 42.25, 25.75)
 text("R60", 51.8, 23.9)                 # R60's own reference has no room
@@ -209,7 +208,7 @@ text("5V", 8.9, 82.8)
 # test loops: what they are
 text("GND", 60.0, 95.6)
 text("3V3", 66.0, 95.6)
-# C1/C2 sit on the display bus: never 10 nF there (CLAUDE.md, 0e)
+# C1/C2 sit on the display bus: never 10 nF there (docs/reference/display-bus.md)
 text("<=470p", 24.0, 68.25)
 # the AQY212EH goes at the pin-1 end of each uncut DIP-8
 for y in (37.0, 50.0, 63.0, 76.0):
@@ -234,7 +233,7 @@ for x, name in PIN_NAMES:
     board.Add(t)
     obstacles.append(inflate(t.GetBoundingBox(), 0.1))
 
-# devkit outline on the SILKSCREEN (review finding 8): which way round the
+# devkit outline on the SILKSCREEN: which way round the
 # devkit goes, and that the sense shunts sit under it
 # (three sides: the module end at y 27 would run over the sense legs' pads)
 for (x1, y1), (x2, y2) in [((4.0, 28.0), (4.0, 90.5)), ((4.0, 90.5), (33.4, 90.5)),
@@ -293,13 +292,12 @@ def check(ok, msg):
 _pads = {(f.GetReference(), p.GetNumber()): p.GetNetname()
          for f in board.GetFootprints() for p in f.Pads()}
 # 1. The board is the netlist: every pad of every part on the net
-#    gen_schematic.py gives it, so a stale routed board cannot be finished
-#    (fix-pass check, SHOULD 5).
+#    gen_schematic.py gives it, so a stale routed board cannot be finished.
 _want = {(ref, num): (net or "") for ref, _s, _v, _fp, pins, _d in S.P
          for num, net in pins.items()}
 _bad = sorted(k for k in _want if _pads.get(k, "?").lstrip("/") != _want[k])
 check(not _bad, f"pad nets differ from gen_schematic.py: {_bad[:8]}")
-# 2. The confirmed pinouts, on the board itself (pre-order review S9): J4
+# 2. The confirmed pinouts, on the board itself: J4
 #    T (pad 3) on GND, # (pad 1) on its tap, + (pad 2) isolated; J5 pad 4
 #    VSS, pad 1 Disp-P4 isolated; J2 pad 1 the +5 V common.
 for _j in ("J4", "J24"):
@@ -406,7 +404,7 @@ _open = board.GetConnectivity().GetUnconnectedCount(False)
 check(_open == 0, f"{_open} open connection(s): run `route.py --keep` again")
 # 5. Every machine net is in netclass Machine and nothing else is: the
 #    2 mm rules hang on the name patterns in the .kicad_pro, which nobody
-#    regenerates (pre-push review SHOULD 10).
+#    regenerates.
 _ncs = {n.GetNetname().lstrip("/"): n.GetNetClassName()
         for n in board.GetNetsByNetcode().values() if n.GetNetname()}
 _notm = sorted(n for n in G.MACHINE_NETS if "Machine" not in _ncs.get(n, ""))

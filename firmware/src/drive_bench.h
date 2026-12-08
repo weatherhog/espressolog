@@ -2,14 +2,14 @@
 #include <stdint.h>
 
 // Bench timing of the drive side's 74HC221 channels through their Q
-// readbacks (docs/drive-bench.md). Pure logic, host-tested
+// readbacks (docs/build/drive-bench.md). Pure logic, host-tested
 // (test/host/drive_bench_test.cpp); main.cpp's `drive` command owns the
 // pins and feeds this with sampled levels.
 //
 // THIS IS A BENCH TOOL, NOT `drivetest`. It times one channel per run and
 // reports what it saw; it does not decide whether a press would latch, and
 // it reads no machine line. The on-machine `drivetest` of
-// docs/phase-0-plan.md still has open design defects (a positive control
+// docs/reference/drive.md still has open design defects (a positive control
 // for the sense line, continuous sense sampling, the half-failed photoMOS)
 // and is not built.
 

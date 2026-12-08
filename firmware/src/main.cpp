@@ -71,7 +71,7 @@ static size_t pending_w_n = 0;
 // 2.69 V if open-drain through the board's 4.7K pull-ups (VIH is 2.48 V), and
 // the machine's own high never falls below 4.16 V against a display needing
 // 3.5 V. WITH THE SPECIFIED 16.4K: 3.33 V push-pull (above VDD, but the
-// clamp is off -- see docs/phase-0-status.md) and 2.80 V open-drain.
+// clamp is off -- see docs/reference/taps-and-dividers.md) and 2.80 V open-drain.
 // Do NOT enable an internal pull-down — 45K in parallel with the 15K
 // leg drops the open-drain case to 2.33 V and the pin stops reading high
 // (2.41 V at 16.4K; the warning holds either way).
@@ -90,7 +90,7 @@ static size_t pending_w_n = 0;
 // or 3 against J2 POSITION 1, which is where the +5 V is -- J5 itself has
 // none, and ohming against "5 V" without that reference returns a false null
 // that looks like push-pull. A DC reading on the live line is no good
-// either; it switches. See docs/phase-0-status.md.
+// either; it switches. See docs/reference/taps-and-dividers.md.
 static constexpr uint8_t DISPLAY_CLK_PIN  = 4;
 static constexpr uint8_t DISPLAY_DATA_PIN = 5;
 
@@ -774,7 +774,7 @@ static void printPins(Stream& out) {
 static void printMachine(Stream& out) {
   if (!flow_on) {
     out.println("# flow: off — 'flow on' once the J4 tap is wired."
-                " READ docs/phase-0-status.md FIRST: the 2026-10-03 tap faulted the machine (E01).");
+                " READ docs/reference/flowmeter-j4.md FIRST: two J4 taps have faulted the machine (E01).");
   } else {
     out.printf("# flow: pulses=%lu glitches=%lu dropped=%lu filter=%luus last=",
                (unsigned long)flow.total(), (unsigned long)flow.glitches(),
@@ -1038,9 +1038,9 @@ static void spoolFakeShot(Stream& out) {
   out.printf("# fake shot: %s\n", path.length() ? path.c_str() : "WRITE FAILED");
 }
 
-// ---- drive side, BENCH ONLY (docs/drive-bench.md) --------------------------
+// ---- drive side, BENCH ONLY (docs/build/drive-bench.md) --------------------------
 // The 74HC221 drive block's pins, fixed by the drive layout
-// (docs/board-and-perfboard.md, "Drive-side layout"; CLAUDE.md DRIVE table;
+// (docs/reference/board.md, the GPIO map; docs/reference/drive.md;
 // on the PCB hardware/pcb/gen_schematic.py, the devkit maps A and K).
 // Channel n's trigger fires U1/U2 and its Q comes back through 1 K.
 struct DriveChan { const char* name; uint8_t trig; uint8_t q; };
@@ -1066,7 +1066,7 @@ static constexpr int64_t DRIVE_CAP_US = 1000000;
 
 // Every drive pin an INPUT, GPIO38's latch written LOW first so a later
 // pinMode(OUTPUT) cannot drive it HIGH from a latch a CPU reset left at 1
-// (docs/phase-0-plan.md, "What the firmware still does"). The external
+// (docs/reference/drive.md, "Firmware rules"). The external
 // pulls hold the levels: A̅ high, R̅ low. Called at boot and after every run.
 //
 // The five Q readbacks get the internal pull-down (~45 K, against a '221's
@@ -1122,7 +1122,7 @@ static inline bool fastRead(uint8_t pin) {
 // run again.
 // A stall that hits every run alike is not an outlier and this cannot see
 // it -- hardware edge capture would; that is `drivetest`'s problem
-// (docs/drive-bench.md).
+// (docs/build/drive-bench.md).
 static constexpr int64_t RETRIGGER_TAIL_US = 20000;
 static bool driveSample(int64_t t0, QTrace q[4], QTrace& gate, int stop_on) {
   int64_t ended_at = -1;
@@ -1170,7 +1170,7 @@ static void runDrive(Stream& out, const String& arg) {
   }
   // Arguments as whole words, in any order after the channel: a number is
   // the run count, `nopd` (fire/direct only) drops the internal pull-down on
-  // the fired channel's readback for docs/drive-bench.md step 4 -- against a
+  // the fired channel's readback for docs/build/drive-bench.md step 4 -- against a
   // 10 K readback the ~45 K pull-down leaves a HIGH at ~2.7 V, 0.2 V over
   // VIH. Anything else is refused by name, so `3nopd` cannot run silently
   // with the pull-down still on.
@@ -1210,7 +1210,7 @@ static void runDrive(Stream& out, const String& arg) {
   // Both taps off: their ISRs would stall the sampler, and with the display
   // ISR off the J5 pads can be read here as `pins` reads them.
   if (display_on || flow_on) {
-    out.println("# drive: REFUSED — `display off` and `flow off` first (docs/drive-bench.md)");
+    out.println("# drive: REFUSED — `display off` and `flow off` first (docs/build/drive-bench.md)");
     return;
   }
   // On the machine? J5's clock and data idle HIGH on the machine's 4.7 K
@@ -1229,7 +1229,7 @@ static void runDrive(Stream& out, const String& arg) {
       for (const TapPin& t : TAP_PINS)
         if (gpio_get_level((gpio_num_t)t.pin)) {
           out.printf("# drive: REFUSED — %s/GPIO%u read HIGH, so a harness is on a powered"
-                     " machine. Bench only: J2, J4 and J5 unplugged (docs/drive-bench.md).\n",
+                     " machine. Bench only: J2, J4 and J5 unplugged (docs/build/drive-bench.md).\n",
                      t.name, t.pin);
           out.println("# off the machine every one of these reads 0; a J5 line can read 0"
                       " mid-frame, so a 0 below does not clear it:");
@@ -1254,7 +1254,7 @@ static void runDrive(Stream& out, const String& arg) {
     driveRelease(no_pd_pin);
     delayMicroseconds(100);   // let the pulls settle the just-released pins
     // Every A̅ an armed R̅ rise could fire must read HIGH, and every Q LOW,
-    // first (docs/phase-0-plan.md: never let R̅ rise without reading them).
+    // first (docs/reference/drive.md: never let R̅ rise without reading them).
     bool idle = digitalRead(GATE_TRIG_PIN) == HIGH && digitalRead(GATE_EN_PIN) == LOW
              && digitalRead(GATE_Q_PIN) == LOW;
     for (const DriveChan& c : DRIVE_CH)
@@ -1876,7 +1876,7 @@ void loop() {
   // 2026-10-19) is missed outright. (Cited "345-480 ms" until 2026-10-27:
   // the superseded 2026-10-08 range. A SHORTER press makes the stall worse,
   // not better, so the point stands a fortiori.) It is a candidate explanation for the one burst of
-  // ~6086 dropped display edges at pump start that docs/phase-0-status.md
+  // ~6086 dropped display edges at pump start that docs/reference/flowmeter-j4.md
   // records as unexplained — not proof, but it predicts that signature.
   //
   // IT IS EASY TO HIT, and a draft of this comment WITHDREW that on a false

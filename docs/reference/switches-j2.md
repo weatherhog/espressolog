@@ -59,7 +59,10 @@ powered DC check):
 - The MCU is an STM32F030R8T6 (read off the chip). The MCU pins are from the
   community schematic (`techdregs/Ascaso_Dream_PID_Electronics`), not traced
   on this board. That repository bundles the datasheet of a different
-  package; use the F030x8 datasheet.
+  package; use the F030x8 datasheet. The same schematic puts the pump
+  control on PA15 (through an opto-triac driver to a triac), the solenoid
+  on PB12, the heater on PB15 and the mains zero-cross sense on PA5. None
+  of these is tapped or was checked on this board.
 
 ### Electrical
 
@@ -351,7 +354,7 @@ Not in service. The drive stage is designed and the PCB carries it behind
 open jumpers; no built board exists yet. Only the one-shot timing has been
 measured, on a breadboard. The circuit (relays, one-shots, arm gate,
 jumpers, how it can fail) is described in [drive](drive.md), and its bench
-procedure in [`drive-bench.md`](../drive-bench.md). What follows is the
+procedure in [`drive-bench.md`](../build/drive-bench.md). What follows is the
 part that comes from the levers.
 
 - **Only 1Cup and 2Cup are driven** (decided). The machine latches, so one

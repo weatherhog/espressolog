@@ -82,7 +82,7 @@ on the PCB. **On
 the machine its output jumpers stay open and the gate chip is out, so
 nothing can arm.** It is bench-tested off the machine with the `drive`
 command, with the gate chip and its readback resistor fitted
-([`drive-bench.md`](../drive-bench.md)).
+([`drive-bench.md`](../build/drive-bench.md)).
 
 | GPIO | Signal | External part |
 |---|---|---|

@@ -125,7 +125,8 @@ All in `firmware/src/`.
 `firmware/lib/remote_scales/` is a vendored copy of
 `esp-arduino-ble-scales`, cut down to the Bookoo plugin and not modified.
 It is vendored so a library update cannot change how shots are measured
-without anyone deciding it. It needs NimBLE-Arduino 2.x.
+without anyone deciding it. It needs NimBLE-Arduino 2.x. Bookoo publish
+the scale's protocol at `github.com/BooKooCode/OpenSource`.
 
 Everything except `main.cpp`, `scale`, `spool` and `net` is plain C++ with
 no Arduino dependency and is compiled and tested on the host
@@ -280,7 +281,7 @@ is in use.
 | `switches [on\|off]` | J2 lever tap | pouring or settling |
 | `pins` | print the tap pin levels | |
 | `selftest [n] [hz]` | drive GPIO8 into the flowmeter input and check the count. **Disconnect the machine side of J4 first** ([flowmeter](flowmeter-j4.md)). Blocks for seconds. | `flow` is off, detector not IDLE, or the run would take over 30 s |
-| `drive status\|gate\|fire\|direct` | bench timing of the drive circuit ([drive bench](../drive-bench.md)) | detector not IDLE, `display` or `flow` on, a tap pin reads high, more than 50 runs |
+| `drive status\|gate\|fire\|direct` | bench timing of the drive circuit ([drive bench](../build/drive-bench.md)) | detector not IDLE, `display` or `flow` on, a tap pin reads high, more than 50 runs |
 | `ls`, `dump <file>`, `rm <file>` | list, print, delete spool files | no check |
 | `fake` | write a synthetic shot to the spool. It uploads and is stored like a real one; `rm` it first. | no check |
 | `set <ssid\|pass\|endpoint> <value>` | write a setting; `reboot` to apply | no check |

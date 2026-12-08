@@ -17,7 +17,9 @@ are listed under [What has gone wrong](#what-has-gone-wrong).
 
 - The machine's main board carries mains: the pump triac, the heater and
   the solenoid drive are on it. **Unplug the machine before opening it**
-  and before touching any connector.
+  and before touching any connector. Its 9-pin connector J1 carries mains
+  and the loads: never touch it. (The PCB's own J1 is the devkit header
+  and has nothing to do with it.)
 - **Never probe the machine's board while it is powered.** Every
   measurement in this repository that needs the machine on is taken at a
   plug in the low-voltage harness or on the logger board.

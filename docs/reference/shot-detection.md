@@ -109,6 +109,7 @@ tracked. Two samples in the same millisecond keep the later reading.
 | Scale went quiet | no sample for 3 s, see below | depends | depends | depends |
 
 <!-- fact:stop-ms-backdating backdated STOP_WINDOW_MS -->
+<!-- fact:stop-ms-row-mapping where the 2 s window opened | the weight at that instant;;the sample that hit the limit | the weight at that instant;;the last sample before the drop;;| the peak | the peak |;;as stored by the stop | as stored by the stop | the peak -->
 On a flat stop `stop_ms` is backdated `STOP_WINDOW_MS`: the plateau began
 when the window opened, and that is the stop. The other endings do not
 backdate, so a query cannot subtract 2 s across the board.

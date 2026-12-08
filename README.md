@@ -82,8 +82,9 @@ server/     Go. SQLite via modernc (no CGO), embedded migrations, PWA served
             from embed.FS, WebSocket live stream.
 web/        Vite + React PWA.
 analysis/   A notebook and two scripts reading the SQLite file directly.
-docs/       status.md, overview.md, build/ (software, hardware, safety),
-            reference/ (one file per subsystem), drive-bench.md (draft).
+docs/       status.md, overview.md, build/ (software, hardware, safety,
+            drive bench),
+            reference/ (one file per subsystem).
 hardware/   The PCB (generator scripts, KiCad files, Gerbers, BOM) and a draft
             printed case.
 tools/      Display-bus decoder, and check-facts.py (a CI job).

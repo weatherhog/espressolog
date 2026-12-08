@@ -22,7 +22,7 @@
 -- that second range. So in practice it means "at setpoint", and it cannot
 -- be distinguished from brew_temp_c when it reads the setpoint value.
 -- A capture with the boiler pulled off setpoint and allowed to recover
--- would settle it. See docs/phase-0-status.md.
+-- would settle it. See docs/reference/display-bus.md.
 --
 -- It is read from before the pour and not during it, because the machine
 -- takes the display over for its shot timer the moment the pump runs — so

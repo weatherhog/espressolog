@@ -42,7 +42,7 @@ Related: the divider arithmetic and tolerance corners are in
 
 - **The `+` conductor has a rule of its own.** It is stated in
   [`CLAUDE.md`](../../CLAUDE.md) under "The J4 `+` rule" (with a deliberate
-  second copy in `docs/phase-0-status.md`), and it is not repeated here. Read it first. Nothing in this document connects anything
+  second copy in [safety](../build/safety.md)), and it is not repeated here. Read it first. Nothing in this document connects anything
   to `+`.
 - **Two fits of a J4 tap have faulted the machine with `E01`.** Both are
   described under [E01 incidents](#e01-incidents). Meter the tap before it
@@ -60,7 +60,7 @@ it is `I.2560`, and its ports are 5 mm barbs (both from vendor listings).
 
 | | | grade |
 |---|---|---|
-| K-factor | **2382 pulses/L**; the datasheet prints 0.41 g/pulse (1000/2382 is 0.42) | datasheet |
+| K-factor <!-- fact:digmesa-k-factor 2382 pulses/L --> | **2382 pulses/L**; the datasheet prints 0.41 g/pulse (1000/2382 is 0.42) | datasheet |
 | Flow range | 0.033 to 0.40 L/min (0.55 to 6.67 ml/s) | datasheet |
 | Pressure | −1 to +0.3 bar: a suction-side device | datasheet |
 | Supply | +3.8 to +20 VDC, under 8 mA | datasheet |
@@ -112,6 +112,8 @@ untraced.
 | `T` | ground | yellow | continuity beep to the machine's J5 ground (`VSS`); no resistance value recorded |
 | `+` | +5 V sensor supply | green | 5.0 V, steady through a flush |
 | `#` | signal | black | 0.3 V parked; 2.5 V averaged during flow |
+
+<!-- fact:j4-conductor-map ground | yellow;;green | 5.0 V, steady through a flush;;black | 0.3 V parked;;continuity beep to -->
 
 - **`+` is the middle conductor**; `#` and `T` are the outer ones (read off
   the plug, 2026-11-24). On the PCB, which outer pad is which is set by
@@ -632,10 +634,8 @@ established.
 
 ### What to take from them
 
-- **Meter a tap before it touches the machine**, pin by pin: for the PCB
-  against the steps in [the build guide](../build/hardware.md#metering-before-the-first-fit),
-  for the perfboard against the pre-power table in
-  [`board-and-perfboard.md`](../board-and-perfboard.md). `#` to
+- **Meter a tap before it touches the machine**, pin by pin, against the
+  steps in [the build guide](../build/hardware.md#metering-before-the-first-fit). `#` to
   board ground must read about 320 kΩ, not 0.
 - **Record the tap as built before powering it**: series value, shunt, which
   conductor each wire is on. Incident 1 cannot be diagnosed because this was

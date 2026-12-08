@@ -438,7 +438,7 @@ before relying on it.
 
 It is populated so that the layout is tested before the box is closed, and
 it stays unable to conduct: JP1 and JP2 open. Its bench procedure, off the
-machine, is in [`drive-bench.md`](../drive-bench.md). JP3 is fitted only
+machine, is in [`drive-bench.md`](drive-bench.md). JP3 is fitted only
 for that test and comes off before the board goes back on the machine.
 Nothing in this repository fits JP1 or JP2: pressing a lever from firmware
 is not built ([drive](../reference/drive.md#not-built)).
@@ -479,7 +479,7 @@ has been printed. What any case has to respect:
 - The J4 check without access to the machine's pins.
 - The temperature where the cables run.
 - The drive stage's bench test and the decisions that depend on it
-  ([`drive-bench.md`](../drive-bench.md)).
+  ([`drive-bench.md`](drive-bench.md)).
 - The NTC tap: its measurements and values.
 - The case base and lid.
 - The antenna end of the devkit sits about 10 mm above board copper (a

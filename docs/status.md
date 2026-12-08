@@ -29,8 +29,8 @@ In daily use on one machine:
 The firmware is 0.17.0.
 
 **The hardware it runs on is a hand-wired prototype**, on the machine since
-2026-11-13. It carries the sense circuit only. This repository does not describe how
-to build it; its record is at the tag `archive/pre-cleanup`.
+2026-11-13. It carries the sense circuit only. This repository does not describe it;
+its record is at the tag `archive/pre-cleanup`.
 
 ## What is designed and not validated
 
@@ -41,7 +41,7 @@ to build it; its record is at the tag `archive/pre-cleanup`.
 - **The drive stage** ([drive](reference/drive.md)), which could press the
   1Cup and 2Cup levers. On the PCB, behind open jumpers. Only its one-shot
   timing has been measured, on a breadboard. Its bench test
-  ([`drive-bench.md`](drive-bench.md)) has not been run.
+  ([`drive-bench.md`](build/drive-bench.md)) has not been run.
 - **The boiler-sensor tap** on the PCB: footprints only, values not final.
 - **The case**: a draft; only its rail clip has been printed.
 
@@ -117,7 +117,7 @@ until the PCB has passed its bench test.
 
 **2. Settle the drive stage's open design points on the bench**: keep or
 drop the gate, the gate's timing, the readback resistor value
-([`drive-bench.md`](drive-bench.md), [drive](reference/drive.md#open-questions)).
+([`drive-bench.md`](build/drive-bench.md), [drive](reference/drive.md#open-questions)).
 
 **3. The flowmeter experiments**, weighing first. Until then no calibration
 is worth fitting.

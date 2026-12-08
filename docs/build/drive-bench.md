@@ -1,19 +1,20 @@
 # Drive side — bench bring-up and the gate sweep
 
-**DRAFT, 2026-11-16.** The procedure for bringing up the drive block
-(`docs/reference/drive.md`) on the bench and for the
-sweep that settles its open gate questions. Nothing here closes a
-drive-leg jumper: **Phase 0 never actuates** (CLAUDE.md, invariant 1), and
-everything below runs **off the machine** with jumpers (a1) and (a2) open.
+**DRAFT: this procedure has not been run.** It brings up the drive stage
+([drive](../reference/drive.md)) on the bench and runs the sweep that
+settles its open gate questions. Nothing here closes an output jumper: the
+logger never actuates the machine ([safety](safety.md)), and everything
+below runs **off the machine** with jumpers (a1) and (a2) open (JP1 and
+JP2 on the PCB; (b) below is JP3).
 
-The firmware side is the `drive` command (firmware 0.13.2,
+The firmware side is the `drive` command (from firmware 0.13.2,
 `firmware/src/drive_bench.h`, `runDrive()` in `main.cpp`). It fires one
 '221 channel at a time and times its `Q` through the readback, continuously
 sampled at a few µs, so the logic analyser is optional.
 
 **This is not `drivetest`.** It reads no machine line and decides nothing
 about whether a press would latch. The on-machine `drivetest` still carries
-the open defects listed in `docs/reference/drive.md`: no positive control for
+the open defects listed in [drive](../reference/drive.md#not-built): no positive control for
 the sense line, discrete sampling, and the half-failed photoMOS. It is not
 built.
 
@@ -29,9 +30,9 @@ built.
 
 ## Preconditions — every one, every time
 
-1. **Off the machine.** J2, J4 and J5 T-pieces unplugged from the board (on
-   the PCB, `hardware/pcb`: the J22, J24 and J25 OUT cables off — the harness
-   plugs alone are not enough, the OUT cables are the machine side). The
+1. **Off the machine.** The J22, J24 and J25 OUT cables off the board:
+   pulling the harness plugs alone is not enough, the OUT cables are the
+   machine side. The
    firmware watches J5's clock and data, J4's `#` and the four J2 lines
    for 50 ms and refuses if any reads HIGH, but that is a backstop, not the
    check: it cannot see a harness plugged into a machine that is off, nor
@@ -40,12 +41,12 @@ built.
 2. **Drive-leg jumpers (a1) and (a2) OPEN**: bare pins, no shunt. Keep every
    shunt out of the box.
 3. **LED jumper (b) open** for the timing runs. It is fitted only in step 6.
-4. **U3 and its readback 1 K in, together** (board doc: "U3 and its readback
-   1 K always go in or come out together"). Without U3 every channel stays
+4. **U3 and its readback 1 K (R36) in, together**
+   ([drive](../reference/drive.md#the-gate-proposed)). Without U3 every channel stays
    in reset and the board looks dead.
 5. **The loupe inspection** of every '221 socket's adjacent pins
-   (board doc, "Bridges that can arm or light a channel") is done.
-6. USB from the Mac only. No other supply.
+   ([drive](../reference/drive.md#solder-bridges)) is done.
+6. USB only. No other supply.
 7. **`display off` and `flow off`.** The sampler is a busy-wait and their
    interrupts would stall it; the tool refuses with either on. **Both
    settings are saved**, so procedure step 7, *Back on*, turns them back on. Spool writes
@@ -58,8 +59,8 @@ built.
 ## Procedure
 
 **0. Flash and look.** Flash the bench firmware. On the PCB, `drive status`
-must print `Q(GPIO11)` for channel 1 (a build that prints `Q(GPIO1)` has the
-perfboard-era pin map: wrong firmware for that board). `drive status` must read:
+must print `Q(GPIO11)` for channel 1 (a build that prints `Q(GPIO1)` has an
+older pin map: wrong firmware for the PCB). `drive status` must read:
 GPIO38 = 0, every `A̅` = 1, every `Q` = 0. Anything else is a wiring fault:
 stop and meter.
 
@@ -111,28 +112,30 @@ without that channel's pull-down: a comparison that says whether a
 disagreement is the pull-down's, not a configuration the build runs. If
 the runs with the pull-down are not clean, keep 1 K.
 
-**5. The decision record.** In `docs/phase-0-status.md`, record the measured
-widths, warm and cold:
+**5. The decision record.** Record the measured widths, warm and cold, in
+[drive](../reference/drive.md#the-gate-proposed) and update
+[the status page](../status.md):
 - **keep the gate** if its min is above every drive channel's max by a
   clear margin and its max is at most 500 ms, and you accept that a
   stuck-high gate `Q` arms all four channels;
-- **otherwise drop it**: the board doc's rework (U3 and its 1 K out
+- **otherwise drop it**: the rework in
+  [drive](../reference/drive.md#the-gate-proposed) (U3 and its 1 K out
   together, one wire GPIO38 → the tied `R̅` net), then `drive direct <ch>`
   replaces `drive fire`.
 
 Solder the chosen timing pairs then, **before any drive-leg jumper is
-ever fitted** (`docs/reference/drive.md`).
+ever fitted** ([drive](../reference/drive.md#one-shot-cd74hc221e-decided)).
 
 **6. The LED jumper, on the bench.** Fit (b). With J2 still unplugged and
 every trigger idle, AQY212EH pins 3–4 read open on each device (the static
-check in the board doc). Then `drive fire <ch>` with a meter in continuity,
+check in [drive](../reference/drive.md#solder-bridges)). Then `drive fire <ch>` with a meter in continuity,
 or the analyser through a pull-up, on that device's pins 3–4: they close for
 one pulse and open again. This is where a firmware fault gets found under
 observation, which is the reason (b) is fitted first. **Take (b) off
-again before the board goes back on the machine** (decided 2026-12-06):
-Phase 0 never lights the LEDs, and with (b) fitted one solder bridge at
+again before the board goes back on the machine**:
+nothing in service lights the LEDs, and with (b) fitted one solder bridge at
 R7.1–R40.2 puts 3V3 on the Steam line past (a1) and (a2)
-(`hardware/pcb/README.md`, bridge-prone pads). The shunt goes back
+([`hardware/pcb/README.md`](../../hardware/pcb/README.md), the close pad pairs). The shunt goes back
 outside the box.
 
 **7. Back on.** `display on`, `flow on`, then `status`: both taps on.
@@ -141,9 +144,10 @@ whatever was saved. A board back on the machine with both off logs shots
 with no flow count, no boiler temperature and no setpoint, silently — and
 **with the display off the brew guard loses its display-timer branch**, so
 a 1Cup or 2Cup shot whose press the poller missed is unguarded and flash
-can be written during it (invariant 2).
+can be written during it
+([lever switches](../reference/switches-j2.md#the-brew-guard)).
 
-**Stop there.** Fitting (a1) or (a2) is Phase 1, a separate decision, and
+**Stop there.** Fitting (a1) or (a2) is a separate decision, and
 the machine-side `drivetest` has to exist first.
 
 ## What the `drive` command guarantees, and what it does not
@@ -165,7 +169,7 @@ the machine-side `drivetest` has to exist first.
   harness plugged into a machine that is off.
 - **Before each run every `A̅` reads HIGH and every `Q` LOW.** The five `Q`
   readbacks sit on the ESP32's internal pull-down, so a chip that is not
-  fitted (U3 on the Phase-0 board) reads LOW and shows as NO PULSE, not as
+  fitted (U3, when it is left out) reads LOW and shows as NO PULSE, not as
   noise. The price: an open readback 1 K reads LOW too, so it is caught only
   by that channel's own `fire` run (step 2). `nopd` drops the pull-down on
   the fired channel for step 4; with its chip or 1 K out that pin then
@@ -182,7 +186,7 @@ the machine-side `drivetest` has to exist first.
 - **A sweep that aborts prints `ABORTED`** in its summary, with the runs it
   finished.
 - **It is not a bound.** The 1 s cap is a busy-wait in `loop()`, not the
-  IRAM timer ISR `docs/reference/drive.md` calls for. A hang inside the run
+  IRAM timer ISR [drive](../reference/drive.md#firmware-rules) calls for. A hang inside the run
   leaves GPIO38 high until the gate's own RC, or with no gate, until reset.
   On the bench with (a) open that costs nothing; it is one of the reasons
   this is not `drivetest`.

@@ -52,7 +52,7 @@ checks yet; say in the pull request how you ran them.
   fact disagree, when the prose beside a marker no longer contains the
   marker's value, when a marker is malformed, and when a fact drops below what
   the script's `REQUIRED` registry asks for: a minimum number of files or
-  markers, and for most facts a copy in `CLAUDE.md`. So if you change a tagged
+  markers, and for some facts a copy in `CLAUDE.md`. So if you change a tagged
   value, change every copy, marker and prose both; and read `REQUIRED` before
   you delete a tagged copy.
 - Search for a number before you change it: not every repeated value is

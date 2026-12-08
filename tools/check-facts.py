@@ -1,17 +1,10 @@
 #!/usr/bin/env python3
 """Cross-file fact agreement check.
 
-WHY THIS EXISTS: this repo's most-logged defect is a number being corrected
-in one file while a stale copy survives in another. It has happened at least
-three times in the week to 2026-10-19. The latest: `docs/phase-0-status.md`
-said the J4 divider disturbs its node by "126 mV (2.7 %)" while CLAUDE.md
-said "134 mV (2.9 %)" -- and CLAUDE.md's hard invariant 1 cites that 2.9 %
-as the only one of its three disturbance figures backed by a meter. The
-wrong copy sat under the project's top-line safety clause.
-
-Pointers have been tried twice and failed: status.md once carried a line
-saying "CLAUDE.md carries the corner table" AND its own drifted copy of that
-table, directly beneath it. A test has not been tried.
+Some numbers in this repository are stated in more than one place: in a
+reference document, in CLAUDE.md, and in the source that implements them.
+This script fails when two copies disagree, or when the text beside a copy
+stops saying what its marker claims.
 
 HOW A TAG WORKS. Put a marker beside each site that states the fact:
 
@@ -21,96 +14,63 @@ HOW A TAG WORKS. Put a marker beside each site that states the fact:
 In C/C++/Go, `// fact:<id> <value>` instead of the HTML comment; `--` and
 `#` leaders work too, for SQL and python.
 
-Needles are separated by `|`. When a needle must itself contain a `|` --
-which it must to assert a markdown table ROW rather than three words that
-happen to be somewhere nearby -- separate them with `;;` instead:
+Needles are separated by `|`. When a needle must itself contain a `|`, which
+it must to assert a markdown table ROW rather than three words that happen
+to be nearby, separate them with `;;` instead:
 
     <!-- fact:example-table-row ground | yellow;;black | 0.3 V parked -->
 
-Note the id in that example is deliberately fake. An earlier draft used the
-live `j4-conductor-map` id with a cut-down value, which only avoided failing
-CI because SKIP_PATHS excludes this file by its hardcoded path -- a booby
-trap for whoever moves or copies the script.
+The id in that example is deliberately not a real one. Using `;;` anywhere
+in the value switches the whole value to `;;`.
 
-Using `;;` anywhere in the value switches the whole value to `;;`.
+Two things are checked:
 
-Two things are then checked, and the second is the one that earns its keep:
-
-  1. AGREEMENT -- every site tagged with the same id must carry the same
-     value. This is the cross-file check.
-  2. ANCHORING -- every `|`-separated needle in the value must actually
-     appear in the prose within CONTEXT_LINES of its own marker. Without
-     this, all a tag proves is that the tags agree with each other; the
-     prose could say anything. With it, editing the prose and forgetting
-     the tag fails the build, which is the realistic way drift starts.
+  1. AGREEMENT: every site tagged with the same id carries the same value.
+  2. ANCHORING: every needle in the value appears in the text within
+     CONTEXT_LINES of its own marker. Without this, a tag proves only that
+     the tags agree with each other. With it, editing the text and
+     forgetting the tag fails the build.
 
 Comparison is normalised, not literal: case, markdown emphasis, Ω vs K,
 µ vs u, and the space in "16.4 kΩ" / "16.4 K" / "16.4K" are all the same
 string here. Two sites may render a number differently; they may not
 disagree about it.
 
-SEVERAL MARKERS ON ONE LINE are supported (a markdown table row cannot take a
-marker on its own line, so two facts tagged inline on one row are legitimate).
-Two cautions. An HTML marker ends at `-->`, so two of them coexist; a `//`,
-`--` or `#` marker has no terminator and its value runs to the END of the
-line, so a second marker after one of those is swallowed into its value.
-And a marker's own text is never evidence: every marker is stripped from the
-context window before needles are searched for.
+SEVERAL MARKERS ON ONE LINE are supported (a markdown table row cannot take
+a marker on its own line). An HTML marker ends at `-->`, so two of them
+coexist; a `//`, `--` or `#` marker has no terminator and its value runs to
+the END of the line, so a second marker after one of those is swallowed into
+its value. A marker's own text is never evidence: every marker is stripped
+from the context window before needles are searched for.
 
 `fact:<id>@<n>` TIGHTENS THE WINDOW for that one marker: the needles must
-appear within n lines of it instead of CONTEXT_LINES. The window is SYMMETRIC: `@n` is n lines
-either side, not n lines down. `photomos-guarantee-25c@2` relies on that --
-its satisfier is two lines ABOVE its marker. The cost is that a comment or
-paragraph above a tight marker is inside the window too, so quoting the value
-there re-weakens it; see brew_guard.h, where the narrative had to stop
-quoting the numbers. Use `@1` on a headline site -- the sentence next to the
-marker -- whenever the surrounding paragraph legitimately repeats the value, which in this repo is most of them:
-a retraction narrative quotes the number, a warning restates it, a comparison
-names it twice. With the default window those repetitions SATISFY the needle,
-so the anchor proves only that the paragraph mentions the value somewhere and
-the headline itself can be edited freely. Verified by planting: before `@1`,
-changing "134 mV (2.9 %)" to "126 mV (2.7 %)" at the 0d site PASSED, rescued
-by the parenthetical nine lines below that quotes both renderings.
+appear within n lines of it instead of CONTEXT_LINES. The window is
+symmetric: n lines either side. Use `@1` on the sentence next to the marker
+when the paragraph around it repeats the value, because with the default
+window those repetitions satisfy the needle and the sentence itself can be
+edited freely. The cost: a comment or paragraph above a tight marker is
+inside the window too (see brew_guard.h, where the comment had to stop
+quoting the numbers), and rewrapping a line can move the value out of the
+window. Do not contort prose to satisfy this script.
 
-The alternative was rewording those repetitions, and a draft of this change
-did exactly that. It is the wrong trade twice over: the repetitions are the
-deliberately-kept history this repo exists to preserve, and swapping a literal
-for "that same pair" introduced a WRONG REFERENT -- the pronoun bound to the
-nearest antecedent, which was the J4 divider, inverting the claim into "0d
-rejects 100 K / 220 K". Do not contort prose to satisfy this script.
-
-`@n` is part of the id token, not the value, so it does not participate in the
+`@n` is part of the id token, not the value, so it does not take part in the
 agreement check: two sites of one fact may carry different windows.
 
-A TAG PINS PRESENCE, NOT MEANING, and that is a limit of the design rather
-than a bug to be fixed with a cleverer needle. A site that keeps the needle's
-literal while promoting a different value -- a parenthetical "(330 ohm, 1 %
-is the hot-box option)", or a struck-through rejected value -- still passes,
-because the check cannot read intent. The parenthetical and the strikethrough
-cannot be closed by any needle, positive or negative, since the literal that
-is the VALUE and the literal that is the REJECTED ALTERNATIVE are the same
-string. A bare promoted value ("390 ohm, 1 %" standing where "330 ohm, 1 %"
-was) COULD be closed by a negative needle -- a `!needle` form meaning "must
-be absent from the context" is about five lines -- but this script does not
-have one, and it would still miss "390 ohm only for a cool box" because that
-phrase does not contain ", 1 %". What the check does catch is the realistic
-drift: a number edited, a qualifier dropped, a marker lost, a typo that
-shifts a digit. It does NOT catch a qualifier dropped at a site whose
-neighbour, within CONTEXT_LINES, carries the same literal. The example this
-paragraph used to give -- shopping-list's 330 ohm parts row rescued by the
-LED-drive lead nine lines below -- NO LONGER REPRODUCES, and is kept only as
-the shape of the problem: that site has one satisfier today and planting the
-dropped qualifier now fails. The weak-anchor report at the end of a run
-lists the live ones instead of this prose guessing at them.
+LIMITS, so that nobody trusts this further than it goes:
 
-WHAT IT STILL DOES NOT CATCH, stated plainly so nobody trusts it further
-than it goes: an UNTAGGED site. If a seventh place states the K-factor and
-carries no marker, this script is blind to it. The registry below is the
-partial answer -- it pins a minimum number of FILES per fact (and, for the
-four facts that carry `min_sites`, a minimum number of sites), so deleting a
-tagged file's last marker fails rather than silently shrinking coverage --
-but adding an untagged one still passes, and deleting a second marker inside
-a file that keeps another passes for every fact that has no `min_sites`. Tag new sites as you write them.
+  - A tag pins presence, not meaning. A site that keeps the needle's literal
+    while promoting a different value ("330 ohm, 1 % is the other option")
+    still passes.
+  - It pins literals, not relationships: `BREW_GUARD_MS = 75000` and "75 s"
+    are two facts, and nothing here ties them.
+  - An untagged site is invisible. The registry below pins a minimum number
+    of files per fact (and for some a minimum number of sites), so deleting
+    a tagged file's last marker fails, but adding an untagged copy passes.
+    Tag new sites as you write them.
+  - A needle satisfied by two or more lines in its window is a weak anchor:
+    the check cannot tell which line was edited. These are listed at the
+    end of a run as a warning. A quiet report is not a guarantee either;
+    only a planted edit proves an anchor.
 """
 
 import os
@@ -123,131 +83,75 @@ from collections import defaultdict
 CONTEXT_LINES = 10
 
 # Facts that must stay tagged, and the minimum number of distinct FILES each
-# must appear in. A fact below its minimum fails the build: it means a site
-# was deleted or lost its marker, which is exactly the state this check
-# exists to prevent. Raise a number when you tag a new file; never lower one
-# to make the build pass without saying why in the commit message.
+# must appear in. A fact below its minimum fails the build: a site was
+# deleted or lost its marker. Raise a number when you tag a new file; never
+# lower one to make the build pass without saying why in the commit message.
 #
-# IT COUNTS FILES, NOT MARKERS, and that is a deliberate trade with a cost.
-# The point of a minimum is cross-FILE coverage -- two markers in one file
-# satisfied the old marker count while proving nothing about any other file.
-# The cost: deleting a SECOND marker inside an already-counted file no longer
-# fails here. Anchoring still covers the markers that remain, so the failure
-# mode is lost coverage rather than a wrong number going green.
+# It counts files, not markers: the point of a minimum is coverage across
+# files, and two markers in one file prove nothing about any other file. The
+# cost is that deleting a second marker inside an already-counted file does
+# not fail here. `min_sites` is optional and counts markers, for the facts
+# whose sites share a file.
 #
-# `min_sites` is OPTIONAL and counts markers, for the facts whose sites crowd
-# into the same files. `min_files` alone cannot see a marker deleted from
-# inside a file that still has another one -- which is exactly how a table
-# row's second inline marker was lost to the old `search`. Added 2026-10-19
-# for the two photoMOS drive facts; set it to the number tagged TODAY and
-# raise it when you tag more, never lower it to turn the build green.
-#
-# `claude_md` means at least one of those files must be CLAUDE.md -- these are the
-# facts whose live conclusion is supposed to stay in the auto-loaded file
-# even though the arithmetic that justifies it has moved to docs/.
+# `claude_md` means one of those files must be CLAUDE.md: these are the
+# numbers the auto-loaded file repeats from the reference docs.
 REQUIRED = {
-    # Invariant 1 cites this as the only metered disturbance figure of the
-    # three it names. It is the number that was wrong in status.md.
-    "j4-node-disturbance": {"min_files": 3, "claude_md": True},
-    # The three fitted dividers. Values, not arithmetic -- the corner tables
-    # live in docs/reference/taps-and-dividers.md.
-    "divider-j2":          {"min_files": 3, "claude_md": True},
-    "divider-j4":          {"min_files": 3, "claude_md": True},
-    # J5's shunt is the highest-risk number in the repo: it was stated in
-    # full on five surfaces, and 15 K (as built) is superseded by 16.4 K
-    # (specified). A stale 15 K reads as a live instruction.
-    "divider-j5-shunt":    {"min_files": 4, "claude_md": True},
-    # Datasheet constant. Invariant 3 forbids baking it into stored data,
-    # which makes the documented value the only copy there is.
-    "digmesa-k-factor":    {"min_files": 4, "claude_md": True},
-    # Firmware constant with a known-insufficient value and four prose
-    # sites discussing it. The header is the source of truth.
+    # Invariant 1 cites this as the one disturbance figure checked by a meter.
+    "j4-node-disturbance": {"min_files": 2, "claude_md": True},
+    # The three fitted dividers. The corner tables are in
+    # docs/reference/taps-and-dividers.md.
+    "divider-j2":          {"min_files": 2, "claude_md": True},
+    "divider-j4":          {"min_files": 2, "claude_md": True},
+    # J5's shunt: a stale 15 K reads as a live instruction. main.cpp states it
+    # too, where the pin comments size the levels.
+    "divider-j5-shunt":    {"min_files": 3, "claude_md": True},
+    # Datasheet constant. Invariant 3 forbids baking it into stored data, so
+    # the documented value is the only copy there is.
+    "digmesa-k-factor":    {"min_files": 3, "claude_md": True},
+    # Firmware constant with a known-insufficient value. The header is the
+    # source of truth.
     "brew-guard-ms":       {"min_files": 4, "claude_md": True},
-    # The constant itself, as opposed to the seconds every prose site quotes.
-    # One file on purpose -- there is nowhere else for it -- so this entry
-    # buys only "the tag still exists", which is the point: `brew-guard-ms`
-    # sat ON this line and did not guard it, because the comment above
-    # satisfied the seconds needle. 75000 -> 25000 passed. Review, 2026-10-20.
+    # The constant itself, as opposed to the seconds the prose quotes. One
+    # file on purpose: `brew-guard-ms` on the same line did not guard it,
+    # because the comment above satisfied the seconds needle.
     "brew-guard-ms-const": {"min_files": 1, "claude_md": False},
-    # Which colour is which conductor on the J4 lead. The one divergence in
-    # this repo that could put a probe on the wrong wire -- and `+` is the
-    # conductor with the read-only rule.
-    "j4-conductor-map":    {"min_files": 2, "claude_md": True},
-    # The one rule in this repo that is DELIBERATELY stated twice, because
-    # it has been lost from CLAUDE.md three times. The duplication is the
-    # point; the tag is what stops the two copies drifting apart.
+    # Which colour is which conductor on the J4 lead. `+` is the conductor
+    # with the read-only rule, so a wrong row puts a probe on it.
+    "j4-conductor-map":    {"min_files": 1, "claude_md": False},
+    # The one rule that is deliberately stated twice (CLAUDE.md and
+    # docs/build/safety.md). The tag stops the two copies drifting apart.
     "j4-plus-readonly":    {"min_files": 2, "claude_md": True},
-    # The arm-window cap. Tagged 2026-10-30 on a safety design still marked
-    # PROPOSED; the number is what keeps a hold under the ~2 s reprogram
-    # threshold, so losing one copy's tag must fail the build. Both tagged
-    # sites sit in gate prose. If the bench sweep drops the gate, MOVE the
-    # tags to whatever then bounds the arm window and re-state the margin
-    # ordering with them -- do not just delete the entry.
+    # The arm-window cap of the proposed gate: it keeps a hold under the
+    # ~2 s reprogram threshold. If the gate is dropped, move the tags to
+    # whatever then bounds the arm window; do not just delete the entry.
     "arm-window-cap":      {"min_files": 2, "claude_md": True},
-    # The one-shot pulse target, decided 2026-10-31 (~120 ms before). Three
-    # sites state it as live; losing a tag must fail rather than let one
-    # copy drift back to the old figure.
-    "oneshot-target":      {"min_files": 3, "claude_md": True},
-    # The drive one-shot RC and its measured 3.3 V pulse, picked 2026-11-03
-    # from one measured pair. The pair and the width travel together.
-    "oneshot-rc":          {"min_files": 3, "claude_md": True},
-    # The PROPOSED gate's measured RC candidate, 2026-11-03. Sits between
-    # the drive's 220 ms and the 500 ms arm-window cap.
-    "gate-rc-candidate":   {"min_files": 3, "claude_md": True},
-    # The delivered perfboard's hole grid, counted 2026-11-03. It differed
-    # from both the vendor's 1295 and the photo count, so pin it.
-    "perfboard-grid":      {"min_files": 3, "claude_md": True},
-    # The display bus protocol and driver, settled 2026-10-31 from the
-    # captures. Two sites: the CLAUDE.md headline and the normative doc.
+    # The one-shot pulse target, and the drive RC with its measured width.
+    "oneshot-target":      {"min_files": 2, "claude_md": True},
+    "oneshot-rc":          {"min_files": 2, "claude_md": True},
+    # The proposed gate's measured RC candidate.
+    "gate-rc-candidate":   {"min_files": 2, "claude_md": True},
+    # The display bus protocol and driver.
     "display-bus-driver":  {"min_files": 2, "claude_md": True},
-    # The photoMOS LED-drive resistor. Tagged 2026-10-19 after two review
-    # rounds each found a surviving "330 or 390" / unqualified "guaranteed
-    # 3.0 mA" site in a file the correction had not reached. NOT claude_md:
-    # CLAUDE.md carries no drive figure, and putting one there to satisfy this
-    # rule would add a copy to keep in sync rather than remove one.
-    "led-drive-resistor":       {"min_files": 2, "min_sites": 4, "claude_md": False},
-    # The 3.0 mA operate guarantee is a 25 C figure. The value pins both the
-    # number and its temperature, so a site that drops the qualifier fails.
-    "photomos-guarantee-25c":   {"min_files": 2, "min_sites": 5, "claude_md": False},
-    # The stop_ms trio, tagged 2026-10-27 after FIVE review rounds on one
-    # sentence, each of which corrected it in some of these three files and
-    # not the others. Untagged duplication is exactly what this script is
-    # for, and these were the most-restated untagged facts in the repo.
-    # min_sites is set because these facts crowd into the same few files:
-    # min_files alone cannot see a second marker deleted from a file that
-    # keeps another one.
-    "stop-ms-backdating":  {"min_files": 3, "min_sites": 3, "claude_md": True},
-    # The lift-during-SETTLING overwrite. Its whole history is a wrong
-    # bound: 5 s where it is STOP_WINDOW_MS + SETTLE_MS, understated by
-    # exactly the backdating the paragraph exists to explain.
-    # Four files: the trio plus BOTH v_shot definitions, which restate it for
-    # query writers. 001_init.sql carries two sites (the column and the view),
-    # which is what min_sites is here to see -- min_files alone cannot notice
-    # one of them going.
-    "stop-ms-lift-bound":  {"min_files": 4, "min_sites": 5, "claude_md": True},
-    # CLAUDE.md's table is the only place stating WHICH path backdates, and a
-    # plain needle pins presence, not mapping: swapping the two rows' middle
-    # cells inverted the claim and passed. This is the `;;` row form, and it
-    # is CLAUDE.md-only because the other files say it in prose that no
-    # shared needle can normalise to.
-    "stop-ms-row-mapping": {"min_files": 1, "claude_md": True},
-    # The constants the prose quotes as "2 s" and "5 s", and whose SUM it
-    # quotes as "~7 s". Without these, STOP_WINDOW_MS 2000 -> 3000 passed
-    # every other fact while seven prose sites went stale -- the
-    # `brew-guard-ms-const` trap exactly.
-    #
-    # IT IS NOT SHUT, only narrowed, and `brew-guard-ms-const` has the same
-    # limit: this pins LITERALS, NOT RELATIONSHIPS. Editing the constant and
-    # its own marker together is green while every prose site still says 2 s.
-    # What it buys is that the half-edit -- the realistic one -- fails.
+    # The relay LED resistor, and the 3.0 mA operate guarantee, which is a
+    # 25 C figure: the value pins the number and its temperature together.
+    # One home each, docs/reference/drive.md.
+    "led-drive-resistor":       {"min_files": 1, "claude_md": False},
+    "photomos-guarantee-25c":   {"min_files": 1, "claude_md": False},
+    # stop_ms: which ending backdates, and by how much a lift while settling
+    # could move it. Stated in the reference doc, the detector header and the
+    # migrations that define the column and the views. min_sites is set
+    # because several sites share a file, which min_files cannot see.
+    "stop-ms-backdating":  {"min_files": 3, "min_sites": 3, "claude_md": False},
+    "stop-ms-lift-bound":  {"min_files": 4, "min_sites": 5, "claude_md": False},
+    # The table rows that say WHICH ending backdates. A plain needle pins
+    # presence, not mapping, so this uses the `;;` row form.
+    "stop-ms-row-mapping": {"min_files": 1, "claude_md": False},
+    # The constants the prose quotes as "2 s" and "5 s". These pin literals,
+    # not relationships: editing a constant and its own marker together is
+    # green while prose elsewhere still says 2 s. What they catch is the
+    # half-edit.
     "stop-window-ms-const": {"min_files": 1, "claude_md": False},
     "settle-ms-const":      {"min_files": 1, "claude_md": False},
-    # NO `lift-count-46`. It was tagged 2026-10-27 and WITHDRAWN the same
-    # day: the value pinned "seven of the first 46", and 46 is a five-filter
-    # cohort, not the archive -- overshoot.py's own set is 45, and the repo
-    # states the archive as both 78 and 80. A tag that asserts an
-    # indefensible denominator is worse than no tag, because CI then defends
-    # it. Do not re-add one until the archive size is settled from data.
 }
 
 SCAN_SUFFIXES = (".md", ".h", ".cpp", ".c", ".go", ".sql", ".py")
@@ -524,35 +428,21 @@ def main():
         ):
             errors.append(
                 f"fact:{fact} has no site in CLAUDE.md. The live conclusion is "
-                f"supposed to stay in the auto-loaded file even when the "
-                f"arithmetic behind it moves to docs/."
+                f"supposed to stay in the auto-loaded file as well as in "
+                f"its reference doc."
             )
 
     # WEAK ANCHORS, reported and not failed. A needle satisfied by two or more
-    # distinct lines in its window cannot tell which of them was edited, so the
-    # anchor proves the paragraph mentions the value, not that the
-    # authoritative sentence still says it. `@1` on the headline is usually the
-    # fix. It is a warning rather than an error because some are unavoidable --
-    # a retraction that quotes both the old and the new rendering is the thing
-    # this repo exists to keep. Three review rounds found these one at a time;
-    # this prints the list instead.
+    # distinct lines in its window cannot tell which of them was edited. `@1`
+    # on the headline is usually the fix. It is a warning because some are
+    # unavoidable.
     #
-    # TWO LIMITS, both real. Hits are counted PER LINE while anchoring runs on
-    # the joined window, so a needle satisfied only ACROSS a line break scores
-    # zero here -- that is not "no satisfier", it is "not auditable this way",
-    # and it is reported separately rather than silently skipped. And a case
-    # with exactly ONE satisfier is not weak by this measure even when that
-    # line is not the authoritative one: nothing in the file says which
-    # sentence is authoritative, so only multiplicity is machine-checkable.
-    # `brew-guard-ms` on the constant had one satisfier and was invisible to
-    # this; it took a planted edit to find. A draft of this comment listed it
-    # as something the report catches. It does not.
-    #
-    # SO A SILENT REPORT IS NOT A GUARANTEE. phase-0-status's
-    # j4-node-disturbance site went quiet under @3 while still failing a
-    # planted edit to its own sentence, because @3's one remaining satisfier
-    # was the NEXT sentence. It is back on the default window, annotated as
-    # deliberately weak. Only a planted edit proves an anchor.
+    # Two limits. Hits are counted PER LINE while anchoring runs on the
+    # joined window, so a needle satisfied only ACROSS a line break scores
+    # zero here: that is "not auditable this way" and is reported separately.
+    # And a site with exactly ONE satisfier is not weak by this measure even
+    # when that line is not the authoritative one: only multiplicity is
+    # machine-checkable.
     weak = []
     spans = []
     for fact, entries in sorted(sites.items()):

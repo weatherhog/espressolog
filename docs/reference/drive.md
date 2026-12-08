@@ -11,7 +11,7 @@ been built yet.** The PCB carries the circuit
 a board is on the machine, its output jumpers are open and its gate chip
 is out, so it cannot press anything (invariant 1). Only the one-shot
 timing has been measured, on a breadboard. The bench procedure for a built board is
-[`drive-bench.md`](../drive-bench.md). What a press has to look like, seen
+[`drive-bench.md`](../build/drive-bench.md). What a press has to look like, seen
 from the machine, is in [switches](switches-j2.md), "Pressing a lever
 electrically"; the pins are in [board](board.md).
 
@@ -242,7 +242,7 @@ high.**
   because every normal press ends the gate pulse early.
 
 **Whether to keep the gate is undecided** and waits for the bench
-measurements ([`drive-bench.md`](../drive-bench.md)). The rule proposed
+measurements ([`drive-bench.md`](../build/drive-bench.md)). The rule proposed
 for it: keep the gate if its shortest pulse is clearly longer than every
 drive channel's longest and its longest is at most 500 ms.
 

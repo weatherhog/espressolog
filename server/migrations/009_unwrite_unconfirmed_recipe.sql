@@ -38,13 +38,14 @@
 -- because they were tagged in one batch from one seed; shots after the
 -- snapshot were each seeded from a different preceding dose, so expect
 -- roughly 60 % of that damage to remain. Cleaning it would need per-shot
--- judgement, not a predicate -- and the capture screen no longer creates new
+-- judgement, not a predicate -- and the capture screen does not create new
 -- cases, so the population is closed.
 --
 -- VERIFIED ON THE SNAPSHOT'S 80 ROWS ONLY (2026-09-29, user_version 6). The
 -- literal-triple update rests on 2.4 / 93.0 / 0.0 being unique, checked on
--- the snapshot only. On a database that has not run this migration yet,
--- these two queries list what each update will null:
+-- the snapshot only. On a database that has not run this migration yet, run
+-- these two queries on a copy BEFORE deploying; they list what each update
+-- will null:
 --
 --   -- the literal-triple update:
 --   SELECT id, grind_dial, brew_temp_c, preinfusion_s, dose_ground_g
@@ -71,8 +72,8 @@
 -- REVERSIBLE. The value removed here is 18.109 throughout, recoverable from
 -- shot 79. Shot 3's removed recipe is the literal 2.4 / 93 / 0 / 18.0.
 --
--- The leak itself is closed in web/src/Capture.jsx: every field is compared
--- against its seed and sent only when it differs.
+-- The leak itself is closed in web/src/Capture.jsx: a field is sent only
+-- when the operator touched it (its `touched` set).
 
 -- ORDER MATTERS, and the two updates are named by PREDICATE, here and above,
 -- rather than by number.

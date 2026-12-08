@@ -533,9 +533,9 @@ func TestIngestDoesNotInheritFromTheFuture(t *testing.T) {
 // v2BuildRecord assembles a record the way the firmware does, carrying the
 // v2 machine fields. Deliberately not a fixture file: the point is to
 // exercise the machine fields, and a hand-built record makes it obvious what
-// is being claimed. It is written as the current format — the
-// in-memory Header is the v3 layout — with "no press seen" in the v3 fields;
-// v2's own byte layout is covered by internal/record's tests.
+// is being claimed. It is written as the current format (v6, the
+// in-memory Header's layout) with "not known" in the v3 to v6 fields; v2's
+// own byte layout is covered by internal/record's tests.
 func v2BuildRecord(t *testing.T, boilerDc int16, timerDl uint16, touched bool) ([]byte, *record.Record) {
 	t.Helper()
 	h := record.Header{
@@ -610,7 +610,7 @@ func TestIngestStoresMachineSignals(t *testing.T) {
 }
 
 // "The display bus was off" must read as NULL, not as zero degrees in a
-// zero-second shot. A v1 record says the same thing by predating 0e.
+// zero-second shot. A v1 record says the same thing by predating the display bus.
 func TestIngestLeavesMachineSignalsNullWhenUnavailable(t *testing.T) {
 	// v2 record, display bus off: firmware writes TempNone and 0.
 	raw, rec := v2BuildRecord(t, record.TempNone, 0, false)
@@ -689,9 +689,9 @@ func v2BuildFlowRecord(t *testing.T, seq uint32, flowTap bool, n int) ([]byte, *
 	copy(h.FirmwareVersion[:], "0.9.0")
 
 	// Deliberately NOT co-linear with TMs or WeightMg. With InletPulses: i
-	// against TMs: i*100, binding smp.TMs/100 by mistake reads back
-	// identically and the test passes — it cannot tell which field the ingest
-	// actually stored.
+	// against TMs: i*100, binding smp.TMs/100 by mistake would read back
+	// identically and the test would pass — it could not tell which field the
+	// ingest actually stored.
 	pulses := []uint16{0, 3, 3, 7, 19, 19, 20, 41, 97, 98, 250, 251}
 	if n > len(pulses) {
 		t.Fatalf("v2BuildFlowRecord: n=%d exceeds the %d fixture values", n, len(pulses))

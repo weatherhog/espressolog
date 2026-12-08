@@ -1,9 +1,8 @@
 // Package ambient reads the room temperature and humidity at a moment in
 // time from Home Assistant, for shot.ambient_c / shot.ambient_rh.
 //
-// Home Assistant CONSUMES this system's data and never stores it
-// (CLAUDE.md, Architecture); reading a room sensor FROM it is the other
-// direction and does not change that.
+// Nothing is sent to Home Assistant (docs/reference/architecture.md); this
+// package only reads a room sensor from it.
 //
 // Two sources, tried in this order:
 //
@@ -269,8 +268,8 @@ func (c *Client) state(ctx context.Context, t time.Time) (Reading, error) {
 // entry whose last_changed is at or before t -- or nil when that state is
 // not a number ("unavailable", "unknown"). An older numeric value is NOT
 // reached back for: a sensor that went unavailable hours before the shot
-// would pass a stale reading off as exact; the caller
-// falls back to the hour's mean instead.
+// would pass a stale reading off as exact; the caller falls back to the
+// hour's mean instead.
 func lastAtOrBefore(list []histEntry, t time.Time) *float64 {
 	var in *histEntry
 	for i := range list {

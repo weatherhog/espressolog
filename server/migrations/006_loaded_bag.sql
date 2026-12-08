@@ -30,9 +30,9 @@ ALTER TABLE bean ADD COLUMN loaded_at TEXT;
 --
 -- Mirrors dose_source. An analysis needing certainty can require 'user';
 -- the noise-floor analysis decides for itself whether an inferred bean is
--- good enough. Without
--- this column an inferred value would be indistinguishable from a
--- confirmed one, which is the part that would quietly corrupt a noise floor.
+-- good enough. Without this column an inferred value would be
+-- indistinguishable from a confirmed one, which is the part that would
+-- quietly corrupt a noise floor.
 ALTER TABLE shot ADD COLUMN bean_source TEXT
   CHECK (bean_source IN ('loaded','user','backfill') OR bean_source IS NULL);
 

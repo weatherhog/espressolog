@@ -19,8 +19,8 @@ import (
 // setpoint_touched = 1)`. `id` is INGEST order and `started_at` is PULL order,
 // and they diverge as documented normal behaviour: the spool uploads in
 // filename order, "across boots order is arbitrary", and a WiFi outage
-// delivers a backlog out of sequence. And it is `>=` rather than `>`, which
-// would exclude the edit shot itself — the one row that holds the NEW setting.
+// delivers a backlog out of sequence. And it is `>=`: `>` would exclude the
+// edit shot itself — the one row that holds the NEW setting.
 
 // shotAt builds a v2 shot record pulled at a given time. v2BuildRecord in
 // store_test.go hardcodes now() and seq 1, and these tests need control of both.
@@ -276,7 +276,8 @@ func TestRecipeCarryHonoursAConfirmationOnTheEditShot(t *testing.T) {
 // lands on that row and then propagates forward through it for ever.
 //
 // This test asserts the CORRECT behaviour and is skipped. Closing the gap
-// (see defaultRecipe's comment: read-time carry, or *_source columns) makes it
+// (see defaultRecipe's comment: read-time carry, or unwriting later
+// 'carried' rows at ingest) makes it
 // pass, at which point delete the Skip.
 func TestRecipeCarryKnownGapOnReversedArrival(t *testing.T) {
 	t.Skip("known gap: the carry is stamped at ingest and cannot be retroactively " +

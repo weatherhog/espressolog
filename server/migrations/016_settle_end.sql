@@ -1,5 +1,5 @@
--- How each shot's settle ended. No
--- record field says whether the cup was lifted, on any detector version,
+-- How each shot's settle ended. No record field says whether the cup was
+-- lifted, on any detector version,
 -- and from 0a.8 the old tells are gone: a lift while settling keeps the
 -- backdated stop_ms and stores a real-looking settle_offset_g (the drips
 -- before the lift), where up to 0a.7 it overwrote stop_ms with the last

@@ -70,7 +70,7 @@ const (
 	// this shot was recorded. Latched by the firmware, because PrG is a
 	// transient banner and the blink stops the moment they walk away.
 	FlagSetpointTouched = 0x08
-	// FlagFlowTap (v2): the flowmeter tap was live, so each sample's
+	// FlagFlowTap (firmware 0.9.0, on v2 and later): the flowmeter tap was live, so each sample's
 	// InletPulses is a measurement. Absent, the field is the placeholder 0
 	// it has carried since v1 and means "nothing was counting" — which is
 	// not the same fact as "no water moved", and must not reach the archive

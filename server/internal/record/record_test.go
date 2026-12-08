@@ -421,7 +421,7 @@ func TestDecodeV5Setpoint(t *testing.T) {
 }
 
 // A v2 record must still decode, its v2 fields intact and the v3 ones "not
-// known" — v2 records exist spooled on the board (invariant 6).
+// known" — v2 records can still sit in a board's spool (invariant 6).
 func TestDecodeV2ReportsNoPumpStart(t *testing.T) {
 	r, err := Decode(buildV2(t, nil))
 	if err != nil {

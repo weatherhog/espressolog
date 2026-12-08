@@ -8,8 +8,8 @@
 -- forced stop at 60 s, it only flags it, and the yield and mean flow are as
 -- 0a.6 measured them -- distrust them on such a row. Up to 0a.6 such an
 -- object entered the peak and the yield, at a lift or at the end of
--- settling (shot 205: 37.8 g stored as 49.41 g; shot 81: 37.4
--- as 43.5), and so did the press of a hand gripping the cup to lift it
+-- settling (shot 205: 37.8 g stored as 49.41 g; shot 81: 37.4 as 43.5),
+-- and so did the press of a hand gripping the cup to lift it
 -- (shot 65: 23.9 as 31.6).
 --
 --   1     disturbed (see above for what was and was not repaired)
@@ -20,5 +20,5 @@
 -- also a placement is still excluded as a placement). The samples stay raw
 -- (invariant 3), so the disturbance is still visible in the curve. Nothing
 -- is backfilled: older rows were judged by hand, and the worst of them were
--- excluded by hand: 200, 201, 81, 205 and 65.
+-- excluded by hand: shots 200, 201, 81, 205 and 65.
 ALTER TABLE shot ADD COLUMN disturbed INTEGER;

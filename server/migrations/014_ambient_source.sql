@@ -4,7 +4,7 @@
 --
 --   'ha_state'   the state in force at started_at -- the sensor's last
 --                REPORTED value, however long before; Home Assistant keeps
---                raw states ~10 days, so live shots
+--                raw states ~10 days, so it fills live shots
 --   'ha_hourly'  the mean of the hour containing started_at, from Home
 --                Assistant's long-term statistics -- how older shots and
 --                the archive get filled; coarser, a room moves little

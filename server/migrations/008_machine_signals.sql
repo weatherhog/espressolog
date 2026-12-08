@@ -2,19 +2,19 @@
 --
 -- Everything in `shot` until now was either measured by a scale or typed in
 -- by a human. These three come off the machine's own front display, decoded
--- at J5 (docs/reference/display-bus.md). Spool format v2 carries them; v1 records predate
--- the display bus and leave all three NULL, which is honest rather than
--- zero.
+-- at J5 (docs/reference/display-bus.md). Spool format v2 carries them; v1
+-- records predate the display bus and leave all three NULL, which is honest
+-- rather than zero.
 
 -- The temperature the machine was showing immediately before the pump
 -- started.
 --
--- READ THIS BEFORE TRUSTING THE VALUE. It is NOT simply "what the machine
--- said its boiler had". Measured (docs/reference/display-bus.md, "What the
+-- READ THIS BEFORE TRUSTING THE VALUE. It is NOT simply the boiler's
+-- temperature (docs/reference/display-bus.md, "Temperature" and "What the
 -- stored boiler temperature means"):
---   * below ~88 C the display demonstrably tracks the boiler -- it climbs
---     one degree at a time and jitters +-1 C, so a sub-88 reading here IS
---     a real temperature;
+--   * below ~88 C the display follows the boiler (inferred from the warm-up
+--     capture, no second thermometer) -- it climbs one degree at a time and
+--     jitters +-1 C, so a sub-88 reading here is a real temperature;
 --   * at the setpoint value it holds +-0 C for a minute at a time, which
 --     no PID boiler does, and during post-steam cooldown it blinks ` 95`
 --     while the boiler is demonstrably hotter than that.
@@ -27,7 +27,8 @@
 -- It is read from before the pour and not during it, because the machine
 -- takes the display over for its shot timer the moment the pump runs — so
 -- a mid-shot boiler temperature is not available from this source at all,
--- and shot_sample.temp_dc will be NULL for most of a shot.
+-- and shot_sample.temp_dc is NULL in every sample so far
+-- (docs/reference/record-format.md, Samples).
 ALTER TABLE shot ADD COLUMN boiler_temp_start_c REAL;
 
 -- The machine's OWN shot timer, in seconds. Its pump-on to pump-off

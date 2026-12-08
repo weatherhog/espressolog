@@ -266,8 +266,8 @@ func defaultContext(tx *sql.Tx, startedAt time.Time) (machineID, grinderID, epoc
 // settings and survive it.
 //
 // The capture screen sends only the fields a human touched (migration 009
-// records what a seeded brew_temp_c and preinfusion_s PATCHed on every save
-// did to the archive). That leaves the two columns with no source of their
+// records what a screen that PATCHed every seeded field on save did to the
+// archive). That leaves the two columns with no source of their
 // own, so the carry-forward has to exist somewhere: here, at ingest, where it
 // is at least honest about being an inference and is bounded by the shot's
 // own start time.
@@ -315,11 +315,11 @@ func defaultRecipe(tx *sql.Tx, epochID any, startedAt time.Time, thisShotEditedA
 	// A v5 record that saw the setpoint dialled (brew_temp_source 'display')
 	// does not depend on any of this: its value is the machine's own.
 	//
-	// Both are schema changes and neither has been made.
-	// TestRecipeCarryKnownGapOnReversedArrival documents the case and will
-	// start failing the moment it is fixed. The
-	// same gap applies to setpoint_pending (v5): a pending shot that arrives
-	// after a later one does not unwrite that one's carried temperature.
+	// Neither has been made. TestRecipeCarryKnownGapOnReversedArrival
+	// documents the case: it is skipped and asserts the correct behaviour, so
+	// it passes once the gap is closed and its Skip is removed. The same gap
+	// applies to setpoint_pending (v5): a pending shot that arrives after a
+	// later one does not unwrite that one's carried temperature.
 	//
 	// STOP AT A RECORDED PARAMETER EDIT, for BOTH values.
 	//
@@ -337,9 +337,10 @@ func defaultRecipe(tx *sql.Tx, epochID any, startedAt time.Time, thisShotEditedA
 	// setpoint_pending, v5 — not here: see the brew-temperature carry below.)
 	// BEFORE FIRMWARE 0.9.9 the decoder latched on ANY two blank frames
 	// within BLINK_WINDOW_US, so every steam cycle latched too
-	// (docs/reference/display-bus.md, "The blink rule"). A shot from that firmware that saw a
-	// post-steam blink after pump-off reached this guard and lost its
-	// carried brew_temp_c / preinfusion_s — and, through the `since` floor
+	// (docs/reference/display-bus.md, "The blink rule"). A shot from that
+	// firmware that saw a post-steam blink after pump-off reached this guard
+	// and lost its carried brew_temp_c / preinfusion_s — and, through the
+	// `since` floor
 	// below, so did every later shot until a value was typed. Whether any
 	// shot did is unchecked. 0.9.9 latches on blank onsets and steam does
 	// not latch.
@@ -350,14 +351,14 @@ func defaultRecipe(tx *sql.Tx, epochID any, startedAt time.Time, thisShotEditedA
 	// setpoint_touched = 0 as "no edits ever happened".
 	//
 	// setpoint_touched latches on the display blanking twice inside
-	// BLINK_WINDOW_US, plus `PrG`. It is not only "the machine's own
-	// statement that the brew temperature was being changed", and
-	// preinfusion_s is not exempt: the SET UP menu (docs/reference/
-	// display-bus.md, "Buttons and menus") holds `Pr` (pre-infusion, 0-5 s),
-	// edited by the same gesture and rendered by the same blanking, so the
-	// flag is evidence of a parameter edit IN GENERAL — at least as
-	// informative about preinfusion as about temperature. Exempting it would
-	// carry preinfusion across exactly the event the guard exists to stop.
+	// BLINK_WINDOW_US, plus `PrG`. It is evidence of a parameter edit IN
+	// GENERAL, not only of a brew-temperature change, so preinfusion_s is not
+	// exempt: the SET UP menu holds `Pr` (pre-infusion, 0-5 s), edited by the
+	// same gesture and rendered by the same blanking
+	// (docs/reference/display-bus.md, "Buttons and menus"). The flag is at
+	// least as informative about preinfusion as about temperature, and
+	// exempting it would carry preinfusion across exactly the event the guard
+	// exists to stop.
 	//
 	// COMPARE started_at, NOT id (`id > (SELECT MAX(id) ...)`): id is
 	// INGEST order while started_at is PULL order. They diverge as
@@ -372,7 +373,7 @@ func defaultRecipe(tx *sql.Tx, epochID any, startedAt time.Time, thisShotEditedA
 	// human typed it — and is then the only row that does. Excluding it means
 	// brew_temp_c goes NULL on the edit shot and stays NULL on every shot
 	// after it, since nothing downstream ever has a value to carry.
-	// Measured. Its MACHINE values ('display', 'flow') predate the edit
+	// Measured with >. Its MACHINE values ('display', 'flow') predate the edit
 	// and are excluded below instead.
 	since := `COALESCE((SELECT MAX(started_at) FROM shot
 	                     WHERE setpoint_touched = 1 AND started_at <= ?), '')`
@@ -386,8 +387,8 @@ func defaultRecipe(tx *sql.Tx, epochID any, startedAt time.Time, thisShotEditedA
 		// Only brew_temp_c and preinfusion_s: beanID and grindDial are already
 		// assigned above and stay. setpoint_touched latches on the machine's
 		// DISPLAY, and the machine's SET UP menu holds no grinder parameter,
-		// so an edit says nothing about the dial or the bag. (Not "the
-		// settings this shot ran with are unknown": only these two go NULL.)
+		// so an edit says nothing about the dial or the bag. (So only these
+		// two go NULL, not all four.)
 		return
 	}
 	// A shot that recorded an edit is NOT a carry source unless a human typed
@@ -424,10 +425,10 @@ func defaultRecipe(tx *sql.Tx, epochID any, startedAt time.Time, thisShotEditedA
 // How far back an inferred machine setting may reach. Without this the carry
 // is unbounded: a shot ingested a YEAR after the last recorded value inherits
 // it, and an inferred temperature reads like a confirmed one to anything that
-// does not check brew_temp_source (012; there was no source column before). That is the
-// very distinction migration 009 exists to restore, so leaving the carry
-// unbounded would move fabrication from the UI to the server and drop its
-// audit trail on the way.
+// does not check brew_temp_source (migration 012). That is the very
+// distinction migration 009 exists to restore, so leaving the carry unbounded
+// would move fabrication from the UI to the server and drop its audit trail
+// on the way.
 //
 // 14 days is long enough to cover a holiday and short enough that a long gap
 // degrades to NULL.
@@ -581,7 +582,7 @@ func insertShot(tx *sql.Tx, rec *record.Record, scaleID any, startedAt time.Time
 		// .UTC() to match every READ site. Equivalent today only because
 		// Ingest hands this an already-UTC time; the moment anything passes a
 		// zoned one, stored strings gain "+02:00" and MAX(started_at) — which
-		// the parameter-edit guard above now depends on — stops being
+		// the parameter-edit guard above depends on — stops being
 		// chronological.
 		startedAt.UTC().Format(time.RFC3339), h.TzOffsetMin, scaleID,
 		machineID, grinderID, epochID,
@@ -618,9 +619,9 @@ func insertShot(tx *sql.Tx, rec *record.Record, scaleID any, startedAt time.Time
 		pst.Close()
 	}
 
-	// inlet_pulses is a placeholder 0 in every record written before the flow
-	// tap was wired — v1 by format, and v2 whenever the tap was simply off —
-	// so a stored 0 would be indistinguishable from "no water moved". The
+	// inlet_pulses is a placeholder 0 in every record written without a live
+	// flow tap — every v1 record, and a later record without FLOW_TAP
+	// (firmware before 0.9.0, or the tap off) — so a stored 0 would be indistinguishable from "no water moved". The
 	// header flag is the only thing that separates them, which is why this
 	// is keyed on FlowTap() and not on the format version. temp_dc draws the
 	// same distinction with INT16_MIN.
@@ -724,7 +725,8 @@ const (
 )
 
 // A fragment is a small record the detector closed just before a real
-// shot, and being first after the weighing it takes the dose. Two kinds, both seen twice:
+// shot, and being first after the weighing it takes the dose. Two kinds,
+// both seen twice:
 //   - a KNOCK: the lever press itself jolts the scale. Shot 257's record
 //     starts at 07:18:31.5 and shot 258's press is at 07:18:31.5; 232 is
 //     0.6 s before 233's press. One step to 5.0 / 5.3 g, flat, stop_ms
@@ -901,9 +903,9 @@ func attributeDoseToShot(tx *sql.Tx, shotID int64, startedAt time.Time) error {
 // fragment reclaimDoseFromFragment excluded (fragmentPrefix); nothing
 // else: a shot the user excluded by hand (a prep error, "discarded at
 // capture") still used the coffee and can take its dose, and a false reject
-// the user un-excludes becomes eligible (keyed on the
-// editable `excluded` alone, the two paths would disagree after any edit).
-// KNOWN, older than this: with reordered uploads it takes the earliest
+// the user un-excludes becomes eligible (keyed on the editable `excluded`
+// alone, the two paths would disagree after any edit).
+// KNOWN GAP: with reordered uploads it takes the earliest
 // weighing to ARRIVE, not the last one before the shot.
 func attributeWeighingToLaterShot(tx *sql.Tx, weighingID int64, grams float64, observedAt time.Time) error {
 	if grams < doseMinG || grams > doseMaxG {

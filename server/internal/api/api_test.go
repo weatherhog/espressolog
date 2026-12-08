@@ -76,8 +76,8 @@ func TestUnknownAPIPathsDoNotLookLikeSuccess(t *testing.T) {
 // is exactly why the marker exists and why the device must require it rather
 // than trust 2xx.
 //
-// The test asserts the 200 its name promises: a condition the guard above
-// makes unreachable would be a test that cannot fail.
+// It asserts the 200 its name promises; a test ending on a condition the
+// /api/ guard makes unreachable could not fail.
 func TestSiteRootAnswers200WithoutTheMarker(t *testing.T) {
 	h := newTestHandler(t)
 	for _, path := range []string{"/espressolog/api/v1/ingest", "/", "/anything"} {

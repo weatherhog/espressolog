@@ -42,8 +42,8 @@ CREATE UNIQUE INDEX ix_equipment_ble ON equipment(ble_address)
 -- it was pulled under, and you never fit a model across epochs
 -- without an explicit offset.
 --
--- Phase 2 (stepper motor) slots in here too: same concept, the
--- epoch is just where the homing switch was that time.
+-- A stepper motor on the grinder would slot in here too: same
+-- concept, the epoch is just where the homing switch was that time.
 -- ------------------------------------------------------------
 CREATE TABLE grind_epoch (
   id           INTEGER PRIMARY KEY,
@@ -136,7 +136,7 @@ CREATE TABLE shot (
   -- grind
   grind_epoch_id    INTEGER REFERENCES grind_epoch(id),
   grind_dial        REAL,               -- what the collar reads: 2.4
-  grind_steps       INTEGER,            -- absolute stepper position; NULL until phase 2
+  grind_steps       INTEGER,            -- absolute stepper position; NULL: no stepper is fitted
 
   -- dose. You weigh once, after grinding, because the freezer doses
   -- are pre-portioned. So dose_ground_g is measured and dose_in_g is
@@ -169,8 +169,10 @@ CREATE TABLE shot (
   first_drip_ms     INTEGER,            -- true puck-resistance signal once the
                                         -- switch is sensed: pump-on to first liquid
   stop_ms           INTEGER,            -- intent: when the pump stopped.
-                                        -- Weight-derived: there is no
-                                        -- pump-stop signal. What the detector
+                                        -- Weight-derived on every detector
+                                        -- version: the stop is never taken from
+                                        -- the machine (from 0a.9 its timer only
+                                        -- holds a pour open). What the detector
                                         -- stores depends on the path that ended
                                         -- the shot, and ONLY THE NORMAL ONE IS
                                         -- BACKDATED:
@@ -227,15 +229,16 @@ CREATE TABLE shot (
                                         -- settle_offset_g = 0 was the nearest tell
                                         -- (a flat stop can hit 0 by coincidence);
                                         -- on 0a.8 a lift's offset looks real.
-                                        -- A count of lift-terminated shots, and why it
-                                        -- is not a rate, is in
-                                        -- docs/reference/shot-detection.md.
+                                        -- A count of lift-terminated shots, and why
+                                        -- it is not a rate, is in
+                                        -- docs/reference/shot-detection.md,
+                                        -- "Overshoot after the stop".
   stopped_by        TEXT CHECK (stopped_by IN
                       ('manual','board_timer','auto_weight','fault') OR stopped_by IS NULL),
   s_since_flush     REAL,               -- brew temp proxy on a single boiler (from 015: idle since ANY pump run)
   yield_at_stop_g   REAL,
   yield_final_g     REAL,               -- after drips settle (0a.7: the frozen peak if disturbed, see 013)
-  settle_offset_g   REAL,               -- final − at_stop. THE PHASE-1 CALIBRATION.
+  settle_offset_g   REAL,               -- final − at_stop. The calibration for stopping automatically.
   peak_flow_gps     REAL,
   mean_flow_gps     REAL,               -- over the stable window only
   flow_win_start_ms INTEGER,
@@ -288,7 +291,7 @@ CREATE TABLE shot_sample (
   -- invents measurements.
   inlet_pulses INTEGER,
   pressure_cbar INTEGER,
-  temp_dc      INTEGER,                 -- decidegrees C, from the display bus if sniffable
+  temp_dc      INTEGER,                 -- decidegrees C; NULL in every sample so far
   PRIMARY KEY (shot_id, t_ms)
 ) WITHOUT ROWID;
 
@@ -346,8 +349,9 @@ CREATE TABLE maintenance (
 );
 
 -- ------------------------------------------------------------
--- Machine events, from optocouplers on the two switch legs.
--- Read-only sensing: nothing here drives anything.
+-- Machine events. NOTHING WRITES THIS TABLE: the lever lines are
+-- read into the shot record instead (pump_line, migration 010). What
+-- follows is the intent.
 --
 -- Every energised period gets a row, whether or not it turned
 -- into a logged shot. That matters — flushes, aborted shots and
@@ -467,8 +471,9 @@ GROUP BY e.id;
 
 -- Thermal context: how long before each shot the group last saw
 -- water, and how long it ran. On a single boiler this is one of
--- the larger uncontrolled variables, and until the switch is
--- sensed it is entirely absent from the record.
+-- the larger uncontrolled variables. It reads machine_event, which
+-- nothing writes, so it returns NULLs; shot.s_since_flush (filled
+-- from 015) carries the idle time instead.
 CREATE VIEW v_shot_thermal AS
 SELECT
   s.id AS shot_id,
@@ -486,7 +491,7 @@ FROM shot s;
 
 -- The dial-in trail for whatever bag is in play: grind against
 -- flow, in order, excluding the shots you threw away. This is the
--- table the phase-3 controller will be fitted on.
+-- table a grind controller would be fitted on.
 CREATE VIEW v_dialin AS
 SELECT
   bean_id, grind_epoch_id, started_at,

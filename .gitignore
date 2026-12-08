@@ -58,6 +58,7 @@ firmware/test/host/drive_bench_test
 firmware/test/host/pump_run_test
 # macOS debug bundles from `make test SAN=1`
 firmware/test/host/*.dSYM/
+firmware/test/host/.flags
 
 # OpenSCAD renders of the case
 hardware/case/out/

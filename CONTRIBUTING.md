@@ -13,15 +13,19 @@ hardware. Each command below starts from the repository root.
 
 | You changed | Run |
 |---|---|
-| `server/` | `(cd web && npm ci)`, then `(cd server && gofmt -l . && go vet ./... && make web && go test -race ./...)`; `gofmt -l` must print nothing |
-| `firmware/` | `(cd firmware/test/host && make test && make clean && make test SAN=1)`, then `(cd firmware && pio run)` |
+| `server/` | `(cd web && npm ci)`, then `(cd server && test -z "$(gofmt -l .)" && go vet ./... && make test)` |
+| `firmware/` | `(cd firmware/test/host && make test && make test SAN=1)`, then `(cd firmware && pio run)` |
 | `web/` | `(cd web && npm ci && npm run lint && npm run build)` |
 | any document or a tagged constant | `python3 tools/check-facts.py && python3 tools/check-links.py` |
 
-`make web` builds the PWA into the server's embed directory, which is why it
-needs `npm ci`; the tests expect it there.
-CI runs all of these on every pull request. Apart from `check-facts.py`
-itself, the scripts in `tools/`, `analysis/` and `hardware/` have no automated
+`make test` in `server/` builds the PWA first, which is why it needs `npm ci`,
+and runs the tests under the race detector. `make test SAN=1` runs the host
+tests under AddressSanitizer and UndefinedBehaviorSanitizer.
+CI runs all of these on every pull request, and three more that need a tool
+you may not have: staticcheck
+(`go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...` in `server/`),
+govulncheck and gitleaks. Apart from `check-facts.py` and `check-links.py`
+themselves, the scripts in `tools/`, `analysis/` and `hardware/` have no automated
 checks yet; say in the pull request how you ran them.
 
 ## Rules that are not negotiable

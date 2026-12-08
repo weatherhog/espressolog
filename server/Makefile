@@ -1,6 +1,7 @@
 # Build and deploy the espressolog server.
 #
-#   make test           run all Go tests
+#   make test           build the web app, then run all Go tests under the
+#                       race detector
 #   make build          native binary (development)
 #   make build-linux    static linux binary, amd64 by default (pure-Go SQLite,
 #                       so no CGO); DEPLOY_GOARCH=arm64 for e.g. a Raspberry Pi
@@ -24,7 +25,7 @@ BIN  = espressolog-server
 # exactly how that test stayed green locally while red in CI. The Vite build
 # is ~0.5 s; the prerequisite is cheaper than the trap.
 test: web
-	go test ./...
+	go test -race ./...
 
 # Build the Vite app and embed it: dist lands in internal/web/dist, which
 # go:embed picks up on the next go build.

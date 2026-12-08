@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"hash/crc32"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -69,6 +70,91 @@ func TestDecodeRealRecordNoTime(t *testing.T) {
 	if r.Header.TimeValid != 0 || r.Header.StartedAtUnixMs != 0 {
 		t.Errorf("expected unsynced record, got time_valid=%d unix_ms=%d",
 			r.Header.TimeValid, r.Header.StartedAtUnixMs)
+	}
+}
+
+// The two records firmware/test/host/spool_test.cpp writes with the real
+// spool.cpp, every header field set to a value of its own. That test holds
+// the firmware to these bytes and this one holds the decoder to them, so a
+// field that moves on one side only fails one of the two.
+func TestDecodeHostWrittenShot(t *testing.T) {
+	r, err := Decode(load(t, "shot-v6-host.bin"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mac [6]byte
+	copy(mac[:], []byte{0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0x01})
+	var det [8]byte
+	copy(det[:], "0a.9")
+	var fw [16]byte
+	copy(fw[:], "host-test")
+	want := Header{
+		Magic: Magic, FormatVersion: 6, RecordType: TypeShot, HeaderLen: headerLenV6,
+		BootID: 0x0badf00d, Seq: 0,
+		StartedAtUnixMs: 1796731200250 - 30000, StartedAtMillis: 20000,
+		TzOffsetMin: 60, TimeValid: 1, ScaleRole: 0, ScaleMac: mac,
+		Flags:           FlagFlowTap | FlagDisturbed,
+		DetectorVersion: det, FirmwareVersion: fw,
+		StopMs: 27300, YieldAtStopMg: 35900, YieldFinalMg: 36800, SettleOffsetMg: 900,
+		PeakFlowMgps: 2100, MeanFlowMgps: 1650, FlowWinStartMs: 6100, FlowWinEndMs: 24000,
+		BoilerTempStartDc: 940, MachineTimerDl: 273,
+		PumpLine: Pump2Cup, PumpLeadMs: 7400,
+		PrePulseTotal: 7, PrePulseFlags: 1, PrePulseCount: 7,
+		SetpointDc:  950,
+		MachineOnMs: 1800000, MachineOnFlags: 1, PumpIdleMs: 600000,
+		SampleCount: 8,
+		Crc32:       r.Header.Crc32, // Decode has checked it
+	}
+	if r.Header != want {
+		t.Errorf("header\n got %+v\nwant %+v", r.Header, want)
+	}
+	if len(r.Samples) != 8 {
+		t.Fatalf("samples = %d, want 8", len(r.Samples))
+	}
+	for i, s := range r.Samples {
+		w := Sample{TMs: uint16(i * 100), WeightMg: int32(i*4500 - 200), InletPulses: uint16(i * 3), TempDc: TempNone}
+		if s != w {
+			t.Errorf("sample %d = %+v, want %+v", i, s, w)
+		}
+	}
+	wantPulses := []uint16{100, 111, 122, 133, 144, 155, 166}
+	if !slices.Equal(r.PrePulseMs, wantPulses) {
+		t.Errorf("pre-pulses = %v, want %v", r.PrePulseMs, wantPulses)
+	}
+}
+
+func TestDecodeHostWrittenWeighing(t *testing.T) {
+	raw := load(t, "weighing-v6-host.bin")
+	if len(raw) != headerLenV6 {
+		t.Fatalf("length = %d, want one %d-byte header", len(raw), headerLenV6)
+	}
+	r, err := Decode(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mac [6]byte
+	copy(mac[:], []byte{0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0x02})
+	var det [8]byte
+	copy(det[:], "0a.9")
+	var fw [16]byte
+	copy(fw[:], "host-test")
+	want := Header{
+		Magic: Magic, FormatVersion: 6, RecordType: TypeWeighing, HeaderLen: headerLenV6,
+		BootID: 0x0badf00d, Seq: 1,
+		StartedAtUnixMs: 1796731200250 - 38000, StartedAtMillis: 12000,
+		TzOffsetMin: 60, TimeValid: 1, ScaleRole: 1, ScaleMac: mac,
+		DetectorVersion: det, FirmwareVersion: fw,
+		// What the firmware writes for "a weighing has none of this".
+		PumpLeadMs: PumpLeadNone, PrePulseTotal: PrePulsesNone, SetpointDc: TempNone,
+		MachineOnMs: MachineOnNone, PumpIdleMs: PumpIdleNone,
+		GramsMg: 18040, StableMs: 2600,
+		Crc32: r.Header.Crc32,
+	}
+	if r.Header != want {
+		t.Errorf("header\n got %+v\nwant %+v", r.Header, want)
+	}
+	if len(r.Samples) != 0 || len(r.PrePulseMs) != 0 {
+		t.Errorf("samples = %d, pre-pulses = %d, want none", len(r.Samples), len(r.PrePulseMs))
 	}
 }
 

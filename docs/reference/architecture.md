@@ -108,7 +108,7 @@ All in `firmware/src/`.
 | `main.cpp` | `setup()`, `loop()`, the serial commands, the two interrupt handlers, held shots |
 | `scale.{h,cpp}` | BLE connection to both scales, reconnect, the connect task |
 | `detector.{h,cpp}` | shot detector and weighing detector |
-| `spool.{h,cpp}` | one file per record on LittleFS; the header struct is the wire format ([record format](record-format.md)) |
+| `spool.{h,cpp}` | one file per record on LittleFS; the header struct is the wire format ([record format](record-format.md)). Host-tested against an in-memory file system (`test/host/shim/`) |
 | `spool_pick.{h,cpp}` | which spool file uploads next |
 | `upload_policy.{h,cpp}` | what to do with a record for each HTTP answer |
 | `net.{h,cpp}` | WiFi, clock, live WebSocket, HTTP upload |

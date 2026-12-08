@@ -1,4 +1,4 @@
--- first_drip_ms becomes real (firmware 0.10.0, spool format v3, 0c): the
+-- first_drip_ms becomes real (firmware 0.10.0, spool format v3): the
 -- lead of the lever press that started the pump over the detector's t=0.
 -- The schema always meant "pump-on to first liquid" by it, and that is what
 -- it now holds.
@@ -16,7 +16,7 @@
 --                   NOT NULL" still means "switch-sensed", as it did while
 --                   pour_s was always NULL.
 --   total_s         unchanged (stop_ms / 1000), so analysis built on it
---                   (0f's noise floor) keeps its meaning.
+--                   (the noise floor) keeps its meaning.
 --   pump_to_stop_s  NEW: pump-on -> stop, first_drip_ms + stop_ms. NULL
 --                   when the press was not seen (switches off, pre-v3, or no
 --                   press within 60 s before first drip).

@@ -1,6 +1,6 @@
 -- ------------------------------------------------------------
--- Seed the known hardware. Single-user system, the hardware is
--- documented in CLAUDE.md — making rows for it here means every
+-- Seed the known hardware. Single-user system with one machine and one
+-- grinder (README.md) — making rows for it here means every
 -- ingested shot can reference machine/grinder/epoch from day one
 -- instead of accumulating NULLs that need backfilling.
 --

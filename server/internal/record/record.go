@@ -18,9 +18,9 @@ import (
 // format version this server does not know yet — firmware flashed before the
 // server was deployed. It is NOT a verdict on the record: the ingest handler
 // answers it with a retryable status, so the device keeps the shot until the
-// server catches up, instead of quarantining it (invariant 6). Until
-// 2026-11-14 this was a plain error and became a 422, which the device
-// treats as a one-way door into /spool/bad.
+// server catches up, instead of quarantining it (invariant 6). A plain
+// error would become a 422, which the device treats as a one-way door into
+// /spool/bad.
 var ErrNewerFormat = errors.New("record format newer than this server")
 
 // maxPlausibleFormat bounds what counts as "newer" rather than garbage: a
@@ -31,10 +31,10 @@ const maxPlausibleFormat = 16
 // nonetheless intact, using only what every version shares: the 8-byte
 // prelude's header_len, a crc32 as the header's LAST field, and 10-byte
 // samples after it. Without this, one flipped bit in a v3 record's version
-// byte (3 -> 7 or 11) made a CORRUPT record retryable for ever, and since the
-// device uploads oldest-first it would stall every shot behind it (review,
-// 2026-11-15). A record that fails this is corruption, and gets the 422 the
-// device quarantines.
+// byte (3 -> 7 or 11) would make a CORRUPT record retryable for ever, and
+// since the device uploads oldest-first it would stall every shot behind it.
+// A record that fails this is corruption, and gets the 422 the device
+// quarantines.
 func newerLooksIntact(raw []byte) bool {
 	if len(raw) < 8 {
 		return false
@@ -70,9 +70,9 @@ const (
 	// this shot was recorded. Latched by the firmware, because PrG is a
 	// transient banner and the blink stops the moment they walk away.
 	FlagSetpointTouched = 0x08
-	// FlagFlowTap (v2, 0d): the flowmeter tap was live, so each sample's
+	// FlagFlowTap (v2): the flowmeter tap was live, so each sample's
 	// InletPulses is a measurement. Absent, the field is the placeholder 0
-	// it has carried since 0a and means "nothing was counting" — which is
+	// it has carried since v1 and means "nothing was counting" — which is
 	// not the same fact as "no water moved", and must not reach the archive
 	// looking like it.
 	FlagFlowTap = 0x10
@@ -613,7 +613,7 @@ func Decode(raw []byte) (*Record, error) {
 			SettleOffsetMg: v1.SettleOffsetMg, PeakFlowMgps: v1.PeakFlowMgps,
 			MeanFlowMgps: v1.MeanFlowMgps, FlowWinStartMs: v1.FlowWinStartMs,
 			FlowWinEndMs: v1.FlowWinEndMs,
-			// v1 predates the display bus (0e). These are exactly what the
+			// v1 predates the display bus. These are exactly what the
 			// firmware writes when it has nothing to report, so nothing
 			// downstream needs to know which version it is reading.
 			BoilerTempStartDc: TempNone,
@@ -643,7 +643,7 @@ func Decode(raw []byte) (*Record, error) {
 			MeanFlowMgps: v2.MeanFlowMgps, FlowWinStartMs: v2.FlowWinStartMs,
 			FlowWinEndMs:      v2.FlowWinEndMs,
 			BoilerTempStartDc: v2.BoilerTempStartDc, MachineTimerDl: v2.MachineTimerDl,
-			// v2 predates 0c's pump-start fields: "the machine did not say".
+			// v2 predates v3's pump-start fields: "the machine did not say".
 			PumpLine:      PumpNone,
 			PumpLeadMs:    PumpLeadNone,
 			PrePulseTotal: PrePulsesNone,

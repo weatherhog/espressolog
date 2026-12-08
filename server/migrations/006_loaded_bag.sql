@@ -29,7 +29,8 @@ ALTER TABLE bean ADD COLUMN loaded_at TEXT;
 --             archive/pre-cleanup tag.
 --
 -- Mirrors dose_source. An analysis needing certainty can require 'user';
--- 0f decides for itself whether an inferred bean is good enough. Without
+-- the noise-floor analysis decides for itself whether an inferred bean is
+-- good enough. Without
 -- this column an inferred value would be indistinguishable from a
 -- confirmed one, which is the part that would quietly corrupt a noise floor.
 ALTER TABLE shot ADD COLUMN bean_source TEXT

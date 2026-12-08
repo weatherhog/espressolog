@@ -1,17 +1,17 @@
--- Milestone 0e: the first facts the machine tells us about itself.
+-- The first facts the machine tells us about itself.
 --
 -- Everything in `shot` until now was either measured by a scale or typed in
 -- by a human. These three come off the machine's own front display, decoded
--- at J5 (see CLAUDE.md). Spool format v2 carries them; v1 records predate
+-- at J5 (docs/reference/display-bus.md). Spool format v2 carries them; v1 records predate
 -- the display bus and leave all three NULL, which is honest rather than
 -- zero.
 
 -- The temperature the machine was showing immediately before the pump
 -- started.
 --
--- READ THIS BEFORE TRUSTING THE VALUE. An earlier version of this comment
--- said "NOT brew_temp_c ... this is what the machine said it had", i.e.
--- that it is the real boiler. Measurement on 2026-10-05 undercut that:
+-- READ THIS BEFORE TRUSTING THE VALUE. It is NOT simply "what the machine
+-- said its boiler had". Measured (docs/reference/display-bus.md, "What the
+-- stored boiler temperature means"):
 --   * below ~88 C the display demonstrably tracks the boiler -- it climbs
 --     one degree at a time and jitters +-1 C, so a sub-88 reading here IS
 --     a real temperature;
@@ -37,13 +37,13 @@ ALTER TABLE shot ADD COLUMN boiler_temp_start_c REAL;
 --
 -- It does NOT say which switch direction ran. 1Cup and 2Cup are
 -- byte-identical on this bus, so distinguishing a clean cycle from a shot
--- still needs J2 sensing (0c) and switch_direction stays for that.
+-- needs the J2 lever lines (switch_direction, and pump_line from 010).
 ALTER TABLE shot ADD COLUMN machine_timer_s REAL;
 
 -- Someone entered temperature programming, or edited a value, while this
 -- shot was being recorded. A setpoint change silently invalidates a
 -- noise-floor run: it moves the brew temperature without leaving any other
--- trace, and 0f explicitly requires one setpoint across the whole run.
+-- trace, and a noise-floor run requires one setpoint throughout.
 --
 -- Latched by the firmware rather than sampled, because the `PrG` banner is
 -- transient — two frames out of 372 in a capture where the adjustment ran

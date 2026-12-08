@@ -169,7 +169,7 @@ CREATE TABLE shot (
   first_drip_ms     INTEGER,            -- true puck-resistance signal once the
                                         -- switch is sensed: pump-on to first liquid
   stop_ms           INTEGER,            -- intent: when the pump stopped.
-                                        -- Weight-derived in 0a/0c; there is no
+                                        -- Weight-derived: there is no
                                         -- pump-stop signal. What the detector
                                         -- stores depends on the path that ended
                                         -- the shot, and ONLY THE NORMAL ONE IS
@@ -227,31 +227,9 @@ CREATE TABLE shot (
                                         -- settle_offset_g = 0 was the nearest tell
                                         -- (a flat stop can hit 0 by coincidence);
                                         -- on 0a.8 a lift's offset looks real.
-                                        -- overshoot.py records seven lift-terminated
-                                        -- shots. That is a COUNT over the 45 rows
-                                        -- its filter admits (excluded = 0, yield >=
-                                        -- 15 g, one bean, one dial, one detector
-                                        -- version, ids 25/26/37 dropped) -- NOT a
-                                        -- rate, and those 45 are a subset of the
-                                        -- 2026-09-29 analysis snapshot, NOT of
-                                        -- production, which is larger. Do not derive
-                                        -- a percentage from it, and do not read any
-                                        -- of these as a row count for THIS database.
-                                        -- firmware/src/detector.h is normative.
-                                        --
-                                        -- This comment asserted the backdating
-                                        -- unconditionally for part of 2026-10-27,
-                                        -- then put the lift at 5 s and the paths at
-                                        -- mutually exclusive, across the three
-                                        -- reviews that day. The lift count was then
-                                        -- left unscoped here while CLAUDE.md and
-                                        -- detector.h were both scoped -- this repo's
-                                        -- signature defect, in the commit fixing the
-                                        -- previous instance of it. Then all three were
-                                        -- scoped to a denominator that was itself
-                                        -- wrong (46 is a filtered cohort, not the
-                                        -- archive) and briefly CI-enforced. Review,
-                                        -- 2026-10-27.
+                                        -- A count of lift-terminated shots, and why it
+                                        -- is not a rate, is in
+                                        -- docs/reference/shot-detection.md.
   stopped_by        TEXT CHECK (stopped_by IN
                       ('manual','board_timer','auto_weight','fault') OR stopped_by IS NULL),
   s_since_flush     REAL,               -- brew temp proxy on a single boiler (from 015: idle since ANY pump run)
@@ -414,14 +392,6 @@ CREATE INDEX ix_event_shot ON machine_event(shot_id);
 -- HERE. This table wants every stable reading the scale actually
 -- saw; narrowing it at capture is what makes a wrong dose
 -- un-diagnosable later.
---
--- This comment said "|dw/dt| < 0.05 g/s for >= 1.5 s" and listed
--- the plausibility window as part of the stable test until
--- 2026-10-27. Both were stale against detector.h: the flow-window
--- rule needed 2.2 s and a dose cup sits for ~2.0 s, so shot 20's
--- dose was missed by 0.2 s. CLAUDE.md was corrected the same week
--- and this copy was left behind -- in the file CLAUDE.md names as
--- winning over all documentation, which is the worst place for it.
 --
 -- Re-placing the cup produces several events; the
 -- last one wins and the earlier ones stay here unattributed,

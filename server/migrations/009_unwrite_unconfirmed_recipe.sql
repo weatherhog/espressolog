@@ -41,23 +41,24 @@
 -- judgement, not a predicate -- and the capture screen no longer creates new
 -- cases, so the population is closed.
 --
--- VERIFIED ON 80 ROWS, RUNS AGAINST MORE. The snapshot is 2026-09-29 at
--- user_version 6; production is at 8 with ~30 more shots. Statement 2 rests
--- on 2.4 / 93.0 / 0.0 being unique, checked on the snapshot only. BEFORE
--- DEPLOYING, run this on a copy of the live database:
+-- VERIFIED ON THE SNAPSHOT'S 80 ROWS ONLY (2026-09-29, user_version 6). The
+-- literal-triple update rests on 2.4 / 93.0 / 0.0 being unique, checked on
+-- the snapshot only. On a database that has not run this migration yet,
+-- these two queries list what each update will null:
 --
---   -- statement 2:
+--   -- the literal-triple update:
 --   SELECT id, grind_dial, brew_temp_c, preinfusion_s, dose_ground_g
 --     FROM shot WHERE grind_dial=2.4 AND brew_temp_c=93.0 AND preinfusion_s=0.0
 --       AND dose_source='manual'
 --       AND NOT EXISTS (SELECT 1 FROM weighing w WHERE w.shot_id=shot.id);
 --
---   -- statement 1, AND SAVE THE OUTPUT:
+--   -- the 3-decimal update, AND SAVE THE OUTPUT:
 --   SELECT id, dose_ground_g FROM shot
 --    WHERE dose_source='manual' AND dose_ground_g IS NOT NULL
 --      AND ROUND(dose_ground_g,2) != dose_ground_g;
 --
--- If the first returns anything but shot 3, statement 2 is nulling real data.
+-- If the first returns anything but shot 3, the literal-triple update is
+-- nulling real data.
 --
 -- SAVE THE SECOND RESULT SET SOMEWHERE. The "recoverable from shot 79" note
 -- below is true of the SNAPSHOT, where every matched row held 18.109. The
@@ -70,13 +71,11 @@
 -- REVERSIBLE. The value removed here is 18.109 throughout, recoverable from
 -- shot 79. Shot 3's removed recipe is the literal 2.4 / 93 / 0 / 18.0.
 --
--- The leak itself is fixed in web/src/Capture.jsx (2026-10-12): every field
--- is now compared against its seed and sent only when it differs.
+-- The leak itself is closed in web/src/Capture.jsx: every field is compared
+-- against its seed and sent only when it differs.
 
--- ORDER MATTERS, and the two are named by PREDICATE below rather than by
--- number, because they were reordered on 2026-10-12 and "statement 1" then
--- meant two different things depending on which draft you were reading. On an
--- irreversible production migration that is a real reading hazard.
+-- ORDER MATTERS, and the two updates are named by PREDICATE, here and above,
+-- rather than by number.
 --
 --   THE LITERAL-TRIPLE UPDATE  (shot 3's fabricated recipe)  runs FIRST
 --   THE 3-DECIMAL UPDATE       (the copied doses)            runs SECOND

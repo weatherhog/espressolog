@@ -196,7 +196,7 @@ func TestStateIsTheValueInForceAtTheShot(t *testing.T) {
 	}
 }
 
-// Review 2026-11-22: a sensor unavailable AT the shot must not pass its last
+// A sensor unavailable AT the shot must not pass its last
 // numeric value, hours old, off as exact -- it falls back to the hour's mean.
 func TestUnavailableAtTheShotFallsBackToTheHour(t *testing.T) {
 	history := `[
@@ -228,7 +228,7 @@ func TestPurgedHistoryFallsBackToTheHourlyMean(t *testing.T) {
 	}
 }
 
-// Review 2026-11-22: a temperature from history and no humidity there takes
+// A temperature from history and no humidity there takes
 // the humidity from the hour's mean instead of dropping it.
 func TestAMissingHumidityIsFilledFromTheHour(t *testing.T) {
 	history := `[[{"entity_id":"sensor.room_temperature","state":"21.4","last_changed":"2026-11-22T08:00:00+00:00"}]]`
@@ -243,7 +243,7 @@ func TestAMissingHumidityIsFilledFromTheHour(t *testing.T) {
 	}
 }
 
-// Review 2026-11-22: a state of "inf" or "nan" is not a reading.
+// A state of "inf" or "nan" is not a reading.
 func TestNonFiniteStatesAreNotReadings(t *testing.T) {
 	for _, v := range []string{"inf", "-Inf", "nan"} {
 		list := []histEntry{{EntityID: tempID, State: v, LastChanged: "2026-11-22T08:00:00+00:00"}}
@@ -274,7 +274,7 @@ func TestABadTokenIsAnErrorNotNone(t *testing.T) {
 	}
 }
 
-// Reviews 2026-11-22: a typo in an entity id, a sensor in the wrong unit,
+// A typo in an entity id, a sensor in the wrong unit,
 // one without long-term statistics, or a statistics connection that gives
 // no mean all stop the worker before it writes anything.
 func TestValidateRefusesWhatWouldWriteNoneAcrossTheArchive(t *testing.T) {
@@ -308,7 +308,7 @@ func TestValidateRefusesWhatWouldWriteNoneAcrossTheArchive(t *testing.T) {
 	}
 }
 
-// Review 2026-11-22: a shot younger than its hour's summary, missing a value,
+// A shot younger than its hour's summary, missing a value,
 // is retried -- not written 'none' because the hour's mean does not exist yet.
 func TestARecentShotMissingAValueIsRetriedNotNone(t *testing.T) {
 	srv := newFake(t, `[]`, nil).serve()
@@ -376,7 +376,7 @@ func (f *fakeLooker) At(_ context.Context, t time.Time) (Reading, error) {
 	return Reading{TempC: &v, Source: SourceState}, nil
 }
 
-// Review 2026-11-22: one shot that always fails must not stall the rest --
+// One shot that always fails must not stall the rest --
 // it is skipped for its backoff and the pass goes on; a shot without clock
 // time is marked, not looked up.
 func TestAFailingShotDoesNotStallTheOthers(t *testing.T) {
@@ -408,7 +408,7 @@ func TestAFailingShotDoesNotStallTheOthers(t *testing.T) {
 	}
 }
 
-// Review 2026-11-22: with the temperature in hand, a failed humidity lookup
+// With the temperature in hand, a failed humidity lookup
 // is retried, not written short.
 func TestAFailedHumidityLookupIsRetriedNotWrittenShort(t *testing.T) {
 	f := newFake(t, `[[{"entity_id":"sensor.room_temperature","state":"21.4","last_changed":"2026-11-22T08:00:00+00:00"}]]`, nil)
@@ -432,7 +432,7 @@ func (l *tooRecentLooker) At(context.Context, time.Time) (Reading, error) {
 	return Reading{}, errors.New("unreachable")
 }
 
-// Review 2026-11-22: waiting out ErrTooRecent is not a failure and does not
+// Waiting out ErrTooRecent is not a failure and does not
 // start the backoff -- the first real failure after it backs off RetryMin.
 func TestTooRecentIsAWaitNotABackoff(t *testing.T) {
 	fs := &fakeStore{set: map[int64]string{}, pending: []store.AmbientPending{{ID: 1, StartedAt: shotAt, ClockValid: true}}}
@@ -457,7 +457,7 @@ func (f *failingStore) SetAmbient(int64, *float64, *float64, string) error {
 	return errors.New("database is locked")
 }
 
-// Review 2026-11-22: a write that fails is a failure, so it is logged.
+// A write that fails is a failure, so it is logged.
 func TestAFailedWriteCountsAsAFailure(t *testing.T) {
 	fs := &failingStore{fakeStore{set: map[int64]string{}, pending: []store.AmbientPending{{ID: 1, StartedAt: shotAt, ClockValid: true}}}}
 	w := &Worker{St: fs, HL: &fakeLooker{}, Now: func() time.Time { return shotAt }}

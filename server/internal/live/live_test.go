@@ -88,22 +88,31 @@ func TestDeviceFrameReachesEveryBrowserVerbatim(t *testing.T) {
 }
 
 // A closed tab is unsubscribed when it closes, with no frame needed to
-// find out, and the other browser stays.
+// find out, and the other browser stays. That holds for a clean close and
+// for a connection that just goes away.
 func TestBrowserThatLeavesIsUnsubscribed(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	h, url := serve(t, "")
+	leave := map[string]func(*websocket.Conn){
+		"close handshake":    func(c *websocket.Conn) { c.Close(websocket.StatusNormalClosure, "") },
+		"connection dropped": func(c *websocket.Conn) { c.CloseNow() },
+	}
+	for name, gone := range leave {
+		t.Run(name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			h, url := serve(t, "")
 
-	a := dial(t, ctx, url+"/browser")
-	b := dial(t, ctx, url+"/browser")
-	waitClients(t, h, 2)
+			a := dial(t, ctx, url+"/browser")
+			b := dial(t, ctx, url+"/browser")
+			waitClients(t, h, 2)
 
-	a.Close(websocket.StatusNormalClosure, "")
-	waitClients(t, h, 1)
+			gone(a)
+			waitClients(t, h, 1)
 
-	h.Broadcast([]byte(`{"t":1}`))
-	if _, got, err := b.Read(ctx); err != nil || string(got) != `{"t":1}` {
-		t.Fatalf("the browser that stayed got %q, %v", got, err)
+			h.Broadcast([]byte(`{"t":1}`))
+			if _, got, err := b.Read(ctx); err != nil || string(got) != `{"t":1}` {
+				t.Fatalf("the browser that stayed got %q, %v", got, err)
+			}
+		})
 	}
 }
 
@@ -226,12 +235,15 @@ func TestJournalKeepsEveryDeviceFrame(t *testing.T) {
 	}
 }
 
-// A frame after midnight goes to the next day's file, named for the local
-// day, and the first day's file keeps its lines.
+// A frame after midnight goes to the next day's file, and the first day's
+// file keeps its lines. The day is the one in the clock's own zone, which
+// outside this test is the server's local time: the zone here is far from
+// UTC so that naming the file for the UTC day would show.
 func TestJournalRotatesAtTheDayBoundary(t *testing.T) {
 	dir := t.TempDir()
 	h := New(dir)
-	clock := time.Date(2026, 3, 1, 23, 59, 59, 0, time.Local)
+	t.Cleanup(func() { h.logFile.Close() })
+	clock := time.Date(2026, 3, 1, 23, 59, 59, 0, time.FixedZone("UTC+13", 13*3600))
 	h.now = func() time.Time { return clock }
 	h.journal([]byte(`{"t":1}`))
 	h.journal([]byte(`{"t":2}`))
@@ -247,7 +259,11 @@ func TestJournalRotatesAtTheDayBoundary(t *testing.T) {
 			t.Errorf("%s has %d lines, want %d", name, got, want)
 		}
 	}
-	if !strings.HasPrefix(journalLines(t, dir)[2], fmt.Sprintf(`{"ts":%d,`, clock.UnixMilli())) {
+	lines := journalLines(t, dir)
+	if len(lines) != 3 {
+		t.Fatalf("journal has %d lines, want 3: %q", len(lines), lines)
+	}
+	if !strings.HasPrefix(lines[2], fmt.Sprintf(`{"ts":%d,`, clock.UnixMilli())) {
 		t.Errorf("the line after midnight does not carry the clock's time")
 	}
 }

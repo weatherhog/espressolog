@@ -55,6 +55,14 @@ test('the edges of the window hold at any decimal, not only where floats are exa
     assert.equal(edge('0a.9', p, (tenths - 31) / 10), 'disagreed', `0a.9, ${p} s, 3.1 s under`)
     assert.equal(edge('0a.9', p, (tenths + 31) / 10), 'disagreed', `0a.9, ${p} s, 3.1 s over`)
   }
+  // The press-to-stop time has millisecond resolution: one millisecond
+  // outside the window is outside.
+  assert.equal(edge('0a.9', 23101 / 1000, 20.1), 'disagreed')
+  assert.equal(edge('0a.9', 17099 / 1000, 20.1), 'disagreed')
+  assert.equal(edge('0a.7', 29101 / 1000, 20.1), 'disagreed')
+  assert.equal(edge('0a.9', 23100 / 1000, 20.1), null)
+  assert.equal(edge('0a.9', 17100 / 1000, 20.1), null)
+  assert.equal(edge('0a.7', 29100 / 1000, 20.1), null)
 })
 
 test('a lift while settling on 0a.7: timer 35.9 against 42.3 pressed to stop (the figures of shot 212)', () => {

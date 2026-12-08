@@ -138,10 +138,11 @@ func (h *Hub) BrowserHandler() http.HandlerFunc {
 
 		ctx, cancel := context.WithCancel(r.Context())
 		defer cancel()
-		go func() { // read pump: notice the tab closing
-			// Cancelling ends the loop below at once. Without it a closed
-			// tab stayed subscribed until the next frame failed to write,
-			// which with the scales asleep can be hours away.
+		go func() {
+			// Read pump: when the tab goes, cancel ctx so the write loop
+			// below ends and the tab is unsubscribed at once, not at its
+			// next failed write, which with the machine off and the scales
+			// asleep may be hours away.
 			defer cancel()
 			for {
 				if _, _, err := c.Read(ctx); err != nil {

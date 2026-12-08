@@ -80,8 +80,10 @@ function timerVerdict(shot, p) {
   if (m == null || !(m > 0)) return null;
   if (shot.pump_line === 3) return "disagreed";
   if (p != null) {
-    // In whole milliseconds: as floats, 20.1 - 11.1 is 9.000000000000002
-    // and a timer exactly on the edge of the window would be rejected.
+    // p is whole milliseconds and m whole tenths, so their difference is
+    // a whole number of milliseconds and rounding recovers it exactly. As
+    // floats, 20.1 - 11.1 is 9.000000000000002, and a timer exactly on the
+    // edge of the window would be rejected.
     const under = Math.round((p - m) * 1000);
     return under <= timerUnderPMax(shot.detector_version) * 1000 && -under <= TIMER_OVER_P_MAX_S * 1000
       ? "ok" : "disagreed";

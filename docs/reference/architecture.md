@@ -35,14 +35,15 @@ Decisions behind this shape:
 - **Go for the service, Python for the analysis, SQLite as the interface.**
   `modernc.org/sqlite`, so no CGO. The web UI and the migrations are
   embedded in the binary.
-- **Small target.** One small Linux box or container is enough. No other
-  services are needed.
+- **Small target.** One small Linux box or container is enough (sized for
+  512 MB RAM; the database is expected to stay around 50 MB after several
+  years). No other services are needed.
 
 ### Not built
 
 | Item | State |
 |---|---|
-| MQTT summary entities for Home Assistant | Planned. No code, no broker, no topics defined. |
+| MQTT summary entities for Home Assistant | Planned: four or five summary entities by MQTT discovery, together with a command path for actuation. No code, no broker, no topics defined. |
 | Firmware update over the air | The partition table has two app slots for it. There is no OTA code; flash over USB. |
 | Actuation (pressing a lever) | Only the bench `drive` command, which reaches the machine only through jumpers that are left open ([switches](switches-j2.md)). |
 | Authentication | None. No login on any route, and the WebSocket origin check is off. Run it on a trusted network. |
@@ -55,7 +56,7 @@ actuate) is about hardware and is in `CLAUDE.md`.
 
 | # | Rule | Where it is kept |
 |---|---|---|
-| 2 | Never write flash during a shot. A write blocks for tens of ms, stalls BLE and leaves gaps in the curve. | `loop()` gates every flash write and the upload on "quiet", see below |
+| 2 | Never write flash during a shot. A write blocks for tens of ms, stalls BLE and leaves gaps in the curve. | `loop()` gates the routine flash writes and the upload on "quiet". The exceptions are listed under "One pass of `loop()`". |
 | 3 | Store raw sensor values, not derived ones. | Samples carry weight in mg and raw flowmeter pulses. The raw record is kept in `ingest_record`. |
 | 4 | Weights are integer milligrams. | Firmware and `shot_sample`. Summary columns on `shot` and `weighing.grams` are REAL grams, derived at ingest. |
 | 5 | Grind settings only compare within one grind epoch. | Ingest files each shot under the epoch in force at its start and carries the grind dial forward only within that epoch. |
@@ -94,7 +95,7 @@ Partition table (`firmware/partitions.csv`):
 | `otadata` | 0xe000 | 0x2000 | unused (no OTA code) |
 | `app0` | 0x10000 | 3 MB | firmware |
 | `app1` | 0x310000 | 3 MB | unused (no OTA code) |
-| `littlefs` | 0x610000 | 1.875 MB | spool, about 550 shots at 3.5 KB |
+| `littlefs` | 0x610000 | 1.875 MB | spool: 480 blocks of 4 KB, so roughly 400 shots (a usual shot fits one block; writes stop at 90 % full) |
 | `coredump` | 0x7F0000 | 64 KB | ends at 0x800000 |
 
 ### Source files
@@ -107,7 +108,7 @@ All in `firmware/src/`.
 | `scale.{h,cpp}` | BLE connection to both scales, reconnect, the connect task |
 | `detector.{h,cpp}` | shot detector and weighing detector |
 | `spool.{h,cpp}` | one file per record on LittleFS; the header struct is the wire format |
-| `spool_pick.{h,cpp}` | which spool file uploads next (oldest first) |
+| `spool_pick.{h,cpp}` | which spool file uploads next |
 | `upload_policy.{h,cpp}` | what to do with a record for each HTTP answer |
 | `net.{h,cpp}` | WiFi, clock, live WebSocket, HTTP upload |
 | `display.{h,cpp}` | decodes the J5 display bus |
@@ -127,8 +128,9 @@ without anyone deciding it. It needs NimBLE-Arduino 2.x.
 
 Everything except `main.cpp`, `scale`, `spool` and `net` is plain C++ with
 no Arduino dependency and is compiled and tested on the host
-(`firmware/test/host`, `make test`). `make replay` runs a captured serial
-stream through the real detector.
+(`firmware/test/host`, `make test`). `make replay` builds `replay`, which
+reads lines of `t_ms,weight_mg` on standard input and runs them through the
+real detector.
 
 ### Tasks and interrupts
 
@@ -150,12 +152,12 @@ block `loop()` for seconds.
 |---|---|
 | 1 | Count new flowmeter pulses, so each scale sample is tagged with a current count. |
 | 2 | Hand the machine timer's state to the detector. |
-| 3 | Drain the sample queue. Cup-scale samples go to the shot detector, the serial stream and the live stream. Every sample of either scale goes to that scale's weighing detector. |
+| 3 | Drain the sample queue. Cup-scale samples go to the shot detector; samples of both scales go to the serial stream, the live stream and that scale's weighing detector. A shot that finishes here is copied to a hold slot (without PSRAM it is written here, at once). |
 | 4 | Poll the levers and the display, update the machine context, send the display reading to the live stream. |
 | 5 | `detector.tick()`: end a shot on the clock when the cup scale has gone quiet. |
 | 6 | Decide "quiet": detector IDLE or ARMED, and the brew guard says the pump is not running. |
 | 7 | Write held shots if quiet. |
-| 8 | Write pending weighings if quiet. |
+| 8 | Write pending weighings if quiet, newest first. |
 | 9 | Scale housekeeping (reconnects). |
 | 10 | Network: the live socket always; upload and clock sync only if quiet. |
 | 11 | Status LED, serial commands, then a 5 ms delay. |
@@ -166,13 +168,27 @@ after a press.
 
 **Quiet** includes ARMED because a cup left on the scale keeps the detector
 ARMED most of the day. The brew guard separates "armed and idle" from
-"armed and pumping". It uses the display (the timer is showing) and the
-levers (a pump lever pressed within the last 75 s). With both taps switched
-off it always says "not running", so rule 2 then rests on the detector
-alone. Its known gaps are in [switches](switches-j2.md).
+"armed and pumping":
 
-Not every serial command checks for a shot in progress; see the command
-table.
+- a pump lever held right now counts as pumping;
+- while the display is being decoded, its timer alone decides for a brew;
+- while it is not, a 1Cup or 2Cup press counts for 75 s;
+- a hot-water press always counts for 75 s, because the display runs no
+  timer for it.
+
+With both taps switched off it always says "not running", so rule 2 then
+rests on the detector alone. Its known gaps are in
+[switches](switches-j2.md).
+
+Flash writes that do not wait for quiet:
+
+- a held shot past its time limit, or pushed out by a third shot (see
+  "From shot to database");
+- a finished shot on a board without PSRAM;
+- the serial commands marked "no check" in the command table, and `reboot`;
+- the settings write of `display`, `flow` and `switches`, which is refused
+  only while pouring or settling;
+- saving the scale address the first time a scale is bound.
 
 ### Settings
 
@@ -181,13 +197,13 @@ Runtime settings are in NVS, namespace `espl`:
 | Key | Meaning |
 |---|---|
 | `wifi_ssid`, `wifi_pass` | WiFi |
-| `endpoint` | base URL of the Go service, plain `http://` |
+| `endpoint` | base URL of the Go service: plain `http://host:port`, no path and no trailing slash. With `https://` the live stream is off. |
 | `yield_mac`, `dose_mac` | which scale has which role |
 | `display`, `flow`, `switches` | whether each machine tap is on (all off by default) |
 
 `firmware/include/secrets.h` (copy `secrets.h.example`) supplies WiFi, the
-endpoint and optionally the scale addresses. These are only seeds: they are
-written to NVS on the first boot with an empty NVS, and after that NVS wins.
+endpoint and optionally the scale addresses. These are only seeds: each is
+written to NVS when its key is empty, and after that NVS wins.
 The time zone (`TIMEZONE_POSIX`) is the exception: it is compiled in.
 
 The flowmeter glitch filter (`flow filter <us>`) is not saved; it is
@@ -195,12 +211,19 @@ The flowmeter glitch filter (`flow filter <us>`) is not saved; it is
 
 The current bean and the grind epoch are server state, not device state.
 
+**A new board needs `format yes` once.** The spool partition is never
+formatted automatically, so on a blank board it does not mount, the boot
+log says `LittleFS: MOUNT FAILED`, and no shot is kept until it is
+formatted.
+
 ### Clock
 
-The board syncs its clock by SNTP once WiFi is up and the detector is
-quiet. A record carries both `millis()` and, when the clock is valid, the
+The board starts SNTP once WiFi is up and the detector is quiet. The
+servers are fixed in `net.cpp` (`pool.ntp.org`, `time.cloudflare.com`), so
+the board needs to reach the internet for a valid clock. A record carries both `millis()` and, when the clock is valid, the
 wall-clock time. A record written without a valid clock gets its upload
-time as `started_at` on the server.
+time as `started_at` on the server, gets no room reading, and takes no
+part in the fragment rule.
 
 Without WiFi credentials the network code does nothing: no live stream, no
 upload, no clock. Shots still go to the spool.
@@ -208,10 +231,12 @@ upload, no clock. Shots still go to the spool.
 ### Scales
 
 Two Bookoo Themis scales: one under the cup (role *yield*), one for the
-ground dose (role *dose*). The system works with one; the dose is then
-typed in.
+ground dose (role *dose*). The system works the same with one: a dose
+weighed on the cup scale is attributed like any other.
 
 - The first Bookoo the scanner sees is bound to the yield role and saved.
+  Switch on only the cup scale for the first boot, or set the roles with
+  `assign`.
 - The dose scale is only used after `assign dose <mac>` (or
   `SCALE_DOSE_MAC`). Binding the second scale automatically would be a
   guess.
@@ -240,7 +265,7 @@ one per line. The USB port also carries the raw sample stream.
 | `status`, `s` | scales, detector state, flow, spool count, heap, taps | |
 | `net` | WiFi, address, clock, live link, endpoint, stuck upload | |
 | `scales` | list the Bookoos in range | |
-| `assign <yield\|dose> <mac\|last>` | bind a scale to a role | |
+| `assign <yield\|dose> <mac\|last>` | bind a scale to a role | no check |
 | `tare`, `t` | tare the cup scale | |
 | `raw`, `r` | toggle the raw sample stream (on by default) | |
 | `verbose`, `v` | toggle BLE library log lines | |
@@ -249,13 +274,13 @@ one per line. The USB port also carries the raw sample stream.
 | `flow filter [<us>]` | read or set the glitch filter | setting it while pouring or settling |
 | `switches [on\|off]` | J2 lever tap | pouring or settling |
 | `pins` | print the tap pin levels | |
-| `selftest [n] [hz]` | drive GPIO8 into the flowmeter input and check the count. **Disconnect the machine side of J4 first** ([flowmeter](flowmeter-j4.md)). Blocks for seconds. | |
-| `drive status\|gate\|fire\|direct` | bench timing of the drive circuit ([drive bench](../drive-bench.md)) | |
+| `selftest [n] [hz]` | drive GPIO8 into the flowmeter input and check the count. **Disconnect the machine side of J4 first** ([flowmeter](flowmeter-j4.md)). Blocks for seconds. | `flow` is off, detector not IDLE, or the run would take over 30 s |
+| `drive status\|gate\|fire\|direct` | bench timing of the drive circuit ([drive bench](../drive-bench.md)) | detector not IDLE, `display` or `flow` on, a tap pin reads high, more than 50 runs |
 | `ls`, `dump <file>`, `rm <file>` | list, print, delete spool files | no check |
-| `fake` | write a synthetic record to the spool | no check |
+| `fake` | write a synthetic shot to the spool. It uploads and is stored like a real one; `rm` it first. | no check |
 | `set <ssid\|pass\|endpoint> <value>` | write a setting; `reboot` to apply | no check |
 | `format`, `format yes` | erase the spool, including quarantined records. Without `yes` it prints what would be lost. | detector not IDLE |
-| `reboot [force]` | write held shots, then restart | a shot is still held (`force` loses it) |
+| `reboot [force]` | write held shots, then restart. Does not look at the detector: a shot in progress and any pending weighings are lost. | a held shot could not be written (`force` loses it) |
 
 "No check" means the command touches flash without looking at the
 detector. Do not use those during a shot.
@@ -270,8 +295,9 @@ detector. Do not use those during a shot.
    slots.
 3. When the machine is quiet the held shot is written to the spool, oldest
    first. It is written anyway after 5 minutes with the detector IDLE, or
-   30 minutes with it ARMED, and at once when both slots are full. A failed
-   write is retried every 30 s.
+   30 minutes with it ARMED. When a third shot finishes with both slots
+   full, the oldest is written at once to make room. A failed write is
+   retried every 30 s.
 4. Stable scale readings (weighings) wait in a RAM queue of 8 and are
    written when quiet.
 
@@ -281,8 +307,12 @@ never formatted automatically; only `format yes` does that.
 
 ### Upload
 
-When quiet and online, the board POSTs the oldest spool file as it is to
-`/api/v1/ingest`, with `X-Device-Id` set to its WiFi MAC. After a success it
+When quiet and online, the board POSTs one spool file as it is to
+`/api/v1/ingest`, with `X-Device-Id` set to its WiFi MAC. It takes the file
+whose name sorts first: all shots before all weighings, then by boot id,
+then by sequence number. Within one boot that is oldest first; across
+boots the order is arbitrary, because the boot id is random. So in a
+backlog the shots arrive before the weighings that hold their doses. After a success it
 sends the next one at once. After a failure it backs off from 5 s to 60 s.
 
 What the board does with the answer:
@@ -294,32 +324,38 @@ What the board does with the answer:
 | 422 with the header | moves it to `/spool/bad/` and never sends it again |
 | anything else | keeps it and retries |
 
+A spool file that is not a record at all (wrong magic, impossible header
+length, cut short) is moved to `/spool/bad/` without being sent.
+
 The header exists because a 2xx alone proves nothing: the service answers
-any unknown path with the web UI and status 200, so a wrong endpoint would
+any unknown path outside `/api/` with the web UI and status 200, so a wrong endpoint would
 otherwise make the board delete its only copy. The service sets the header
 on exactly three answers: 201 (stored), 200 (already had it) and 422
 (cannot be decoded).
 
-The queue is strictly oldest first. A record the server never accepts
-blocks everything behind it; after 20 failures in a row the board prints a
-`STUCK` line (and `net` shows it from 5). It does not skip ahead. Someone
-has to look.
+The board never skips ahead. A record the server never accepts blocks
+everything behind it. Every 20 failures in a row on the same record the
+board prints a line: `STUCK` when the answers point at the record (a 2xx
+without the header, or a 4xx other than 408 and 429), "still retrying"
+otherwise. `net` shows the same from 5 failures. Someone has to look.
 
 ### On the server
 
-Ingest is one transaction:
+The handler first decodes the record (formats v1 to v6). One that cannot
+be decoded is answered 422 and stored nowhere. The rest is one transaction:
 
 1. Look up `(device, boot_id, seq)` in `ingest_record`. A record seen
    before is answered 200 and not stored again.
-2. Decode the record. Formats v1 to v6 are accepted.
-3. For a shot: decide whether it is excluded (reject, fault, cup
+2. For a shot: decide whether it is excluded (reject, fault, cup
    placement), fill in the bean, grind epoch and carried recipe values,
-   store the samples, then look for its dose among the weighings. For a
-   weighing: store it, then see whether a shot without a dose is waiting
-   for it.
-4. Store the raw bytes in `ingest_record`.
+   store the samples, then look for its dose among the weighings (an
+   excluded shot takes none, except one whose scale was lost mid-pour)
+   and apply the fragment rule. For a weighing: store it, then see whether
+   a shot without a dose is waiting for it. Only a weighing of 12 to 24 g
+   can become a dose.
+3. Store the raw bytes in `ingest_record`.
 
-The rules for step 3 are in `server/internal/store/store.go`.
+The rules for step 2 are in `server/internal/store/store.go`.
 
 A record in a format newer than the server knows, with a valid checksum,
 is answered 503 so the board keeps it. Still, **deploy the server before
@@ -327,11 +363,15 @@ flashing firmware that changes the record format.**
 
 ### Where a shot can still be lost
 
+- The spool is not mounted (a new board before `format yes`).
 - Power loss while a shot is held in RAM, before it reaches the spool.
-- The spool refuses new records above 90 % full. A held shot then stays in
-  RAM and is retried; without PSRAM it is lost.
-- A weighing is dropped when the queue of 8 is full.
-- `format yes` and `reboot force`, by request.
+- The spool refuses new records above 90 % full. Two held shots then stay
+  in RAM and are retried; a third is lost. Without PSRAM every one is lost.
+- A weighing is dropped when the queue of 8 is full or when its spool
+  write fails.
+- `reboot` during a shot loses that shot, and any `reboot` loses the
+  weighings still in the queue.
+- `rm`, `format yes` and `reboot force`, by request.
 
 ## Server
 
@@ -356,48 +396,62 @@ SQLite runs in WAL mode with foreign keys on and a single connection.
 ### Migrations
 
 `server/migrations/NNN_*.sql`, applied in name order, each in a
-transaction, tracked by `PRAGMA user_version`. There are 17. **Never change
-the SQL of a migration that has been applied**: it is skipped on existing
-databases without a word. Add a new file. Comments may be edited.
+transaction. `PRAGMA user_version` counts how many have been applied, by
+position in the sorted list, not by the number in the name. There are 17.
+**Never change the SQL of a migration that has been applied**: it is
+skipped on existing databases without a word. Never delete or rename one,
+or add one that sorts before an applied one. Add a new file at the end.
+Comments may be edited.
 
-A deploy does not back up the database. Copy the file before deploying a
-version with a new migration.
+At every start the service also measures the pre-infusion run again from
+the stored pulse trains (`preinfusion_run_s`, and `preinfusion_s` where its
+source is `'flow'`).
+
+A deploy does not back up the database. Before deploying a version with a
+new migration, stop the service and copy the database file, or use
+`sqlite3 <file> ".backup <copy>"`.
 
 ### HTTP API
 
 No authentication. JSON bodies are limited to 64 KiB, and so is a record.
+Every route with an `{id}` or a JSON body also answers 400 for a bad id or
+bad JSON, and any route can answer 500 on a database error.
 
 | Route | Does | Answers |
 |---|---|---|
 | `POST /api/v1/ingest` | take one record from the board | 201 stored, 200 duplicate, 422 undecodable (these three carry the ingest header); 413 too large; 503 body not received, or format too new; 500 |
 | `GET /api/v1/live` | WebSocket for browsers | |
 | `GET /api/v1/live/device` | WebSocket for the board | |
-| `GET /api/v1/shots?limit=N` | newest shots from `v_shot`; default 50, at most 1000 | 200 |
+| `GET /api/v1/shots?limit=N` | newest shots from `v_shot`; `limit` 1 to 1000, anything else means 50 | 200 |
 | `GET /api/v1/shots/{id}` | one shot and its samples | 200, 404 |
 | `PATCH /api/v1/shots/{id}` | change user fields | 204, 404; 500 when the body names no known field |
 | `DELETE /api/v1/shots/{id}` | delete a shot; the raw record stays | 204, 404 |
 | `POST /api/v1/shots/{id}/tasting` | add a tasting | 201; 500 for an unknown shot |
 | `GET /api/v1/beans` | all bags | 200 |
 | `POST /api/v1/beans` | add a bag (`roaster` and `name` required) | 201, 400 |
-| `PATCH /api/v1/beans/{id}` | change a bag | 204, 404 |
+| `PATCH /api/v1/beans/{id}` | change a bag | 204, 404; 500 when the body names no known field |
 | `POST /api/v1/beans/{id}/load` | mark the bag as the one in the hopper | 204, 404 |
-| `GET /healthz` | liveness and a database ping | 200 |
+| `GET /healthz` | liveness and a database ping | 200, 500 |
 | any other `/api/...` | | 404 |
-| everything else | the web UI; unknown paths get `index.html` | 200 |
+| everything else | the web UI; unknown paths get `index.html` | 200; 404 when the binary was built without the web UI |
 
-Only user fields can be written. Measured fields have no write path.
-Writing a dose marks `dose_source = 'manual'`; writing the bean, brew
-temperature or pre-infusion marks that value's source as `'user'`.
+Only user fields can be written through the API. Measured fields have no
+route. Writing a dose marks `dose_source = 'manual'`; writing the bean,
+brew temperature or pre-infusion marks that value's source as `'user'`
+(clearing the bean clears its source).
 
 There are no routes for weighings, grind epochs, equipment or maintenance.
-A new grind epoch (after cleaning or changing the burrs) has to be inserted
-by hand in SQL.
+Migration 003 seeds one machine (Ascaso Dream PID), one grinder (Eureka
+Mignon Single Dose) and one initial grind epoch; scales are added when
+their first record arrives. Other equipment names, and a new grind epoch
+after cleaning or changing the burrs, have to be written by hand in SQL.
 
 ### Live stream
 
 The board sends one small JSON text frame per event to
 `/api/v1/live/device`. The service passes each frame unchanged to every
-browser on `/api/v1/live`. A slow browser loses frames; nothing waits.
+browser on `/api/v1/live`. A slow browser loses frames; nothing waits. A
+frame from the board may be at most 1024 bytes.
 
 | Frame | Meaning |
 |---|---|
@@ -408,20 +462,24 @@ browser on `/api/v1/live`. A slow browser loses frames; nothing waits.
 | `{"ev":"machine","mode":…}` | what the machine's display shows |
 | `{"ev":"ingested",…}` | from the service: a new record was stored |
 
-The display reading is filtered before it is sent (a reading must hold for
-three frames) and repeated every 5 s. It is for the web UI only and never
+The display reading is filtered before it is sent: a mode must hold for
+three decoded frames (a blank display for 1.5 s), changes go out at most
+every 250 ms, and the current reading is repeated every 5 s. It is for the web UI only and never
 part of a record.
 
 **Journal.** The service appends every frame from the board to
-`live/YYYY-MM-DD.ndjson` next to the database file, about 1 MB a day while
-the scales are awake. When a shot is missing or looks wrong, the weights
-can be taken from there and run through `make replay`.
+`live/YYYY-MM-DD.ndjson` next to the database file, as
+`{"ts":…,"f":<frame>}`, about 1 MB a day while the scales are awake. It
+is never pruned. When a shot is missing or looks wrong, the `t` and `w` of
+the cup-scale frames can be extracted from it and fed to `replay`.
 
 ### Room readings from Home Assistant
 
-Optional. After ingest, a worker fills `ambient_c`, `ambient_rh` and
-`ambient_source` on each shot. Ingest never waits for it, and an
-unreachable Home Assistant costs time, not data.
+Optional. A worker fills `ambient_c`, `ambient_rh` and `ambient_source` on
+shots that have none yet: every 30 s, ten lookups per pass, newest shots
+first. Ingest never waits for it, and an unreachable Home Assistant costs
+time, not data. A shot whose lookup fails is retried with its own backoff
+(1 minute up to 6 hours) and does not hold up the others.
 
 | `ambient_source` | Meaning |
 |---|---|
@@ -446,9 +504,12 @@ out of the repository. The sensor reads the room, not the machine.
 
 `server/deploy/` has a systemd unit, an example environment file and a
 Caddy configuration for HTTPS in front of the service. `make deploy
-HOST=user@host` builds the web UI and a static Linux binary, copies both
-the binary and the unit over and restarts the service. `DEPLOY_GOARCH`
-picks the architecture (default `amd64`).
+HOST=root@host` builds the web UI and a static Linux binary, copies the
+binary and the unit over and restarts the service. `DEPLOY_GOARCH` picks
+the architecture (default `amd64`). It needs root on the target and
+`npm ci` run once in `web/`. It does not copy the environment file (the
+unit reads `/etc/espressolog/env`) or the Caddy configuration, which needs
+a Caddy build with the Cloudflare DNS module and its own token.
 
 The board talks plain HTTP to the service port directly, not through the
 HTTPS proxy.
@@ -464,8 +525,8 @@ Vite and React, plain JavaScript, no router. Four tabs:
 | Capture | tag the latest shot: everything pre-filled, nothing required |
 | Beans | the bags, and which one is in the hopper |
 
-It polls the shot list every 30 s and refreshes at once on an `ingested`
-frame. Which bag is loaded is server state (`bean.loaded_at`), so every
+It polls the shot list every 30 s. While the Pull tab is open it also
+refreshes at once on an `ingested` frame. Which bag is loaded is server state (`bean.loaded_at`), so every
 browser sees the same one. [Overview](../overview.md) shows the screens.
 
 For development, `ESPRESSOLOG_API` tells the Vite dev server where the Go
@@ -481,21 +542,23 @@ short:
 | `shot` | one row per shot: measured summary, context, recipe values with their source, machine facts, exclusion | in use |
 | `shot_sample` | the curve: time, weight in mg, raw pulses, temperature | in use |
 | `shot_pre_pulse` | flowmeter pulses from the lever press to the pour | in use |
-| `weighing` | every stable scale reading, attributed to a shot afterwards | in use |
-| `ingest_record` | every uploaded record, raw bytes included | in use |
+| `weighing` | every stable scale reading; one of 12 to 24 g can be attributed to a shot afterwards | in use |
+| `ingest_record` | every uploaded record that could be decoded, raw bytes included | in use |
 | `tasting` | one row per tasting of a shot | in use |
 | `bean` | one row per bag | in use |
-| `equipment` | machine, grinder, scales | in use; one machine and one grinder assumed |
-| `grind_epoch` | grind zero points | read; rows are added by hand |
+| `equipment` | machine, grinder, scales | in use; one machine and one grinder assumed, seeded by migration 003 |
+| `grind_epoch` | grind zero points | read; one seeded row, further rows are added by hand |
 | `v_shot` | the read view: shot, bean, ratio, times, latest tasting. Does not filter excluded shots. | in use |
-| `v_shot_end` | whether a shot ended by lifting the cup | for analysis |
+| `v_shot_end` | whether a shot ended by lifting the cup | meant for analysis; no script queries it yet |
 | `prep_profile`, `maintenance`, `machine_event`, `flowmeter_calibration`, `v_dialin`, `v_burr_load`, `v_shot_thermal` | planned features | not written or read by any code |
 
-Deleting a shot removes its samples and tastings. Its raw record and its
-weighings stay.
+Deleting a shot removes its samples, pre-infusion pulses and tastings. Its
+raw record stays. Its weighings stay too, detached, and a detached dose
+weighing can be taken by a later-arriving shot that started within 4 hours
+after it.
 
 ## Analysis
 
 `analysis/` reads the SQLite file (copy it from the server) or, for
-`session_warmup.py`, the HTTP API with `--api`. Nothing there writes to the
+`session_warmup.py`, the HTTP API with `--api` (the newest 1000 shots). Nothing there writes to the
 database. There is no sample database in the repository yet.

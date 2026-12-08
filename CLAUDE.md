@@ -776,12 +776,12 @@ to lose a shot. The ESP32 owns the radio and the timing.
 
 **Shot upload is HTTP POST.** Simpler, curl-able, and the flash spool
 already handles retries. **The board deletes a record only on a 2xx that
-carries `X-Espressolog-Ingest`**, and quarantines only on a 422 that
-carries it; everything else is retried. **Deploy the server before
+carries `X-Espressolog-Ingest`**, and quarantines a record the server
+answered only on a 422 that carries it; every other answer is retried. **Deploy the server before
 flashing a record-format bump.**
 
-**MQTT IS NOT BUILT.** Summary entities for Home Assistant over MQTT are a
-plan; nothing in `server/` or `firmware/` publishes anything. Home
+**MQTT IS NOT BUILT.** Four or five summary entities for Home Assistant by
+MQTT discovery, arriving with the Phase 1 command path, are a plan; nothing in `server/` or `firmware/` publishes anything. Home
 Assistant would consume, never store: its entity model cannot hold a shot
 with a curve and foreign keys.
 
@@ -1551,8 +1551,8 @@ not break the workflow.
 **Show the inferred dose on the capture screen with a stepper to correct
 it.** Not a required input — a correctable default. That's how you get
 zero-friction and correctness at once. A user correction sets
-`shot.dose_source = 'manual'`; `weighing.attributed_by` is only ever
-`'auto'`.
+`shot.dose_source = 'manual'`; nothing writes `weighing.attributed_by =
+'user'`.
 
 ---
 

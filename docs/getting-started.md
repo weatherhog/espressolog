@@ -74,6 +74,11 @@ module that setting boot-loops. You also need `firmware/include/secrets.h` —
 copy `secrets.h.example` and fill in WiFi and the endpoint. It is gitignored
 and must stay that way.
 
+On a board flashed for the first time, run `format yes` once on the serial
+console: the spool partition is never formatted automatically, and until
+it is, no shot is kept
+([architecture](reference/architecture.md)).
+
 ## Analysis notebooks
 
 ```bash

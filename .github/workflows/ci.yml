@@ -15,9 +15,7 @@
 #                    absent and the test fails. It passes on a developer
 #                    machine, where dist is left populated by `make web`, so
 #                    only a clean checkout shows the difference.
-#                    gofmt, staticcheck and the race detector run here
-#                    too. The race detector sees only what the tests run,
-#                    which does not yet include the live hub.
+#                    gofmt, staticcheck and the race detector run here too.
 #   vuln           — govulncheck against the newest Go release, so a
 #                    vulnerable dependency shows up as its own red job and
 #                    not as a failed test.
@@ -51,6 +49,8 @@
 #                    declared below an early return compiles, bundles and deploys, then throws at runtime
 #                    the first time the hook count changes. eslint finds it
 #                    in 300 ms.
+#                    After the lint and before the build, `npm test` runs
+#                    the tests of the shot-time rule and the API client.
 
 name: CI
 
@@ -263,7 +263,7 @@ jobs:
       - run: pipx run --spec ruff==0.17.6 ruff check tools analysis hardware
 
   web:
-    name: web (lint + build)
+    name: web (lint + test + build)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -279,6 +279,9 @@ jobs:
       # Lint before build: a hooks violation is the failure worth reporting,
       # and a broken build would otherwise mask it.
       - run: npm run lint
+        working-directory: web
+      # Node's own test runner, so no test framework in package.json.
+      - run: npm test
         working-directory: web
       - run: npm run build
         working-directory: web

@@ -430,7 +430,9 @@ Known limits:
 - Firmware 0.15.0 flagged a power-up as a lower bound when board and
   machine share one switched socket. 0.15.1 and later do not.
 - A running bus that drops frames for 0.5 s just as watching begins reads
-  as a power-up. Such dropouts happen and their cause is not known.
+  as a power-up. Such dropouts happen and their cause is not known. They
+  can last seconds, which is why a power cycle needs 10 s of witnessed
+  silence (`MACHINE_OFF_GAP_MS`).
 - J5 plugged into a running machine for the first time, 0.5 s or more
   after watching began, reads as a power-up at that moment. Unplugged and
   plugged back without a `display` command, it is not seen at all within

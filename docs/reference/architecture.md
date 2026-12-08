@@ -393,6 +393,7 @@ flashing firmware that changes the record format.**
 | Package | Job |
 |---|---|
 | `cmd/espressolog` | flags and wiring |
+| `cmd/sample` | `make sample`: a new database of made-up shots, sent through the ingest handler and the API |
 | `internal/api` | HTTP routes |
 | `internal/live` | WebSocket hub and the live journal |
 | `internal/record` | decodes the on-flash record |
@@ -576,4 +577,6 @@ after it.
 
 `analysis/` reads the SQLite file (copy it from the server) or, for
 `session_warmup.py`, the HTTP API with `--api` (the newest 1000 shots). Nothing there writes to the
-database. There is no sample database in the repository yet.
+database. There is no measured sample database in the repository; `make
+sample` in `server/` builds one of made-up shots
+([software](../build/software.md)).

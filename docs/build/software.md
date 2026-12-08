@@ -29,22 +29,21 @@ It listens on `:8080` and creates `espressolog.db` in `server/`, with all
 migrations applied. Both are flags: `-addr`, `-db`.
 
 **The database starts with no shots.** The schema seeds one machine, one
-grinder and a first grind epoch dated at the first start, and shots arrive
-from the firmware by HTTP POST. To see the web app with something in it
-before there is a board:
+grinder and a first grind epoch, and shots arrive from the firmware by HTTP
+POST. To see the web app with something in it before there is a board, stop
+the server and, still in `server/`:
 
 ```bash
-cd server && make sample && go run ./cmd/espressolog -db sample.db
+make sample && go run ./cmd/espressolog -db sample.db
 ```
 
 `make sample` creates `sample.db` with twelve days of made-up shots, two a
-day, each with a weighed dose, a bean and a grind setting, and a tasting on
-every third. They go in as packed records through the same ingest handler
-the board posts to, and bean, grind setting and tastings through the
-requests the web app sends (`server/cmd/sample`). The curves are drawn, not
-measured: they show what the app does, and say nothing about espresso. It
-refuses to write into a file that exists; delete `sample.db` to run it
-again.
+day, each with a weighed dose, a bean, a grind setting and a tasting. They
+go in as packed records through the same ingest handler the board posts
+to, and bean, grind setting and tastings through the API the web app uses
+(`server/cmd/sample`). The curves are drawn, not measured: they show what
+the app does, and say nothing about espresso. It refuses to write into a
+file that exists; delete `sample.db` to run it again.
 
 To put the server on another machine, `make deploy` in `server/`
 cross-compiles and copies it; `HOST` and `DEPLOY_GOARCH` are set on the

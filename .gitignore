@@ -8,6 +8,8 @@ server/espressolog
 server/*.db
 server/*.db-shm
 server/*.db-wal
+# the live journal, which the server keeps next to its database
+server/live/
 
 # Node
 web/node_modules/
@@ -63,4 +65,3 @@ firmware/test/host/.flags
 
 # OpenSCAD renders of the case
 hardware/case/out/
-server/live/

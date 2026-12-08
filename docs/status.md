@@ -52,7 +52,8 @@ its record is at the tag `archive/pre-cleanup`.
 - MQTT, over-the-air update, authentication.
 - A way to create a grind epoch (after the burrs have been out) other than
   by hand in the database.
-- Sample data: a fresh server has no shots.
+- Measured sample data: a fresh server has no shots, and `make sample`
+  ([software](build/software.md)) fills a database with made-up ones.
 
 ---
 

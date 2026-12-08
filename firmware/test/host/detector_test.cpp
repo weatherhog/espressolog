@@ -165,7 +165,7 @@ int main() {
   printf("reject OK (final=%d mg)\n", r->yield_final_mg);
 
   // Scenario 3 (0a.4): cup lifted at the END of a pour is a normal stop, not
-  // a fault. Real regression: on 0a.3 this excluded 3 real shots (2026-09-03).
+  // a fault. On detector 0a.3 this excluded three real shots.
   for (int i = 0; i < 30; i++, t += 100) feed(t, 0.0, nullptr);
   assert(det.state() == ShotState::ARMED);
   done = false;
@@ -198,7 +198,7 @@ int main() {
   assert(!r->disturbed);               // 0a.7: the recovery is not a disturbance
   printf("bump-during-pour ignored (%d mg)\n", r->yield_final_mg);
 
-  // Scenario 4 (real shot lost 2026-08-28): slow pre-infusion drips crossed
+  // Scenario 4 (a real shot was lost this way): slow pre-infusion drips crossed
   // the arming band below the pour threshold — must STAY ARMED, then record
   // the shot once flow builds.
   for (int i = 0; i < 30; i++, t += 100) feed(t, 0.0, nullptr);
@@ -241,7 +241,8 @@ int main() {
     printf("parked drift OK (re-baselined, armed)\n");
   }
 
-  // Scenario 7 (the 2026-09-02 lost shot): back-to-back shots with NO tare.
+  // Scenario 7 (a real shot was lost this way): back-to-back shots with NO
+  // tare.
   // Drink #1 (37.3 g) leaves, cup #2 (51.2 g) lands un-tared, the pour goes
   // on top of it — must record, relative to the cup's own baseline.
   for (int i = 0; i < 30; i++, t += 100) feed(t, 37.3, nullptr);   // drink resting
@@ -285,8 +286,8 @@ int main() {
     printf("weighing dose OK (%d mg over %u ms)\n", got.grams_mg, got.stable_ms);
   }
 
-  // Scenario W1b (shot 20's missed dose, 2026-09-04): the dose cup sits for
-  // only ~1.3 s. Must emit — Lucas works fast.
+  // Scenario W1b (shot 20's missed dose): the dose cup sits for only
+  // ~1.3 s. Must emit.
   {
     WeighingDetector wd;
     int events = 0;
@@ -361,7 +362,7 @@ int main() {
     printf("weighing re-place OK (%d events)\n", events);
   }
 
-  // Scenario 8 (shot 19, 2026-09-04): the pour ends and the cup SITS with
+  // Scenario 8 (shot 19): the pour ends and the cup SITS with
   // real Bookoo jitter (±0.15 g). The stop must confirm within a few seconds
   // of the plateau, not wait for the lift 13 s later.
   for (int i = 0; i < 30; i++, t += 100) feed(t, 0.0, nullptr);
@@ -384,7 +385,7 @@ int main() {
     printf("noisy plateau stop OK (stop_ms=%u, final=%d mg)\n", r->stop_ms, r->yield_final_mg);
   }
 
-  // Scenario 9 (missing shot B hypothesis, 2026-09-04): cup down and the
+  // Scenario 9: cup down and the
   // switch hit immediately — no second of stillness, so ARMED never happens.
   // The pour must still be detected from IDLE with the pre-rise baseline.
   for (int i = 0; i < 30; i++, t += 100) feed(t, 0.0, nullptr);   // empty scale, armed at 0
@@ -431,11 +432,10 @@ int main() {
   }
 
 
-  // 0d: the flowmeter count is windowed at t=0, so a hot-water draw pulled
-  // before the shot cannot be attributed to it. CLAUDE.md flags that exactly
-  // this would happen without scoping — lever B runs the pump, and whether
-  // that water crosses the flowmeter is untraced, so the firmware must not
-  // depend on the answer.
+  // The flowmeter count is windowed by the detector, so a hot-water draw
+  // pulled before the shot is not attributed to it. A draw runs the pump
+  // and moves the meter (docs/reference/flowmeter-j4.md, "What moves the
+  // meter"), so without the window its pulses would land in the next shot.
   {
     ShotDetector d;
     uint32_t tt = 500000;
@@ -462,16 +462,14 @@ int main() {
     assert(rr->samples[0].inlet_pulses == 0);        // the window opens at zero
     uint16_t last = rr->samples[rr->sample_count - 1].inlet_pulses;
     // ~125 flowed during the pour. The band is tight enough to also exclude
-    // the 777 carried in beforehand — an earlier version asserted `last < 700`
-    // on the next line as if that were an independent check; it was implied by
-    // this one and proved nothing.
+    // the 777 carried in beforehand, so no separate upper check is needed.
     assert(last > 110 && last < 130);
     for (uint16_t i = 1; i < rr->sample_count; i++)  // cumulative never goes backwards
       assert(rr->samples[i].inlet_pulses >= rr->samples[i - 1].inlet_pulses);
     printf("flowmeter windowing OK (%u pulses in-shot, 777 pre-shot excluded)\n", last);
   }
 
-  // The cup put back on the scale, 2026-11-15 (shot 180): the device's own
+  // The cup put back on the scale (shot 180): the device's own
   // timestamped weight stream from the server's live journal, mg. The scale
   // read -151 g with the cup off (it had been tared with the cup on); the
   // cup came down slowly enough — 3-4 g per sample — to pass the per-sample
@@ -501,11 +499,10 @@ int main() {
   }
 
   // A REAL shot whose weight dips by more than 20 g and recovers must NOT be
-  // flagged a placement (review, 2026-11-15: the first rule scanned the
-  // whole curve, so the recovery from a dip read as a 20 g rise, and good
-  // shots were excluded). Three dips, each on a pour already at 30 g: a
-  // brief lift, a bump, and the single 0 g sample a cup-scale reconnect
-  // injects mid-shot (remote_scales' bookoo connect() ends in setWeight(0)).
+  // flagged a placement. (A rule that scans the whole curve reads the
+  // recovery from a dip as a 20 g rise and excludes good shots.) Three
+  // dips, each on a pour already at 30 g: a brief lift, a bump, and the
+  // single 0 g sample a cup-scale reconnect injects mid-shot (remote_scales' bookoo connect() ends in setWeight(0)).
   {
     struct Dip { const char* name; uint32_t start_s10; uint32_t len_s10; double w; };
     const Dip dips[] = {
@@ -538,8 +535,8 @@ int main() {
 
   // A scale reconnect mid-pour: the samples stop for several seconds, then
   // resume with the injected 0 g and the weight the pour reached meanwhile.
-  // Measured against the pre-gap peak that read as a 20 g rise in 1 s once
-  // the gap passed ~8 s (review, 2026-11-15). Never a placement.
+  // Measured against the pre-gap peak, the resumed weight reads as a 20 g
+  // rise in 1 s once the gap passes ~8 s. Never a placement.
   {
     for (uint32_t gap_s : {4u, 8u, 10u, 12u}) {
       ShotDetector d;
@@ -586,7 +583,7 @@ int main() {
     return d.result();
   };
   {
-    // Shot 205 (2026-11-21): stopped at ~28.5 s on ~37.4 g, then +7.8 g and
+    // Shot 205: stopped at ~28.5 s on ~37.4 g, then +7.8 g and
     // +3.2 g at 33.9 s while settling, then lifted. 0a.6 recorded 49.41 g.
     // 0a.8: the lift during settling keeps the recognised stop (~28.5 s);
     // up to 0a.7 it overwrote stop_ms with the last sample before the lift.
@@ -603,7 +600,7 @@ int main() {
     printf("a jump during settling is not the yield OK\n");
   }
   {
-    // Shot 81 (2026-09-29): flat at 37.4 g, then +0.8 g and +5.3 g in the
+    // Shot 81: flat at 37.4 g, then +0.8 g and +5.3 g in the
     // last two samples, then lifted. 0a.6 recorded 43.5 g.
     ShotResult rr = replayThenLift(SHOT_81, sizeof SHOT_81 / sizeof SHOT_81[0]);
     printf("shot 81 replay: valid=%d disturbed=%d stop_ms=%u final=%d\n",
@@ -658,9 +655,9 @@ int main() {
 
   {
     // An object set on the scale MID-POUR and taken off again. 0a.7 only
-    // flags it; the yield logic is 0a.6's. (Reviews 2026-11-21: two drafts
-    // that tried to take the object out under the moving weight truncated
-    // the shot at 60 s, or ended it early when the object came off in steps.)
+    // flags it; the yield logic is 0a.6's. (Taking the object out under
+    // the moving weight truncates the shot at 60 s, or ends it early when
+    // the object comes off in steps.)
     for (int lift_at : {0, 25}) {
       ShotDetector d;
       uint32_t tt = 2000000;
@@ -684,7 +681,7 @@ int main() {
     printf("an object on and off the scale mid-pour is flagged, the shot unharmed OK\n");
   }
   {
-    // Review 2026-11-21: a FAST pour across a short sample gap climbs past
+    // A FAST pour across a short sample gap climbs past
     // "peak + 5 g" in one sample (7 g/s over 800 ms = 5.6 g). Judged as a
     // rate it is a pour, not an object.
     struct Case { double gps; uint32_t gap_ms; };
@@ -735,8 +732,8 @@ int main() {
     printf("a spoon mid-pour is flagged OK\n");
   }
 
-  // Review 2026-11-21, round 2: the cases that broke the offset draft, now
-  // in SETTLING where 0a.7 repairs the yield. Pour 2 g/s to 36 g, flat from
+  // Objects landing in SETTLING, where the detector repairs the yield
+  // (from 0a.7). Pour 2 g/s to 36 g, flat from
   // 18 s (stop confirmed ~20 s, settling to ~25 s); `obj` adds weight.
   auto settleCase = [](const char* name, double (*obj)(double), bool burst,
                        int lift_at) -> ShotResult {
@@ -774,9 +771,9 @@ int main() {
     return s >= 21.0 ? 8.0 : 0.0; }, true, 0);
   settleCase("10 g then lifted", [](double s) {
     return s >= 21.0 ? 10.0 : 0.0; }, false, 23);
-  // Review 2026-11-21, round 3: a hand pressing and releasing. A draft that
-  // unfroze the peak when the weight came back near it let each release
-  // raise the peak until a 7 g hand passed for drips (43 g of 36).
+  // A hand pressing and releasing. Unfreezing the peak when the weight
+  // comes back near it would let each release raise the peak until a 7 g
+  // hand passes for drips (43 g of 36).
   settleCase("7 g hand pressing and releasing", [](double s) {
     if (s < 21.0) return 0.0;
     double ph = s - 21.0;                         // 1 s cycles: 0.5 s on, 0.5 s off
@@ -784,19 +781,19 @@ int main() {
     return (ph - (int)ph) < 0.5 ? 7.0 : (off < 4.0 ? off : 4.0); }, false, 0);
   settleCase("8 g, then 1.4 g left behind", [](double s) {
     return s < 21.0 ? 0.0 : s < 22.5 ? 8.0 : 1.4; }, false, 0);
-  // Review 2026-11-21, round 4: an object landing over several samples
-  // (4 g + 4 g passed the one-sample rule: 44 g of 36, unflagged).
+  // An object landing over several samples (4 g + 4 g would pass a
+  // one-sample rule: 44 g of 36, unflagged).
   settleCase("8 g landing as 4 + 4 g", [](double s) {
     return s < 21.0 ? 0.0 : s < 21.1 ? 4.0 : 8.0; }, false, 0);
   settleCase("12 g landing as 4 + 4 + 4 g", [](double s) {
     return s < 21.0 ? 0.0 : s < 21.1 ? 4.0 : s < 21.2 ? 8.0 : 12.0; }, false, 0);
-  // Round 5: still samples between the steps. A step rule let the first
-  // flat sample after each 4 g take it into the peak (44 g, unflagged).
+  // Still samples between the steps. A step rule would let the first flat
+  // sample after each 4 g take it into the peak (44 g, unflagged).
   settleCase("4 g, still, then 4 g more", [](double s) {
     return s < 21.0 ? 0.0 : s < 21.3 ? 4.0 : 8.0; }, false, 0);
   printf("objects during settling never reach the yield or end the shot early OK\n");
   {
-    // Round 5: under 5 g, so not a disturbance -- but a lift must still read
+    // Under 5 g, so not a disturbance -- but a lift must still read
     // the peak without it, even after still samples. A 3 g object, and the
     // 2 g grip of a hand picking the cup up, each resting two samples.
     struct Small { const char* name; double g; double from; };
@@ -820,9 +817,10 @@ int main() {
     printf("a small object or a grip before the lift is not the yield OK\n");
   }
   {
-    // Round 4: a portafilter (300 g) set down while settling. The yield was
-    // already protected, but the placement scan read the settling samples
-    // and excluded the whole shot. It now stops where the object landed.
+    // A portafilter (300 g) set down while settling. The yield is protected
+    // by the frozen peak, but a placement scan that read the settling
+    // samples would exclude the whole shot. It stops where the object
+    // landed.
     ShotDetector d;
     uint32_t tt = 7000000;
     bool fin = false;
@@ -841,7 +839,7 @@ int main() {
     printf("an object over 20 g while settling is not a placement OK\n");
   }
   {
-    // Round 5: the same portafilter, landing in a same-millisecond BLE burst.
+    // The same portafilter, landing in a same-millisecond BLE burst.
     // appendSample() merges it into the previous slot, which a cut taken
     // before appending left inside the scan -- the shot was excluded.
     ShotDetector d;
@@ -863,7 +861,7 @@ int main() {
     printf("a burst landing while settling is not a placement OK\n");
   }
   {
-    // Round 4: a forced stop at 60 s with the pour still running. The peak
+    // A forced stop at 60 s with the pour still running. The peak
     // is not the true weight there, so it is not frozen: flagged only.
     ShotDetector d;
     uint32_t tt = 8000000;
@@ -915,7 +913,7 @@ int main() {
     printf("a lift after a forced stop keeps the forced stop OK\n");
   }
   {
-    // Review 2026-11-23: one 0 g sample (a cup-scale reconnect) while
+    // One 0 g sample (a cup-scale reconnect) while
     // settling is a dip, not a lift. Up to 0a.7 it ended the shot there.
     for (bool dip : {false, true}) {
       ShotDetector d;
@@ -975,9 +973,9 @@ int main() {
     return base < cap ? base : cap;
   };
   {
-    // Review 2026-11-23 of the fix: a lift under way when the forced stop
-    // was due stored yield_at_stop = -180 g and kept the dip in the curve.
-    // The forced stop now waits for the hold: a lift there is a pour lift.
+    // A lift under way when the forced stop is due must not store
+    // yield_at_stop = -180 g and keep the dip in the curve. The forced stop
+    // waits for the hold: a lift there is a pour lift.
     ShotDetector d;
     uint32_t tt = 10000000;
     bool fin = false;
@@ -1019,7 +1017,7 @@ int main() {
     printf("a bump at the forced stop only delays it OK\n");
   }
   {
-    // Review: a forced stop after a sample gap lands past 60 s, the settle
+    // A forced stop after a sample gap lands past 60 s, the settle
     // window runs past t_ms = 65535, and the tail is cut. Not a lift.
     ShotDetector d;
     uint32_t tt = 11000000;
@@ -1040,8 +1038,8 @@ int main() {
     printf("a settle cut at the t_ms ceiling is not a lift OK\n");
   }
   {
-    // Review: the 2 s hold needs samples. A scale switched off with the cup
-    // left the shot open; tick() ends it on the clock.
+    // The 2 s hold needs samples. A scale switched off with the cup would
+    // leave the shot open; tick() ends it on the clock.
     for (bool lifted : {true, false}) {
       ShotDetector d;
       uint32_t tt = 12000000;
@@ -1071,9 +1069,9 @@ int main() {
     printf("a quiet scale cannot hold a shot open OK\n");
   }
   {
-    // Review of 7d257d0: with a 1 s quiet limit, an ordinary BLE gap across
-    // the end of settling ended a normal shot early. The limit is the scale
-    // manager's 3 s now; a 2.5 s gap is ridden out and the settle completes.
+    // With a 1 s quiet limit, an ordinary BLE gap across the end of
+    // settling would end a normal shot early. The limit is the scale
+    // manager's 3 s; a 2.5 s gap is ridden out and the settle completes.
     ShotDetector d;
     uint32_t tt = 13000000;
     for (int i = 0; i < 30; i++, tt += 100) d.feed(tt, 0);
@@ -1095,7 +1093,7 @@ int main() {
     printf("a BLE gap at the end of settling is not a quiet scale OK\n");
   }
   {
-    // Review of 7d257d0: a reconnect's injected 0 g, then the real reading
+    // A reconnect's injected 0 g, then the real reading
     // 2.1 s later. The hold has passed by the clock, but the scale was not
     // quiet for long: tick() waits, and the reading that comes back is a dip.
     ShotDetector d;
@@ -1119,10 +1117,10 @@ int main() {
     printf("a reconnect is not a lift by the clock OK\n");
   }
   {
-    // Review of 7d257d0 (pre-existing): the battery dies mid-pour. tick()
+    // The battery dies mid-pour. tick()
     // waits until the shot would have force-stopped and settled (65 s), so
     // a reconnect mid-pour cannot split a shot, then spools it as a FAULT
-    // (review of fc5f05b): its yield is only what the scale saw.
+    // because its yield is only what the scale saw.
     ShotDetector d;
     uint32_t tt = 15000000;
     for (int i = 0; i < 30; i++, tt += 100) d.feed(tt, 0);
@@ -1143,7 +1141,7 @@ int main() {
     printf("a scale lost mid-pour cannot hold the shot open OK\n");
   }
   {
-    // Review of ba93901: a quiet pour is NOT classified from its last second
+    // A quiet pour is NOT classified from its last second
     // -- jitter, drips, a lift and a reconnect's 0 g cannot be told apart
     // there. Under 5 g it is a reject; anything else is a scale-lost FAULT
     // (kept, excluded, keeps its dose), and a short pending drop is trimmed.
@@ -1234,7 +1232,7 @@ int main() {
   {
     // 0a.9: a cup taken OFF while the pump still runs (below half its
     // peak) is not held: it ends 2 s later as a pour lift, as on 0a.8
-    // (review of 388d8e5: held, a swap lost the second cup's pour).
+    // (held, a swap would lose the second cup's pour).
     ShotDetector d;
     uint32_t tt = 40000000;
     for (int i = 0; i < 30; i++, tt += 100) d.feed(tt, 0);
@@ -1291,9 +1289,10 @@ int main() {
   }
 
   {
-    // Review of 388d8e5, finding 1: a cup set down while the pump runs.
-    // On 0a.8 the placement record ended flat and the espresso was its own
-    // shot; held, the espresso was folded into the excluded placement.
+    // A cup set down while the pump runs. On 0a.8 the placement record
+    // ends flat and the espresso is its own shot. If the hold covered the
+    // placement, the espresso would be folded into it and excluded, so the
+    // placement drops the hold at once.
     for (int tare = 0; tare < 2; tare++) {
       auto pump = [](double s) { return s >= 0.3 && s < 30.0; };
       auto g = [tare](double s) {
@@ -1323,7 +1322,7 @@ int main() {
     printf("a cup set down while the pump runs does not swallow the shot OK\n");
   }
   {
-    // Finding 2: a cup swapped mid-pour ends the first record as a lift, as
+    // A cup swapped mid-pour ends the first record as a lift, as
     // on 0a.8, and the second cup gets its own record.
     auto pump = [](double s) { return s >= 0.3 && s < 32.0; };
     auto g = [](double s) {
@@ -1343,7 +1342,7 @@ int main() {
     printf("a cup swap while the pump runs keeps both pours OK\n");
   }
   {
-    // Finding 6: lifted to look and put back while pumping -- a lift as on
+    // Lifted to look and put back while pumping -- a lift as on
     // 0a.8, so no dip stays in the curve.
     auto pump = [](double s) { return s >= 0.3 && s < 32.0; };
     auto g = [](double s) {
@@ -1361,7 +1360,7 @@ int main() {
     printf("a lift while pumping ends the shot as on 0a.8 OK\n");
   }
   {
-    // Finding 3: timer gaps of 0.6-0.7 s (dropped or split frames), one
+    // Timer gaps of 0.6-0.7 s (dropped or split frames), one
     // just before the crossing and one in the sink, keep the hold.
     for (int sink = 0; sink < 2; sink++) {
       auto pump = [](double s) {
@@ -1377,7 +1376,7 @@ int main() {
     printf("short timer gaps keep the hold OK\n");
   }
   {
-    // Finding 5: a flush pressed 0.6 s after the shot's timer stops
+    // A flush pressed 0.6 s after the shot's timer stops
     // counting -- inside PUMP_GAP_MS -- is a new run and ends the hold: the
     // stop is the shot's, not ~10 s late. (main.cpp passes the run's start.)
     auto pump = [](double s) { return (s >= 0.3 && s < 30.0) || (s >= 30.6 && s < 42.0); };
@@ -1402,8 +1401,8 @@ int main() {
   }
 
   {
-    // Review of 6d0a02d, finding 1: loop() stalled 5 s across the press; the
-    // samples taken in it are processed after, against a display read up to
+    // loop() stalls 5 s across the press; the samples taken in it are
+    // processed after, against a display read up to
     // the end of the stall. The run is dated by the timer, not by the first
     // sample processed, so the knock at the press still ends as on 0a.8.
     auto pump = [](double s) { return s >= 0.3 && s < 30.0; };
@@ -1420,7 +1419,7 @@ int main() {
     printf("a stall across the press does not hold a knock OK\n");
   }
   {
-    // Finding 2: a stall of 2.5 s just before the jump, and one of 4 s over
+    // A stall of 2.5 s just before the jump, and one of 4 s over
     // the sink -- samples judged against a display read only up to the
     // stall's start. Unread is not pump-off: still one shot.
     for (int sink = 0; sink < 2; sink++) {
@@ -1437,7 +1436,7 @@ int main() {
     printf("a stall during a held shot keeps the hold OK\n");
   }
   {
-    // Finding 3: millis() wraps mid-hold -- at ~11.5 s after the press,
+    // millis() wraps mid-hold -- at ~11.5 s after the press,
     // inside a 0.6 s timer gap over the sink, the worst place for it.
     for (int sink = 0; sink < 2; sink++) {
       auto pump = [](double s) { return s >= 0.3 && s < 32.0 && !(s >= 11.2 && s < 11.8); };
@@ -1449,7 +1448,7 @@ int main() {
     printf("the hold survives a millis() wrap OK\n");
   }
   {
-    // Finding 4: a hold that prevented an ending marks the shot disturbed
+    // A hold that prevented an ending marks the shot disturbed
     // (its mean flow is not the pour's); an ordinary pumped shot is not.
     for (int sink = 0; sink < 2; sink++) {
       SplitRun on = runSplit(true, sink);
@@ -1480,7 +1479,7 @@ int main() {
   }
 
   {
-    // Review of 5e7653f, finding 1: something pressed on the cup lifts the
+    // Something pressed on the cup lifts the
     // peak 8 g; the pour goes on 5.5 g under it (above half) until pump-off.
     // The held drop starts no lift, so the pour under the hold stays in the
     // record -- trimmed, at most, to where the hold let go.
@@ -1503,7 +1502,7 @@ int main() {
     printf("a held drop keeps the pour poured under it OK\n");
   }
   {
-    // Finding 2: a prevented sub-5 g abort is flagged.
+    // A prevented sub-5 g abort is flagged.
     auto g = [](double s) {
       if (s < 4.0) return 0.0;
       if (s < 5.0) return 3.0 * (s - 4.0);
@@ -1515,7 +1514,7 @@ int main() {
     printf("a prevented sub-5 g abort is flagged OK\n");
   }
   {
-    // Finding 3: dropped display frames -- 1.6 s and 1.9 s with no frame
+    // Dropped display frames -- 1.6 s and 1.9 s with no frame
     // decoded while loop() runs on -- are unread, not pump-off.
     for (int sink = 0; sink < 2; sink++) {
       auto lag = [](double s) {
@@ -1550,7 +1549,7 @@ int main() {
     // A held drop (above half the peak) that dips below half for 0.5 s and
     // comes back is a NEW held drop: its LIFT_HOLD_MS counts afresh, so
     // 1.5 s + 0.8 s of held drop either side of the dip is not a prevented
-    // lift and the shot is not flagged (review of 0379cd2).
+    // lift and the shot is not flagged.
     auto g = [](double s) {
       if (s < 5.0) return 0.0;
       if (s < 16.0) return 1.8 * (s - 5.0);          // to 19.8 g
@@ -1569,7 +1568,7 @@ int main() {
   {
     // A held drop that reaches LIFT_HOLD_MS only inside a frame gap (1.95 s
     // with nothing decoded, so the timer is not visibly counting) is not a
-    // prevented lift: nothing flags it (review of 0a77a92).
+    // prevented lift: nothing flags it.
     auto lag = [](double s) { return (s >= 12.0 && s < 13.95) ? s - 12.0 : 0.0; };
     auto g = [](double s) {
       if (s < 5.0) return 0.0;

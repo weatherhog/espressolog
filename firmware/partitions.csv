@@ -1,7 +1,8 @@
 # Flash layout — capped at 8 MB despite a 16 MB die (see below).
 #
-# Two 3 MB app slots so OTA is available from the start — once this thing
-# is glued behind the machine you will not want to reach the USB port.
+# Two 3 MB app slots leave room for OTA: once the board is behind the
+# machine the USB port is hard to reach. No OTA code exists
+# (docs/reference/architecture.md).
 #
 # 1.875 MB of LittleFS at ~3.5 KB per shot is roughly 550 shots of spool.
 # At three or four shots a day that is over four months of the server being
@@ -12,8 +13,8 @@
 # writes distinct data above 0x800000, no address wrap), but any partition
 # table entry beyond 0x800000 makes the board boot-loop silently
 # (RTC_SW_SYS_RST before any output) on this clone's Macronix chip with
-# arduino-espressif32 2.0.17 / espressif32@7.0.1. Bisected empirically
-# 2026-08-27: 16 MB header + default_8MB.csv boots, 16 MB header +
+# arduino-espressif32 2.0.17 / espressif32@7.0.1. Bisected on the board:
+# 16 MB header + default_8MB.csv boots, 16 MB header +
 # default_16MB.csv loops. If the platform is ever upgraded, re-test a
 # >8 MB layout — but the spool does not need it.
 #

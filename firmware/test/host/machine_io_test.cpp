@@ -1,22 +1,19 @@
-// Host tests for the 0c/0d taps.
+// Host tests for the flowmeter and switch taps.
 //
 // MUTATIONS CHECKED (each must turn the suite red; re-run them if you change
-// the logic). The claim "all four mutations were checked" was once made in a
-// commit message with nothing in the repo to back it, which is not a record:
+// the logic):
 //
 //   1. PulseCounter::feedEdge advances last_us on a reject   -> case 3
 //   2. SwitchBank::feed sets since_ms = t_ms, not cand_since -> case 6
 //   3. the DEBOUNCE_MS confirmation check removed            -> case 8
 //   4. SwitchBank::push drops without counting `lost`        -> case 13
 //
-// Two further regressions, both found in review AFTER the above passed, are
-// pinned by cases 11b and 11d. Both were reachable because the original tests
-// were scoped so they could not reach them — 11 ran 500 ms against a 2 s
-// threshold, and case 2 stopped one step short of MIN_PERIOD_US. That is the
-// failure mode to watch for here: a test that exercises a path without ever
-// reaching the condition it claims to check.
+// Cases 11b and 11d pin two further regressions. The failure mode to watch
+// for here is a test that exercises a path without ever reaching the
+// condition it claims to check: a hold test that runs 500 ms against a 2 s
+// threshold, a bounce test that stops one step short of MIN_PERIOD_US.
 //
-// Both milestones read physical wiring that cannot be exercised from a
+// Both taps read physical wiring that cannot be exercised from a
 // laptop, so everything that can be decided without the machine is decided
 // here: the glitch filter, the debouncer, press duration, the reprogramming
 // threshold, and the queue. What is left for the bench is only the part that
@@ -63,13 +60,12 @@ int main() {
     printf("1. a 25 s pour at 5 Hz counts every pulse OK\n");
   }
 
-  // 2. Contact bounce / hash. WITHIN one window a burst yields one count —
+  // 2. Contact bounce / hash. WITHIN one window a burst yields one count,
   //    but the filter rate-limits rather than rejects, so SUSTAINED noise
-  //    keeps scoring one count per MIN_PERIOD_US. The first half of this
-  //    used to be the whole test, stopping at t<2000, one step short of the
-  //    threshold — which made it structurally incapable of falsifying the
-  //    "at most one spurious count" claim written beside it. That claim was
-  //    false; this is what the code actually does.
+  //    keeps scoring one count per MIN_PERIOD_US. The first half alone,
+  //    stopping at t<2000, one step short of the threshold, could not
+  //    falsify a claim of "at most one spurious count"; the second half
+  //    shows the filter scores one count per MIN_PERIOD_US.
   {
     PulseCounter p;
     assert(p.feedEdge(0));
@@ -120,10 +116,9 @@ int main() {
     printf("5. silent-since-boot differs from merely idle OK\n");
   }
 
-  // 5b. The runtime-settable filter, which exists to settle whether the
-  //     WITHDRAWN 5900-6500 figure counted water or ringing. What the
-  //     in-circuit counts measure is unresolved -- see CLAUDE.md 0d. The
-  //     filter mechanics below are still exercised correctly.
+  // 5b. The runtime-settable filter, which exists to tell whether the high
+  //     in-circuit counts are water or ringing. What those counts measure
+  //     is unresolved (docs/reference/flowmeter-j4.md).
   //
   //     Case A, ringing that DIES inside the window (3 edges at 200 us
   //     spacing): the 2 ms filter already cleans it, and widening to 20 ms
@@ -146,10 +141,10 @@ int main() {
     assert(run(0) == 200);          // filter off: every ringing edge scores
 
     // THE GETTER IS ASSERTED AND AN OFF-GRID WIDTH IS USED. Without this, a
-    // setter that merely bucketed its argument into {0, 2000, 20000} passed
-    // the whole suite — demonstrated in review — and minPeriodUs() was read by
-    // no test at all, while being the only thing that tells an operator which
-    // width a bench run used. The sweep below needs 5000 and 10000 to work.
+    // setter that merely bucketed its argument into {0, 2000, 20000} would
+    // pass the whole suite, and minPeriodUs() would be read by no test at
+    // all, while being the only thing that tells an operator which width a
+    // bench run used. The sweep below needs 5000 and 10000 to work.
     {
       PulseCounter p;
       assert(p.minPeriodUs() == PulseCounter::MIN_PERIOD_US);   // the default
@@ -161,9 +156,9 @@ int main() {
     }
     // An off-grid width must FILTER at that width, and the bound has to be
     // two-sided. `spaced6(5000) == 10` alone only requires the effective
-    // width to be <= 6000, which every smaller bucket satisfies — a setter
-    // that reported 5000 while filtering at 2000 passed the whole suite,
-    // demonstrated in review, including the line that prints "not bucketed".
+    // width to be <= 6000, which every smaller bucket satisfies: a setter
+    // that reported 5000 while filtering at 2000 would pass the whole suite,
+    // including the line that prints "not bucketed".
     // Pinning 5000 needs an upper bound (6 ms edges accepted) AND a lower one
     // (4 ms edges rejected), i.e. 4000 < W <= 6000.
     {
@@ -188,9 +183,8 @@ int main() {
   //     filter swallows the whole tail and recovers the true count.
   //
   //     This is what a flush will look like at two filter widths if the
-  //     5900-6500 pulses/L figure is ringing rather than water — and it is the
-  //     case that broke the first draft of test 5b, which assumed 1 ms
-  //     ringing stayed inside a 2 ms window. It does not.
+  //     5900-6500 pulses/L figure is ringing rather than water. 1 ms
+  //     ringing does not stay inside a 2 ms window.
   {
     auto run = [](uint32_t width) {
       PulseCounter p;
@@ -263,11 +257,10 @@ int main() {
     printf("8. a 10 ms blip is not a press OK\n");
   }
 
-  // 9. The reprogramming threshold, from both sides. CLAUDE.md: holding a
-  //    direction past ~2 s rewrites that direction's stored timer, which is
-  //    the machine changing its own configuration — this machine's 1Cup is
-  //    ~10.5 s rather than the 15 s default for exactly this reason, and
-  //    nothing recorded when it happened.
+  // 9. The reprogramming threshold, from both sides. Holding a direction
+  //    past ~2 s rewrites that direction's stored timer, which is the
+  //    machine changing its own configuration
+  //    (docs/reference/switches-j2.md).
   {
     Bench b;
     b.run(1000);
@@ -332,13 +325,13 @@ int main() {
   }
 
   // 11b. THE REGRESSION. A line high at the first poll and released past the
-  //      2 s threshold must NOT raise the reprogram alarm. Test 11 ran only
-  //      500 ms, so it exercised this path without ever crossing the
-  //      threshold, and the bug it was meant to cover shipped: an unwired
-  //      (floating) line settling ten seconds later printed
+  //      2 s threshold must NOT raise the reprogram alarm. Test 11 runs
+  //      only 500 ms, so it exercises this path without ever crossing the
+  //      threshold. Without this case an unwired (floating) line settling
+  //      ten seconds later could print
   //      "*** HELD PAST 2 s: STORED TIMER REPROGRAMMED ***" for a press
-  //      nobody made — the loudest message in the firmware, asserting the
-  //      machine had rewritten its own stored timer. Found in review.
+  //      nobody made: the loudest message in the firmware, asserting the
+  //      machine had rewritten its own stored timer.
   {
     Bench b;
     b.lv[SwitchBank::STEAM] = true;          // already high when we start looking

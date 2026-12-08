@@ -3,9 +3,8 @@
 #include <cstdio>
 #include "../../src/brew_guard.h"
 
-// Every case here is a bug this logic actually shipped, or a property a fix
-// depended on. `machineBusy()` was rewritten three times in one day and each
-// rewrite introduced a defect a review had to find by reading.
+// Every case here is a failure this logic has had, or a property a fix
+// depends on.
 
 using L = SwitchBank;
 
@@ -18,11 +17,10 @@ static BrewGuard::Inputs bothTapsIdle() {
 }
 
 int main() {
-  // 1. THE HOT-WATER HOLE, opened, closed, and re-opened across three
-  //    rewrites. The display is perfectly alive during a lever-B draw —
+  // 1. THE HOT-WATER HOLE. The display is perfectly alive during a lever-B draw —
   //    showing temperature at 41 ms a frame — and never shows a timer for one.
-  //    A draft returned false early on "display is fresh", which made this
-  //    branch dead code in the deployed configuration.
+  //    Returning false early on "display is fresh" would make this branch
+  //    dead code in the deployed configuration.
   {
     BrewGuard g;
     g.onRelease(L::HOT_WATER, 1000);
@@ -55,9 +53,9 @@ int main() {
 
   // 4. A SYNTHETIC PRESS MUST NEVER ARM ANYTHING. A level adopted at the first
   //    poll was never witnessed going high — a floating unwired line, a reboot
-  //    with a lever held. A draft trusted it with no upper bound and latched
-  //    busy forever: no flash, no uploads, and no SNTP, so every spooled
-  //    record got time_valid = 0. Silently.
+  //    with a lever held. Trusted with no upper bound it would latch busy
+  //    forever: no flash, no uploads, and no SNTP, so every spooled record
+  //    would get time_valid = 0. Silently.
   {
     BrewGuard g;
     auto in = bothTapsIdle();
@@ -68,14 +66,10 @@ int main() {
     printf("4. a synthetic (adopted) level never makes the guard busy OK\n");
   }
 
-  // 5. A genuine held lever IS busy — the event path knows nothing until
-  //    release, and a press ran 345-480 ms by hand in the 2026-10-08 session.
-  //    SUPERSEDED 2026-10-19: 195-295 ms and 80-90 ms were also logged. Only
-  //    the six fast presses were watched latching; the rest give width only.
-  //    SUPERSEDED 2026-10-19: latching presses were logged at 195-295 ms and
-  //    at a poller-measured 80-90 ms. The scenario below is unaffected -- it
-  //    only needs a press long enough to be seen -- but do not cite 345-480
-  //    as this machine's range.
+  // 5. A genuine held lever IS busy: the event path knows nothing until
+  //    release. Logged press widths range from 80 to 480 ms across sessions
+  //    (docs/reference/switches-j2.md, "Press widths"); the scenario only
+  //    needs a press long enough to be seen.
   {
     BrewGuard g;
     auto in = bothTapsIdle();
@@ -118,10 +112,10 @@ int main() {
     printf("8. a TIMER reading is busy, with no upper bound (deliberate) OK\n");
   }
 
-  // 9. ASKING MUST NOT CHANGE THE ANSWER. A draft cleared a press guard as a
-  //    side effect of being asked, so a 2 s window of apparent display
+  // 9. ASKING MUST NOT CHANGE THE ANSWER. If a press guard were cleared as
+  //    a side effect of being asked, a 2 s window of apparent display
   //    freshness — the uint32_t micros() alias, once every 71.58 min —
-  //    permanently erased the guard for the rest of a brew.
+  //    would permanently erase the guard for the rest of a brew.
   {
     BrewGuard g;
     g.onRelease(L::HOT_WATER, 1000);
@@ -164,8 +158,7 @@ int main() {
   }
 
   // 13. BUT A PRESS ALREADY WITNESSED OUTLIVES THE TAP BEING DISABLED, and
-  //     that is deliberate rather than an oversight. A first version of case
-  //     12 asserted the opposite and failed — correctly. main.cpp only calls
+  //     that is deliberate rather than an oversight. main.cpp only calls
   //     onRelease from pollSwitches, which returns early when the tap is off,
   //     so a recorded press means the lever really was seen. The pump it
   //     started does not stop because someone typed `switches off`.
@@ -178,11 +171,10 @@ int main() {
     printf("13. a witnessed press outlives the tap being disabled OK\n");
   }
 
-  // 14. 2CUP IS A PUMP LINE TOO, held right now. A review found TWO_CUP
-  //     appeared ZERO times in this suite: dropping it from pump_lines[]
-  //     survived every one of the thirteen tests above. 2Cup is the shot
-  //     lever on lever A, so that gap was on the line this class most exists
-  //     for.
+  // 14. 2CUP IS A PUMP LINE TOO, held right now. Without this case,
+  //     dropping TWO_CUP from pump_lines[] survives every one of the
+  //     thirteen tests above. 2Cup is the shot lever on lever A, the line
+  //     this class most exists for.
   {
     BrewGuard g;
     auto in = bothTapsIdle();

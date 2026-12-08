@@ -1,8 +1,9 @@
-// Host-side test for DisplayBus, milestone 0b.
+// Host-side test for DisplayBus.
 //
-// Every frame below is REAL — lifted verbatim from the captures
-// (docs/reference/display-bus.md, "Captures"), recorded off the machine on 2026-09-28 while the
-// display showed 95 degrees and then ran its shot timer during a flush.
+// Every frame below is REAL, lifted verbatim from the captures
+// (docs/reference/display-bus.md, "Captures"), recorded off the machine on
+// 2026-09-28 (the first block: the display showed 95 degrees and then ran
+// its shot timer during a flush) and on 2026-10-03 (the T-piece block).
 // Synthetic frames would only prove the decoder agrees with itself.
 #undef NDEBUG   // these suites assert with bare assert(); see the Makefile
 #include "../../src/display.h"
@@ -53,14 +54,14 @@ static const char FRAME_169[] =
 
 // --- 2026-10-03, through the J5 T-piece. ---
 
-// 66 bits: a STANDALONE digit frame, the half that used to be thrown away
-// whenever the gap to its button frame ran over 1 ms. Reads " 95".
+// 66 bits: a STANDALONE digit frame, the half that arrives alone whenever
+// the gap to its button frame runs over 1 ms. Reads " 95".
 static const char FRAME_66_TEMP[] =
   "0000000000000000000000000000000000001000000000001111011001011011"
   "00";
 
 // 66 bits, standalone, timer flag set. Reads "000" — the timer's own first
-// value, which the old decoder never once saw.
+// value, which has only been seen in a split 66-bit frame.
 static const char FRAME_66_TIMER[] =
   "0000000000000000000000000000000000001001111110011111110001111110"
   "00";
@@ -75,7 +76,7 @@ static const char FRAME_TEMP_100[] =
   "11000";
 
 // 133 bits reading "PrG" — the display while the brew temperature is being
-// changed. The old decoder dropped this as garbled.
+// changed. It is text, not garbled digits.
 static const char FRAME_PRG[] =
   "0000000000000000000000000000000011100010000000101011111101111111"
   "1100000000000000000000000000000000000001001100111000000101001011"
@@ -157,8 +158,8 @@ int main() {
   // 4. "100" is a timer or a temperature depending on a bit the machine
   //    sets, not on how long it has sat still. Both frames below are real
   //    and both read "100": one was captured during a flush, the other
-  //    while the setpoint was ramped past 100 C. The decoder used to guess
-  //    between them with a 1.5 s staleness heuristic.
+  //    while the setpoint was ramped past 100 C. Only the mode bit
+  //    separates them; how long a reading sits still does not.
   {
     DisplayBus d;
     assert(decode(d, FRAME_100, 1000));
@@ -242,8 +243,8 @@ int main() {
     printf("staleness OK\n");
   }
 
-  // 9. Standalone 66-bit digit frames. These are the ones the old decoder
-  //    dropped — 1 to 8 % of all digit frames, worst while the boiler is
+  // 9. Standalone 66-bit digit frames. A decoder that knows only the
+  //    merged form drops these: 1 to 8 % of all digit frames, worst while the boiler is
   //    recovering after a brew.
   {
     DisplayBus d;
@@ -304,8 +305,8 @@ int main() {
 
   // 13. The power-on initialisation burst. For about a second after the
   //     machine is switched on the bus emits a ~564-bit run; clamped to
-  //     MAX_BITS its three digit fields read blank, and the old decoder
-  //     turned that into a boiler temperature of 0 C.
+  //     MAX_BITS its three digit fields read blank, which must not become
+  //     a boiler temperature of 0 C.
   {
     DisplayBus d;
     assert(decode(d, FRAME_95, 1000));
@@ -348,9 +349,8 @@ int main() {
     printf("first frame time, and the burst is not one OK\n");
   }
 
-  // 14. A blank display is NOT zero degrees. This is the bug that shipped
-  //     in the first draft of 0.8.0: ' ' was skipped in the numeric
-  //     accumulate, so "   " came out as a perfectly confident 0 C — and
+  // 14. A blank display is NOT zero degrees. If ' ' is skipped in the
+  //     numeric accumulate, "   " comes out as a perfectly confident 0 C, and
   //     the display blanks constantly, 99 times in one 30 s capture.
   {
     DisplayBus d;
@@ -368,8 +368,8 @@ int main() {
   //     shown while blinking is the setpoint being dialled in — not the
   //     boiler. The ramp that produced FRAME_TEMP_100 ran 95 -> 120;
   //     reporting that as boiler temperature would put 120 C into the log.
-  //     (Until 2026-11-13 this case latched on two blank FRAMES 41 ms apart
-  //     — one blank — which is the rule that latched every steam cycle.)
+  //     Two blank FRAMES 41 ms apart are one blank and must not latch: that
+  //     rule would latch on every steam cycle.
   {
     DisplayBus d;
     assert(decode(d, FRAME_BLANK, 1000));
@@ -439,7 +439,7 @@ int main() {
   //     in flight — arbitrary length and alignment. Measured, it decodes
   //     as `-88`-class garbage, never as a blank.
   //
-  //     SCOPE, because two earlier versions of this comment overclaimed.
+  //     SCOPE of this case:
   //     ONE fragment cannot latch setpoint_touched, which needs two blanks
   //     inside BLINK_WINDOW_US — the first assertion below proves that.
   //     And no fragment can supply a spurious blank at all: a 66-bit tail
@@ -452,8 +452,8 @@ int main() {
   //     evidence about the machine.
   {
     // A lone fragment latches nothing. This is the bound on the whole
-    // problem, and it is why the 2026-10-07 observation needs another
-    // explanation than this code path.
+    // problem: a setpoint-touched latch at attach has another cause
+    // (docs/reference/display-bus.md, "Tapping it").
     DisplayBus lone;
     uint32_t t = 1000;
     for (int i = 0; i < 66; i++) { lone.feedEdge(t, 0); t += 101; }
@@ -462,9 +462,9 @@ int main() {
 
     // A fragment decoded as a blank is an ONSET. Followed by a shown value
     // and a real blank inside BLINK_WINDOW_US, it pairs into a blink that
-    // never happened. (Until 2026-11-13 the sequence here was fragment +
-    // blank; under the onset rule that is one blank and latches nothing, so
-    // it stopped telling guarded from unguarded.)
+    // never happened. (Fragment + blank alone is one blank under the onset
+    // rule and latches nothing, so it would not tell guarded from
+    // unguarded.)
     DisplayBus bug;
     t = 1000;
     for (int i = 0; i < 66; i++) { bug.feedEdge(t, 0); t += 101; }  // fragment
@@ -498,9 +498,9 @@ int main() {
   }
 
   // 20. ONE LONG BLANK IS NOT A BLINK. Steam's blanks average 0.55 s —
-  //     ~13 frames 41 ms apart. The rule before 2026-11-13 latched on any two
-  //     of them, which is how a short steam start/stop set SETPOINT-TOUCHED
-  //     with no button touched.
+  //     ~13 frames 41 ms apart. A rule that latches on any two of them lets
+  //     a short steam start/stop set SETPOINT-TOUCHED with no button
+  //     touched.
   {
     DisplayBus d;
     assert(decode(d, FRAME_95, 1000));
@@ -601,9 +601,8 @@ int main() {
     // micros() wrap.
     // Start 100 ms before micros() wraps, so the shown frames, the poll and
     // the boot blank all sit past the wrap and the onset arithmetic crosses
-    // it. (Until 2026-11-13 this case added 2^32 to a uint32_t, which
-    // changes nothing; for one commit after that its comment claimed a wrap
-    // the boot blank did not cross.)
+    // it. (Adding 2^32 to a uint32_t instead would change nothing and test
+    // no wrap.)
     DisplayBus e;
     const uint32_t base = 0xFFFE7960u;              // 100 000 us before the wrap
     uint32_t t = base;
@@ -692,9 +691,8 @@ int main() {
     printf("an edit clears the steam blink OK\n");
   }
 
-  // 24. A one-bit blip must NOT spend the guard. (Numbered 20 until
-  //     2026-11-13, when the new cases 20-23 and 25-29 were added; this one
-  //     stays last in the file.) Power-on carries 32-33
+  // 24. A one-bit blip must NOT spend the guard. (Out of numeric order:
+  //     this case stays last in the file.) Power-on carries 32-33
   //     single-bit frames (32 clock pulses, plus the rail rise on some boots;
   //     docs/reference/display-bus.md, power-on table), and decodeFrame() rejects
   //     those anyway — so if one consumed skip_first, the real misaligned

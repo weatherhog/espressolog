@@ -1,14 +1,11 @@
 // ARMED is "stable at ANY value for 1 s", not "near zero".
 //
-// This test exists because its absence cost a real finding. CLAUDE.md
-// described ARMED as "weight within +/-0.5 g of zero (i.e. tared with the cup
-// on)" -- stale against detector 0a.6 -- and that description was used to
-// WITHDRAW a correct invariant-2 report, on the reasoning that a weighing
-// episode needs w > 5 g and so could never complete while ARMED. ARM_BAND_MG
-// is a FLATNESS band measured against the current reading, so an un-tared cup
-// of any mass arms fine and the withdrawal was wrong.
-//
-// Pin the behaviour so the next person reads the code, not the prose.
+// It has its own test because the opposite reading is easy to make and has
+// a consequence: if ARMED meant "within +/-0.5 g of zero (tared with the cup
+// on)", a weighing episode, which needs w > 5 g, could never complete while
+// ARMED, and no flash write could follow from one. ARM_BAND_MG is a FLATNESS
+// band measured against the current reading, so an un-tared cup of any mass
+// arms fine (main.cpp, the invariant-2 block in loop()).
 #undef NDEBUG
 #include <cassert>
 #include <cstdio>
@@ -38,7 +35,7 @@ int main() {
   }
 
   // 3. FLATNESS is what ARM_BAND_MG bounds, and finding a case that proves it
-  //    takes care. Two earlier attempts did not:
+  //    takes care. Two obvious candidates do not:
   //
   //      a 2 g/s ramp          -> ends in POURING, so "not ARMED" holds with
   //                               the flatness check DELETED (verified)
@@ -62,9 +59,9 @@ int main() {
   }
 
   // 4. THE ONE THAT MATTERS FOR INVARIANT 2, and it has to be DEMONSTRATED.
-  //    A first version asserted only "18 g is ARMED" and never touched
-  //    WeighingDetector, so its claim -- that a weighing episode can complete
-  //    while the detector is ARMED -- was reasoning wearing a test's clothes.
+  //    Asserting only "18 g is ARMED" without touching WeighingDetector
+  //    would leave the claim -- that a weighing episode can complete while
+  //    the detector is ARMED -- as reasoning wearing a test's clothes.
   //    That claim is the entire justification for narrowing the quiet window,
   //    so run the real sequence.
   //

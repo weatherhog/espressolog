@@ -6,8 +6,8 @@
 
 int main() {
   // 1. EXACTLY ONE CELL IN THE WHOLE TABLE QUARANTINES. Sweep every status
-  //    this device could see, both marker states. A draft quarantined all of
-  //    4xx; another added 400. Both binned shots that would have uploaded.
+  //    this device could see, both marker states. Quarantining all of
+  //    4xx, or 400 as well, would bin shots that would have uploaded.
   {
     int quarantining = 0;
     for (int code = 100; code <= 599; code++)
@@ -73,11 +73,10 @@ int main() {
 
   // 7. 413 IS PERMANENT AND MUST SAY SO. net.h names it as the case the stuck
   //    counter exists to surface — a record the server will never accept,
-  //    stalling everything behind it until the spool fills. A first version
-  //    classified blame from the verdict alone, so 413 (which retries) and
-  //    every other permanent 4xx reported "the server or network is
-  //    unreachable" and told the operator to wait out a condition that never
-  //    clears.
+  //    stalling everything behind it until the spool fills. Blame classified
+  //    from the verdict alone would have 413 (which retries) and every
+  //    other permanent 4xx report "the server or network is unreachable"
+  //    and tell the operator to wait out a condition that never clears.
   {
     for (int code : {400, 401, 403, 404, 413, 422}) {
       assert(classifyResponse(code, false) == UploadVerdict::Retry);
@@ -93,8 +92,9 @@ int main() {
     printf("8. 408/429/5xx/negative codes retry WITHOUT blaming the record OK\n");
   }
 
-  // 9. ONLY A VERDICT ABOUT THE RECORD BLAMES THE RECORD. A draft announced
-  //    every consecutive failure — including a server simply being down — as
+  // 9. ONLY A VERDICT ABOUT THE RECORD BLAMES THE RECORD. It must not
+  //    announce every consecutive failure, a server simply being down
+  //    included, as
   //    "this record is blocking every record behind it. Inspect it with dump",
   //    whose plausible next step is `rm`.
   {

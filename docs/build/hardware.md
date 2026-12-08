@@ -9,7 +9,7 @@ disturbed the machine.
 been made from the files in `hardware/pcb/fab/` and passed the bare-board
 checks below; none has been populated, bench-tested or fitted. The sense
 circuit on it has the same values as a hand-wired prototype that has logged
-shots on the machine since 2026-11-13. The drive stage has never been on a
+shots on the machine. The drive stage has never been on a
 machine in any form. The T-piece arrangement (the machine's own signals
 running through the board) is new with the PCB. Treat every step below that
 is not marked as done as untested.
@@ -50,12 +50,14 @@ the taps branch off the OUT pins. What follows from that:
 
 - **The machine's levers, display and flowmeter run through this board.**
   Without the board, the machine runs only with its original plugs back on
-  its own headers. Putting them back is the way out of any problem.
+  its own headers. Putting them back restores the machine's own wiring. It
+  does not undo a reprogrammed shot time.
 - **The taps load the machine even when the ESP32 has no power**, and they
   cannot be unplugged separately. With the devkit in its sockets but
   unpowered, its input protection diodes clamp the tap nodes, and the
   display bus's high level is calculated to drop from 4.20 V to about 3.5
-  to 3.8 V. That is at the 3.5 V the display driver needs for a high.
+  to 3.8 V. That is at the 3.5 V the display driver needs for a high (the
+  driver chip is itself inferred).
   Nobody has measured it or seen what the display does in that state. If it
   misreads, pull the devkit or go back to the original plugs.
 - **J3, the boiler's temperature sensor, has headers too. Leave its plug on
@@ -67,7 +69,7 @@ the taps branch off the OUT pins. What follows from that:
 ### Connector pin map
 
 By JST pin number. Pad 1 is the right-hand pin seen from the component
-side, and the silk at the top edge names each column. IN and OUT have the
+side with the connector edge at the top, and the silk at the top edge names each column. IN and OUT have the
 same pin in the same column.
 
 | Connector | Pin 1 | Pin 2 | Pin 3 | Pin 4 | Pin 5 |
@@ -86,8 +88,8 @@ same pin in the same column.
   isolated tracks: two header pins and nothing else. Nothing may ever be
   connected to either ([safety](safety.md#the-two-lines-nothing-may-touch)).
 - **J2 has no ground.** The board's ground comes from the machine through
-  J5 (`VSS`) and J4 (`T`). With neither OUT cable on the machine, a lever
-  press does not read.
+  J5 (`VSS`) and J4 (`T`). With neither the J25 nor the J24 cable on the
+  machine, a lever press does not read.
 - The positions were read off the machine-side plugs of one machine (wire
   end toward the reader, latches up): on J4 green `+` in the middle, black
   `#` on pad 1, yellow `T` on pad 3; on J5 `Disp-P4` on pad 1; on J2 the
@@ -151,6 +153,8 @@ Notes on the parts list:
   ([identifying a JST XH](../reference/display-bus.md#identifying-a-jst-xh)).
 - **The 1 µF timing capacitors are film parts** (MKT, 5 mm pitch), not
   electrolytics.
+- J11 and J12 are 1 × 22 female headers. Cut from 1 × 40 strips, the
+  position you cut through is lost, and the strips do not snap cleanly.
 
 **Not on the parts list** (it has only the schematic's parts):
 
@@ -159,11 +163,10 @@ Notes on the parts list:
 | ESP32-S3-DevKitC-1 clone, N16R8 | sits in J11 / J12 |
 | DIP-16 sockets, turned-pin, × 3 | U1 to U3 |
 | DIP-8 sockets, turned-pin, × 4, **uncut** | U4 to U7. The footprint is a DIP-8 with the relay at the pin-1 end; pads 3 to 6 are unconnected |
-| 1 × 40 female header strip × 2 | cut to 22 for J11 and J12. The position you cut through is lost, and the strips do not snap cleanly |
 | `XHP-3`, `XHP-4`, `XHP-5` housings, two of each, and `SXH-001T-P0.6` contacts | the OUT cables. `XHP-2` only for the J3 measuring run |
 | 26 AWG silicone wire | the OUT cables |
 | jumper shunts × 3 | bench tests only. They are kept outside the box |
-| nylon M3 screw, nut and washer | mounting hole H2 |
+| nylon M3 screw, nut and wide washer | mounting hole H2 |
 | USB-C cable and a USB charger | power |
 
 **Not fitted** (the silk does not mark them, and the render shows them
@@ -184,7 +187,9 @@ and its chip stays out, with R36
   and test-hook clips, for looking at the display bus. Check what its
   inputs tolerate: the one used here says 0 to 5.5 V on its listing and is
   not 5 V tolerant (a 74HC245 on 3.3 V behind 100 Ω). Never connect one to
-  a machine line without a series resistor, and never to J4 `+`.
+  a machine line without a series resistor, and never to J4 `+` or
+  `Disp-P4`. On this board, clip it on the divided side: devkit socket
+  positions A4 and A5, ground on TP1.
 
 ---
 
@@ -204,8 +209,10 @@ Then:
 
 1. **Mate every XH header with its real plug before soldering it**: each IN
    header with the machine's harness plug, each OUT header with a housing.
-   A plug on a vertical OUT header clears the plug in the side-entry header
-   in front of it, with about 1.2 mm between the bodies.
+   The latch faces up on a side-entry header. A plug on a vertical OUT
+   header clears the plug in the side-entry header in front of it, with
+   about 1.2 mm between the bodies; check adjacent OUT plugs as well (about
+   2 mm).
 2. **Solder XH headers with a plug mated.** A heated pin can move in its
    housing; the plug holds the pins in line. These joints take the strain
    of the cables on a machine with a vibrating pump.
@@ -246,9 +253,10 @@ Under the loupe, before any meter work:
   | Bridge | Effect |
   |---|---|
   | J2 +5 V to steam | starts a steam cycle |
+  | J2 steam to 2Cup, 2Cup to 1Cup, 1Cup to hot water | one press asserts two directions; what the machine does is not known |
   | J4 `+` to `T` | shorts the machine's sensor supply to ground |
   | J4 `+` to `#` | ties the sensor supply to the sensor output |
-  | J4 `#` to `T` | no flow pulses reach the machine: an `E01` fault |
+  | J4 `#` to ground (not neighbours; a ground track passes at 1.2 mm) | no flow pulses reach the machine: an `E01` fault |
   | J5 data to ground | holds the bus low: no display |
   | J5 clock to `Disp-P4` | loads the line that must not be loaded |
   | J5 clock to data | joins the two bus lines |
@@ -262,10 +270,11 @@ Under the loupe, before any meter work:
 
 Three cables, 3, 4 and 5 conductors, with an XH housing at each end.
 
-- **Pin 1 to pin 1.** Two identical housings on an uncrossed cable, laid
-  flat with both latches up, look mirrored. Do not go by looks, and do not
-  buy by "same direction" or "reverse" in a listing. Crimp by cavity, then
-  meter (step 1 below).
+- **Pin 1 to pin 1.** Parallel wires with both latches on the same face
+  when the cable lies flat map pin 1 to pin n: that is a mirrored cable. A
+  pin-1-to-pin-1 cable has its latches on opposite faces. Do not buy by
+  "same direction" or "reverse" in a listing. Crimp by cavity, then meter
+  (step 1 below); the meter decides.
 - **Wire:** 26 AWG silicone. The contact takes AWG 28 to 22; a crimp tool
   labelled up to AWG 18 says nothing about the contact. No mains or
   building wire: it does not fit the contact and is not made to flex.
@@ -307,7 +316,7 @@ pin 1 to pin n. Meter on the IN header's solder side:
 |---|---|---|
 | J5 | pin 1 to 4 open; pin 2 to 3 about 49 kΩ | `Disp-P4` on ground; about 0 Ω |
 | J4 | pin 1 to 3 about 320 kΩ | about 0 Ω: `#` on ground, the `E01` fault |
-| J3 | pin 1 to 2 open | |
+| J3 | pin 1 to 2 open | about 0 Ω |
 | J2 | pin 1 to 5 open; pin 2 to 4 about 740 kΩ | about 0 Ω |
 
 **Any reading near 0 Ω is a mirrored cable. Do not use it.** This finds a
@@ -360,8 +369,9 @@ confirm that the flowmeter's own plug is off: no reading reliably shows it.
 - J24 pin 2 reads about 0 Ω to the machine's J4 `+`, and not to TP1. It is
   never open to TP1 there: the machine's own path from `+` through 10 kΩ
   and 147 kΩ to `T`, with the board's 320 kΩ beside it, is about 110 kΩ,
-  and the machine's unpowered 5 V supply can pull that lower. A reading
-  near 10 kΩ points at a mirrored J4 cable. Anything under about 1 kΩ means
+  and the machine's unpowered 5 V supply can pull that lower. The value to
+  expect is what `+` to `T` reads on the machine's own J4 plug with no
+  board attached. A reading near 10 kΩ points at a mirrored J4 cable. Anything under about 1 kΩ means
   `+` is on or near ground. Stop in either case.
 - J24 pin 1 reads about 0 Ω to `#`.
 - J25 pin 1 reads about 0 Ω to the square pad of the machine's J5
@@ -377,8 +387,9 @@ is a check for J4 that does not need them. It is derived from readings on
 the machine's flowmeter node and has not been tried: with the J24 cable on
 the unpowered machine and no harness plug, J24 pin 1 to pin 2 reads about
 10 kΩ (the machine's pull-up from `#` to `+`) and TP1 to J24 pin 2 does
-not. With a mirrored cable both read about 10 kΩ. It only tells the two
-apart if the machine's unpowered 5 V supply reads well above 10 kΩ: meter
+not. With a mirrored cable TP1 to J24 pin 2 reads about 10 kΩ, and with
+the J25 cable on the machine as well, so does pin 1 to pin 2. It only
+tells the two apart if the machine's unpowered 5 V supply reads well above 10 kΩ: meter
 `+` to `T` once on the machine's own J4 plug, with no board attached,
 before relying on it.
 
@@ -393,10 +404,11 @@ before relying on it.
    one-time `format yes`. Of the devkit's two USB ports, use the native
    one once the board is in service: opening the UART bridge's port resets
    the board.
-2. Power the devkit from a USB charger of its own, never from the machine,
-   and not from a computer while the board is connected to the machine
-   ([safety](safety.md#power-and-ground)).
-3. Seat the devkit: USB end and antenna end as on the silk.
+2. Machine off. Seat the devkit, unpowered: USB end and antenna end as on
+   the silk.
+3. Power the devkit from a USB charger of its own, never from the machine.
+   For the serial console use a laptop on battery, never an earthed
+   computer ([safety](safety.md#power-and-ground)).
 4. Machine on. **Watch the machine's display through the first heat-up.**
    If it stays blank or shows `E01`, switch off and put the original plugs
    back on the machine's headers.
@@ -405,7 +417,7 @@ before relying on it.
    | Command | Then check |
    |---|---|
    | `display on` | `status` shows frames counting and the temperature the machine shows. `frames=0` with both lines high in `pins` is clock and data exchanged ([display bus](../reference/display-bus.md#tapping-it)) |
-   | `switches on` | press each lever direction once, briefly: the log names 1Cup, 2Cup, hot water, steam. A hold of 2 s reprograms the machine |
+   | `switches on` | press each lever direction briefly: the log names `1cup`, `2cup`, `water`, `steam`. **Each press starts a cycle that keeps running; press the same direction again to stop it.** Have a cup under the group and the wand in a jug. A hold of 2 s reprograms the machine |
    | `flow on` | run a flush: `status` shows pulses counting. What the count means is unresolved ([flowmeter](../reference/flowmeter-j4.md)) |
 
    Enable the display and switch taps together. The firmware uses them to
@@ -416,8 +428,10 @@ before relying on it.
    is the unmeasured case under "What the board does". The lines switch
    constantly, so a meter shows an average; an oscilloscope shows the
    level.
-7. `selftest` drives a pin that reaches the flowmeter line through JP4.
-   Before running it, unplug the **J24 OUT cable** from the machine.
+7. `selftest` is a bench test of the pulse counter. It drives a pin that
+   reaches the flowmeter line through JP4, which is why the silk says never
+   to fit JP4. The whole sequence: machine off, the **J24 OUT cable** off
+   the machine, `flow on`, fit JP4, run it, take JP4 off, cable back on.
    Pulling only the flowmeter's plug from the IN header is not enough.
 
 ## The drive stage
@@ -429,8 +443,13 @@ for that test and comes off before the board goes back on the machine.
 Nothing in this repository fits JP1 or JP2: pressing a lever from firmware
 is not built ([drive](../reference/drive.md#not-built)).
 
-Before a bench run, `drive status` must print `Q(GPIO11)` for channel 1.
-A build that prints `Q(GPIO1)` has the pin map of the earlier prototype.
+- The bench test needs U3 and R36 fitted, together. Both come out again,
+  together, before the board goes on the machine.
+- The `drive` command refuses to run with the display or flow tap on.
+  Turn both back on afterwards and check with `status`.
+- Before a bench run, `drive status` must print `Q(GPIO11)` for channel 1.
+  A build that prints `Q(GPIO1)` has the pin map of the earlier prototype
+  and reports no pulse on a healthy channel.
 
 ## The case
 

@@ -6,9 +6,10 @@ rules that keep it from happening. Read it before
 
 The logger is meant to listen only. **It must never change what the machine
 does**: nothing it adds drives a machine signal, and nothing it adds joins
-two machine signals. Every tap is a resistor divider on a logic line. That
-rule has been broken three times by mistakes in fitting, all listed under
-[What has gone wrong](#what-has-gone-wrong).
+two machine signals except through a high-impedance divider to ground.
+Every tap is a resistor divider on a logic line. Three fits of a tap have
+disturbed the machine all the same, each through a mistake in fitting; they
+are listed under [What has gone wrong](#what-has-gone-wrong).
 
 ---
 
@@ -20,9 +21,10 @@ rule has been broken three times by mistakes in fitting, all listed under
 - **Never probe the machine's board while it is powered.** Every
   measurement in this repository that needs the machine on is taken at a
   plug in the low-voltage harness or on the logger board.
-- The three connectors the logger uses (J2, J4, J5) and J3 carry 5 V logic
-  from an isolated supply on the machine's board (IRM-03-5, 3 W). None is
-  mains.
+- The three connectors the logger uses (J2, J4, J5) carry 5 V logic from an
+  isolated supply on the machine's board (IRM-03-5, 3 W). None is mains.
+  J3, the boiler sensor, is presumed to be the same; its voltage has not
+  been measured.
 - The logger lives outside the machine. Inside is hot and damp.
 
 ## Power and ground
@@ -31,10 +33,13 @@ The logger's ground is the machine's logic ground: they are joined through
 J5 and J4. That is safe only because both supplies are isolated.
 
 - **Power the ESP32 from its own USB charger. Never from the machine.**
-- **Never connect the board to a computer while it is connected to the
-  machine.** A computer's USB ground is usually earthed, and the cable
-  would tie the machine's isolated logic ground to earth. To reflash,
-  unplug the OUT cables from the machine first.
+- **Never connect an earthed computer while the board is connected to the
+  machine.** A desktop, or a laptop on an earthed charger, has its USB
+  ground on earth, and the cable would tie the machine's isolated logic
+  ground to it. A laptop on battery may be used for the serial console, on
+  the devkit's native USB port. A charger with an earthed output does the
+  same as an earthed computer; the ordinary two-pin kind does not.
+- **To reflash:** machine off, then the OUT cables off the machine.
 - A charger without an earth pin leaves the logger's ground, and with it
   the machine's logic ground, floating at a fraction of mains voltage
   through its interference capacitor, with a very small current available.
@@ -83,8 +88,9 @@ no shunt, no analyser channel. On the PCB it crosses the board like `+`.
 - With the jumpers fitted, several failures would hold a lever line and
   nothing stops them ([drive](../reference/drive.md#not-mitigated)). No
   procedure in this repository fits them.
-- The front buttons have the same kind of hazard: holding the right-hand
-  one alone for 3 s is a factory reset.
+- The front buttons have the same kind of hazard for anything that would
+  ever press them: holding the right-hand one alone for 3 s is a factory
+  reset. Nothing on this board touches them.
 
 ## The cables are not protected
 
@@ -93,8 +99,9 @@ the machine and the board.
 
 - **+5 V travels in the J2 cable beside the four lever lines.** A whisker
   at a crimp, a chafed wire or a solder bridge from it to a line starts a
-  cycle, and reprograms the machine if it lasts. Keep that conductor apart
-  from the others at both plugs and along the cable.
+  cycle, and reprograms the machine if it lasts. In the housing it sits
+  2.5 mm from the steam line: crimp it with no stray strands, inspect that
+  cavity, and keep the conductor apart from the others along the cable.
 - **Every cable carries the machine's raw lines.** The series resistors are
   on the board, so a wire chafed to ground or to its neighbour is a short
   directly on a machine line: the flowmeter signal held low is an `E01`
@@ -139,11 +146,16 @@ out cold before it.
 - **Do not reflash, reset or reboot the board during a shot.** The shot is
   lost. Opening the UART bridge's serial port resets the board; the native
   USB port does not.
-- **Do not plug or unplug the board's cables while the machine is on.**
-- **`selftest` drives a pin.** It is the only firmware command that can put
-  a signal on a machine line, through JP4. JP4 is never fitted in service,
-  and before `selftest` is run the J24 OUT cable comes off the machine
-  ([board and pins](../reference/board.md)).
+- **Do not plug or unplug the harness plugs or OUT cables while the
+  machine is on.** A precaution, not a tested limit: replugging the display
+  data wire has marked a shot as "setpoint touched", the machine is
+  reported not to run without its display, and a flowmeter line pulled
+  during a cycle is the `E01` fault. The USB cable is not meant.
+- **`selftest` drives a pin.** While JP1 and JP2 are open it is the only
+  firmware command that can put a signal on a machine line, through JP4.
+  JP4 is fitted only for that run, with the machine off and the J24 OUT
+  cable off the machine, and comes off again afterwards
+  ([hardware](hardware.md#first-power)).
 - **Never enable an internal pull-up or pull-down on a tap pin**, in
   firmware or by experiment. It changes the divider.
 - **With the ESP32 unpowered and the machine on**, the taps still load the
@@ -170,8 +182,8 @@ Treat any change to the plumbing as a decision of its own
 | 2026-11-13 | the flowmeter branch of the prototype | `E01`, a flush overran | a mirrored plug put the flowmeter signal on ground. It had been checked by wire colour |
 | 2026-11-13 | the display branch of the prototype | the display stayed blank | not recorded. A second fit after re-checking the wiring worked |
 
-In each case the original plugs on the machine's own headers and a power
-cycle restored the machine, and nothing is known to have been damaged. The
+In each case removing or correcting the tap, and a power cycle, restored
+the machine, and nothing is known to have been damaged. The
 first two are described in
 [flowmeter](../reference/flowmeter-j4.md#e01-incidents), the third in
 [display bus](../reference/display-bus.md#tapping-it).

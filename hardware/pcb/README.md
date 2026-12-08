@@ -38,8 +38,8 @@ Needs KiCad 10. Outputs go to `build/`, which is not committed.
 Each machine connector has two headers on the top edge: **IN** (J5, J4, J3,
 J2; side-entry, for the machine's own harness plug) and **OUT** (J25, J24,
 J23, J22; vertical, for a cable to the machine board's header). The pin map
-and what it means for the machine are in the
-[build guide](../../docs/build/hardware.md#what-the-board-does).
+is in the [build guide](../../docs/build/hardware.md#connector-pin-map),
+with what the arrangement means for the machine.
 
 - **IN pin k is joined to OUT pin k by one straight track, for every
   line.** The taps branch off the OUT pins. IN and OUT of one connector are
@@ -102,9 +102,8 @@ or resistive joint in the pass-through reads as a cold boiler, and with the
 tap unfitted the pass-through delivers nothing. Wash the flux off this
 area: leakage matters at 9.4 MΩ.
 
-J3 is the PID's own temperature sensor, so this is the one tap where a
-mistake changes what the machine does to the boiler. Everything here is a
-footprint; nothing is fitted until the measurements below exist.
+Everything here is a footprint; nothing is fitted until the measurements
+below exist.
 
 **Measured so far:** J3 is a 2-pin JST XH, and the
 sensor reads **109 kΩ between its two wires**, plug off the machine board,
@@ -136,11 +135,11 @@ reading, about 0.03 °C; against 109 kΩ cold it is ~1.2 %, about 0.3 °C.
 heats less) if the NTC is the leg to ground, slightly cold by the same
 amount if it is the leg to the supply. Step 1 below settles it.
 
-**Still to measure, and none of it needs a hand-built T-piece:**
-1. **Now, machine off and unplugged:** each pin of the machine board's J3
+**Still to measure:**
+1. **Machine off and unplugged:** each pin of the machine board's J3
    header to ground (J5's spoked pad), in Ω. One pin near 0 Ω means that pin
-   is ground and the other is the node. (Back-probing J4's header gave no
-   reading before; if J3 does the same, skip it, step 2 answers it too.)
+   is ground and the other is the node. (Back-probing J4's header gives no
+   reading; if J3 does the same, skip it, step 2 answers it too.)
 2. **With this board, tap unfitted**, and only after two checks: find out,
    machine cold, what the machine does when J3 is pulled; and meter the J3
    rows of the board (J3 pin 1 to pin 2 open, each pin open to TP1, IN to
@@ -210,8 +209,7 @@ board quietly:
 `FREEROUTING_ARGS`.
 
 Then export with `kicad-cli`. The current board: **DRC 0 errors,
-0 unconnected** (8 silk warnings). The `fab/` folder holds the Gerber + drill zip (for
-JLCPCB/PCBWay: 2 layers, 1.6 mm FR-4, 100 × 100 mm), the BOM and
+0 unconnected** (8 silk warnings). The `fab/` folder holds the Gerber + drill zip (2 layers, 1.6 mm FR-4, 100 × 100 mm), the BOM and
 `espressolog-board-1to1-print.pdf` (black and white: pads with their holes,
 the part outlines and labels, the board edge; no tracks or pour. Made with
 `kicad-cli pcb export pdf --layers F.Mask,F.Silkscreen,Edge.Cuts
@@ -297,7 +295,7 @@ with (a2) fitted got around both series relays. The layout:
   netclass patterns start with `*`, so they still match if KiCad renames the
   nets to `/NAME`.
 - Freerouting may narrow signal tracks, down to 0.15 mm (the board minimum;
-  JLCPCB makes 0.127). On the current routing the narrowest is 0.225 mm.
+  fabs commonly make 0.127). On the current routing the narrowest is 0.225 mm.
 - **No ground pour** in:
   - the machine corner (J2, its 150 K, pos 1, (a1)/(a2), the returns);
   - the photoMOS output column and its lanes;
@@ -307,7 +305,7 @@ with (a2) fitted got around both series relays. The layout:
   - within 4 mm of mounting holes H1, H3 and H4 (H2 is in the machine corner).
 
   GND is routed, and poured on both layers everywhere else.
-- **Silk:** all of it is ≥ 1.0 mm high with a 0.15 mm stroke (JLCPCB's
+- **Silk:** all of it is ≥ 1.0 mm high with a 0.15 mm stroke (a common fab
   minimum). Labels:
   - pin names at the top edge;
   - `a1` / `a2` `OPEN in Phase 0`, `(b) OPEN until bench`;

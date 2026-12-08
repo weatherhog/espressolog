@@ -8,7 +8,7 @@ connector, a capture that does not decode.
 ## Before you open a pull request
 
 Build and test what you touched. Prerequisites and the full build sequence are
-in [docs/getting-started.md](docs/getting-started.md); none of this needs the
+in [docs/build/software.md](docs/build/software.md); none of this needs the
 hardware. Each command below starts from the repository root.
 
 | You changed | Run |

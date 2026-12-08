@@ -15,7 +15,7 @@ running through the board) is new with the PCB. Treat every step below that
 is not marked as done as untested.
 
 The firmware, server and web app are in
-[getting started](../getting-started.md).
+[the software guide](software.md).
 
 ---
 
@@ -400,7 +400,7 @@ before relying on it.
 ## First power
 
 1. Flash the firmware and set it up **before** the board goes on the
-   machine ([getting started](../getting-started.md)), including the
+   machine ([the software guide](software.md)), including the
    one-time `format yes`. Of the devkit's two USB ports, use the native
    one once the board is in service: opening the UART bridge's port resets
    the board.

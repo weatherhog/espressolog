@@ -1,0 +1,137 @@
+# Building and running the software
+
+From a clone to a running server, web app and firmware build. **Only
+flashing needs hardware**; everything else runs on a laptop.
+
+For what the project looks like in use, see [the overview](../overview.md).
+For the board the firmware runs on, see [the hardware guide](hardware.md),
+and read [safety](safety.md) before anything touches the machine.
+
+## Prerequisites
+
+| Component | Needs | Version |
+|---|---|---|
+| server | Go | 1.27 or newer (`server/go.mod`) |
+| web | Node and npm | 22 (what CI uses) |
+| firmware, build | PlatformIO | `pip install platformio` |
+| firmware, host tests | a C++17 compiler | clang++ or g++ |
+| analysis | Python 3 with `pandas numpy matplotlib jupyterlab` | no requirements file yet |
+
+## Server and web app
+
+The Go service embeds the built web app, so the web build runs first:
+
+```bash
+cd web && npm ci && cd ../server && make web && go run ./cmd/espressolog
+```
+
+It listens on `:8080` and creates `espressolog.db` in `server/`, with all
+migrations applied. Both are flags: `-addr`, `-db`.
+
+**The database starts empty.** The repository holds no sample data, so the
+web app comes up working with nothing in it. Shots arrive from the firmware
+by HTTP POST.
+
+To put the server on another machine, `make deploy` in `server/`
+cross-compiles and copies it; `HOST` and `DEPLOY_GOARCH` are set on the
+command line ([architecture](../reference/architecture.md#deploying)).
+
+## Web app with hot reload
+
+```bash
+cd web && npm ci && ESPRESSOLOG_API=http://localhost:8080 npm run dev
+```
+
+`ESPRESSOLOG_API` is needed: the default proxy target is the placeholder
+host `espressolog.lan`, and without the override the page loads and reports
+the server link as down.
+
+## Firmware
+
+Building needs no board and no secrets:
+
+```bash
+cd firmware && pio run
+```
+
+The host-compiled tests cover the detector, the display decode, the upload
+rules and the brew guard, with no board and no machine:
+
+```bash
+cd firmware/test/host && make test
+```
+
+They build with whatever `c++` is on the machine (clang++ on macOS, usually
+g++ on Linux). `make CXX=clang++ test` picks one. The `CXX ?= clang++` line
+in the Makefile has no effect, because make already has a default for
+`CXX`.
+
+### Flashing
+
+This needs an ESP32-S3-DevKitC-1 with an **N16R8** module (16 MB flash,
+8 MB octal PSRAM). `platformio.ini` sets `memory_type = qio_opi` for it; on
+a different module that setting boot-loops
+([board](../reference/board.md)).
+
+1. Copy `firmware/include/secrets.h.example` to `secrets.h` and fill in the
+   WiFi and the server address. The file is gitignored and must stay so.
+   These values are only defaults for the first boot: the board stores them
+   and they are then changed over the serial console, not by reflashing.
+   The time zone is the exception; it is compiled in.
+2. `cd firmware && pio run -t upload`.
+3. On a board flashed for the first time, run `format yes` once on the
+   serial console. The spool partition is never formatted automatically,
+   and until it is, no shot is kept.
+4. Switch on only the cup scale for the first boot, so that it is bound as
+   the yield scale; bind the second one with `assign dose <mac>`.
+
+**Never flash or reset the board while the machine is brewing**, and never
+connect an earthed computer to a board that is on the machine
+([safety](safety.md)). Opening the board's UART port resets it.
+
+The serial commands and settings are in
+[architecture](../reference/architecture.md#serial-commands).
+
+Hostnames and addresses in this repository are placeholders
+(`espressolog.lan`, `espresso.example.com`, `aa:bb:cc:dd:ee:01`). Put in
+your own.
+
+## Analysis
+
+```bash
+pip install pandas numpy matplotlib jupyterlab
+cd analysis && jupyter lab 0f-noise-floor.ipynb
+```
+
+The notebook reads `analysis/espressolog.db`, which is gitignored and not
+in the repository. Copy a database there, or point `DB` at one, for example
+the `server/espressolog.db` from the steps above. Without the file sqlite
+creates an empty one and the first query fails with
+`no such table: v_shot`. With an empty database the notebook runs and
+computes nothing.
+
+`overshoot.py` and `session_warmup.py` need only the standard library. They
+read the same file; `session_warmup.py` can read a running server instead
+(`--api`).
+
+## What CI checks
+
+Five jobs on every push to `main` and every pull request: `server` (vet and
+test), `firmware-logic` (the host tests), `firmware-build` (`pio run`),
+`web` (lint with `--max-warnings 0`, then build) and `facts`.
+
+`facts` runs `tools/check-facts.py`. Some numbers that matter appear in
+more than one file and carry a marker: an HTML comment with an id and the
+value. The script fails when the copies of one id disagree, across
+documents and source. Change a tagged number in one place and not the
+others and the build fails.
+
+Do not paste an example of the marker into a file. The script reads raw
+text, so an example inside a code span counts as a real one.
+
+```bash
+python3 tools/check-facts.py
+```
+
+What to run before a pull request is in
+[CONTRIBUTING.md](../../CONTRIBUTING.md).

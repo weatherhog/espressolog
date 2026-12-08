@@ -9,16 +9,15 @@ small Go service that stores them in SQLite and serves a PWA.
 
 ![Shot log with three curves overlaid](docs/images/shots.png)
 
-Currently **Phase 0: logging only**. Nothing actuates the machine — every
-sense tap is high-impedance and read-only. That is a hard invariant, not a
-stage we are waiting to leave.
+**It logs; it does not control.** Nothing it adds changes what the machine
+does: every tap on a machine signal is high-impedance and read-only. The
+circuit board also has a stage that could press the brew levers, behind
+open jumpers that leave it unable to conduct, and nothing uses it.
 
-From the perfboard onward the board also *carries* the Phase 1 actuation
-parts, behind open jumpers that leave them unable to conduct. The invariant
-is about what the hardware can do, not about what is soldered to it.
-**`CLAUDE.md` hard invariant 1 is the normative text and this paragraph
-deliberately does not paraphrase it** — earlier paraphrases here went stale
-twice.
+**Status:** the software is in daily use on one machine, on a hand-wired
+prototype. The circuit board in this repository replaces that prototype and
+**has not been built or fitted yet**. What works, what is untested and what
+is open is in [docs/status.md](docs/status.md).
 
 A visual tour is in [docs/overview.md](docs/overview.md).
 
@@ -53,51 +52,41 @@ stop-at-weight viable: it is a threshold, not a control loop, so the flow
 noise floor does not limit it. Both are in
 [docs/reference/shot-detection.md](docs/reference/shot-detection.md).
 
+## Where to start
+
+| You want to | Read |
+|---|---|
+| run the server and web app, or build the firmware (no hardware needed) | [docs/build/software.md](docs/build/software.md) |
+| build the board and fit it to a machine | [docs/build/safety.md](docs/build/safety.md), then [docs/build/hardware.md](docs/build/hardware.md) |
+| know how the machine's signals work | [docs/reference/](docs/reference/): display bus, lever switches, flowmeter, dividers, hydraulics |
+| read the stored data | [shot detection](docs/reference/shot-detection.md), [record format](docs/reference/record-format.md), [architecture](docs/reference/architecture.md) |
+| send a change or a report from another machine | [CONTRIBUTING.md](CONTRIBUTING.md) |
+
+**Do not copy the wiring without reading the safety page.** There is mains
+inside the machine, its signals are 5 V and the ESP32 is not 5 V tolerant,
+and all three incidents so far came from fitting a tap.
+
+Everything here was measured on one machine, whose display shows `02.4` at
+power-on. Hostnames, IPs and MAC addresses in the docs and configs are
+placeholders (`espressolog.lan`, `espresso.example.com`,
+`aa:bb:cc:dd:ee:01`).
+
 ## Layout
 
 ```
 firmware/   ESP32-S3, PlatformIO. BLE scales, shot detector, flash spool,
-            WiFi upload, display-bus reader. Detector and decoder are pure
-            logic and host-testable — see firmware/test/host.
+            WiFi upload, display-bus reader, lever and flowmeter inputs.
+            The logic is host-testable: firmware/test/host.
 server/     Go. SQLite via modernc (no CGO), embedded migrations, PWA served
             from embed.FS, WebSocket live stream.
 web/        Vite + React PWA.
-analysis/   Notebooks and scripts reading the SQLite file directly.
-docs/       Getting started, the phase plan and status, and one file per
-            hardware subsystem (display bus, switches, flowmeter, dividers,
-            board layout, hydraulics).
+analysis/   A notebook and two scripts reading the SQLite file directly.
+docs/       status.md, build/ (software, hardware, safety) and reference/
+            (one file per subsystem).
 hardware/   The PCB (generator scripts, KiCad files, Gerbers, BOM) and a draft
             printed case.
 tools/      Display-bus decoder, and check-facts.py (a CI job).
 ```
-
-**To build and run anything, start with
-[docs/getting-started.md](docs/getting-started.md)** — prerequisites and the
-clone-to-running sequence for all four components. Three of the four need no
-hardware.
-
-For the state of the hardware work, see
-[docs/phase-0-status.md](docs/phase-0-status.md) — the resume point is its
-**"What Phase 0 still owes"** section, and the file records the traps as well
-as the results.
-
-## Running it on your machine
-
-Hardware-specific and not packaged for reuse, but nothing is hidden. The
-commands are in [docs/getting-started.md](docs/getting-started.md); the
-hardware caveats are here:
-
-- Copy `firmware/include/secrets.h.example` to `secrets.h` and fill it in. WiFi,
-  endpoint and scale bindings are seed defaults only — on first boot they go
-  into NVS, which is the runtime truth thereafter and editable over the serial
-  CLI without reflashing. The time zone is the exception: it is compiled in.
-- Hostnames, IPs and MAC addresses in the docs and configs are **placeholders**
-  (`espressolog.lan`, `espresso.example.com`, `aa:bb:cc:dd:ee:01`). Substitute
-  your own. `server/Makefile`'s `HOST` and `DEPLOY_GOARCH` are `?=`-overridable.
-- **Do not copy the wiring without reading the warnings.** The J5 display tap is
-  5 V and the ESP32 is not 5 V tolerant; the divider values in
-  `firmware/src/main.cpp` are chosen to be safe whether the bus is driven
-  push-pull or open-drain. There is mains inside this machine.
 
 ## Licence
 

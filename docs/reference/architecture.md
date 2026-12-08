@@ -2,7 +2,7 @@
 
 How the parts fit together: what runs where, what talks to what, and which
 rules the software keeps. For building and running it see
-[getting started](../getting-started.md). The machine-side signals have
+[the software guide](../build/software.md). The machine-side signals have
 their own documents: [display bus](display-bus.md),
 [switches](switches-j2.md), [flowmeter](flowmeter-j4.md). The detector and
 the dose attribution are in [shot detection](shot-detection.md).

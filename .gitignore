@@ -63,3 +63,4 @@ firmware/test/host/.flags
 
 # OpenSCAD renders of the case
 hardware/case/out/
+server/live/

@@ -138,7 +138,7 @@ flowmeter ────────►         ──HTTP POST──►     └�
 
 ```
 firmware/        PlatformIO, Arduino. src/ and host tests in test/host/
-server/          Go: cmd/espressolog, internal/{ambient,api,live,record,store,web}, migrations/
+server/          Go: cmd/{espressolog,sample}, internal/{ambient,api,live,record,store,web}, migrations/
 web/             Vite + React PWA
 analysis/        a notebook and two scripts reading the SQLite file
 tools/           decode-display-bus.py, check-facts.py, check-links.py,

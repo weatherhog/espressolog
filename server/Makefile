@@ -3,6 +3,8 @@
 #   make test           build the web app, then run all Go tests under the
 #                       race detector
 #   make build          native binary (development)
+#   make sample         create $(SAMPLE_DB) with made-up shots, to look at
+#                       the web app without a board (cmd/sample)
 #   make build-linux    static linux binary, amd64 by default (pure-Go SQLite,
 #                       so no CGO); DEPLOY_GOARCH=arm64 for e.g. a Raspberry Pi
 #   make deploy         build-linux + install to $(HOST) + restart service
@@ -38,6 +40,10 @@ web:
 build:
 	go build -o $(BIN) ./cmd/espressolog
 
+SAMPLE_DB ?= sample.db
+sample:
+	go run ./cmd/sample -db $(SAMPLE_DB)
+
 build-linux:
 	CGO_ENABLED=0 GOOS=linux GOARCH=$(DEPLOY_GOARCH) go build -trimpath -ldflags="-s -w" -o $(BIN)-linux ./cmd/espressolog
 
@@ -46,4 +52,4 @@ deploy: web build-linux
 	scp deploy/espressolog.service $(HOST):/etc/systemd/system/espressolog.service
 	ssh $(HOST) 'mv /usr/local/bin/$(BIN).new /usr/local/bin/$(BIN) && systemctl daemon-reload && systemctl enable --now espressolog && systemctl restart espressolog && sleep 1 && systemctl is-active espressolog'
 
-.PHONY: test web build build-linux deploy
+.PHONY: test web build sample build-linux deploy

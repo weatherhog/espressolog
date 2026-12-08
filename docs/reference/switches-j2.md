@@ -308,14 +308,12 @@ self-stop time, which is not measured.
 
 ## Pressing a lever electrically
 
-Not built. The drive stage is designed, and the PCB has its footprints
-behind open jumpers, but it is not populated on the perfboard or on the
-PCB. Only the one-shot timing has been measured, on a breadboard. Its
-circuit
-(the one-shot ICs, their pins, the arm gate) is described in
-[`phase-0-plan.md`](../phase-0-plan.md) and
-[`drive-bench.md`](../drive-bench.md). What follows is the part that comes
-from the levers.
+Not in service. The drive stage is designed and the PCB carries it behind
+open jumpers; no built board exists yet. Only the one-shot timing has been
+measured, on a breadboard. The circuit (relays, one-shots, arm gate,
+jumpers, how it can fail) is described in [drive](drive.md), and its bench
+procedure in [`drive-bench.md`](../drive-bench.md). What follows is the
+part that comes from the levers.
 
 - **Only 1Cup and 2Cup are driven** (decided). The machine latches, so one
   pulse starts a brew and a second stops it; stopping at a target weight is

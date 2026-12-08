@@ -30,7 +30,7 @@ the thing you do not know yet.
 | **touch any machine signal at all** | the invariants, immediately below — nothing else first | Phase 0 never actuates; drive hardware may exist only behind an **open jumper in series with its OUTPUT** |
 | **put anything on the J4 `+` conductor** | the `##` block directly under the invariants | **read-only, high-impedance meter, nothing else.** This rule has been lost three times |
 | **choose or substitute a divider resistor** | `docs/reference/taps-and-dividers.md` | J2 **150 K / 220 K**, J4 **100 K + 220 K**, J5 **8.2 K / 16.4 K**, `Disp-P4` **no shunt ever** |
-| **write actuation or one-shot code** | `docs/reference/switches-j2.md` | a hold **> ~2 s REPROGRAMS** the stored duration; use a **74HC221**, never a '123; the pulse target is **~250 ms** (decided 2026-10-31), the RC is **330 K / 1 µF, measured 220 ms at 3.3 V** (2026-11-03), and failing short is **silent** |
+| **write actuation or one-shot code** | `docs/reference/switches-j2.md`, then `docs/reference/drive.md` for the circuit | a hold **> ~2 s REPROGRAMS** the stored duration; use a **74HC221**, never a '123; the pulse target is **~250 ms** (decided 2026-10-31), the RC is **330 K / 1 µF, measured 220 ms at 3.3 V** (2026-11-03), and failing short is **silent** |
 | **trust `BREW_GUARD_MS`** | `firmware/src/brew_guard.h`, then the **LEVER B LATCHES** bullet in *Machine: Ascaso Dream PID* | it is 75 s, it is too short for a lever-B draw, **and it can fail to ARM entirely** — an unguarded invariant-2 exposure |
 | **parse or re-capture the display bus** | `docs/reference/display-bus.md` | 67/66 pair, **not** 133-bit frames; GPIO4 clock, GPIO5 data, and a swap is **silent** (`frames=0`, levels perfect) |
 | **read `boiler_temp_start_c`** | `docs/reference/display-bus.md` | at ` 95` it is indistinguishable from the **setpoint**, and that is normally the only range it is sampled in; **during steam, for seconds after it, and after a setpoint change it is unreliable on any firmware**, and a single misread frame can be stored |
@@ -845,7 +845,7 @@ analysis/          a notebook and two scripts; read the SQLite file
 docs/              overview · phase-0-status · phase-0-plan · shopping-list
                    board-and-perfboard · drive-bench
                    (the Reference section at the foot says what each is for)
-docs/reference/    architecture · board · display-bus · flowmeter-j4 · hydraulics ·
+docs/reference/    architecture · board · display-bus · drive · flowmeter-j4 · hydraulics ·
                    record-format · shot-detection · switches-j2 · taps-and-dividers --
                    rewritten reference docs
 hardware/pcb/      the PCB that replaces the perfboard: generator scripts
@@ -1631,6 +1631,7 @@ cited inline a dozen times across the file and introduced nowhere, and
 | `docs/reference/shot-detection.md` | the detector's states and endings, the pump hold, flags, weighings, dose attribution and fragments, detector versions, the measured noise floor and overshoot | reading or querying shot data, or changing `detector.cpp` or the attribution in `store.go` |
 | `docs/reference/display-bus.md` | the J5 connector, the I²C decode, what the display shows, what the firmware stores from it, where the captures are | opening a capture, or changing `display.cpp` |
 | `docs/reference/switches-j2.md` | the press-width record, the one-shot derivation | designing anything that presses a lever |
+| `docs/reference/drive.md` | the drive stage: relays, LED drivers, one-shots, arm net and proposed gate, jumpers, known unmitigated failures, what is not built | touching the drive circuit, its firmware, or deciding on the gate |
 | `docs/reference/flowmeter-j4.md` | the sensor, the J4 connector and tap, how the firmware counts, the counts investigation, the OPV, the experiments, the `E01` incidents | anything to do with J4 or `inlet_pulses` |
 | `docs/reference/taps-and-dividers.md` | every corner table, in one place | choosing or substituting a resistor |
 | `docs/reference/board.md` | the devkit's 44 positions, the GPIO map, pins to leave alone, the GPIO48 LED check, mechanics | picking or checking a pin |

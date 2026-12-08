@@ -1,9 +1,8 @@
 # Drive side — bench bring-up and the gate sweep
 
 **DRAFT, 2026-11-16.** The procedure for bringing up the drive block
-(`docs/board-and-perfboard.md`, "Drive-side layout") on the bench and for the
-sweep that settles the OPEN gate questions in `docs/phase-0-plan.md`
-("OPEN — the gate, readback and `drivetest`"). Nothing here closes a
+(`docs/reference/drive.md`) on the bench and for the
+sweep that settles its open gate questions. Nothing here closes a
 drive-leg jumper: **Phase 0 never actuates** (CLAUDE.md, invariant 1), and
 everything below runs **off the machine** with jumpers (a1) and (a2) open.
 
@@ -14,7 +13,7 @@ sampled at a few µs, so the logic analyser is optional.
 
 **This is not `drivetest`.** It reads no machine line and decides nothing
 about whether a press would latch. The on-machine `drivetest` still carries
-the open defects listed in `docs/phase-0-plan.md`: no positive control for
+the open defects listed in `docs/reference/drive.md`: no positive control for
 the sense line, discrete sampling, and the half-failed photoMOS. It is not
 built.
 
@@ -122,7 +121,7 @@ widths, warm and cold:
   replaces `drive fire`.
 
 Solder the chosen timing pairs then, **before any drive-leg jumper is
-ever fitted** (`docs/phase-0-plan.md`).
+ever fitted** (`docs/reference/drive.md`).
 
 **6. The LED jumper, on the bench.** Fit (b). With J2 still unplugged and
 every trigger idle, AQY212EH pins 3–4 read open on each device (the static
@@ -183,7 +182,7 @@ the machine-side `drivetest` has to exist first.
 - **A sweep that aborts prints `ABORTED`** in its summary, with the runs it
   finished.
 - **It is not a bound.** The 1 s cap is a busy-wait in `loop()`, not the
-  IRAM timer ISR `docs/phase-0-plan.md` calls for. A hang inside the run
+  IRAM timer ISR `docs/reference/drive.md` calls for. A hang inside the run
   leaves GPIO38 high until the gate's own RC, or with no gate, until reset.
   On the bench with (a) open that costs nothing; it is one of the reasons
   this is not `drivetest`.

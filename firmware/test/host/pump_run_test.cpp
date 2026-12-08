@@ -4,8 +4,8 @@
 // detector what the tracker knew, drain the scale samples, then poll the
 // display and feed the tracker its newest reading. The detector tests use a
 // simulated tracker, which records a rise on the first frame after a gap;
-// the real one records it on the second, and that difference can end the
-// hold.
+// the real one records it on the second. Unhandled, that difference ends
+// the hold (case 2).
 #undef NDEBUG   // these suites assert with bare assert(); see the Makefile
 #include "../../src/pump_run.h"
 #include <cstdio>

@@ -63,9 +63,9 @@ int main() {
   // 2. Contact bounce / hash. WITHIN one window a burst yields one count,
   //    but the filter rate-limits rather than rejects, so SUSTAINED noise
   //    keeps scoring one count per MIN_PERIOD_US. The first half alone,
-  //    stopping at t<2000, one step short of the threshold, cannot falsify
-  //    an "at most one spurious count" claim. That claim is false; the
-  //    second half shows what the code does.
+  //    stopping at t<2000, one step short of the threshold, could not
+  //    falsify a claim of "at most one spurious count"; the second half
+  //    shows the filter scores one count per MIN_PERIOD_US.
   {
     PulseCounter p;
     assert(p.feedEdge(0));
@@ -183,9 +183,8 @@ int main() {
   //     filter swallows the whole tail and recovers the true count.
   //
   //     This is what a flush will look like at two filter widths if the
-  //     5900-6500 pulses/L figure is ringing rather than water — and it is the
-  //     case that broke the first draft of test 5b, which assumed 1 ms
-  //     ringing stayed inside a 2 ms window. It does not.
+  //     5900-6500 pulses/L figure is ringing rather than water. 1 ms
+  //     ringing does not stay inside a 2 ms window.
   {
     auto run = [](uint32_t width) {
       PulseCounter p;

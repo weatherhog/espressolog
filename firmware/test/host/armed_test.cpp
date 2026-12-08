@@ -35,7 +35,7 @@ int main() {
   }
 
   // 3. FLATNESS is what ARM_BAND_MG bounds, and finding a case that proves it
-  //    takes care. Two earlier attempts did not:
+  //    takes care. Two obvious candidates do not:
   //
   //      a 2 g/s ramp          -> ends in POURING, so "not ARMED" holds with
   //                               the flatness check DELETED (verified)
@@ -59,9 +59,9 @@ int main() {
   }
 
   // 4. THE ONE THAT MATTERS FOR INVARIANT 2, and it has to be DEMONSTRATED.
-  //    A first version asserted only "18 g is ARMED" and never touched
-  //    WeighingDetector, so its claim -- that a weighing episode can complete
-  //    while the detector is ARMED -- was reasoning wearing a test's clothes.
+  //    Asserting only "18 g is ARMED" without touching WeighingDetector
+  //    would leave the claim -- that a weighing episode can complete while
+  //    the detector is ARMED -- as reasoning wearing a test's clothes.
   //    That claim is the entire justification for narrowing the quiet window,
   //    so run the real sequence.
   //

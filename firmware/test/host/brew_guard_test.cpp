@@ -17,11 +17,10 @@ static BrewGuard::Inputs bothTapsIdle() {
 }
 
 int main() {
-  // 1. THE HOT-WATER HOLE, opened, closed, and re-opened across three
-  //    rewrites. The display is perfectly alive during a lever-B draw —
+  // 1. THE HOT-WATER HOLE. The display is perfectly alive during a lever-B draw —
   //    showing temperature at 41 ms a frame — and never shows a timer for one.
-  //    A draft returned false early on "display is fresh", which made this
-  //    branch dead code in the deployed configuration.
+  //    Returning false early on "display is fresh" would make this branch
+  //    dead code in the deployed configuration.
   {
     BrewGuard g;
     g.onRelease(L::HOT_WATER, 1000);
@@ -54,9 +53,9 @@ int main() {
 
   // 4. A SYNTHETIC PRESS MUST NEVER ARM ANYTHING. A level adopted at the first
   //    poll was never witnessed going high — a floating unwired line, a reboot
-  //    with a lever held. A draft trusted it with no upper bound and latched
-  //    busy forever: no flash, no uploads, and no SNTP, so every spooled
-  //    record got time_valid = 0. Silently.
+  //    with a lever held. Trusted with no upper bound it would latch busy
+  //    forever: no flash, no uploads, and no SNTP, so every spooled record
+  //    would get time_valid = 0. Silently.
   {
     BrewGuard g;
     auto in = bothTapsIdle();
@@ -68,9 +67,9 @@ int main() {
   }
 
   // 5. A genuine held lever IS busy: the event path knows nothing until
-  //    release. Measured presses run from 80 to 480 ms
-  //    (docs/reference/switches-j2.md); the scenario only needs a press
-  //    long enough to be seen.
+  //    release. Logged press widths range from 80 to 480 ms across sessions
+  //    (docs/reference/switches-j2.md, "Press widths"); the scenario only
+  //    needs a press long enough to be seen.
   {
     BrewGuard g;
     auto in = bothTapsIdle();
@@ -113,10 +112,10 @@ int main() {
     printf("8. a TIMER reading is busy, with no upper bound (deliberate) OK\n");
   }
 
-  // 9. ASKING MUST NOT CHANGE THE ANSWER. A draft cleared a press guard as a
-  //    side effect of being asked, so a 2 s window of apparent display
+  // 9. ASKING MUST NOT CHANGE THE ANSWER. If a press guard were cleared as
+  //    a side effect of being asked, a 2 s window of apparent display
   //    freshness — the uint32_t micros() alias, once every 71.58 min —
-  //    permanently erased the guard for the rest of a brew.
+  //    would permanently erase the guard for the rest of a brew.
   {
     BrewGuard g;
     g.onRelease(L::HOT_WATER, 1000);
@@ -159,8 +158,7 @@ int main() {
   }
 
   // 13. BUT A PRESS ALREADY WITNESSED OUTLIVES THE TAP BEING DISABLED, and
-  //     that is deliberate rather than an oversight. A first version of case
-  //     12 asserted the opposite and failed — correctly. main.cpp only calls
+  //     that is deliberate rather than an oversight. main.cpp only calls
   //     onRelease from pollSwitches, which returns early when the tap is off,
   //     so a recorded press means the lever really was seen. The pump it
   //     started does not stop because someone typed `switches off`.

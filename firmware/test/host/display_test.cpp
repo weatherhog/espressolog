@@ -2,8 +2,8 @@
 //
 // Every frame below is REAL, lifted verbatim from the captures
 // (docs/reference/display-bus.md, "Captures"), recorded off the machine on
-// 2026-09-28 while the display showed 95 degrees and then ran its shot
-// timer during a flush.
+// 2026-09-28 (the first block: the display showed 95 degrees and then ran
+// its shot timer during a flush) and on 2026-10-03 (the T-piece block).
 // Synthetic frames would only prove the decoder agrees with itself.
 #undef NDEBUG   // these suites assert with bare assert(); see the Makefile
 #include "../../src/display.h"
@@ -61,7 +61,7 @@ static const char FRAME_66_TEMP[] =
   "00";
 
 // 66 bits, standalone, timer flag set. Reads "000" — the timer's own first
-// value, which the old decoder never once saw.
+// value, which has only been seen in a split 66-bit frame.
 static const char FRAME_66_TIMER[] =
   "0000000000000000000000000000000000001001111110011111110001111110"
   "00";
@@ -76,7 +76,7 @@ static const char FRAME_TEMP_100[] =
   "11000";
 
 // 133 bits reading "PrG" — the display while the brew temperature is being
-// changed. The old decoder dropped this as garbled.
+// changed. It is text, not garbled digits.
 static const char FRAME_PRG[] =
   "0000000000000000000000000000000011100010000000101011111101111111"
   "1100000000000000000000000000000000000001001100111000000101001011"
@@ -158,8 +158,8 @@ int main() {
   // 4. "100" is a timer or a temperature depending on a bit the machine
   //    sets, not on how long it has sat still. Both frames below are real
   //    and both read "100": one was captured during a flush, the other
-  //    while the setpoint was ramped past 100 C. No staleness heuristic
-  //    could tell them apart.
+  //    while the setpoint was ramped past 100 C. Only the mode bit
+  //    separates them; how long a reading sits still does not.
   {
     DisplayBus d;
     assert(decode(d, FRAME_100, 1000));
@@ -243,8 +243,8 @@ int main() {
     printf("staleness OK\n");
   }
 
-  // 9. Standalone 66-bit digit frames. These are the ones the old decoder
-  //    dropped — 1 to 8 % of all digit frames, worst while the boiler is
+  // 9. Standalone 66-bit digit frames. A decoder that knows only the
+  //    merged form drops these: 1 to 8 % of all digit frames, worst while the boiler is
   //    recovering after a brew.
   {
     DisplayBus d;
@@ -305,8 +305,8 @@ int main() {
 
   // 13. The power-on initialisation burst. For about a second after the
   //     machine is switched on the bus emits a ~564-bit run; clamped to
-  //     MAX_BITS its three digit fields read blank, and the old decoder
-  //     turned that into a boiler temperature of 0 C.
+  //     MAX_BITS its three digit fields read blank, which must not become
+  //     a boiler temperature of 0 C.
   {
     DisplayBus d;
     assert(decode(d, FRAME_95, 1000));
@@ -349,9 +349,8 @@ int main() {
     printf("first frame time, and the burst is not one OK\n");
   }
 
-  // 14. A blank display is NOT zero degrees. This is the bug that shipped
-  //     in the first draft of 0.8.0: ' ' was skipped in the numeric
-  //     accumulate, so "   " came out as a perfectly confident 0 C — and
+  // 14. A blank display is NOT zero degrees. If ' ' is skipped in the
+  //     numeric accumulate, "   " comes out as a perfectly confident 0 C, and
   //     the display blanks constantly, 99 times in one 30 s capture.
   {
     DisplayBus d;
@@ -440,7 +439,7 @@ int main() {
   //     in flight — arbitrary length and alignment. Measured, it decodes
   //     as `-88`-class garbage, never as a blank.
   //
-  //     SCOPE.
+  //     SCOPE of this case:
   //     ONE fragment cannot latch setpoint_touched, which needs two blanks
   //     inside BLINK_WINDOW_US — the first assertion below proves that.
   //     And no fragment can supply a spurious blank at all: a 66-bit tail

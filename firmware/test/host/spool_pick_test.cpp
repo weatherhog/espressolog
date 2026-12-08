@@ -65,8 +65,8 @@ int main() {
     printf("5. the record count and the pick agree on what a record is OK\n");
   }
 
-  // 6. NO CAP ON HOW MANY ENTRIES A PASS CONSIDERS. A first version took an
-  //    array with a fixed bound, which silently changed which file uploads
+  // 6. NO CAP ON HOW MANY ENTRIES A PASS CONSIDERS. An array with a fixed
+  //    bound would silently change which file uploads
   //    next once the spool held more than that — the spool holds ~490 at 90 %
   //    full. Feed more than any plausible cap and check the true minimum wins.
   {
@@ -82,11 +82,11 @@ int main() {
   }
 
   // 7. MAX_NAME MUST ACCOMMODATE THE LONGEST NAME THIS SPOOL ACTUALLY
-  //    WRITES. With only short names in the corpus (15 characters, no
-  //    `.bin`), shrinking MAX_NAME to 16 would survive the whole suite.
-  //    Pin both ends of the real range: 19 chars minimum, 25 at a full
-  //    uint32_t seq. If MAX_NAME were ever tightened to 21,
-  //    every record with seq >= 1000000 would silently stop uploading.
+  //    WRITES. A corpus of only short names (15 characters, no `.bin`)
+  //    would let MAX_NAME shrink to 16 unnoticed. Pin both ends of the real
+  //    range: 19 chars minimum, 25 at a full uint32_t seq. spool_pick.h
+  //    says never below 26; at 21, for example, every record with
+  //    seq >= 100000 would silently stop uploading.
   {
     OldestPicker p;
     p.consider("s-feed0001-4294967295.bin", false);   // 25 chars, the maximum

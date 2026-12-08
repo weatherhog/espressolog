@@ -1,10 +1,9 @@
 // Host test for MachineContextTracker.
 //
-// This exists because the first version of this logic lived inline in
-// main.cpp, which cannot be host-tested, and shipped two bugs that a fully
-// green suite could not see: a previous shot's timer leaking into the next
-// one, and setpoint_touched staying true for the rest of the boot. Both
-// would have silently poisoned the first real field data in these columns.
+// The logic lives in machine_context.h, not inline in main.cpp, so that it
+// can be tested here. Two failures a suite that cannot reach it does not
+// see: a previous shot's timer leaking into the next one, and
+// setpoint_touched staying true for the rest of the boot.
 #undef NDEBUG   // these suites assert with bare assert(); see the Makefile
 #include "../../src/machine_context.h"
 #include "../../src/display_watch.h"
@@ -191,7 +190,7 @@ int main() {
     printf("SETPOINT and TARGET invalidate the last boiler reading OK\n");
   }
 
-  // 10. Pump start (0c, spool v3): which lever started the pump for this
+  // 10. Pump start (spool v3): which lever started the pump for this
   //     shot, and how long before first drip.
   {
     // The ordinary shot: 2Cup pressed, first drip 8.2 s later, stopped by a
@@ -1232,7 +1231,7 @@ int main() {
   }
 
   {
-    // 38. Injected into real captures: a tenths
+    // 38. A tenths
     //     digit misread by one or two passes the pair rule. One held frame
     //     reading 107 for 105 must not raise the shot's timer, nor make a
     //     draw confirmed 0.6 s after the last real count carry the run; and
@@ -1280,7 +1279,7 @@ int main() {
   }
 
   {
-    // 40. Replayed on real captures: during a flush's held final
+    // 40. During a flush's held final
     //     value, a misread pair whose date matches the run (105 read as 125,
     //     ~2 s into the hold) must not push that run into a hot-water draw
     //     that started 0.4 s earlier.
@@ -1299,7 +1298,7 @@ int main() {
   }
 
   {
-    // 41. Replayed on real captures: a misread of two frames that
+    // 41. A misread of two frames that
     //     lands on the run's value with its date walked (76 read at 8.0 s)
     //     must not mark the run held mid-run and freeze it: it goes on to
     //     15.0.
@@ -1315,7 +1314,7 @@ int main() {
     printf("a misread on the run's value does not freeze a running timer OK\n");
   }
   {
-    // 42. Replayed on real captures: a hold the tracker did not
+    // 42. A hold the tracker did not
     //     recognise -- a 0.4 s blind spot at pump-off, so it saw 10.3 and
     //     then the held 10.5 -- plus a misread pair (10.6) 2 s into it must
     //     not become a run and reach a hot-water draw pressed 1 s in.
@@ -1335,7 +1334,7 @@ int main() {
   }
 
   {
-    // 43. Replayed on real captures: a seconds-digit misread on two
+    // 43. A seconds-digit misread on two
     //     frames, dated to match the run (115 for 105, ~0.9 s into the
     //     hold), must not raise the shot by 1.0 s, nor reach a draw.
     MachineContextTracker m;
@@ -1353,7 +1352,7 @@ int main() {
     printf("a seconds misread dated like the run does not raise it OK\n");
   }
   {
-    // 44. Replayed on real captures: after a 0.4 s blind spot at
+    // 44. After a 0.4 s blind spot at
     //     pump-off the held 10.5 is taken as the run's value, and a misread
     //     pair dated like the run 2 s on (125) neither raises the shot nor
     //     reaches a draw pressed 1 s into the hold.
@@ -1379,7 +1378,7 @@ int main() {
     printf("after a blind spot the hold is the run's, and a misread stays out OK\n");
   }
   {
-    // 45. Replayed on real captures: one early-hold misread raise
+    // 45. One early-hold misread raise
     //     (107 on two frames) must not switch the hold off, so a later
     //     misread pair dated like the run (125) does not reach a draw.
     MachineContextTracker m;
@@ -1401,7 +1400,7 @@ int main() {
   }
 
   {
-    // 46. Replayed on real captures: a hot-water draw confirmed
+    // 46. A hot-water draw confirmed
     //     during a 1 s blind spot at pump-off has no run of its own; the held
     //     value seen after the blind spot must not be handed to it.
     MachineContextTracker m;
@@ -1415,7 +1414,7 @@ int main() {
     printf("a draw inside a blind spot at pump-off stores no timer OK\n");
   }
   {
-    // 47. Replayed on real captures: a run promoted by a pair that
+    // 47. A run promoted by a pair that
     //     spans a 3 s stall early in it must still count on to its 10.5 s.
     MachineContextTracker m;
     const uint32_t t = 1000000;
@@ -1430,7 +1429,7 @@ int main() {
   }
 
   {
-    // 48. Replayed on real captures: a brew whose POURING is
+    // 48. A brew whose POURING is
     //     confirmed late, inside a stall that spans pump-off (first drip at
     //     3.5 s, confirmed 0.3 s after pump-off), keeps its run.
     MachineContextTracker m;
@@ -1447,7 +1446,7 @@ int main() {
     // 49. The hold tolerance (five tenths): a +3 misread pair ~0.5 s into
     //     the hold, just before it is confirmed, then one dated like the run
     //     (125) 2 s on, must not reach a draw pressed 1.3 s in. At two
-    //     tenths the hold went unrecognised after the first raise.
+    //     tenths the hold would go unrecognised after the first raise.
     MachineContextTracker m;
     const uint32_t t = 1000000;
     for (uint16_t d = 1; d <= 105; d++) feed(m, d, d, t + d * 100000);

@@ -167,9 +167,10 @@ ground, with the junction on a GPIO**:
 - **Never 220 kΩ / 220 kΩ.** It leaves 25 mV of margin and a pressed lever
   reads as not pressed.
 - The 150 kΩ sits on the logger board, between the GPIO and the machine
-  line. It is what keeps the tap passive: GPIO15 to 18 emit a low pulse of
-  about 60 µs at power-up, and through 150 kΩ that can sink at most about
-  33 µA from a line the machine drives through 100 Ω.
+  line. It is what keeps the tap passive: these pins emit a low pulse of
+  about 60 µs at power-up ([board](board.md), "Pins to leave alone"), and
+  through 150 kΩ that can sink at most about 33 µA from a line the machine
+  drives through 100 Ω.
 - **Never enable an internal pull-up or pull-down on these pins.**
 - Position 1 is not tapped for sensing. It comes to the logger board as
   the source for the drive stage and ends at open jumpers there. On the

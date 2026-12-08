@@ -10,17 +10,20 @@ constraints".
 ## The devkit
 
 An ESP32-S3-DevKitC-1 clone with a WROOM-1 **N16R8** module: 16 MB flash,
-8 MB octal PSRAM. Its two 22-pin headers match Espressif's published
-**v1.1** pinout at all 44 positions (read off the board and compared).
-The one difference is the onboard RGB LED, below.
+8 MB octal PSRAM. Its two 22-pin headers match the pinout in Espressif's
+ESP32-S3-DevKitC-1 v1.1 user guide at all 44 positions (read off the board
+and compared). The one difference is the onboard RGB LED, below.
 
 Position 1 is at the module (antenna) end, position 22 at the USB end.
+"Signal column" below is the header with 3V3 at position 1 (Espressif's
+J1, J11 on the PCB); "opposite column" is the other (J3, J12 on the
+PCB).
 
 | Pos | Signal column | Used for | Opposite column | Used for |
 |---|---|---|---|---|
-| 1 | 3V3 | supply for the drive logic | GND | ground |
-| 2 | 3V3 | | GPIO43 / TX | UART0 console |
-| 3 | RST | | GPIO44 / RX | UART0 console |
+| 1 | 3V3 | drive logic, photoMOS LED supply, NTC buffer | GND | ground |
+| 2 | 3V3 | same | GPIO43 / TX | UART0: log, commands, fallback flashing port |
+| 3 | RST | | GPIO44 / RX | UART0 |
 | 4 | GPIO4 | display clock (`ESD4`) | GPIO1 | J3 NTC input (proposed) |
 | 5 | GPIO5 | display data (`ESD1`) | GPIO2 | readback, 1Cup photoMOS 2 |
 | 6 | GPIO6 | flowmeter `#` | GPIO42 | trigger, 1Cup photoMOS 1 |
@@ -41,8 +44,9 @@ Position 1 is at the module (antenna) end, position 22 at the USB end.
 | 21 | **5Vin** | **nothing, ever** | GND | ground |
 | 22 | GND | not used | GND | ground |
 
-The seven sense inputs sit together at positions 4 to 10 of one column,
-and the drive pins face them at positions 4 to 10 of the other.
+The seven sense inputs sit together at positions 4 to 10 of one column.
+The drive triggers and the gate enable face them at positions 6 to 10 of
+the other.
 
 ## What each pin does
 
@@ -54,13 +58,16 @@ divider is fed by a machine signal and returns to ground.
 
 | GPIO | Signal | Read by |
 |---|---|---|
-| 4 | display clock, J5 `ESD4` | edge interrupt |
+| 4 | display clock, J5 `ESD4` | rising-edge interrupt |
 | 5 | display data, J5 `ESD1` | sampled on the clock |
 | 6 | flowmeter, J4 `#` | falling-edge interrupt |
 | 7 | 1Cup, J2 position 4 | polled |
 | 15 | 2Cup, J2 position 3 | polled |
 | 16 | Steam, J2 position 2 | polled |
 | 17 | Hot Water, J2 position 5 | polled |
+
+**Never enable an internal pull-up or pull-down on a sense pin**: it
+changes the divider.
 
 **GPIO4 and GPIO5 are not interchangeable.** Swapped, both lines still
 idle high and the firmware reports zero frames
@@ -69,24 +76,29 @@ idle high and the firmware reports zero frames
 ### Drive pins
 
 The drive stage presses a lever line through two photoMOS relays in
-series, each fired by its own one-shot channel. It is on the PCB and
-bench-testable with the `drive` command; **on the machine its output
-jumpers stay open** ([`drive-bench.md`](../drive-bench.md)).
+series, each fired by its own one-shot channel. It is on the PCB. **On
+the machine its output jumpers stay open and the gate chip is out, so
+nothing can arm.** It is bench-tested off the machine with the `drive`
+command, with the gate chip and its readback resistor fitted
+([`drive-bench.md`](../drive-bench.md)).
 
-| GPIO | Signal | External pull |
+| GPIO | Signal | External part |
 |---|---|---|
 | 42, 41 | trigger, 1Cup photoMOS 1 and 2 | 10 K up to 3V3 |
 | 40, 39 | trigger, 2Cup photoMOS 1 and 2 | 10 K up to 3V3 |
 | 38 | gate enable (proposed) | 10 K down |
 | 10 | gate trigger (proposed) | 10 K up to 3V3 |
-| 11, 2 | readback of the 1Cup one-shot outputs | through 1 K (value not final) |
-| 47, 21 | readback of the 2Cup one-shot outputs | through 1 K (value not final) |
-| 9 | readback of the gate output (proposed) | through 1 K, fitted only with the gate chip |
+| 11, 2 | readback of the 1Cup one-shot outputs | 1 K in series (value not final) |
+| 47, 21 | readback of the 2Cup one-shot outputs | 1 K in series (value not final) |
+| 9 | readback of the gate output (proposed) | 1 K in series, fitted only with the gate chip |
 
-- A trigger idles HIGH and fires on a low pulse. **The pull-ups are
+- A trigger idles HIGH and fires on a low pulse. **The pulls are
   external because the chip cannot hold these pins during reset:**
-  GPIO38 to 42 have no pull and no input stage then, and a reset from the
-  serial port does not power-cycle the one-shots.
+  GPIO10 and GPIO38 to 42 have no pull and no input stage then (GPIO39
+  gains a weak pull-up after reset), and a reset from the serial port does
+  not power-cycle the one-shots.
+- The firmware turns on the internal pull-down of each readback pin, so a
+  missing chip reads LOW.
 - Firmware writes a trigger HIGH before making it an output. In the other
   order the pin can drive low for an instant, which fires an armed
   channel.
@@ -101,10 +113,10 @@ jumpers stay open** ([`drive-bench.md`](../drive-bench.md)).
 
 | GPIO | Use |
 |---|---|
-| 8 | **The only pin the firmware drives on a machine-facing net.** `selftest` makes it an output to feed a known pulse train into GPIO6 through jumper JP4, and returns it to an input when the run ends. JP4 is never fitted in service, and the machine-side flowmeter cable (J24) is unplugged before `selftest` runs. |
+| 8 | **The only pin the firmware drives on a machine-facing net.** `selftest` makes it an output to feed a known pulse train into GPIO6 through jumper JP4, and returns it to an input when the run ends. JP4 is never fitted in service. Before `selftest` runs, unplug the J24 OUT cable (the one to the machine's board). Pulling only the flowmeter's own plug from the IN header is not enough: it leaves GPIO8 on the machine's `#` line through 100 K. |
 | 1 | input for the J3 boiler NTC tap. Proposed: the footprints are on the PCB and nothing is fitted. It is an ADC1 pin, which works while Wi-Fi is up. |
 | 48 | the onboard RGB LED (status) |
-| 43, 44 | UART0, the fallback flashing port |
+| 43, 44 | UART0: debug log and serial commands; also the fallback flashing port |
 
 ## Pins to leave alone
 
@@ -119,21 +131,28 @@ jumpers stay open** ([`drive-bench.md`](../drive-bench.md)).
 Free: **GPIO12, 13, 14 and 18**.
 
 - GPIO11 to 18 are on ADC2, which cannot be used for analog readings
-  while Wi-Fi is up. As digital inputs they are fine. No ADC1 pin is free
-  while the gate keeps GPIO9 and 10.
-- GPIO15 to 18 emit a low pulse of about 60 µs at power-up. Three sense
-  inputs are in that range; the series resistor between each pin and the
-  machine line limits what the pulse can do to microamps. GPIO18 was
-  passed over for the gate trigger for this reason, as a precaution; the
-  other free pins have not been checked against the chip's power-up
-  glitch table.
+  while Wi-Fi is up. As digital inputs they are fine. No ADC1 pin is free:
+  the PCB routes GPIO9 and 10 to the gate's socket, so they come free only
+  by rework, not by leaving the chip out.
+- **Most pins glitch at power-up** (ESP32-S3 datasheet v2.2, "Power-Up
+  Glitches on Pins"): GPIO1 to 17 emit a low pulse of about 60 µs, GPIO18
+  a low and a high one, GPIO19 and 20 high ones. That includes all seven
+  sense inputs and the gate trigger. The series resistor between each
+  sense pin and its machine line bounds what the pulse can do: at most
+  about 33 µA on a lever line and 50 µA on the flowmeter line, and about
+  0.6 mA on a display line, which would pull a line held up by 4.7 kΩ to
+  about 3.2 V for those 60 µs (calculated, not measured; whether the
+  machine notices is not known). The gate trigger's glitch does nothing
+  while the gate enable's pull-down holds the gate in reset.
 
 ## The onboard LED is on GPIO48
 
 Espressif moved the RGB LED from GPIO48 (devkit v1.0) to GPIO38 (v1.1),
 and both are sold. **On this clone it is GPIO48**, although every other
 position follows v1.1. That is why GPIO38 is free to be the gate enable.
-On a different clone, check before trusting either.
+On a different clone, check before trusting either: with the LED on
+GPIO38 the status LED stays dark, and that pin is the gate enable on the
+PCB.
 
 The check needs two observations, with the board on USB and nothing
 connected to the machine:
@@ -184,3 +203,10 @@ an ordinary USB charger. **Never power it from the machine**, and in
 particular never from the J4 `+` conductor. The machine's 5 V logic
 supply is itself isolated, which is what makes a shared ground safe
 ([switches](switches-j2.md)).
+
+- **A USB data cable to an earthed computer breaks that isolation.**
+  Reflash with the machine cables unplugged.
+- An unpowered devkit still loads the machine: its protection diodes
+  clamp the tap nodes. See
+  [`hardware/pcb/README.md`](../../hardware/pcb/README.md) before leaving
+  the board connected and unpowered.

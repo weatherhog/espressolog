@@ -29,7 +29,7 @@
 #                    recorded off the machine. The suite runs a second time
 #                    under AddressSanitizer and UndefinedBehaviorSanitizer.
 #   firmware-build — the only check that the firmware still *compiles*. The
-#                    host tests build the pure-logic files with a host
+#                    host tests build firmware sources with a host
 #                    compiler and never touch the Arduino toolchain, so
 #                    nothing else would catch a break there.
 #   facts          — the only job that guards prose. Some numbers are
@@ -193,8 +193,9 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      # ShotDetector and DisplayBus are pure logic with no Arduino
-      # dependencies, which is what makes them testable off-target at all.
+      # Most of the firmware's logic has no Arduino dependency and compiles
+      # for the host as it is; the spool is built against a stand-in
+      # (firmware/test/host/shim).
       - run: make test
         working-directory: firmware/test/host
       # A change of flags rebuilds every binary (the Makefile's .flags

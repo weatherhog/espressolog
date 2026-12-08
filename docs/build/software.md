@@ -56,7 +56,7 @@ cd firmware && pio run
 ```
 
 The host-compiled tests cover the detector, the display decode, the upload
-rules and the brew guard, with no board and no machine:
+rules, the flash spool and the brew guard, with no board and no machine:
 
 ```bash
 cd firmware/test/host && make test

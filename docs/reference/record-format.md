@@ -8,6 +8,16 @@ the board's flash and the body of the upload. The code is
 `server/internal/store/store.go` (record to database). The current format
 is **v6**, written by firmware 0.15.0 and later.
 
+Two v6 records, a shot and a weighing that between them set every header
+field, are in `server/internal/record/testdata/` (`shot-v6-host.bin`,
+`weighing-v6-host.bin`). The firmware's host test writes them with the real
+`spool.cpp` and must reproduce them byte for byte, and the decoder's tests
+must read every field back, so a field that moves in the struct or in the
+decoder fails a test. After a deliberate change to what a v6 record holds:
+`cd firmware/test/host && make spool_test && ./spool_test --write-golden`,
+then update `TestDecodeHostWrittenShot` and `TestDecodeHostWrittenWeighing`.
+A new format version gets a pair of its own; the v6 pair stays.
+
 How a record gets from the board to the database (the hold, the spool, the
 upload and what each HTTP answer does) is in
 [architecture](architecture.md), "From shot to database". How the detector

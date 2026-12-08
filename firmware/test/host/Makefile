@@ -34,7 +34,7 @@ endif
 	@echo '$(CXX) $(CXXFLAGS)' | cmp -s - $@ || echo '$(CXX) $(CXXFLAGS)' > $@
 FORCE:
 
-test: detector_test display_test machine_context_test machine_io_test armed_test brew_guard_test upload_policy_test spool_pick_test live_display_test pulse_log_test drive_bench_test pump_run_test
+test: detector_test display_test machine_context_test machine_io_test armed_test brew_guard_test upload_policy_test spool_pick_test live_display_test pulse_log_test drive_bench_test pump_run_test spool_test
 	./detector_test
 	./display_test
 	./machine_context_test
@@ -47,6 +47,7 @@ test: detector_test display_test machine_context_test machine_io_test armed_test
 	./pulse_log_test
 	./drive_bench_test
 	./pump_run_test
+	./spool_test
 
 detector_test: detector_test.cpp ../../src/detector.cpp ../../src/detector.h .flags
 	$(CXX) $(CXXFLAGS) -o $@ detector_test.cpp ../../src/detector.cpp
@@ -87,11 +88,16 @@ upload_policy_test: upload_policy_test.cpp ../../src/upload_policy.cpp ../../src
 spool_pick_test: spool_pick_test.cpp ../../src/spool_pick.cpp ../../src/spool_pick.h .flags
 	$(CXX) $(CXXFLAGS) -o $@ spool_pick_test.cpp ../../src/spool_pick.cpp
 
+# The one suite whose source needs the Arduino core: -Ishim supplies a
+# stand-in for it and an in-memory LittleFS.
+spool_test: spool_test.cpp ../../src/spool.cpp ../../src/spool.h ../../src/spool_pick.cpp ../../src/spool_pick.h ../../src/detector.h ../../src/machine_context.h ../../src/machine_io.h ../../src/pulse_log.h ../../src/display.h $(wildcard shim/*.h) .flags
+	$(CXX) $(CXXFLAGS) -Ishim -o $@ spool_test.cpp ../../src/spool.cpp ../../src/spool_pick.cpp
+
 replay: replay.cpp ../../src/detector.cpp ../../src/detector.h .flags
 	$(CXX) $(CXXFLAGS) -o $@ replay.cpp ../../src/detector.cpp
 
 clean:
 	rm -f detector_test display_test machine_context_test pump_run_test machine_io_test armed_test \
-	      brew_guard_test upload_policy_test spool_pick_test live_display_test pulse_log_test drive_bench_test replay
+	      brew_guard_test upload_policy_test spool_pick_test live_display_test pulse_log_test drive_bench_test spool_test replay
 	rm -rf *.dSYM .flags
 .PHONY: test clean FORCE

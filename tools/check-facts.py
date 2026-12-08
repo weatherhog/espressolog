@@ -49,8 +49,8 @@ symmetric: n lines either side. Use `@1` on the sentence next to the marker
 when the paragraph around it repeats the value, because with the default
 window those repetitions satisfy the needle and the sentence itself can be
 edited freely. The cost: a comment or paragraph above a tight marker is
-inside the window too (see brew_guard.h, where the comment had to stop
-quoting the numbers), and rewrapping a line can move the value out of the
+inside the window too (see brew_guard.h, where the line above a tight marker
+must not restate the number), and rewrapping a line can move the value out of the
 window. Do not contort prose to satisfy this script.
 
 `@n` is part of the id token, not the value, so it does not take part in the
@@ -112,8 +112,8 @@ REQUIRED = {
     # source of truth.
     "brew-guard-ms":       {"min_files": 4, "claude_md": True},
     # The constant itself, as opposed to the seconds the prose quotes. One
-    # file on purpose: `brew-guard-ms` on the same line did not guard it,
-    # because the comment above satisfied the seconds needle.
+    # file on purpose: `brew-guard-ms` alone cannot guard it, because its
+    # needle is the seconds, which the comment above satisfies.
     "brew-guard-ms-const": {"min_files": 1, "claude_md": False},
     # Which colour is which conductor on the J4 lead. `+` is the conductor
     # with the read-only rule, so a wrong row puts a probe on it.
@@ -169,10 +169,10 @@ MARKER = re.compile(
     # or a bare `@` makes the whole pattern fail to match, so the marker is
     # SILENTLY DROPPED -- not reported, just gone -- and its text is not
     # stripped from a neighbour's context either, so its value can vacuously
-    # anchor a sibling marker. Tried with a planted `@1x` plus
-    # `FIT 16.4K -> FIT 15K`: the run was green with the wrong shunt in the
-    # firmware and min_files still satisfied. Matching loosely and validating
-    # below turns a typo into an error.
+    # anchor a sibling marker. With that regex, a planted `@1x` plus
+    # `FIT 16.4K -> FIT 15K` was tried: the run stayed green with the wrong
+    # shunt in the firmware and min_files still satisfied. Matching loosely
+    # and validating below turns a typo into an error.
     r"(?:<!--|//|--|#)\s*fact:([a-z0-9][a-z0-9-]*)(@\S*)?\s+(.+?)\s*(?:-->|$)"
 )
 
@@ -192,20 +192,21 @@ def needle_in(needle, context):
     "pin 1." or "pin 1, and" -- punctuation, no digit after). A consequence
     worth knowing: an UNSPACED list or range after a needle ("150k,220k",
     "0.4-0.65" when the needle is "0.4") is rejected too. No live site is
-    affected. It deliberately does
-    NOT reject a following letter: normalise() strips markdown emphasis and
+    affected. It deliberately does NOT reject a following letter: normalise() strips markdown emphasis and
     backticks, which GLUES words together ("pin 1 `VSS`" becomes "pin 1vss"),
     and a letter-rejecting end boundary would fail a live site on exactly that.
     So "75s" still matches inside "75 seconds" -- after normalise() collapses
     the space, "75 seconds" is "75seconds" -- an open hole, stated here.
-    Some live needles end in a digit after normalise() (the J4 conductor row
-    and the 3 W IRM-03-5 rule), which is why the end boundary exists: a
-    start-only boundary lets the signed, comma and trailing-digit cases
-    through. Known false failure, deliberately kept: a needle glued to a period with no space ("stock.330") is rejected, because the
-    alternative is allowing "0.330" to match "330".
+    Some live needles end in a digit after normalise() (the AS1115 and
+    `address 0x00` needles, the 3 W IRM-03-5 rule, and the `*-const`
+    markers), which is why the end boundary exists: without it "pin 1" would
+    match "pin 10", "pin 1,5" and "pin 1-5". Known false failure,
+    deliberately kept: a needle glued to a period with no space ("stock.330")
+    is rejected, because the alternative is allowing "0.330" to match "330".
 
     A needle that STARTS with a non-alphanumeric ("+5 V", "(x)") skips the
-    boundary entirely and is a plain substring. None exists today."""
+    boundary entirely and is a plain substring. The `stop-ms-row-mapping` row
+    needle, which starts with `|`, is one."""
     if needle[0].isalnum():
         return re.search(
             r"(?<![\w.,\-])" + re.escape(needle) + r"(?![0-9]|[.,\-][0-9])", context
@@ -258,10 +259,10 @@ def normalise(text):
 def repo_root():
     """Everything below is relative to the repo root.
 
-    SKIP_PATHS and the `claude_md` registry rule are root-relative paths, so
-    running this from tools/ without changing directory would produce a page
-    of false errors AND scan this file's own docstring, inventing facts from
-    its examples.
+    SKIP_PATHS and the `claude_md` registry rule are root-relative paths.
+    Resolving files against the working directory instead would make a run
+    from tools/ produce a page of false errors AND scan this file's own
+    docstring, inventing facts from its examples.
     """
     return subprocess.run(
         ["git", "rev-parse", "--show-toplevel"],
@@ -454,9 +455,9 @@ def main():
 
             needles = [nd for nd in split_needles(e["value"]) if normalise(nd)]
             # A needle that failed anchoring is already an error; reporting it
-            # here too would print "not auditable for weakness" beside its own
-            # failure. This pass runs before the error gate, so it filters them
-            # out itself.
+            # here too would list it as "satisfied across a line break" beside
+            # its own failure. This pass runs before the `if errors:` exit
+            # below, so it filters them out itself.
             needles = [nd for nd in needles if needle_in(normalise(nd), e["context"])]
             if not needles:
                 continue
@@ -464,8 +465,10 @@ def main():
             per = {nd: hits_for(nd, e["span"]) for nd in needles}
             if any(len(h) >= 2 for h in per.values()):
                 # Smallest window leaving exactly one satisfier for EVERY needle
-                # of this marker. Per-needle hints could flip exit 0 to 1 when a
-                # sibling disagreed.
+                # of this marker. A hint computed per needle can name a window
+                # in which a sibling needle of the same marker no longer
+                # anchors, so following it would turn a passing run into a
+                # failing one.
                 fix = next(
                     (
                         f"@{n}"

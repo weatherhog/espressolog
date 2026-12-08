@@ -179,10 +179,10 @@ finish**: with the tight rules the router can leave a connection open, and
 the result varies from run to run. `route.py --keep` routes again on top of
 what is there. Repeat it until DRC after `finish.py` shows 0 unconnected.
 While routing, the router is kept out of the J5/J4 header block, out of the
-corridor between the J3 rows, 1 mm off every board edge, and **out from
+corridor between the J3 rows, 1 mm off every board edge (0.8 mm on the right), and **out from
 under every hand-laid machine track** (a strip on the opposite layer: no
 clearance rule sees opposite layers, and without it the router has taken a
-drive net between the J2 rows under all five lever pass-throughs).
+drive net between the J2 rows under all five J2 pass-throughs).
 
 **A router run is not reproducible, and it can leave connections open.**
 `route.py` prints `open connections: N`; run `route.py --keep` until it is 0,

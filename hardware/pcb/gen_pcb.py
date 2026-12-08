@@ -12,10 +12,11 @@ Coordinates are mm on the board, origin at the top-left corner, y down. The
 board is 100 x 100 mm.
 
 WHY THE MACHINE NETS ARE HAND-LAID: an autorouter treats a netclass as
-"keep N mm away" and nothing else. The layout rules
-also say WHICH copper a machine net may run beside -- never the LED (3V3) side
-of the photoMOS, never along the other line's chain, never as a pair. Freerouting
-broke two of those, each a single-short path around the open (a) jumpers.
+"keep N mm away" and nothing else. The layout rules also say WHICH copper a
+machine net may run beside -- never the LED (3V3) side of the photoMOS, never
+along the other line's chain, never as a pair. Freerouting broke two of
+those: one a short around the open (a) jumpers, the other a short past both
+series relays with (a2) fitted (README.md).
 So every machine net below is a fixed, locked track; route.py routes only the
 rest, and keeps it 2 mm away (netclass `Machine`).
 
@@ -49,7 +50,7 @@ def at(ref, x, y, rot=0):
     POS[ref] = (x, y, rot)
 
 # --- devkit: A column (signal) and K column, 25.4 mm apart, pin 1 at the top
-# (8 mm lower than the first layout, to make room for the OUT headers)
+# (low enough to leave room above it for the OUT headers)
 DEV_Y1 = 32.0
 at("J11", 6.0, DEV_Y1)
 at("J12", 31.4, DEV_Y1)
@@ -221,7 +222,7 @@ def MACHINE_TRACKS():
         ("GND", F_, [("J24", S.J4_T_PIN), (26.5, 28.5), (29.9, 31.9),
                      ("J12", "1")]),
         # J5 VSS: B.Cu down the left and across at y 30 to a via on the T
-        # anchor's diagonal (a B.Cu run on to J12 walled off the shunts)
+        # anchor's diagonal (a B.Cu run on to J12 would wall off the shunts)
         ("GND", B_, [("J25", "4"), (9.0, 20.9), (9.0, 30.0), (28.0, 30.0)]),
         ("GND", V_, [(28.0, 30.0)]),
         # pos 1: J2 IN pin 1 -> (a1) pin 1 -> (a2) pin 1, along the top
@@ -266,12 +267,12 @@ def MACHINE_TRACKS():
 
 
 def OUR_FIXED_TRACKS():
-    """Two nets of OURS that the autorouter must not place.
-    Laid like the machine nets; route.py re-lays them the same way.
+    """Two nets of OURS that the autorouter must not place. Laid like the
+    machine nets; route.py re-lays them the same way.
 
-    +3V3 trunk: left to the router, the board's only 3V3 feed ran between the
-    J5 IN and OUT rows, under Disp-P4 and the bus. It leaves J11 under the devkit
-    (B.Cu, y 33.27), rounds the VSS via and J12 pin 1, and ends on R20.2;
+    +3V3 trunk: left to the router, the board's only 3V3 feed ran between
+    the J5 IN and OUT rows, under Disp-P4 and the bus. It leaves J11 under
+    the devkit (B.Cu, y 33.27), rounds the VSS via and J12 pin 1, and ends on R20.2;
     the router takes 3V3 on from there, and is kept out of the header block.
 
     LED_RAIL: the router threaded it between TO-92 pads and past JP3.1 (the

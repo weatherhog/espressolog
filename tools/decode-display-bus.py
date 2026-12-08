@@ -23,8 +23,8 @@ miswiring. 1 MHz gives ~36 samples across a 36 us clock high, which is
 ample; 5M samples is ~5 s, or ~120 frames at 41 ms.
 
 Column 0 of the CSV is taken as the clock, and THE CLOCK IS ESD4 (J5 pin
-3); ESD1 (pin 2) is the data. Capture ESD4 on the lower
-channel number and the CSV needs no rearranging; **the 2026-10-03 AND
+3); ESD1 (pin 2) is the data. Capture ESD4 on the lower channel number
+and the CSV needs no rearranging; **the 2026-10-03 AND
 2026-10-05 captures were taken the other way round and need their first
 two columns swapped** -- see docs/reference/display-bus.md, "Captures",
 which lists every file and has the swap snippet. The 2026-10-05 warm-up
@@ -39,16 +39,19 @@ PROTOCOL (measured, not guessed -- see docs/reference/display-bus.md)
   Probe point : J5 on the main control board, 4 pins.
                 pad with thermal-relief spokes into the copper pour = GND
                 (the wire colours are meaningless: the harness is
-                red/black/red/black because it was cut from two reels)
+                red/black/red/black)
   Electrical  : 5 V logic, both signal lines idled high by the board's
                 4.7 K pull-ups, exactly as the traced schematic predicted.
   Signalling  : I2C. The mainboard is the master; the display board's
                 LED driver is the slave at address 0x00 -- almost certainly
                 an AS1115 with keyscan, though no chip on this machine has
                 been read (I2C observed, AS1115 inferred;
-                docs/reference/display-bus.md has the anatomy). sigrok's i2c decoder reads it correctly:
+                docs/reference/display-bus.md has the anatomy). sigrok's
+                i2c decoder reads it correctly:
                   sigrok-cli -i capture.sr -P i2c:scl=D1:sda=D0
-                (scl=D0:sda=D1 for the 2026-09-28 files.) This script does
+                (That is for the 2026-10-03 and 2026-10-05 files; use
+                scl=D0:sda=D1 for the 2026-09-28 files and for a capture
+                taken as recommended above.) This script does
                 not speak I2C -- it counts SCL rising edges and reads
                 segment bits by offset, which works because the master's
                 transactions are fixed in shape.
@@ -121,7 +124,7 @@ SEG = {
 }
 DIGIT_OFFSETS = (106, 115, 124)
 FRAME_GAP_S = 0.001      # clock idle longer than this starts a new frame
-MIN_FRAME_BITS = 120     # short (67-bit) frames carry no digits
+MIN_FRAME_BITS = 120     # merged 133-bit frames only (drops 66 and 67)
 
 
 def frames_from_csv(stream, samplerate):
@@ -157,8 +160,8 @@ def render(bits):
     """Three 7-segment fields -> the string on the display.
 
     An unknown glyph prints as <abcdefg> rather than '?', because the raw
-    segment pattern is what lets you work out what it was. 'PrG' took one
-    look at the bits; five identical '???' readings looked like noise.
+    segment pattern is what lets you work out what it was. A run of identical
+    '???' readings looks like noise; the bits identify the glyph at a glance.
     """
     out = []
     for o in DIGIT_OFFSETS:

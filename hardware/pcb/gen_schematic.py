@@ -23,8 +23,8 @@ KICAD_CLI = os.environ.get(
 
 # ---------------------------------------------------------------- footprints
 FP_R = "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal"
-# drive-side resistors (R20 and up) stand upright; the
-# sense ones lie flat, because the shunts sit under the devkit (10 mm clearance)
+# drive-side resistors (R20 and up) stand upright; the sense ones lie flat,
+# because the shunts sit under the devkit (10 mm clearance)
 FP_R_UP = "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P2.54mm_Vertical"
 # J2's four 150 K stand in a row of columns in the machine corner: 7.62 mm
 # pitch keeps each raw pad well clear of the resistor's own sense pad
@@ -145,11 +145,11 @@ def C(ref, value, a, b, fp, dnp=False):
 # plug, looking at the WIRE-ENTRY end of the machine-side plug, latches up:
 # green middle, yellow on the RIGHT, black on the LEFT. Seen from above the
 # board (opening away) that is yellow LEFT -> pad 3 = T, pad 1 = #. The
-# plug's latch faces up on a side-entry header (confirmed on the plug). J5
+# plug's latch faces up on a side-entry header (confirmed). J5
 # (Disp-P4 on pad 1) and J2 (+5 V common on pad 1) were read off their plugs
 # too and match the map above.
-# HARD-CODED, no environment override: the other
-# value puts # on our ground, and --check would still pass.
+# HARD-CODED, no environment override: the other value puts # on our ground,
+# and --check would still pass.
 J4_T_PIN = "3"
 J4_FLOW_PIN = "1"
 PIN = {
@@ -207,12 +207,12 @@ part("JP4", "Jumper2", "selftest GPIO8-GPIO6 - NEVER fitted in service",
      FP_HDR2, {"1": "SELFTEST_IO8", "2": "FLOW"})
 
 # --- drive: the three '221s
-# CROSSED: each '221 package drives ONE
-# photoMOS of EACH chain -- U1 the two first devices, U2 the two second ones.
-# A package-level fault (an unseated GND pin, latch-up) then closes at most
-# one device per chain, which is what the series pair is for. Net names and
-# GPIOs are unchanged, so DRIVE_CH[] in main.cpp is untouched; only which
-# chip a TRIG / Q net lands on moved (the prototype had U1 = 1Cup).
+# CROSSED: each '221 package drives ONE photoMOS of EACH chain -- U1 the two
+# first devices, U2 the two second ones. A package-level fault (an unseated
+# GND pin, latch-up) then closes at most one device per chain, which is what
+# the series pair is for. Net names and GPIOs follow the chain, not the
+# package, so DRIVE_CH[] in main.cpp does not depend on which chip a TRIG / Q
+# net lands on.
 def drive221(ref, ch1, ch2):
     part(ref, "74HC221", "CD74HC221E", FP_DIP16, {
         "1": f"TRIG_{ch1}", "2": "+3V3", "3": "ARM", "4": None,

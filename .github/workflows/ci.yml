@@ -32,8 +32,8 @@
 #   web            — catches a PWA that no longer builds, which would
 #                    otherwise only surface at `make deploy`, and lints the
 #                    React. The lint is here because `vite build` is blind to
-#                    one class of bug: a hook declared below an early return
-#                    compiles, bundles and deploys, then throws at runtime
+#                    a class of bug this app has already hit: a hook
+#                    declared below an early return compiles, bundles and deploys, then throws at runtime
 #                    the first time the hook count changes. eslint finds it
 #                    in 300 ms.
 
@@ -50,7 +50,8 @@ on:
 # setup-node v6/v7, setup-go v7, setup-python v7, cache v6 -- and are
 # deliberately not taken: checkout v6 changed credential persistence and v7
 # blocks fork-PR checkout under pull_request_target and workflow_run, which
-# is a security-shaped change that deserves its own look.
+# is a security-shaped change that deserves its own look. cache v6 is mostly
+# dependency churn; the checkout majors are not.
 #
 # ALL FIVE need runner >= 2.327.1, not just cache (the hosted runner reported
 # 2.337.0 when these were pinned).
@@ -60,19 +61,20 @@ on:
 # server/go.mod says `go 1.27.0` with no `toolchain` directive, so Go is
 # pinned to exactly that: a dependency that declares a newer Go FAILS here,
 # where setup-go@v5 would silently download a toolchain and stay green.
-# That is the better behaviour for a repo that pins its BLE stack for the same
-# reason -- but if `go vet` ever reports "go.mod requires go >= 1.28", this is
+# That is the better behaviour for a repo that pins its BLE stack to a major
+# for the same reason -- but if `go vet` ever reports "go.mod requires go >= 1.28", this is
 # why, and the fix is a `toolchain` line in go.mod, not a workflow edit.
 #
 # setup-node@v5's own breaking change does NOT reach us. Not because
 # web/package.json lacks a `packageManager` field (it does lack one, but that
-# is not the guard): main.ts
-# reads `if (cache && ...) {...} else if (resolvedPackageManager && ...)`, so an
+# is not the guard): main.ts reads
+# `if (cache && ...) {...} else if (resolvedPackageManager && ...)`, so an
 # explicit `cache:` ALWAYS wins and auto-detection can never override it. The
 # knob that would disable it is `package-manager-cache: false`.
 #
-# RUNNER IMAGE: the PlatformIO cache key below is `runner.os` ("Linux" on
-# every Ubuntu release), so a toolchain cached on one image restores on the
+# RUNNER IMAGE: the PlatformIO cache key below holds no image version
+# (`runner.os`, "Linux" on every Ubuntu release, plus the platformio.ini
+# hash, with a `runner.os`-only restore key), so a toolchain cached on one image restores on the
 # next. If `pio run` starts failing oddly after ubuntu-latest moves to a new
 # release, bust the cache before looking anywhere else.
 

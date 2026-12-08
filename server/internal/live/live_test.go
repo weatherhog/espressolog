@@ -96,7 +96,8 @@ func TestBrowserThatLeavesIsUnsubscribed(t *testing.T) {
 	dial(t, ctx, url+"/browser")
 	waitClients(t, h, 2)
 
-	// The handler notices a closed tab when its next write fails.
+	// The handler notices a closed tab only when its next write fails, so
+	// keep broadcasting until it has.
 	a.Close(websocket.StatusNormalClosure, "")
 	deadline := time.Now().Add(5 * time.Second)
 	for h.clientCount() != 1 {
@@ -157,6 +158,25 @@ func TestConcurrentUse(t *testing.T) {
 	}
 }
 
+// journalLines reads the journal back: one or two files, should the test
+// straddle midnight.
+func journalLines(t *testing.T, dir string) []string {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join(dir, "*.ndjson"))
+	if err != nil || len(files) < 1 || len(files) > 2 {
+		t.Fatalf("journal files: %v %v", files, err)
+	}
+	var lines []string
+	for _, f := range files { // Glob sorts, and the names sort by day
+		data, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lines = append(lines, strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")...)
+	}
+	return lines
+}
+
 func TestJournalKeepsEveryDeviceFrame(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -167,36 +187,29 @@ func TestJournalKeepsEveryDeviceFrame(t *testing.T) {
 	waitClients(t, h, 1)
 	device := dial(t, ctx, url+"/device")
 	start := time.Now()
-	before := start.UnixMilli()
-	frames := []string{`{"t":1,"w":18000}`, `{"display":" 95"}`}
+	frames := []string{`{"t":1,"w":18000}`, `{"ev":"machine","mode":"temp","c":95}`}
 	for _, f := range frames {
 		if err := device.Write(ctx, websocket.MessageText, []byte(f)); err != nil {
 			t.Fatal(err)
 		}
-		// A frame is journalled before it is broadcast, so once the
-		// browser has it the line is in the file.
+		// Waiting for the browser makes the read below safe: the handler
+		// writes the journal line, unbuffered, before it broadcasts.
 		if _, _, err := browser.Read(ctx); err != nil {
 			t.Fatal(err)
 		}
 	}
-	after := time.Now().UnixMilli()
+	end := time.Now()
 
-	files, err := filepath.Glob(filepath.Join(dir, "*.ndjson"))
-	if err != nil || len(files) != 1 {
-		t.Fatalf("journal files: %v %v", files, err)
+	files, _ := filepath.Glob(filepath.Join(dir, "*.ndjson"))
+	for _, f := range files {
+		name := filepath.Base(f)
+		if name != start.Format("2006-01-02")+".ndjson" && name != end.Format("2006-01-02")+".ndjson" {
+			t.Errorf("journal file %q is not named for the local day", name)
+		}
 	}
-	// Named for the day; either day, should the test straddle midnight.
-	name := filepath.Base(files[0])
-	if name != start.Format("2006-01-02")+".ndjson" && name != time.Now().Format("2006-01-02")+".ndjson" {
-		t.Errorf("journal file %q is not named for today", name)
-	}
-	data, err := os.ReadFile(files[0])
-	if err != nil {
-		t.Fatal(err)
-	}
-	lines := strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
+	lines := journalLines(t, dir)
 	if len(lines) != len(frames) {
-		t.Fatalf("journal has %d lines, want %d:\n%s", len(lines), len(frames), data)
+		t.Fatalf("journal has %d lines, want %d: %q", len(lines), len(frames), lines)
 	}
 	for i, line := range lines {
 		var rec struct {
@@ -209,9 +222,19 @@ func TestJournalKeepsEveryDeviceFrame(t *testing.T) {
 		if string(rec.F) != frames[i] {
 			t.Errorf("line %d holds %s, want %s", i, rec.F, frames[i])
 		}
-		if rec.TS < before || rec.TS > after {
-			t.Errorf("line %d: ts %d outside [%d, %d]", i, rec.TS, before, after)
+		if rec.TS < start.UnixMilli() || rec.TS > end.UnixMilli() {
+			t.Errorf("line %d: ts %d outside [%d, %d]", i, rec.TS, start.UnixMilli(), end.UnixMilli())
 		}
+	}
+}
+
+// A restarted server appends to the day's file; it does not start it again.
+func TestJournalAppendsAcrossRestarts(t *testing.T) {
+	dir := t.TempDir()
+	New(dir).journal([]byte(`{"t":1}`))
+	New(dir).journal([]byte(`{"t":2}`))
+	if lines := journalLines(t, dir); len(lines) != 2 {
+		t.Fatalf("journal has %d lines after a restart, want 2: %q", len(lines), lines)
 	}
 }
 
@@ -241,29 +264,56 @@ func TestUnusableJournalDirectoryDisablesTheJournal(t *testing.T) {
 	}
 }
 
-// A device frame over the read limit ends the device's connection; it is
-// neither journalled nor broadcast.
-func TestOversizedDeviceFrameIsRefused(t *testing.T) {
+// The device's read limit is 1024 bytes: a frame of exactly that passes, one
+// byte more ends the connection and is neither journalled nor broadcast.
+// The firmware's frames are far smaller.
+func TestDeviceReadLimit(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	dir := t.TempDir()
 	h, url := serve(t, dir)
 	ch := h.subscribe()
+	frame := func(n int) []byte { return []byte(`"` + strings.Repeat("x", n-2) + `"`) }
+	next := func() []byte {
+		t.Helper()
+		select {
+		case msg := <-ch:
+			return msg
+		case <-time.After(5 * time.Second):
+			t.Fatal("no frame was broadcast")
+			return nil
+		}
+	}
 
 	device := dial(t, ctx, url+"/device")
-	big := `{"pad":"` + strings.Repeat("x", 2000) + `"}`
-	if err := device.Write(ctx, websocket.MessageText, []byte(big)); err != nil {
+	if err := device.Write(ctx, websocket.MessageText, frame(1024)); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := device.Read(ctx); err == nil {
-		t.Fatal("the connection stayed open after an oversized frame")
+	if got := next(); len(got) != 1024 {
+		t.Fatalf("a 1024-byte frame arrived as %d bytes", len(got))
 	}
-	select {
-	case msg := <-ch:
-		t.Errorf("an oversized frame was broadcast (%d bytes)", len(msg))
-	default:
+
+	if err := device.Write(ctx, websocket.MessageText, frame(1025)); err != nil {
+		t.Fatal(err)
 	}
-	if files, _ := filepath.Glob(filepath.Join(dir, "*.ndjson")); len(files) != 0 {
-		t.Errorf("an oversized frame was journalled: %v", files)
+	// The server never writes to the device, so the only thing this read
+	// can return is the close.
+	rctx, rcancel := context.WithTimeout(ctx, 5*time.Second)
+	defer rcancel()
+	_, _, err := device.Read(rctx)
+	if got := websocket.CloseStatus(err); got != websocket.StatusMessageTooBig {
+		t.Fatalf("after a 1025-byte frame: %v, want close status %d", err, websocket.StatusMessageTooBig)
+	}
+
+	// The next frame anyone receives is the next valid one.
+	again := dial(t, ctx, url+"/device")
+	if err := again.Write(ctx, websocket.MessageText, []byte(`{"t":1}`)); err != nil {
+		t.Fatal(err)
+	}
+	if got := string(next()); got != `{"t":1}` {
+		t.Errorf("the oversized frame was broadcast: got %d bytes", len(got))
+	}
+	if lines := journalLines(t, dir); len(lines) != 2 {
+		t.Errorf("journal has %d lines, want the two accepted frames", len(lines))
 	}
 }

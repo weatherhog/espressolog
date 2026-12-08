@@ -1,6 +1,7 @@
 package web
 
 import (
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -50,8 +51,8 @@ func TestAssetsServeThemselves(t *testing.T) {
 }
 
 // An unknown path is a client-side route: the app gets index.html and
-// decides. That holds for a missing asset too, which is why a stale cached
-// index.html shows a blank page instead of a 404.
+// decides. That holds for a missing asset too: a request for a script that
+// is gone answers 200 with HTML, not 404.
 func TestUnknownPathFallsBackToIndex(t *testing.T) {
 	h := handler(built())
 	for _, path := range []string{"/beans", "/shots/12", "/assets/gone.js", "/a/b/c"} {
@@ -72,6 +73,19 @@ func TestFallbackAnswersAPostToo(t *testing.T) {
 	}
 }
 
+// No directory listing is reachable, and FileServer's own redirect of
+// /index.html to the directory stays.
+func TestDirectoriesAndIndexRedirect(t *testing.T) {
+	h := handler(built())
+	if w := get(t, h, http.MethodGet, "/assets/"); w.Code != http.StatusOK || w.Body.String() != indexHTML {
+		t.Errorf("GET /assets/: %d %q, want index.html", w.Code, w.Body.String())
+	}
+	w := get(t, h, http.MethodGet, "/index.html")
+	if w.Code != http.StatusMovedPermanently || w.Header().Get("Location") != "./" {
+		t.Errorf("GET /index.html: %d Location %q, want 301 to ./", w.Code, w.Header().Get("Location"))
+	}
+}
+
 func TestBinaryBuiltWithoutThePWASaysSo(t *testing.T) {
 	h := handler(fstest.MapFS{".keep": {}})
 	for _, path := range []string{"/", "/beans", "/.keep"} {
@@ -82,11 +96,18 @@ func TestBinaryBuiltWithoutThePWASaysSo(t *testing.T) {
 	}
 }
 
-// The embedded tree itself: Handler must not panic whether or not the PWA
-// was built into it.
+// The embedded tree itself. With the PWA built into it (`make web`, as CI
+// does) the root is that build's index.html; without, the 404 above.
 func TestHandlerOnTheEmbeddedTree(t *testing.T) {
 	w := get(t, Handler(), http.MethodGet, "/")
-	if w.Code != http.StatusOK && w.Code != http.StatusNotFound {
-		t.Fatalf("GET /: %d", w.Code)
+	index, err := fs.ReadFile(dist, "dist/index.html")
+	if err != nil {
+		if w.Code != http.StatusNotFound {
+			t.Fatalf("GET / without a built PWA: %d, want 404", w.Code)
+		}
+		return
+	}
+	if w.Code != http.StatusOK || w.Body.String() != string(index) {
+		t.Fatalf("GET /: %d, body is not the embedded index.html", w.Code)
 	}
 }

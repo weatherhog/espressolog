@@ -15,8 +15,7 @@
 #                    absent and the test fails. It passes on a developer
 #                    machine, where dist is left populated by `make web`, so
 #                    only a clean checkout shows the difference.
-#                    gofmt, staticcheck and the race detector run here
-#                    too. The race detector sees only what the tests run.
+#                    gofmt, staticcheck and the race detector run here too.
 #   vuln           — govulncheck against the newest Go release, so a
 #                    vulnerable dependency shows up as its own red job and
 #                    not as a failed test.
@@ -50,8 +49,8 @@
 #                    declared below an early return compiles, bundles and deploys, then throws at runtime
 #                    the first time the hook count changes. eslint finds it
 #                    in 300 ms.
-#                    Between the two, `npm test` runs the tests of the
-#                    shot-time rule and the API client.
+#                    After the lint and before the build, `npm test` runs
+#                    the tests of the shot-time rule and the API client.
 
 name: CI
 

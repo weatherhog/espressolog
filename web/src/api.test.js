@@ -1,6 +1,9 @@
 // api.js against a stand-in for fetch. Run with `npm test`.
+//
+// api.js caches curves by shot id for the life of the module, so each test
+// that fetches a curve uses a shot id of its own.
 import assert from 'node:assert/strict'
-import { beforeEach, test } from 'node:test'
+import { afterEach, beforeEach, mock, test } from 'node:test'
 
 import * as api from './api.js'
 
@@ -10,24 +13,43 @@ let reply
 const response = (status, body) => ({
   ok: status >= 200 && status < 300,
   status,
-  json: async () => body,
+  json: async () => {
+    if (status === 204) throw new SyntaxError('Unexpected end of JSON input')
+    return body
+  },
   text: async () => (typeof body === 'string' ? body : JSON.stringify(body)),
 })
 
 beforeEach(() => {
   calls = []
   reply = () => response(200, {})
-  globalThis.fetch = async (url, init) => {
+  mock.method(globalThis, 'fetch', async (url, init) => {
     calls.push({ url, ...init })
     return reply(url, init)
-  }
+  })
 })
+
+afterEach(() => mock.restoreAll())
 
 test('fetchShots asks for a limit and returns the list', async () => {
   reply = () => response(200, [{ id: 1 }])
   assert.deepEqual(await api.fetchShots(), [{ id: 1 }])
   await api.fetchShots(5)
   assert.deepEqual(calls.map((c) => c.url), ['/api/v1/shots?limit=100', '/api/v1/shots?limit=5'])
+})
+
+test('fetchBeans returns the list', async () => {
+  reply = () => response(200, [{ id: 2, name: 'x' }])
+  assert.deepEqual(await api.fetchBeans(), [{ id: 2, name: 'x' }])
+  assert.deepEqual(calls.map((c) => c.url), ['/api/v1/beans'])
+})
+
+test('no network: reads and writes reject, they do not return empty', async () => {
+  reply = () => { throw new TypeError('fetch failed') }
+  await assert.rejects(api.fetchShots(), /fetch failed/)
+  await assert.rejects(api.fetchBeans(), /fetch failed/)
+  await assert.rejects(api.fetchCurve(9002), /fetch failed/)
+  await assert.rejects(api.patchShot(1, {}), /fetch failed/)
 })
 
 test('a failed read throws with the status', async () => {
@@ -53,7 +75,7 @@ test('a failed curve is not cached', async () => {
   assert.equal(calls.length, 2)
 })
 
-test('writes send JSON to the right path', async () => {
+test('writes go to the right path, with a JSON body where there is one', async () => {
   await api.patchShot(3, { grind_dial: 7.9 })
   await api.postTasting(3, { rating: 4 })
   await api.postBean({ name: 'x' })
@@ -71,7 +93,9 @@ test('writes send JSON to the right path', async () => {
       ['DELETE', '/api/v1/shots/3', undefined],
     ],
   )
-  assert.ok(calls.every((c) => c.headers['Content-Type'] === 'application/json'))
+  for (const c of calls.filter((c) => c.body !== undefined)) {
+    assert.equal(c.headers['Content-Type'], 'application/json', c.url)
+  }
 })
 
 test('a 204 gives null, any other success its JSON', async () => {

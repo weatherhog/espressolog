@@ -42,8 +42,8 @@ CREATE UNIQUE INDEX ix_equipment_ble ON equipment(ble_address)
 -- it was pulled under, and you never fit a model across epochs
 -- without an explicit offset.
 --
--- Phase 2 (stepper motor) slots in here too: same concept, the
--- epoch is just where the homing switch was that time.
+-- A stepper motor on the grinder would slot in here too: same
+-- concept, the epoch is just where the homing switch was that time.
 -- ------------------------------------------------------------
 CREATE TABLE grind_epoch (
   id           INTEGER PRIMARY KEY,
@@ -136,7 +136,7 @@ CREATE TABLE shot (
   -- grind
   grind_epoch_id    INTEGER REFERENCES grind_epoch(id),
   grind_dial        REAL,               -- what the collar reads: 2.4
-  grind_steps       INTEGER,            -- absolute stepper position; NULL until phase 2
+  grind_steps       INTEGER,            -- absolute stepper position; NULL: no stepper is fitted
 
   -- dose. You weigh once, after grinding, because the freezer doses
   -- are pre-portioned. So dose_ground_g is measured and dose_in_g is
@@ -169,8 +169,10 @@ CREATE TABLE shot (
   first_drip_ms     INTEGER,            -- true puck-resistance signal once the
                                         -- switch is sensed: pump-on to first liquid
   stop_ms           INTEGER,            -- intent: when the pump stopped.
-                                        -- Weight-derived in 0a/0c; there is no
-                                        -- pump-stop signal. What the detector
+                                        -- Weight-derived on every detector
+                                        -- version: the stop is never taken from
+                                        -- the machine (from 0a.9 its timer only
+                                        -- holds a pour open). What the detector
                                         -- stores depends on the path that ended
                                         -- the shot, and ONLY THE NORMAL ONE IS
                                         -- BACKDATED:
@@ -227,37 +229,16 @@ CREATE TABLE shot (
                                         -- settle_offset_g = 0 was the nearest tell
                                         -- (a flat stop can hit 0 by coincidence);
                                         -- on 0a.8 a lift's offset looks real.
-                                        -- overshoot.py records seven lift-terminated
-                                        -- shots. That is a COUNT over the 45 rows
-                                        -- its filter admits (excluded = 0, yield >=
-                                        -- 15 g, one bean, one dial, one detector
-                                        -- version, ids 25/26/37 dropped) -- NOT a
-                                        -- rate, and those 45 are a subset of the
-                                        -- 2026-09-29 analysis snapshot, NOT of
-                                        -- production, which is larger. Do not derive
-                                        -- a percentage from it, and do not read any
-                                        -- of these as a row count for THIS database.
-                                        -- firmware/src/detector.h is normative.
-                                        --
-                                        -- This comment asserted the backdating
-                                        -- unconditionally for part of 2026-10-27,
-                                        -- then put the lift at 5 s and the paths at
-                                        -- mutually exclusive, across the three
-                                        -- reviews that day. The lift count was then
-                                        -- left unscoped here while CLAUDE.md and
-                                        -- detector.h were both scoped -- this repo's
-                                        -- signature defect, in the commit fixing the
-                                        -- previous instance of it. Then all three were
-                                        -- scoped to a denominator that was itself
-                                        -- wrong (46 is a filtered cohort, not the
-                                        -- archive) and briefly CI-enforced. Review,
-                                        -- 2026-10-27.
+                                        -- A count of lift-terminated shots, and why
+                                        -- it is not a rate, is in
+                                        -- docs/reference/shot-detection.md,
+                                        -- "Overshoot after the stop".
   stopped_by        TEXT CHECK (stopped_by IN
                       ('manual','board_timer','auto_weight','fault') OR stopped_by IS NULL),
   s_since_flush     REAL,               -- brew temp proxy on a single boiler (from 015: idle since ANY pump run)
   yield_at_stop_g   REAL,
   yield_final_g     REAL,               -- after drips settle (0a.7: the frozen peak if disturbed, see 013)
-  settle_offset_g   REAL,               -- final − at_stop. THE PHASE-1 CALIBRATION.
+  settle_offset_g   REAL,               -- final − at_stop. The calibration for stopping automatically.
   peak_flow_gps     REAL,
   mean_flow_gps     REAL,               -- over the stable window only
   flow_win_start_ms INTEGER,
@@ -310,7 +291,7 @@ CREATE TABLE shot_sample (
   -- invents measurements.
   inlet_pulses INTEGER,
   pressure_cbar INTEGER,
-  temp_dc      INTEGER,                 -- decidegrees C, from the display bus if sniffable
+  temp_dc      INTEGER,                 -- decidegrees C; NULL in every sample so far
   PRIMARY KEY (shot_id, t_ms)
 ) WITHOUT ROWID;
 
@@ -368,8 +349,9 @@ CREATE TABLE maintenance (
 );
 
 -- ------------------------------------------------------------
--- Machine events, from optocouplers on the two switch legs.
--- Read-only sensing: nothing here drives anything.
+-- Machine events. NOTHING WRITES THIS TABLE: the lever lines are
+-- read into the shot record instead (pump_line, migration 010). What
+-- follows is the intent.
 --
 -- Every energised period gets a row, whether or not it turned
 -- into a logged shot. That matters — flushes, aborted shots and
@@ -414,14 +396,6 @@ CREATE INDEX ix_event_shot ON machine_event(shot_id);
 -- HERE. This table wants every stable reading the scale actually
 -- saw; narrowing it at capture is what makes a wrong dose
 -- un-diagnosable later.
---
--- This comment said "|dw/dt| < 0.05 g/s for >= 1.5 s" and listed
--- the plausibility window as part of the stable test until
--- 2026-10-27. Both were stale against detector.h: the flow-window
--- rule needed 2.2 s and a dose cup sits for ~2.0 s, so shot 20's
--- dose was missed by 0.2 s. CLAUDE.md was corrected the same week
--- and this copy was left behind -- in the file CLAUDE.md names as
--- winning over all documentation, which is the worst place for it.
 --
 -- Re-placing the cup produces several events; the
 -- last one wins and the earlier ones stay here unattributed,
@@ -497,8 +471,9 @@ GROUP BY e.id;
 
 -- Thermal context: how long before each shot the group last saw
 -- water, and how long it ran. On a single boiler this is one of
--- the larger uncontrolled variables, and until the switch is
--- sensed it is entirely absent from the record.
+-- the larger uncontrolled variables. It reads machine_event, which
+-- nothing writes, so it returns NULLs; shot.s_since_flush (filled
+-- from 015) carries the idle time instead.
 CREATE VIEW v_shot_thermal AS
 SELECT
   s.id AS shot_id,
@@ -516,7 +491,7 @@ FROM shot s;
 
 -- The dial-in trail for whatever bag is in play: grind against
 -- flow, in order, excluding the shots you threw away. This is the
--- table the phase-3 controller will be fitted on.
+-- table a grind controller would be fitted on.
 CREATE VIEW v_dialin AS
 SELECT
   bean_id, grind_epoch_id, started_at,

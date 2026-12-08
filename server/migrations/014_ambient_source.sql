@@ -1,11 +1,10 @@
 -- Where shot.ambient_c / ambient_rh came from. The columns have existed since
--- 001 ("add a sensor later if you care") and were NULL on every row until
--- 2026-11-22, when the server started reading the room sensor from Home
--- Assistant (internal/ambient):
+-- 001 ("add a sensor later if you care") and were NULL on every row before
+-- the server read the room sensor from Home Assistant (internal/ambient):
 --
 --   'ha_state'   the state in force at started_at -- the sensor's last
 --                REPORTED value, however long before; Home Assistant keeps
---                raw states ~10 days, so live shots
+--                raw states ~10 days, so it fills live shots
 --   'ha_hourly'  the mean of the hour containing started_at, from Home
 --                Assistant's long-term statistics -- how older shots and
 --                the archive get filled; coarser, a room moves little
@@ -32,8 +31,8 @@
 --   UPDATE shot SET ambient_c = NULL, ambient_rh = NULL,
 --                   ambient_source = NULL WHERE id = ...;
 --
--- The sensor is a room thermometer ~5 m from the machine (operator,
--- 2026-11-22): room temperature, not the air at the machine, which warms
+-- The sensor is a room thermometer ~5 m from the machine (as the operator
+-- reports): room temperature, not the air at the machine, which warms
 -- while it runs. Which sensor is server configuration, not schema.
 ALTER TABLE shot ADD COLUMN ambient_source TEXT
   CHECK (ambient_source IN ('ha_state', 'ha_hourly', 'none', 'no_clock'));

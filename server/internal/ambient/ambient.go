@@ -1,9 +1,8 @@
 // Package ambient reads the room temperature and humidity at a moment in
 // time from Home Assistant, for shot.ambient_c / shot.ambient_rh.
 //
-// Home Assistant CONSUMES this system's data and never stores it
-// (CLAUDE.md, Architecture); reading a room sensor FROM it is the other
-// direction and does not change that.
+// Nothing is sent to Home Assistant (docs/reference/architecture.md); this
+// package only reads a room sensor from it.
 //
 // Two sources, tried in this order:
 //
@@ -85,7 +84,7 @@ type Reading struct {
 
 // ErrTooRecent: a value is missing for a moment whose hour has not been
 // summarised yet, so the hour's mean cannot exist yet either. Not a final
-// "none": the caller retries later (review 2026-11-22).
+// "none": the caller retries later.
 var ErrTooRecent = errors.New("too recent for the hour's mean")
 
 // RecentWindow is how long after a moment its hour's mean may still be
@@ -118,14 +117,14 @@ func (c *Client) entities() []string {
 // mean never exists), and that the statistics WebSocket answers with a mean
 // for a past hour. Without it a typo in an entity id, a sensor without
 // statistics or a proxy that blocks WebSockets reads as "no data" and would
-// mark every older shot 'none' for good (reviews 2026-11-22).
+// mark every older shot 'none' for good.
 func (c *Client) Validate(ctx context.Context) error {
 	if err := c.validateStates(ctx); err != nil {
 		return err
 	}
 	// Any hour of the last two days will do: one hour with no data (the
 	// sensor or Home Assistant down then) must not stop the writer, or blame
-	// the configuration for it (review 2026-11-22).
+	// the configuration for it.
 	end := c.Now().UTC().Truncate(time.Hour)
 	h, err := c.means(ctx, end.Add(-ProbeWindow), end)
 	if err != nil {
@@ -200,8 +199,7 @@ func (c *Client) At(ctx context.Context, t time.Time) (Reading, error) {
 			// Even with the temperature in hand: a stored NULL humidity
 			// cannot be told from "Home Assistant had none", and a lasting
 			// WebSocket failure is caught by the hourly Validate anyway, so
-			// the shot is retried rather than written short (review
-			// 2026-11-22).
+			// the shot is retried rather than written short.
 			return Reading{}, err
 		}
 		if r.TempC == nil && h.TempC != nil {
@@ -270,8 +268,8 @@ func (c *Client) state(ctx context.Context, t time.Time) (Reading, error) {
 // entry whose last_changed is at or before t -- or nil when that state is
 // not a number ("unavailable", "unknown"). An older numeric value is NOT
 // reached back for: a sensor that went unavailable hours before the shot
-// would pass a stale reading off as exact (review 2026-11-22); the caller
-// falls back to the hour's mean instead.
+// would pass a stale reading off as exact; the caller falls back to the
+// hour's mean instead.
 func lastAtOrBefore(list []histEntry, t time.Time) *float64 {
 	var in *histEntry
 	for i := range list {
@@ -286,7 +284,7 @@ func lastAtOrBefore(list []histEntry, t time.Time) *float64 {
 	}
 	v, err := strconv.ParseFloat(in.State, 64)
 	// ParseFloat accepts "inf" and "nan": stored, +Inf would make the JSON
-	// shot list unencodable (review 2026-11-22).
+	// shot list unencodable.
 	if err != nil || math.IsInf(v, 0) || math.IsNaN(v) {
 		return nil
 	}

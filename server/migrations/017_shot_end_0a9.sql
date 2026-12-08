@@ -1,4 +1,4 @@
--- v_shot_end (016) names detector 0a.9 (firmware 0.17.0, 2026-12-03).
+-- v_shot_end (016) names detector 0a.9 (firmware 0.17.0).
 --
 -- 0a.9 changes no constant 016 rests on -- STOP_WINDOW_MS, SETTLE_MS and
 -- MAX_SHOT_MS are 0a.8's -- and only adds a hold: while the machine's shot

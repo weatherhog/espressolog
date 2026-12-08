@@ -1,5 +1,5 @@
--- How each shot's settle ended (review of detector 0a.8, 2026-11-23). No
--- record field says whether the cup was lifted, on any detector version,
+-- How each shot's settle ended. No record field says whether the cup was
+-- lifted, on any detector version,
 -- and from 0a.8 the old tells are gone: a lift while settling keeps the
 -- backdated stop_ms and stores a real-looking settle_offset_g (the drips
 -- before the lift), where up to 0a.7 it overwrote stop_ms with the last
@@ -38,7 +38,7 @@
 --    at ingest). Such a curve ends
 --    early and reads 1 here, and it can do so when the settle was NOT cut
 --    short: a settle window that closed on the clock while the scale was
---    silent -- shot 214 (2026-11-24): cup lifted, Bookoo switched off,
+--    silent -- shot 214: cup lifted, Bookoo switched off,
 --    samples end 4.8 s after the stop, the window closed at ~7 s with the
 --    peak as the yield. So 1 means the samples stop early; the cause can
 --    be a lift, a quiet scale, or both, and the stored yield may still be

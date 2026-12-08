@@ -12,16 +12,15 @@ import (
 )
 
 // defaultRecipe carries brew_temp_c and preinfusion_s onto a new shot, because
-// the capture screen stopped writing them once it was fixed to send only what
-// the operator touched. That carry is an inference, and these tests pin the two
-// bounds on it — both of which were wrong when first written.
+// the capture screen sends only what the operator touched. That carry is an
+// inference, and these tests pin the two bounds on it.
 //
-// The guard was `id > (SELECT MAX(id) ... setpoint_touched = 1)`. `id` is
-// INGEST order and `started_at` is PULL order, and they diverge as documented
-// normal behaviour: the spool uploads in filename order, "across boots order is
-// arbitrary", and a WiFi outage delivers a backlog out of sequence. It was also
-// `>` rather than `>=`, which excluded the edit shot itself — the one row that
-// holds the NEW setting.
+// The guard compares started_at, not `id > (SELECT MAX(id) ...
+// setpoint_touched = 1)`. `id` is INGEST order and `started_at` is PULL order,
+// and they diverge as documented normal behaviour: the spool uploads in
+// filename order, "across boots order is arbitrary", and a WiFi outage
+// delivers a backlog out of sequence. And it is `>=`: `>` would exclude the
+// edit shot itself — the one row that holds the NEW setting.
 
 // shotAt builds a v2 shot record pulled at a given time. v2BuildRecord in
 // store_test.go hardcodes now() and seq 1, and these tests need control of both.
@@ -149,15 +148,14 @@ func TestRecipeCarryIncludesTheEditShotItself(t *testing.T) {
 	}
 }
 
-// setpoint_touched latches on the display blanking, and CLAUDE.md's SET UP menu
-// edits pre-infusion with the same gesture. Exempting preinfusion_s carried it
-// across exactly the event the guard exists to stop.
+// setpoint_touched latches on the display blanking, and the machine's SET UP
+// menu (docs/reference/display-bus.md, "Buttons and menus") edits pre-infusion
+// with the same gesture. Exempting preinfusion_s would carry it across exactly
+// the event the guard exists to stop.
 //
-// THE EDIT SHOT MUST HOLD NO PREINFUSION VALUE for this to discriminate. A
-// first version of this test gave the edit shot a value, so it was also the
-// most recent row and the guard never changed the answer — the test passed
-// with the guard removed. That is the defect this repo documents about its own
-// suite, reproduced in the test written to prevent it.
+// THE EDIT SHOT MUST HOLD NO PREINFUSION VALUE for this to discriminate. If it
+// held one it would also be the most recent row and the guard would never
+// change the answer: the test would pass with the guard removed.
 func TestRecipeCarryBoundsPreinfusionByTheSameEdit(t *testing.T) {
 	st := openTestStore(t)
 	base := time.Date(2026, 10, 2, 8, 0, 0, 0, time.UTC)
@@ -243,12 +241,11 @@ func TestRecipeCarryWorksWithinTheWindow(t *testing.T) {
 	}
 }
 
-// THE RECOVERY PATH. A review recommended fixing the carry by reverting this
-// bound to a strict `>`, which does stop the stale value propagating — but it
-// also discards a human confirming the NEW setpoint on the edit shot itself,
-// measured: 96 confirmed, NULL carried. Gating the carry at ingest (above) is
-// what fixes both halves. This test exists so that recommendation cannot be
-// applied later without the regression showing up.
+// THE RECOVERY PATH. Reverting this bound to a strict `>` does stop the stale
+// value propagating — but it also discards a human confirming the NEW
+// setpoint on the edit shot itself, measured: 96 confirmed, NULL carried.
+// Gating the carry at ingest (above) is what handles both halves. This test
+// exists so that change cannot be applied without the regression showing up.
 func TestRecipeCarryHonoursAConfirmationOnTheEditShot(t *testing.T) {
 	st := openTestStore(t)
 	base := time.Date(2026, 10, 2, 8, 0, 0, 0, time.UTC)
@@ -279,7 +276,8 @@ func TestRecipeCarryHonoursAConfirmationOnTheEditShot(t *testing.T) {
 // lands on that row and then propagates forward through it for ever.
 //
 // This test asserts the CORRECT behaviour and is skipped. Closing the gap
-// (see defaultRecipe's comment: read-time carry, or *_source columns) makes it
+// (see defaultRecipe's comment: read-time carry, or unwriting later
+// 'carried' rows at ingest) makes it
 // pass, at which point delete the Skip.
 func TestRecipeCarryKnownGapOnReversedArrival(t *testing.T) {
 	t.Skip("known gap: the carry is stamped at ingest and cannot be retroactively " +

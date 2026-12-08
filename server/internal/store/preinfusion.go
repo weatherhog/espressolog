@@ -9,8 +9,8 @@ import "math"
 // long, pauses it, then runs it again. The meter sits on the suction side,
 // so the pump-on run shows as dense pulses (~25/s), followed by a short
 // coasting tail as the turbine slows, then silence, then the resume. Shot
-// 179 (Pr = 5 s, 2026-11-15): dense from 117 to 5212 ms, coasting at 5370,
-// 5670 and 6266 ms, silent until 8194 ms. That run measures 5.1 s.
+// 179 (Pr = 5 s): dense from 117 to 5212 ms, coasting at 5370, 5670 and
+// 6266 ms, silent until 8194 ms. That run measures 5.1 s.
 //
 // DERIVED, NOT RAW (invariant 3): the offsets stay in shot_pre_pulse, the
 // run is stored as preinfusion_run_s, and backfillPreinfusion re-derives
@@ -43,8 +43,8 @@ const (
 // and pre_pulse_complete; firstDripMs is the press-to-first-drip lead
 // (first_drip_ms), negative if unknown.
 //
-// Three shapes are measured, anything else is not (review 2026-11-15: a
-// first version returned a measured 0 whenever it found no pause):
+// Three shapes are measured, anything else is not (finding no pause is not
+// by itself a measured 0; only shape 3 is):
 //
 //  1. a pause — a gap of at least preinfusionPauseMinMs — among the stored
 //     pulses: the run before it, coasting tail stripped. Holds for a
@@ -92,8 +92,7 @@ func stripCoast(offsets []uint16, end int) int {
 
 // runBefore measures the run ending at end (inclusive), coasting stripped.
 // It is a run before a PAUSE, so it is a pre-infusion of at least Pr 1: a
-// run that would round to 0 contradicts the pause and is not measured
-// (review, 2026-11-15).
+// run that would round to 0 contradicts the pause and is not measured.
 func runBefore(offsets []uint16, end int) (float64, bool) {
 	end = stripCoast(offsets, end)
 	if end == 0 {

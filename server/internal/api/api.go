@@ -64,10 +64,10 @@ func New(st *store.Store, hub *live.Hub) http.Handler {
 	//
 	// That is invariant 6 defeated by a typo in a config string.
 	//
-	// NOTE THIS GUARD COVERS /api/<typo> ONLY. The example that found it — a
-	// POST to /espressolog/api/v1/ingest — does NOT begin with /api/ and still
-	// returns 200 with an HTML body. What covers that is IngestMarker below;
-	// these are two different holes and need both patches.
+	// NOTE THIS GUARD COVERS /api/<typo> ONLY. A POST to
+	// /espressolog/api/v1/ingest, for example, does NOT begin with /api/ and
+	// still returns 200 with an HTML body. What covers that is IngestMarker
+	// below; these are two different holes and need both guards.
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no such API endpoint", http.StatusNotFound)
 	})
@@ -82,11 +82,10 @@ func ingest(st *store.Store, hub *live.Hub) http.HandlerFunc {
 		if err != nil {
 			// 503, NOT 400. This fires when the connection drops mid-body —
 			// a WiFi hiccup next to a vibratory pump and a triac — which says
-			// nothing about the record and will succeed on retry. It returned
-			// 400 until 2026-10-12, and the device quarantines 4xx verdicts,
-			// so one dropped association permanently binned a shot into
-			// /spool/bad where nothing re-uploads it. Invariant 6, on an
-			// ordinary network glitch.
+			// nothing about the record and will succeed on retry. A 400 would
+			// call the record malformed, and a status the device reads as a
+			// verdict would bin the shot into /spool/bad, where nothing
+			// re-uploads it: invariant 6, on an ordinary network glitch.
 			//
 			// 422 is the only status this handler uses as a verdict on the
 			// record's content, and it is the only one the device quarantines.
@@ -110,8 +109,8 @@ func ingest(st *store.Store, hub *live.Hub) http.HandlerFunc {
 			return
 		}
 		if err != nil {
-			// 4xx on purpose: the firmware quarantines the file instead of
-			// retrying a record the server will never accept.
+			// 422 on purpose, with the marker: the firmware quarantines the
+			// file instead of retrying a record the server will never accept.
 			log.Printf("ingest: reject from %s: %v", r.Header.Get("X-Device-Id"), err)
 			// The marker goes on this one too: 422 is the only status the
 			// device treats as a verdict, and quarantine is a one-way door.

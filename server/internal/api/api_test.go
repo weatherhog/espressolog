@@ -18,15 +18,12 @@ import (
 	"espressolog/internal/store"
 )
 
-// These tests exist because of what the API layer did while it had none.
-//
-// Until 2026-10-12 `mux.Handle("/", web.Handler())` caught every unmatched
-// request INCLUDING POSTs, and the SPA fallback answered an unknown path with
-// index.html and 200 OK. The firmware reads 2xx as "stored" and deletes its
-// only copy of the shot, so a typo in one config string silently destroyed the
-// whole spool at one record every couple of seconds. Nothing logged it.
-//
-// Three rounds of human review found that; no test could have missed it.
+// What these tests guard against: `mux.Handle("/", web.Handler())` catches
+// every unmatched request INCLUDING POSTs, and the SPA fallback answers an
+// unknown path with index.html and 200 OK. A device that reads a bare 2xx as
+// "stored" deletes its only copy of the shot, so a typo in one config string
+// would silently destroy the whole spool at one record every couple of
+// seconds, with nothing logged. Hence the /api/ guard and the ingest marker.
 
 func newTestHandler(t *testing.T) http.Handler {
 	t.Helper()
@@ -79,9 +76,8 @@ func TestUnknownAPIPathsDoNotLookLikeSuccess(t *testing.T) {
 // is exactly why the marker exists and why the device must require it rather
 // than trust 2xx.
 //
-// A first version of this test ended with a condition the guard above had
-// already made unreachable, and never asserted the 200 its name promises. It
-// could not have failed.
+// It asserts the 200 its name promises; a test ending on a condition the
+// /api/ guard makes unreachable could not fail.
 func TestSiteRootAnswers200WithoutTheMarker(t *testing.T) {
 	h := newTestHandler(t)
 	for _, path := range []string{"/espressolog/api/v1/ingest", "/", "/anything"} {
@@ -115,9 +111,9 @@ func TestRegisteredRoutesStillRoute(t *testing.T) {
 }
 
 // A truncated upload is a dropped TCP connection, not a verdict on the record.
-// It returned 400 until 2026-10-12, and the device quarantines 4xx into
-// /spool/bad where nothing ever re-uploads — so one WiFi hiccup beside a
-// vibratory pump permanently binned a good shot.
+// It must get a retryable status: a status the device reads as a verdict
+// would send a good shot to /spool/bad, where nothing ever re-uploads, on one
+// WiFi hiccup beside a vibratory pump.
 type erroringBody struct{ n int }
 
 func (e *erroringBody) Read(p []byte) (int, error) {
@@ -220,9 +216,9 @@ func TestEmptyPatchIsAnError(t *testing.T) {
 	}
 }
 
-// THE CONTRACT THE FIRMWARE DEPENDS ON, and nothing covered it until
-// 2026-10-12: a SUCCESSFUL ingest must carry the marker. Deleting the header
-// from the 201 path left all seven other tests green — verified by mutation.
+// THE CONTRACT THE FIRMWARE DEPENDS ON: a SUCCESSFUL ingest must carry the
+// marker. Only this test covers it: with the header deleted from the 201
+// path, the seven tests that existed then stayed green (checked by mutation).
 //
 // If it is ever lost (a refactor, middleware, a proxy that strips unknown
 // response headers), 0.9.3 takes the `2xx && !from_ingest` branch, keeps the

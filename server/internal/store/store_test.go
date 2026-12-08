@@ -243,9 +243,9 @@ func currentEpoch(t *testing.T, st *Store) int64 {
 }
 
 // The point of the loaded bag: a shot pulled and simply left alone must
-// still know its recipe. Before this, bean and grind arrived only if a human
-// opened the Capture screen, which made an untagged shot useless for
-// analysis even though the system already knew what was in the hopper.
+// still know its recipe. Without it, bean and grind arrive only if a human
+// opens the Capture screen, which makes an untagged shot useless for
+// analysis even though the system already knows what is in the hopper.
 func TestIngestAttributesLoadedBean(t *testing.T) {
 	st := openTestStore(t)
 	dev := "aa:bb:cc:dd:ee:03"
@@ -533,9 +533,9 @@ func TestIngestDoesNotInheritFromTheFuture(t *testing.T) {
 // v2BuildRecord assembles a record the way the firmware does, carrying the
 // v2 machine fields. Deliberately not a fixture file: the point is to
 // exercise the machine fields, and a hand-built record makes it obvious what
-// is being claimed. Since 2026-11-14 it is written as the current format — the
-// in-memory Header is the v3 layout — with "no press seen" in the v3 fields;
-// v2's own byte layout is covered by internal/record's tests.
+// is being claimed. It is written as the current format (v6, the
+// in-memory Header's layout) with "not known" in the v3 to v6 fields; v2's
+// own byte layout is covered by internal/record's tests.
 func v2BuildRecord(t *testing.T, boilerDc int16, timerDl uint16, touched bool) ([]byte, *record.Record) {
 	t.Helper()
 	h := record.Header{
@@ -610,7 +610,7 @@ func TestIngestStoresMachineSignals(t *testing.T) {
 }
 
 // "The display bus was off" must read as NULL, not as zero degrees in a
-// zero-second shot. A v1 record says the same thing by predating 0e.
+// zero-second shot. A v1 record says the same thing by predating the display bus.
 func TestIngestLeavesMachineSignalsNullWhenUnavailable(t *testing.T) {
 	// v2 record, display bus off: firmware writes TempNone and 0.
 	raw, rec := v2BuildRecord(t, record.TempNone, 0, false)
@@ -663,10 +663,10 @@ func TestIngestLeavesMachineSignalsNullWhenUnavailable(t *testing.T) {
 // v2BuildFlowRecord assembles a genuine format-2 shot the way the firmware
 // does, with `n` samples whose inlet_pulses count 0,1,2,… and the flow-tap
 // flag set or clear. It goes through record.Decode, so the CRC and header
-// length are exercised rather than bypassed — the first version of the test
-// below mutated an already-decoded v1 fixture, which asserted the store's
-// behaviour on a v1-record-with-a-v2-flag: a combination no firmware has ever
-// written, and the one shape the version guard in insertShot now rejects.
+// length are exercised rather than bypassed — mutating an already-decoded v1
+// fixture instead would assert the store's behaviour on a
+// v1-record-with-a-v2-flag: a combination no firmware has ever written, and
+// the one shape the version guard in insertShot rejects.
 func v2BuildFlowRecord(t *testing.T, seq uint32, flowTap bool, n int) ([]byte, *record.Record) {
 	t.Helper()
 	h := record.Header{
@@ -688,10 +688,10 @@ func v2BuildFlowRecord(t *testing.T, seq uint32, flowTap bool, n int) ([]byte, *
 	copy(h.DetectorVersion[:], "0a.6")
 	copy(h.FirmwareVersion[:], "0.9.0")
 
-	// Deliberately NOT co-linear with TMs or WeightMg. An earlier version used
-	// InletPulses: i against TMs: i*100, so binding smp.TMs/100 by mistake read
-	// back identically and the test passed — it could not tell which field the
-	// ingest had actually stored.
+	// Deliberately NOT co-linear with TMs or WeightMg. With InletPulses: i
+	// against TMs: i*100, binding smp.TMs/100 by mistake would read back
+	// identically and the test would pass — it could not tell which field the
+	// ingest actually stored.
 	pulses := []uint16{0, 3, 3, 7, 19, 19, 20, 41, 97, 98, 250, 251}
 	if n > len(pulses) {
 		t.Fatalf("v2BuildFlowRecord: n=%d exceeds the %d fixture values", n, len(pulses))
@@ -724,12 +724,11 @@ func v2BuildFlowRecord(t *testing.T, seq uint32, flowTap bool, n int) ([]byte, *
 	return raw, rec
 }
 
-// 0d. inlet_pulses has existed in sample_t since 0a as a placeholder 0, so
+// inlet_pulses has been in sample_t since v1 as a placeholder 0, so
 // the format version alone cannot say whether a zero is a measurement — only
-// the FlagFlowTap header bit can. Both directions are asserted because the
-// ingest previously bound a literal NULL for every record, which made a
-// correct-looking archive out of counted pulses and would not have failed a
-// single existing test.
+// the FlagFlowTap header bit can. Both directions are asserted because an
+// ingest that binds a literal NULL for every record makes a correct-looking
+// archive out of counted pulses and fails no other test.
 func TestIngestFlowPulses(t *testing.T) {
 	st := openTestStore(t)
 	dev := "aa:bb:cc:dd:ee:03"
@@ -801,7 +800,7 @@ func TestIngestFlowPulsesRejectsV1Flag(t *testing.T) {
 	}
 }
 
-// pumpRecord builds a v3 shot record carrying a lever press (0c).
+// pumpRecord builds a v3 shot record carrying a lever press.
 func pumpRecord(t *testing.T, seq uint32, line uint8, leadMs uint32) ([]byte, *record.Record) {
 	t.Helper()
 	return pumpRecordWith(t, seq, line, leadMs, nil, nil)
@@ -1253,8 +1252,8 @@ func TestShotsNeedingAmbientReportsClockValidity(t *testing.T) {
 // A record excluded at ingest — a placement (a cup set back after weighing,
 // shot 180), a reject (a knock, a flat abort under 5 g) or a legacy fault —
 // is stored excluded and must not take the dose from the real shot pulled
-// after it, in either arrival order (reviews 2026-11-15: placements took
-// it, then a draft let rejects keep one and the knock took the real 18 g).
+// after it, in either arrival order (a placement would take it, and so
+// would a knock stored as a reject).
 func TestExcludedRecordsTakeNoDose(t *testing.T) {
 	dev := "aa:bb:cc:dd:ee:03"
 	base := time.Now().Add(-time.Hour).Truncate(time.Second)
@@ -1400,7 +1399,7 @@ func TestIngestMeasuredRecipe(t *testing.T) {
 	// A shot that recorded an edit DURING it: the firmware stamped the
 	// setpoint as at pour start — the pre-edit 93 — and it measured its own
 	// run. It stores those, but must not pass them on: the next shot without
-	// a measurement carries nothing (review, 2026-11-15: it carried 93).
+	// a measurement carries nothing, not the 93.
 	c := ingest(4, record.Pump2Cup, at(3*time.Minute, func(h *record.Header) {
 		measured(h)
 		h.Flags |= record.FlagSetpointTouched
@@ -1423,8 +1422,8 @@ func TestIngestMeasuredRecipe(t *testing.T) {
 
 // Pre-infusion is (re-)measured from the stored pulses at every Open: a v4
 // shot ingested before measuring existed gets it, a 'flow' row follows the
-// current thresholds, and a value the USER cleared stays cleared (review,
-// 2026-11-15: the backfill refilled it on every restart).
+// current thresholds, and a value the USER cleared stays cleared (the
+// backfill must not refill it on every restart).
 func TestBackfillPreinfusion(t *testing.T) {
 	st := openTestStore(t)
 	train := shot179()
@@ -1508,8 +1507,8 @@ func TestBackfillPreinfusion(t *testing.T) {
 // A measured run that maps to no Pr the machine offers (5.5 s and up) must
 // not sit beside a carried setting that contradicts it: at ingest and in the
 // backfill the setting goes empty, the run stays. And a v1 row — no
-// setpoint_touched at all — is still a carry source (review, 2026-11-15: NOT
-// (NULL AND ...) dropped it).
+// setpoint_touched at all — is still a carry source (NOT (NULL AND ...)
+// would drop it).
 func TestUnmappableRunAndV1CarrySource(t *testing.T) {
 	st := openTestStore(t)
 	dev := "aa:bb:cc:dd:ee:03"
@@ -1581,8 +1580,8 @@ func TestUnmappableRunAndV1CarrySource(t *testing.T) {
 // A shot pulled while a brew-temperature edit was still blinking (v5
 // SETPOINT_PENDING): no brew temperature on it and none carried across it —
 // but pre-infusion carries as usual, and a value typed on the pending shot
-// carries forward (review, 2026-11-15: pending first rode on
-// setpoint_touched, which also cut the pre-infusion carry).
+// carries forward (riding on setpoint_touched would also cut the
+// pre-infusion carry).
 func TestSetpointPendingStopsOnlyTheTemperatureCarry(t *testing.T) {
 	st := openTestStore(t)
 	dev := "aa:bb:cc:dd:ee:03"
@@ -1654,7 +1653,7 @@ func TestShotEndView(t *testing.T) {
 		{"no detector version", nil, 18000, 23000, sql.NullInt64{Int64: 5000, Valid: true}, sql.NullInt64{}},
 		{"sub-5 g abort, stop_ms 0", "0a.8", 0, 9000, sql.NullInt64{Int64: 9000, Valid: true}, sql.NullInt64{}},
 		{"no samples", "0a.8", 18000, -1, sql.NullInt64{}, sql.NullInt64{}},
-		// Review of 3447d49: a settle past t_ms = 65535 stores a short tail.
+		// A settle past t_ms = 65535 stores a short tail.
 		{"forced stop after a gap, full settle", "0a.8", 60600, 65500, sql.NullInt64{Int64: 4900, Valid: true}, sql.NullInt64{Int64: 0, Valid: true}},
 		{"late flat stop, full settle", "0a.8", 59000, 65500, sql.NullInt64{Int64: 6500, Valid: true}, sql.NullInt64{Int64: 0, Valid: true}},
 		{"forced stop after a gap, lifted", "0a.8", 60600, 63000, sql.NullInt64{Int64: 2400, Valid: true}, sql.NullInt64{Int64: 1, Valid: true}},
@@ -1770,7 +1769,7 @@ func TestScaleLostShotKeepsDose(t *testing.T) {
 
 // A scale-lost fault that is ALSO a placement (a cup set down slowly on an
 // un-tared scale, then the scale lost) is a placement: excluded as one, and
-// it takes no dose -- the real shot pulled next keeps it (review of 7bfbbc7).
+// it takes no dose -- the real shot pulled next keeps it.
 func TestScaleLostPlacementTakesNoDose(t *testing.T) {
 	dev := "aa:bb:cc:dd:ee:06"
 	base := time.Now().Add(-time.Hour).Truncate(time.Second)
@@ -1823,9 +1822,9 @@ func TestScaleLostPlacementTakesNoDose(t *testing.T) {
 }
 
 // A fragment the detector closed just before a real shot gives the dose
-// back when the shot arrives (2026-12-03: shots 232, 257 the lever press
+// back when the shot arrives (shots 232, 257 the lever press
 // jolting the scale; 228, 242 the first piece of a shot split during
-// pre-infusion), and nothing else does (review of 0c8e680).
+// pre-infusion), and nothing else does.
 func TestFragmentGivesDoseToTheShot(t *testing.T) {
 	dev := "aa:bb:cc:dd:ee:03"
 	base := time.Now().Add(-time.Hour).Truncate(time.Second)
@@ -1995,8 +1994,7 @@ func TestFragmentGivesDoseToTheShot(t *testing.T) {
 }
 
 // A weighing that arrives late must not land on a fragment the reclaim has
-// excluded, even one whose reason the user wrote first (review 2 of the
-// fragment rule).
+// excluded, even one whose reason the user wrote first.
 func TestLateWeighingSkipsAFragment(t *testing.T) {
 	dev := "aa:bb:cc:dd:ee:03"
 	base := time.Now().Add(-time.Hour).Truncate(time.Second)

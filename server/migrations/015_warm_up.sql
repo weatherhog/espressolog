@@ -1,6 +1,7 @@
--- Warm-up (spool format v6, firmware 0.15.0, 2026-11-22): for the finding
--- that the first shot of a session flows slower (CLAUDE.md, 0f), each shot
--- now says how warm the machine could be.
+-- Warm-up (spool format v6, firmware 0.15.0): for the finding that the
+-- first shot of a session is slower (docs/reference/shot-detection.md, "The
+-- first shot of a session is slower"), each shot says how warm the machine
+-- could be.
 --
 --   machine_on_s           seconds from the machine's first counted display
 --                          frame (~4.1 s after power-on) to this shot's pump
@@ -9,8 +10,8 @@
 --                          after >= 0.5 s of whole capture (a running
 --                          machine sends one every 41 ms), or later a frame
 --                          after > 10 s of witnessed silence (the machine is
---                          switched off between sessions, operator
---                          2026-11-22). Raw, from the first counted
+--                          switched off between sessions, as the operator
+--                          reports). Raw, from the first counted
 --                          frame: the machine had been on ~4.1 s longer (the
 --                          init burst and U2.4 silence precede it); analysis
 --                          adds it. NULL: not known -- display
@@ -36,11 +37,13 @@
 -- read as a lower bound (0.15.1 judges the power-up silence on the frame's
 -- own time); a J5 first plugged into a running machine reads as a power-up,
 -- and so would a running bus dropping frames for 0.5 s or more right at
--- watch start (such dropouts are known, their cause is not); a power cycle counts only when the board's polls watched the
--- bus stay silent for over 10 s, so an off period they did not witness (e.g.
--- off just before a long upload, on again during it) is not seen; a J5 re-plug without a `display` command is not seen either; and a
--- missed start press or a manual stop-and-restart (CLAUDE.md, first_drip_ms
--- limits) attributes another press, and both fields with it -- after a
+-- watch start (such dropouts are known, their cause is not); a power cycle
+-- counts only when the board's polls watched the bus stay silent for over
+-- 10 s, so an off period they did not witness (e.g. off just before a long
+-- upload, on again during it) is not seen; a J5 re-plug without a `display`
+-- command is not seen either; and a missed start press or a manual
+-- stop-and-restart (docs/reference/record-format.md, known limits of the
+-- pump lead) attributes another press, and both fields with it -- after a
 -- stop-and-restart s_since_flush is the pre-infusion pause.
 ALTER TABLE shot ADD COLUMN machine_on_s REAL;
 ALTER TABLE shot ADD COLUMN machine_on_lower_bound INTEGER;

@@ -22,8 +22,7 @@ const (
 	// them.
 	Scan = 500
 	// A shot whose lookup failed is retried after RetryMin, doubling up to
-	// RetryMax: one shot that always fails must not stall the backfill
-	// (review 2026-11-22).
+	// RetryMax: one shot that always fails must not stall the backfill.
 	RetryMin = time.Minute
 	RetryMax = 6 * time.Hour
 	// RecentRetry: how soon a shot too young for its hour's mean is tried
@@ -46,7 +45,7 @@ type Looker interface {
 // Revalidate is how often the sensors are checked again while running: a
 // sensor renamed or switched to another unit stops the writes within about
 // an hour -- the check runs between passes, so it can come up to one
-// backed-off sleep plus one pass late (review 2026-11-22).
+// backed-off sleep plus one pass late.
 const Revalidate = time.Hour
 
 // Worker fills ambient readings. Ingest never waits on it: a shot is stored
@@ -67,7 +66,7 @@ type backoff struct {
 
 // PassResult is what one pass did. Filled counts Home Assistant answers
 // written; Marked counts shots written without asking it (no_clock), which
-// say nothing about whether it works (review 2026-11-22).
+// say nothing about whether it works.
 type PassResult struct {
 	Filled, Marked, Tried, Failed int
 	LastErr                       error
@@ -84,14 +83,13 @@ const (
 // Next decides the state after a pass, and what to log. Pure, for tests.
 // A pass that tried nothing (everything pending is in its backoff, or
 // nothing is pending) changes nothing: it is not evidence either way
-// (review 2026-11-22: it read as "working again" while Home Assistant was
+// (otherwise it would read as "working again" while Home Assistant is
 // down). Working again needs a shot actually filled.
 //
-//	One shot that keeps failing while nothing else is tried is not an
-//
-// outage: it has its own backoff, and treating it as one slowed every new
-// shot to the 10-minute interval (review 2026-11-22). So Failing needs more
-// than one failure in a pass with no fill.
+// One shot that keeps failing while nothing else is tried is not an
+// outage: it has its own backoff, and treating it as one would slow every
+// new shot to the 10-minute interval. So Failing needs more than one
+// failure in a pass with no fill.
 func Next(h Health, r PassResult) (Health, string) {
 	switch {
 	case r.Tried == 0:
@@ -175,8 +173,8 @@ func (w *Worker) Run(ctx context.Context) {
 
 // Pass makes up to Batch lookups among the pending shots that are due.
 // A failing shot is skipped for its backoff, and the pass goes on; its first
-// failure is logged once, so a shot that keeps failing is never silent
-// (review 2026-11-22). ErrTooRecent is not a failure: the shot waits.
+// failure is logged once, so a shot that keeps failing is never silent.
+// ErrTooRecent is not a failure: the shot waits.
 func (w *Worker) Pass(ctx context.Context) (r PassResult) {
 	if w.retry == nil {
 		w.retry = map[int64]backoff{}
@@ -212,7 +210,7 @@ func (w *Worker) Pass(ctx context.Context) (r PassResult) {
 		if !p.ClockValid {
 			if err := w.St.SetAmbient(p.ID, nil, nil, SourceNoClock); err != nil {
 				// A write that fails is a failure: counted, so it is logged
-				// and backed off (review 2026-11-22).
+				// and backed off.
 				r.Tried++
 				r.Failed++
 				r.LastErr = err
@@ -227,7 +225,7 @@ func (w *Worker) Pass(ctx context.Context) (r PassResult) {
 			b := w.retry[p.ID]
 			if errors.Is(err, ErrTooRecent) {
 				// Not a failure, and not the start of a backoff: only the
-				// next try moves (review 2026-11-22).
+				// next try moves.
 				b.next = now.Add(RecentRetry)
 				w.retry[p.ID] = b
 				r.Tried--

@@ -15,7 +15,7 @@ hardware. Each command below starts from the repository root.
 |---|---|
 | `server/` | `(cd web && npm ci)`, then `(cd server && test -z "$(gofmt -l .)" && go vet ./... && make test)` |
 | `firmware/` | `(cd firmware/test/host && make test && make test SAN=1)`, then `(cd firmware && pio run)` |
-| `web/` | `(cd web && npm ci && npm run lint && npm run build)` |
+| `web/` | `(cd web && npm ci && npm run lint && npm test && npm run build)` |
 | `tools/`, `analysis/`, `hardware/pcb/` | `python3 -m unittest discover -s tools/tests`, and `ruff check tools analysis hardware` if you have ruff (CI uses 0.17.6) |
 | any document or a tagged constant | `python3 tools/check-facts.py && python3 tools/check-links.py` |
 

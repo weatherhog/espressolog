@@ -132,8 +132,8 @@ vet, staticcheck, and the tests under the race detector), `vuln`
 and keys), `firmware-logic` (the host tests, plain and again under
 AddressSanitizer and UndefinedBehaviorSanitizer), `firmware-build` (`pio
 run`), `tools` (the Python tests in `tools/tests`, then ruff with the rules
-in `ruff.toml`), `web` (lint with `--max-warnings 0`, then build) and
-`facts`.
+in `ruff.toml`), `web` (lint with `--max-warnings 0`, the tests, then build)
+and `facts`.
 
 `facts` runs `tools/check-facts.py`. Some numbers that matter appear in
 more than one file and carry a marker: an HTML comment with an id and the

@@ -13,7 +13,7 @@ and read [safety](safety.md) before anything touches the machine.
 |---|---|---|
 | server | Go | 1.27 or newer (`server/go.mod`) |
 | web | Node and npm | 22 (what CI uses) |
-| firmware, build | PlatformIO | `pip install platformio` |
+| firmware, build | PlatformIO | `pip install -r firmware/requirements.txt` (the version CI uses) |
 | firmware, host tests | a C++17 compiler | clang++ or g++ |
 | analysis | Python 3 with `pandas numpy matplotlib jupyterlab` | no requirements file yet |
 
@@ -126,9 +126,12 @@ read the same file; `session_warmup.py` can read a running server instead
 
 ## What CI checks
 
-Five jobs on every push to `main` and every pull request: `server` (vet and
-test), `firmware-logic` (the host tests), `firmware-build` (`pio run`),
-`web` (lint with `--max-warnings 0`, then build) and `facts`.
+Seven jobs on every push to `main` and every pull request: `server`
+(gofmt, vet, staticcheck, and the tests under the race detector), `vuln` (govulncheck),
+`secrets` (gitleaks over the whole history), `firmware-logic` (the host
+tests, plain and again under AddressSanitizer and
+UndefinedBehaviorSanitizer), `firmware-build` (`pio run`), `web` (lint with
+`--max-warnings 0`, then build) and `facts`.
 
 `facts` runs `tools/check-facts.py`. Some numbers that matter appear in
 more than one file and carry a marker: an HTML comment with an id and the
@@ -139,8 +142,13 @@ others and the build fails.
 Do not paste an example of the marker into a file. The script reads raw
 text, so an example inside a code span counts as a real one.
 
+`facts` also runs `tools/check-links.py`, which fails when a relative link
+in a Markdown file points at a file or a heading that does not exist. It
+does not fetch external links.
+
 ```bash
 python3 tools/check-facts.py
+python3 tools/check-links.py
 ```
 
 What to run before a pull request is in

@@ -18,6 +18,14 @@ CXX ?= clang++
 # flag does not.
 CXXFLAGS = -std=c++17 -Wall -UNDEBUG
 
+# `make test SAN=1` builds with AddressSanitizer and
+# UndefinedBehaviorSanitizer, and either one aborts the test on its first
+# report. Run `make clean` when switching: the binaries depend on their
+# sources, not on the flags.
+ifeq ($(SAN),1)
+CXXFLAGS += -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all
+endif
+
 test: detector_test display_test machine_context_test machine_io_test armed_test brew_guard_test upload_policy_test spool_pick_test live_display_test pulse_log_test drive_bench_test pump_run_test
 	./detector_test
 	./display_test
@@ -77,4 +85,5 @@ replay: replay.cpp ../../src/detector.cpp ../../src/detector.h
 clean:
 	rm -f detector_test display_test machine_context_test pump_run_test machine_io_test armed_test \
 	      brew_guard_test upload_policy_test spool_pick_test live_display_test pulse_log_test drive_bench_test replay
+	rm -rf *.dSYM
 .PHONY: test clean

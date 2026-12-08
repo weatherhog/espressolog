@@ -1,0 +1,39 @@
+# Monthly update pull requests, one per ecosystem. PlatformIO libraries are
+# not covered: Dependabot does not read platformio.ini, so lib_deps there is
+# updated by hand.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /server
+    schedule:
+      interval: monthly
+    assignees: [weatherhog]
+    groups:
+      go:
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: monthly
+    assignees: [weatherhog]
+    groups:
+      web:
+        patterns: ["*"]
+
+  - package-ecosystem: pip
+    directory: /firmware
+    schedule:
+      interval: monthly
+    assignees: [weatherhog]
+
+  # Minor and patch only. A new major of an action is taken by hand: see the
+  # note on action majors in workflows/ci.yml.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    assignees: [weatherhog]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]

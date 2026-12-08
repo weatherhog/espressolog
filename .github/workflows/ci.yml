@@ -1,4 +1,4 @@
-# Five jobs, all on standard GitHub-hosted runners so a public repo pays
+# Seven jobs, all on standard GitHub-hosted runners so a public repo pays
 # nothing. Do NOT switch any of these to a larger runner: those are billed
 # even on public repositories.
 #
@@ -15,11 +15,21 @@
 #                    absent and the test fails. It passes on a developer
 #                    machine, where dist is left populated by `make web`, so
 #                    only a clean checkout shows the difference.
+#                    gofmt, staticcheck and the race detector run here
+#                    too: the live hub and the ambient worker share state
+#                    across goroutines.
+#   vuln           — govulncheck against the newest Go release, so a
+#                    vulnerable dependency shows up as its own red job and
+#                    not as a failed test.
+#   secrets        — gitleaks over the whole history. The repository is
+#                    public and was scrubbed of an address, a domain and
+#                    device MACs once already.
 #   firmware-logic — detector_test.cpp encodes every real-world shot loss as
 #                    a scenario. These are the tests that exist because a shot
 #                    was actually lost, and they are the reason not to lose it
 #                    twice. display_test.cpp does the same against real frames
-#                    recorded off the machine.
+#                    recorded off the machine. The suite runs a second time
+#                    under AddressSanitizer and UndefinedBehaviorSanitizer.
 #   firmware-build — the only check that the firmware still *compiles*. The
 #                    host tests build the pure-logic files with a host
 #                    compiler and never touch the Arduino toolchain, so
@@ -28,7 +38,8 @@
 #                    stated in a reference doc, in CLAUDE.md and in the
 #                    source. tools/check-facts.py fails when two tagged
 #                    copies disagree or the text beside a tag stops saying
-#                    it.
+#                    it. tools/check-links.py fails on a relative link or
+#                    heading anchor that no longer resolves.
 #   web            — catches a PWA that no longer builds, which would
 #                    otherwise only surface at `make deploy`, and lints the
 #                    React. The lint is here because `vite build` is blind to
@@ -113,10 +124,53 @@ jobs:
       # repeating the copy here, so the two cannot drift.
       - run: make web
         working-directory: server
+      - name: gofmt
+        run: |
+          out=$(gofmt -l .)
+          if [ -n "$out" ]; then echo "not gofmt-formatted:"; echo "$out"; exit 1; fi
+        working-directory: server
       - run: go vet ./...
         working-directory: server
-      - run: go test ./...
+      # A fixed version: a new release adds checks, and those should arrive
+      # as a deliberate change, not as a red run on an unrelated one.
+      - run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
         working-directory: server
+      - run: go test -race ./...
+        working-directory: server
+
+  vuln:
+    name: server (govulncheck)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      # The newest Go, not the go.mod version the server job uses:
+      # govulncheck also reports the standard library, and the pinned
+      # release would fail this job for fixes that a current toolchain
+      # already has. The deployed binary is built with whatever Go is on
+      # the deploying machine.
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+          cache-dependency-path: server/go.sum
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
+        working-directory: server
+
+  secrets:
+    name: secrets (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # The whole history: a secret removed in a later commit is still
+          # public.
+          fetch-depth: 0
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+          cache: false
+      # Built from the Go module at a fixed version, which the Go checksum
+      # database verifies. No action, container or licence key involved.
+      - run: go run github.com/zricethezav/gitleaks/v8@v8.30.1 detect --no-banner --redact
 
   firmware-logic:
     name: firmware (host tests)
@@ -126,6 +180,10 @@ jobs:
       # ShotDetector and DisplayBus are pure logic with no Arduino
       # dependencies, which is what makes them testable off-target at all.
       - run: make test
+        working-directory: firmware/test/host
+      # The binaries depend on their sources, not on the flags, so clean
+      # before rebuilding with the sanitizers.
+      - run: make clean && make test SAN=1
         working-directory: firmware/test/host
 
   firmware-build:
@@ -139,10 +197,8 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-          # No pip cache here on purpose: setup-python's pip caching hashes a
-          # requirements.txt / pyproject.toml, and this repo has neither, so
-          # enabling it fails the step outright. PlatformIO's own toolchain
-          # cache below is the one that actually matters.
+          cache: pip
+          cache-dependency-path: firmware/requirements.txt
       # The espressif32 toolchain is ~1 GB; without this cache every run
       # re-downloads it. Cache storage is free for public repos.
       - uses: actions/cache@v5
@@ -153,7 +209,9 @@ jobs:
             ~/.platformio/platforms
           key: pio-${{ runner.os }}-${{ hashFiles('firmware/platformio.ini') }}
           restore-keys: pio-${{ runner.os }}-
-      - run: pip install --upgrade platformio
+      # PlatformIO itself is pinned there, so a new release cannot change
+      # the build between two runs of one commit.
+      - run: pip install -r firmware/requirements.txt
       # secrets.h is gitignored and absent here. That is fine: both call
       # sites guard it with __has_include, so the build must succeed without
       # it — and this job is what proves that stays true.
@@ -169,6 +227,7 @@ jobs:
       # runner's python3 is ample. Adding a toolchain here would make the
       # cheapest job in the matrix the slowest one.
       - run: python3 tools/check-facts.py
+      - run: python3 tools/check-links.py
 
   web:
     name: web (lint + build)

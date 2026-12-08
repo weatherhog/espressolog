@@ -37,7 +37,7 @@ the thing you do not know yet.
 | **believe a flowmeter pulse count** | `docs/reference/flowmeter-j4.md` | counts are **~5× the datasheet and UNRESOLVED** — and the 5× itself divides by an **assumed** inlet |
 | **plan a flowmeter experiment** | `docs/reference/flowmeter-j4.md` | **0d-i first** (weigh the split). And check whether the operator already does it every morning — three for three so far |
 | **compare flow data across sessions** | `docs/reference/flowmeter-j4.md` | the **OPV is adjustable state and nothing records it** — invariant-5 class; and **bench and build glitch counts are not comparable**, since the build moved the 100 K off the cable (2026-11-05) |
-| **pick a free GPIO, or drill the perfboard** | `docs/board-and-perfboard.md` | **GPIO48 is the LED, GPIO38 is the (proposed) gate enable, 39–42 are the triggers, 11, 2, 47, 21 and 9 are `Q` readbacks, 10 the (proposed) gate trigger and 1 the (proposed) J3 NTC — free: 12–14 and 18** *(since the PCB, 2026-11-24: GPIO1 was a readback and 11 free until then)*; GPIO33–37 unusable; 5Vin at position 21 beside GND at 22 is a **solder hazard** |
+| **pick a free GPIO, or look up a devkit pin** | `docs/reference/board.md` (the perfboard layouts are still in `docs/board-and-perfboard.md`) | **GPIO48 is the LED, GPIO38 is the (proposed) gate enable, 39–42 are the triggers, 11, 2, 47, 21 and 9 are `Q` readbacks, 10 the (proposed) gate trigger and 1 the (proposed) J3 NTC — free: 12–14 and 18** *(since the PCB, 2026-11-24: GPIO1 was a readback and 11 free until then)*; GPIO33–37 unusable; 5Vin at position 21 beside GND at 22 is a **solder hazard** |
 | **lay out the perfboard — what connects to what** | `docs/phase-0-plan.md` §*Topology, per actuated line* and §*Two things that bound the firmware-side failures*; then `docs/board-and-perfboard.md` for the header | sense: **seven shunts (nine resistors) plus all seven series legs, sixteen in all — every series leg is on the board and the T-pieces are plain wire** (J2's four since 2026-11-03, because the drive needs the raw lines; J4's and J5's since 2026-11-05, with the cable-fault risk accepted — *thirteen, with J4's and J5's in the T-pieces, until then*); drive (drawn in `docs/board-and-perfboard.md`, "Drive-side layout" — hole by hole where it touches machine voltage, netlist for the '221s — with J2 moved to the top-right corner): **2 × '221, plus a third for the PROPOSED arm-window gate (footprint reserved), 4 × AQY212EH (two series pairs), 4 × BC547, three OPEN jumpers** — pins, pulls and the arm gate are in the DRIVE table below; **J2 has no ground**; **keep the two jumper fields apart**; **AQY pin 1 = LED anode**, the only polarity to get wrong |
 | **tee into the water circuit** | `docs/reference/hydraulics.md` | every fitting listed is 1/8 (one M6 end), the **gauge end cannot be teed**, there are **no spare ports**, and **whether invariant 1 covers plumbing is UNDECIDED** |
 | **work out what has actually been built and bench-tested** | `docs/phase-0-status.md` | the bench record and the resume point |
@@ -845,7 +845,7 @@ analysis/          a notebook and two scripts; read the SQLite file
 docs/              overview · phase-0-status · phase-0-plan · shopping-list
                    board-and-perfboard · drive-bench
                    (the Reference section at the foot says what each is for)
-docs/reference/    architecture · display-bus · flowmeter-j4 · hydraulics ·
+docs/reference/    architecture · board · display-bus · flowmeter-j4 · hydraulics ·
                    record-format · shot-detection · switches-j2 · taps-and-dividers --
                    rewritten reference docs
 hardware/pcb/      the PCB that replaces the perfboard: generator scripts
@@ -1112,7 +1112,8 @@ the document, not the document.
   the same class of hazard as 5Vin-beside-GND above. `docs/phase-0-plan.md`
   is normative on the count and placement; this is the layout consequence.
 
-**`docs/board-and-perfboard.md` is normative on all of it** — the 44-position
+**`docs/reference/board.md` is normative on the devkit and its pins;
+`docs/board-and-perfboard.md` still holds the rest** — the 44-position
 enumeration in full, the per-GPIO evidence table and the two honest limits on
 it, the GPIO48 two-point test and the three drafts that got it wrong, the GND
 census, the footprint arithmetic, and the breadboard-column-versus-perfboard-
@@ -1140,8 +1141,10 @@ than a pin-by-pin check of the board in hand.
 
 Two things worth knowing about the chosen pins:
 
-- **GPIO15–18 emit a brief (~60 µs) low pulse at power-up**, and three of
-  the five switch/flow pins are in that range. Harmless here — through the 150 K
+- **GPIO1–18 emit a brief (~60 µs) low pulse at power-up** (datasheet v2.2,
+  Table 2-2), so all seven sense pins and the gate trigger do. **On J5 the
+  8.2 K leg lets it pull a bus line to ~3.2 V for 60 µs** (calculated, not
+  measured; `docs/reference/board.md`). Harmless on J2 — through the 150 K
   series leg the pin can sink at most ~33 µA from a line driven through
   R45's 100 Ω — but invariant 1 says every *sense* tap is "high-impedance
   **or passive**", and a pin that briefly drives is not passive. (The
@@ -1630,7 +1633,8 @@ cited inline a dozen times across the file and introduced nowhere, and
 | `docs/reference/switches-j2.md` | the press-width record, the one-shot derivation | designing anything that presses a lever |
 | `docs/reference/flowmeter-j4.md` | the sensor, the J4 connector and tap, how the firmware counts, the counts investigation, the OPV, the experiments, the `E01` incidents | anything to do with J4 or `inlet_pulses` |
 | `docs/reference/taps-and-dividers.md` | every corner table, in one place | choosing or substituting a resistor |
-| `docs/board-and-perfboard.md` | the pin enumeration and the mechanics | laying out or drilling the board |
+| `docs/reference/board.md` | the devkit's 44 positions, the GPIO map, pins to leave alone, the GPIO48 LED check, mechanics | picking or checking a pin |
+| `docs/board-and-perfboard.md` | the perfboard layouts, hole by hole, and the drive-side passages `docs/drive-bench.md` and the PCB README still cite | until its drive-side material has a new home |
 | `docs/reference/hydraulics.md` | the inlet side and the gauge branch | with the case open |
 | `docs/drive-bench.md` | the drive block's bench bring-up and the gate sweep (`drive` command) — DRAFT | bringing up or measuring the drive side |
 | `hardware/pcb/README.md` | the PCB: pin map, what it carries, the J3 NTC tap, pre-power metering, how to regenerate it, the rules and gaps | building, metering, regenerating or ordering the PCB |

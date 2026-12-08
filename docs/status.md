@@ -101,6 +101,9 @@ Not yet checked in the stored data:
   mark in a stored record.
 - Records in the oldest format (v1) are decoded in tests only; none has
   been replayed through the current server.
+- A flush started inside the 5 s settling window after a shot has not been
+  tried on the machine. The shot should stay held in RAM until the pump
+  stops; nothing seen suggests it fails.
 - The noise-floor figure predates the machine's own shot timer being
   stored. It has not been re-run on shots that carry it.
 

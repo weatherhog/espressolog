@@ -186,7 +186,7 @@ the machine-side `drivetest` has to exist first.
 - **A sweep that aborts prints `ABORTED`** in its summary, with the runs it
   finished.
 - **It is not a bound.** The 1 s cap is a busy-wait in `loop()`, not the
-  IRAM timer ISR [drive](../reference/drive.md#firmware-rules) calls for. A hang inside the run
+  IRAM timer ISR [drive](../reference/drive.md#not-built) calls for. A hang inside the run
   leaves GPIO38 high until the gate's own RC, or with no gate, until reset.
   On the bench with (a) open that costs nothing; it is one of the reasons
   this is not `drivetest`.

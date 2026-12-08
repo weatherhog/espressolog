@@ -47,8 +47,7 @@ Violating any of these is a bug, not a design choice.
    millilitres: the calibration will be revised.
 4. **Weights are integer milligrams** on the wire and in the samples.
 5. **Grind settings are meaningless without their epoch.** Never compare or
-   fit across `grind_epoch` boundaries. The over-pressure valve setting is
-   state of the same kind and nothing records it.
+   fit across `grind_epoch` boundaries.
 6. **Never lose a shot.** Spool to flash, upload, delete only on confirmed
    success.
 
@@ -75,8 +74,8 @@ pins and connects to nothing.
 |---|---|---|
 | touch any machine signal | the invariants above, then `docs/build/safety.md` | three fits of a tap have disturbed the machine; meter every cable and the board first |
 | choose or substitute a divider resistor | `docs/reference/taps-and-dividers.md` | J2 **150 K / 220 K** <!-- fact:divider-j2 150 K / 220 K -->, J4 **100 K + 220 K** <!-- fact:divider-j4 100 K + 220 K -->, J5 8.2 K series with a **16.4 K** shunt <!-- fact:divider-j5-shunt 16.4 K -->. Never 150 K at J4, never 15 K at J5, never 220 K / 220 K at J2. `Disp-P4` gets nothing, ever |
-| work on J5 or the display decode | `docs/reference/display-bus.md` | the bus is I²C to an **AS1115** at **address 0x00** <!-- fact:display-bus-driver AS1115|address 0x00 -->; a 67-bit keyscan frame and a 66-bit digit frame, never "133 bits". GPIO4 is the clock, GPIO5 the data, and a swap is silent (`frames=0` with perfect levels). Never 10 nF on the bus |
-| read `boiler_temp_start_c` or `machine_timer_dl` | `docs/reference/display-bus.md` | at ` 95` the display cannot be told from the setpoint; around steam or a setpoint change the value is unreliable; the timer is this shot's pump run or 0 from firmware 0.16.1 |
+| work on J5 or the display decode | `docs/reference/display-bus.md` | the bus is I²C to an **AS1115** at **address 0x00** <!-- fact:display-bus-driver AS1115|address 0x00 -->; a 67-bit keyscan frame and a 66-bit digit frame; a 133-bit run is the two merged, not a frame, so accept 66, 67 and 133. GPIO4 is the clock, GPIO5 the data, and a swap is silent (`frames=0` with perfect levels). Never 10 nF on the bus |
+| read `boiler_temp_start_c` or `machine_timer_dl` | `docs/reference/display-bus.md` | at ` 95` the display cannot be told from the setpoint; around steam or a setpoint change the value is unreliable; the timer is this shot's pump run or 0 from firmware 0.16.1, with two rare exceptions listed there |
 | work on J4 or believe a pulse count | `docs/reference/flowmeter-j4.md` | datasheet **2382 pulses/L** <!-- fact:digmesa-k-factor 2382 pulses/L -->, but counts are about 2.5 to 5 times that and **unresolved**; weigh the split before any other experiment; `+` is the MIDDLE conductor |
 | work on J2 or anything that presses a lever | `docs/reference/switches-j2.md`, then `docs/reference/drive.md` | the machine latches a short press and a hold over about 2 s **reprograms** the stored duration; position 1 is +5 V, then Steam, 2Cup, 1Cup, Water; J2 has no ground |
 | trust the brew guard | `docs/reference/switches-j2.md`, `firmware/src/brew_guard.h` | `BREW_GUARD_MS` is **75 s** <!-- fact:brew-guard-ms 75 s -->, too short for a hot-water draw, and the guard can fail to arm at all on a very short press |
@@ -88,7 +87,7 @@ pins and connects to nothing.
 | change how board, server and web app talk | `docs/reference/architecture.md` | the board deletes a record only on a 2xx with `X-Espressolog-Ingest`; **deploy the server before flashing a format bump**; no MQTT, OTA or authentication exists |
 | read or change the record layout | `docs/reference/record-format.md` | current format v6, the server decodes v1 to v6; unknown is a sentinel stored as NULL; all eight flag bits are used |
 | query shot data or touch the detector | `docs/reference/shot-detection.md` | `stop_ms` is backdated only on a flat stop; use `v_shot_end` to find lifts; `v_shot` does not filter `excluded`; each detector version is its own stratum |
-| build or flash the software | `docs/build/software.md` | `memory_type = qio_opi`; partitions stay below 0x800000; `format yes` once on a new board |
+| build or flash the software | `docs/build/software.md`, `docs/reference/architecture.md` | `memory_type = qio_opi`; partitions stay below 0x800000 (architecture, "Board constraints"); `format yes` once on a new board |
 
 ## Traps that fail silently
 
@@ -96,12 +95,20 @@ pins and connects to nothing.
   or a drawing.** The J5 harness is red/black/red/black with ground on a red
   wire, and the machine's square J5 pad is pin 4 (`Disp-P4`), not ground.
 - **Stored durations and the over-pressure valve are user state**, not
-  machine constants. Record which machine and when.
+  machine constants. Record which machine and when. Nothing records the
+  valve setting, so flow data either side of an adjustment is not
+  comparable (the same class as invariant 5).
 - **A column of NULLs can mean a tap was off**, not that nothing happened.
 - **Opening the board's UART port resets it. Never flash or reset the board
-  while the machine is brewing.** Firmware is flashed only by the operator.
-- **`display off` and `flow off` are saved settings.** A board left with
-  them off logs shots without machine data and weakens the brew guard.
+  while the machine is brewing.** An agent builds firmware and never
+  flashes it; the person at the machine does.
+- **`display off`, `switches off` and `flow off` are saved settings.** A
+  board left with them off logs shots without machine data, and without
+  the display or switch tap the brew guard is weakened: with `switches
+  off` a hot-water draw is never guarded.
+- **Never enable an internal pull-up or pull-down on a tap pin**, and
+  never plug or unplug a harness plug or OUT cable while the machine is on
+  (`docs/build/safety.md`).
 - **A record with an unknown `record_type` blocks the upload queue** behind
   it. No firmware writes one.
 
@@ -134,7 +141,7 @@ firmware/        PlatformIO, Arduino. src/ and host tests in test/host/
 server/          Go: cmd/espressolog, internal/{ambient,api,live,record,store,web}, migrations/
 web/             Vite + React PWA
 analysis/        a notebook and two scripts reading the SQLite file
-tools/           decode-display-bus.py, check-facts.py
+tools/           decode-display-bus.py, check-facts.py, build-pulseview-macos.sh
 hardware/pcb/    the PCB, generated by scripts; hardware/case/ a draft case
 docs/status.md   what works, what is open, what comes next
 docs/build/      software · hardware · safety · drive-bench
@@ -153,7 +160,7 @@ are in `firmware/src/main.cpp`, the detector constants in
 ## Working rules
 
 - **One home per fact.** A reference doc states it; other files link there.
-  The few numbers repeated in this file carry a `fact` marker, and
+  Some numbers repeated in this file carry a `fact` marker, and
   `python3 tools/check-facts.py` (a CI job) fails when two copies of a
   marked value disagree or the text beside a marker stops saying it. It
   does not see untagged copies: **when you change a number, grep for it.**

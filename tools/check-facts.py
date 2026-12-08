@@ -142,7 +142,7 @@ REQUIRED = {
     # migrations that define the column and the views. min_sites is set
     # because several sites share a file, which min_files cannot see.
     "stop-ms-backdating":  {"min_files": 3, "min_sites": 3, "claude_md": False},
-    "stop-ms-lift-bound":  {"min_files": 4, "min_sites": 5, "claude_md": False},
+    "stop-ms-lift-bound":  {"min_files": 5, "min_sites": 6, "claude_md": False},
     # The table rows that say WHICH ending backdates. A plain needle pins
     # presence, not mapping, so this uses the `;;` row form.
     "stop-ms-row-mapping": {"min_files": 1, "claude_md": False},

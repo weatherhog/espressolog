@@ -349,6 +349,11 @@ sits at about 3.6 to 4.2 V at 25 °C, a little higher when hot (an
 estimate; the datasheet does not characterise the diodes). The machine would read that as a press. If the
 other FET shorts, the relay still blocks.
 
+That is one way a relay fails conducting, not the only one. Others: a
+gate-to-drain fault on the +5 V-side FET, a short across the whole device,
+or a fault in the gate drive that leaves the gate charged. These are
+examples, not a complete list.
+
 **The pair hides its first failure.** One relay shorts, nothing changes,
 and the pair is now a single relay. Finding it takes a test of each relay
 alone: fire relay 1 only and the line must stay low, then relay 2 only.
@@ -421,6 +426,12 @@ find an armed net or a one-shot that would hold.
     in (a cup on the scale, or a shot under way), so the first
     stop-at-weight after a reboot would fail;
   - once per boot is not periodic, and its result lives in RAM.
+
+  Rules already fixed for it: it reads the sense line raw, in the timer
+  interrupt, not through the debounced switch reader; it refuses with the
+  display or switch tap off; its result is never written to flash; and
+  when it aborts it tells the person at the machine that the lone fire
+  was a press, in which direction, and to stop the cycle at the lever.
 - **A check of each pulse as a window, in service** (the bench `drive`
   command does time each pulse): `Q` high shortly after the trigger and
   low after the longest allowed width. This would catch an
@@ -430,8 +441,33 @@ find an armed net or a one-shot that would hold.
   own pulse is checked as ended (above 500 ms) and well below 2 s. The
   interrupt must run from RAM or a flash write holds it off: that means
   allocating it as a RAM interrupt and calling only RAM-safe functions
-  from it, which the Arduino timer helpers are not by default.
-- **A minimum gap between arm windows.**
+  from it, which the Arduino timer helpers are not by default. Read on
+  arduino-espressif32 2.0.17, the core `platformio.ini` pins:
+  - `timerAttachInterrupt()` passes flags 0 and is held off while the
+    flash cache is disabled; attach with
+    `timerAttachInterruptFlag(…, ESP_INTR_FLAG_IRAM)`.
+  - The handler clears GPIO38 by writing `GPIO_OUT1_W1TC_REG` bit 6.
+  - If the same interrupt takes the pulse samples it re-arms its own
+    alarm, with `timer_group_set_alarm_value_in_isr()`;
+    `timerAlarmWrite()` is not in RAM.
+  - That core's defaults: the task watchdog is 5 s, panics, and watches
+    only CPU0's idle task (the main loop is not subscribed); the
+    interrupt watchdog is 300 ms; every panic writes a core dump to
+    flash, which bears on invariant 2; a panic restart is a CPU reset
+    (`RTC_SW_CPU_RST`), which does not reset the pins' output latches.
+- **What a failed pulse check does**: drop the gate enable, latch the
+  fault in RAM, refuse to arm until a reboot, and write the fault to flash
+  only once the machine is quiet. Proposed with the check.
+- **A minimum gap between arm windows.** Each window is bounded; the gap
+  between them is not, so runaway firmware could chain windows into one
+  press longer than 2 s. Candidates: a second one-shot stage or an RC
+  lockout on the gate trigger. The gate chip's spare channel is the
+  obvious part; on the PCB its inputs are tied off, so using it is a
+  rework.
+- **Re-timing the gate while idle.** Every normal arm ends the gate early,
+  so a gate timing resistor that fails in service stays hidden until the
+  next self-test. Timing the gate alone on a schedule, with the machine
+  idle, would find it.
 - **A loaded bench test of the output**: 5 V through 100 Ω and the relay
   pair into a resistor to ground standing in for the pull-down (50 kΩ, and
   a few kΩ for the unfavourable case), measuring whether the node reaches
@@ -440,6 +476,8 @@ find an armed net or a one-shot that would hold.
 ## Open questions
 
 - Keep the gate or drop it.
+- The one-shot argument was derived for one lever. Nobody has walked it
+  through two levers on a shared common. The conclusions look unaffected.
 - The readback resistor value.
 - The gate's timing parts, and the sample points and firmware limit that
   depend on the measured widths. The order to keep: longest drive pulse,

@@ -142,9 +142,8 @@ def C(ref, value, a, b, fp, dnp=False):
 # J4 + and J5 Disp-P4 cross the board as isolated pass-throughs: nothing else
 # connects to them, ever (the J4 + rule in CLAUDE.md).
 # Which outer J4 pin is T (yellow): pad 3, the board-left one. Read off the
-# plug: 2026-11-24, Lucas, looking at the WIRE-ENTRY end of the T-piece's
-# machine-side plug, latches up: green middle, yellow on his RIGHT, black on
-# his LEFT. Seen from above the board (opening away) that is yellow LEFT ->
+# plug, looking at the WIRE-ENTRY end of the machine-side plug, latches up:
+# green middle, yellow on the RIGHT, black on the LEFT. Seen from above the board (opening away) that is yellow LEFT ->
 # pad 3 = T, pad 1 = #. The plug's latch faces up on a side-entry header
 # (confirmed the same day). J5 (Disp-P4 on pad 1) and J2 (+5 V common on
 # pad 1) were read off their plugs the same day and match the map above.
@@ -212,7 +211,7 @@ part("JP4", "Jumper2", "selftest GPIO8-GPIO6 - NEVER fitted in service",
 # A package-level fault (an unseated GND pin, latch-up) then closes at most
 # one device per chain, which is what the series pair is for. Net names and
 # GPIOs are unchanged, so DRIVE_CH[] in main.cpp is untouched; only which
-# chip a TRIG / Q net lands on moved (the perfboard doc has U1 = 1Cup).
+# chip a TRIG / Q net lands on moved (the prototype had U1 = 1Cup).
 def drive221(ref, ch1, ch2):
     part(ref, "74HC221", "CD74HC221E", FP_DIP16, {
         "1": f"TRIG_{ch1}", "2": "+3V3", "3": "ARM", "4": None,

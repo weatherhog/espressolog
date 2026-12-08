@@ -633,7 +633,7 @@ established.
 ### What to take from them
 
 - **Meter a tap before it touches the machine**, pin by pin: for the PCB
-  against the steps in [`hardware/pcb/README.md`](../../hardware/pcb/README.md),
+  against the steps in [the build guide](../build/hardware.md#metering-before-the-first-fit),
   for the perfboard against the pre-power table in
   [`board-and-perfboard.md`](../board-and-perfboard.md). `#` to
   board ground must read about 320 kΩ, not 0.

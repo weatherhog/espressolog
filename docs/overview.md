@@ -117,4 +117,4 @@ deletes its copy only once the server has confirmed receipt.
 
 The details are in [reference/architecture.md](reference/architecture.md).
 
-Current state and what's next: [phase-0-status.md](phase-0-status.md).
+Current state and what's next: [status.md](status.md).

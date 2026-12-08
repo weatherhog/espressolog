@@ -843,10 +843,10 @@ server/            Go
 web/               Vite + React PWA
   src/
 analysis/          a notebook and two scripts; read the SQLite file
-docs/              overview · phase-0-status · phase-0-plan · shopping-list
+docs/              overview · status · phase-0-status · phase-0-plan · shopping-list
                    board-and-perfboard · drive-bench
                    (the Reference section at the foot says what each is for)
-docs/build/        hardware · safety -- building and fitting the PCB
+docs/build/        software · hardware · safety -- running the software, building and fitting the PCB
 docs/reference/    architecture · board · display-bus · drive · flowmeter-j4 · hydraulics ·
                    record-format · shot-detection · switches-j2 · taps-and-dividers --
                    rewritten reference docs
@@ -1622,7 +1622,8 @@ cited inline a dozen times across the file and introduced nowhere, and
 |---|---|---|
 | **this file** | live conclusions, invariants, architecture | every session, automatically |
 | `README.md` | the public front page | writing about the project |
-| `docs/getting-started.md` | **prerequisites and the clone-to-running sequence for all four components**, plus what CI checks | anyone who has to *build* something, and the first thing to hand an outside contributor |
+| `docs/build/software.md` | **prerequisites and the clone-to-running sequence for all four components**, flashing, plus what CI checks | anyone who has to *build* something, and the first thing to hand an outside contributor |
+| `docs/status.md` | what works and how it was tested, what is designed and not validated, the largest open questions, what comes next | answering "where does the project stand" for a reader; the bench record itself is still `docs/phase-0-status.md` |
 | `CONTRIBUTING.md` | what to run before a pull request, and the rules a change must keep | sending or reviewing a change |
 | `docs/overview.md` | a visual tour of the PWA | explaining what it looks like |
 | `docs/phase-0-status.md` | **the bench record and the resume point** | before continuing any hardware work. Every bare "see `docs/phase-0-status.md`" above points here |

@@ -9,16 +9,15 @@ import contextlib
 import io
 import os
 import subprocess
-import tempfile
 import unittest
 
-from util import load
+from util import load, scratch_repo
 
 facts = load("check-facts.py")
 
 
-def marker(fact, value):
-    return "<!-- " + "fact" + f":{fact} {value} -->"
+def marker(fact, value, opener="<!-- ", closer=" -->"):
+    return opener + "fact" + f":{fact} {value}" + closer
 
 
 class NeedleIn(unittest.TestCase):
@@ -57,6 +56,8 @@ class Normalise(unittest.TestCase):
         self.assertEqual(facts.normalise("330 K / 1 µF"), "330k/1uf")
         self.assertEqual(facts.normalise("100 K + 220 K"), "100k+220k")
         self.assertEqual(facts.normalise("−5 °C"), "-5 °c")
+        self.assertEqual(facts.normalise("16.4 kOhm"), "16.4k")
+        self.assertEqual(facts.normalise("  134\u00a0mV \n"), "134mv")
 
     def test_blockquote_wrap(self):
         self.assertEqual(
@@ -79,11 +80,7 @@ class WholeRun(unittest.TestCase):
     scratch one."""
 
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        subprocess.run(["git", "init", "-q", self.tmp.name], check=True)
-        self.addCleanup(os.chdir, os.getcwd())
-        os.chdir(self.tmp.name)
+        scratch_repo(self)
         required = facts.REQUIRED
         facts.REQUIRED = {}
         self.addCleanup(setattr, facts, "REQUIRED", required)
@@ -116,16 +113,92 @@ class WholeRun(unittest.TestCase):
         self.write("a.md", "The guard is 90 s. " + marker("guard", "75 s") + "\n")
         status, text = self.run_main()
         self.assertEqual(status, 1)
-        self.assertIn("guard", text)
+        self.assertIn("claims '75 s'", text)
 
-    def test_a_file_not_yet_added_is_read(self):
-        self.write("new.md", "The guard is 90 s. " + marker("guard", "75 s") + "\n")
+    def test_untracked_and_staged_files_are_both_read(self):
+        bad = "The guard is 90 s. " + marker("guard", "75 s") + "\n"
+        self.write("new.md", bad)
+        self.assertIn("new.md:1", self.run_main()[1])
+        subprocess.run(["git", "add", "new.md"], check=True)
+        self.assertIn("new.md:1", self.run_main()[1])
+
+    def test_window_suffix(self):
+        for suffix, message in (("@1x", "malformed window suffix"),
+                                ("@0", "has @0"),
+                                ("@11", "has @11")):
+            self.write("a.md", "The guard is 75 s. "
+                       + marker("guard" + suffix, "75 s") + "\n")
+            status, text = self.run_main()
+            self.assertEqual(status, 1, suffix)
+            self.assertIn(message, text)
+        self.write("a.md", "The guard is 75 s. " + marker("guard@1", "75 s") + "\n")
+        self.assertEqual(self.run_main()[0], 0)
+
+    def test_window_is_the_marker_line_and_n_either_side(self):
+        tag = marker("guard@2", "75 s")
+        self.write("a.md", f"75 s\n\n{tag}\n")
+        self.assertEqual(self.run_main()[0], 0)
+        self.write("a.md", f"75 s\n\n\n{tag}\n")
         self.assertEqual(self.run_main()[0], 1)
 
-    def test_a_malformed_version_suffix_is_an_error(self):
-        self.write("a.md", "The guard is 75 s. " + marker("guard@1x", "75 s") + "\n")
+    def test_comment_leaders_of_source_files(self):
+        self.write("a.py", "GUARD_S = 90  " + marker("guard", "75", "# ", "") + "\n")
+        self.write("a.c", "int guard = 90;  " + marker("cap", "500", "// ", "") + "\n")
+        self.write("a.sql", "SELECT 90;  " + marker("lift", "7", "-- ", "") + "\n")
         status, text = self.run_main()
-        self.assertEqual(status, 1, text)
+        self.assertEqual(status, 1)
+        for where in ("a.py:1", "a.c:1", "a.sql:1"):
+            self.assertIn(where, text)
+
+    def test_two_markers_on_one_line(self):
+        self.write("a.md", "| 75 s | 90 ms | " + marker("guard", "75 s") + " "
+                   + marker("pulse", "250 ms") + " |\n")
+        status, text = self.run_main()
+        self.assertEqual(status, 1)
+        self.assertIn("fact:pulse", text)
+        self.assertNotIn("fact:guard at", text)
+
+    def test_a_neighbouring_marker_is_not_evidence(self):
+        # The value in the second marker must not anchor the first.
+        self.write("a.md", "x " + marker("guard", "75 s") + "\n"
+                   + marker("cap", "75 s") + "\n")
+        status, text = self.run_main()
+        self.assertEqual(status, 1)
+        self.assertIn("fact:guard at a.md:1", text)
+        self.assertIn("fact:cap at a.md:2", text)
+
+    def test_registry(self):
+        self.write("a.md", "The guard is 75 s. " + marker("guard", "75 s") + "\n")
+        facts.REQUIRED = {
+            "guard": {"min_files": 2, "min_sites": 3, "claude_md": True}}
+        status, text = self.run_main()
+        self.assertEqual(status, 1)
+        self.assertIn("is tagged in 1 file(s)", text)
+        self.assertIn("has 1 tagged site(s)", text)
+        self.assertIn("no site in CLAUDE.md", text)
+
+        self.write("CLAUDE.md", "Guard 75 s. " + marker("guard", "75 s") + "\n"
+                   + "\n" * 12 + "Again 75 s. " + marker("guard", "75 s") + "\n")
+        status, text = self.run_main()
+        self.assertEqual(status, 0, text)
+
+    def test_the_script_does_not_read_itself(self):
+        os.mkdir("tools")
+        self.write("tools/check-facts.py",
+                   "x = 90  " + marker("guard", "75", "# ", "") + "\n")
+        self.assertEqual(self.run_main()[0], 0)
+
+    def test_a_file_that_is_not_text_is_skipped(self):
+        with open("blob.md", "wb") as f:
+            f.write(b"\xff\xfe\x00 not utf-8")
+        self.assertEqual(self.run_main()[0], 0)
+
+    def test_a_weak_anchor_is_reported_and_passes(self):
+        self.write("a.md", "The guard is 75 s.\nAgain: 75 s. "
+                   + marker("guard", "75 s") + "\n")
+        status, text = self.run_main()
+        self.assertEqual(status, 0)
+        self.assertIn("1 weak anchor(s), not a failure", text)
 
 
 if __name__ == "__main__":

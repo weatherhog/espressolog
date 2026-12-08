@@ -256,7 +256,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      # Stdlib unittest, so no setup-python and nothing to install.
+      # The tests are stdlib unittest, so no setup-python.
       - run: python3 -m unittest discover -s tools/tests
       # The rule set is in ruff.toml. pipx is on the runner image and keeps
       # ruff out of the system Python, which refuses a plain pip install.

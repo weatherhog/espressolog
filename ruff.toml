@@ -11,7 +11,8 @@ target-version = "py310"
 select = ["F", "E9", "B"]
 
 [lint.per-file-ignores]
-# zip(xy, xy[1:]) walks consecutive pairs and is meant to stop one short
-# (B905); the rows of the parts table are unpacked whole for readability
-# even where a loop uses two of the six fields (B007).
+# The zip() calls walk consecutive points of a track, where stopping one
+# short is the intent, or the corners of the outline wrapped round (B905).
+# The rows of the parts table are unpacked whole for readability even where
+# a loop uses only some of the six fields (B007).
 "hardware/pcb/*" = ["B905", "B007"]

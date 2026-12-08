@@ -843,8 +843,8 @@ Nothing in the build or the tests reads them. The firmware's host tests use
 bit patterns copied from them by hand, and the decoder's tests
 (`tools/tests`) use short windows cut from three of them, kept in the
 repository as run-length text. The captures themselves are needed only to
-re-check or extend this decode. The button sequences in them cannot be re-recorded
-identically.
+re-check or extend this decode. The button sequences in them cannot be
+re-recorded identically.
 
 All are sigrok `.sr` files from an fx2lafw analyser. The analyser stores
 all eight inputs whatever was enabled; `Channels` below is how many were

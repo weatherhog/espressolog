@@ -32,6 +32,9 @@ type Hub struct {
 	logDir  string
 	logDay  string
 	logFile *os.File
+
+	// now is time.Now, except in the tests of the day rotation.
+	now func() time.Time
 }
 
 // New creates a hub. logDir "" disables the raw-stream journal.
@@ -42,7 +45,7 @@ func New(logDir string) *Hub {
 			logDir = ""
 		}
 	}
-	return &Hub{clients: make(map[chan []byte]bool), logDir: logDir}
+	return &Hub{clients: make(map[chan []byte]bool), logDir: logDir, now: time.Now}
 }
 
 // journal appends one device frame; rotates the file at the day boundary.
@@ -50,7 +53,7 @@ func (h *Hub) journal(frame []byte) {
 	if h.logDir == "" {
 		return
 	}
-	now := time.Now()
+	now := h.now()
 	day := now.Format("2006-01-02")
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -133,20 +136,31 @@ func (h *Hub) BrowserHandler() http.HandlerFunc {
 		ch := h.subscribe()
 		defer h.unsubscribe(ch)
 
-		ctx := r.Context()
-		go func() { // read pump: notice the tab closing
+		ctx, cancel := context.WithCancel(r.Context())
+		defer cancel()
+		go func() {
+			// Read pump: when the tab goes, cancel ctx so the write loop
+			// below ends and the tab is unsubscribed at once, not at its
+			// next failed write, which with the machine off and the scales
+			// asleep may be hours away.
+			defer cancel()
 			for {
 				if _, _, err := c.Read(ctx); err != nil {
 					return
 				}
 			}
 		}()
-		for msg := range ch {
-			wctx, cancel := context.WithTimeout(ctx, 2*time.Second)
-			err := c.Write(wctx, websocket.MessageText, msg)
-			cancel()
-			if err != nil {
+		for {
+			select {
+			case <-ctx.Done():
 				return
+			case msg := <-ch:
+				wctx, wcancel := context.WithTimeout(ctx, 2*time.Second)
+				err := c.Write(wctx, websocket.MessageText, msg)
+				wcancel()
+				if err != nil {
+					return
+				}
 			}
 		}
 	}

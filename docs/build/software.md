@@ -108,7 +108,7 @@ your own.
 
 ```bash
 pip install pandas numpy matplotlib jupyterlab
-cd analysis && jupyter lab 0f-noise-floor.ipynb
+cd analysis && jupyter lab noise-floor.ipynb
 ```
 
 The notebook reads `analysis/espressolog.db`, which is gitignored and not

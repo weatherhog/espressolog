@@ -44,7 +44,7 @@ As far as I can tell nobody had published this.
 **The noise floor is measured, not guessed.** 46 shots on a fixed recipe, one
 grind epoch, one detector version: **σ = 0.21 g/s on mean flow (12.2 %)**.
 That number is the honest go/no-go on closed-loop control, and it is demanding.
-Workings in [analysis/0f-noise-floor.ipynb](analysis/0f-noise-floor.ipynb),
+Workings in [analysis/noise-floor.ipynb](analysis/noise-floor.ipynb),
 including why pooling detector versions inflates it and why shot time correlates
 with yield. A companion measurement,
 [analysis/overshoot.py](analysis/overshoot.py), finds that weight overshoot

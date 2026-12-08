@@ -4,12 +4,12 @@
 #include "machine_io.h"
 #include "pulse_log.h"
 
-// What the machine itself contributed to a shot record (spool format v2).
+// What the machine itself contributed to a shot record.
 //
 // Kept out of ShotResult on purpose: the detector is pure scale logic and
 // must stay host-testable without a display bus. Kept out of main.cpp for
-// the same reason — the first version of this lived there, had no tests,
-// and shipped two bugs that a green suite could not see.
+// the same reason: there it would have no tests.
+
 // Which lever direction started the pump for a shot, in the spool's own
 // encoding (format v3). Kept separate from SwitchBank::Line so the wire
 // format does not move if the poller's enum is ever reordered.
@@ -50,17 +50,18 @@ struct MachineContext {
   int16_t  boiler_temp_start_dc = INT16_MIN;   // INT16_MIN = machine did not say
   uint16_t machine_timer_dl     = 0;           // 0 = no timer seen
   bool     setpoint_touched     = false;
-  // v3 (0c): the lever press that started the pump for this shot, and how
-  // long before the detector's t=0 (first drip) it was. Both from raw
-  // millis() timestamps; PUMP_NONE / PUMP_LEAD_NONE = not known.
+  // v3: the lever press that started the pump for this shot, and how long
+  // before the detector's t=0 (first drip) it was. Both from raw millis()
+  // timestamps; PUMP_NONE / PUMP_LEAD_NONE = not known.
   uint8_t  pump_line            = PUMP_NONE;
   uint32_t pump_lead_ms         = PUMP_LEAD_NONE;
   // v4: every counted flowmeter pulse from that press to pour confirmation,
-  // as ms after the press — the pre-infusion phase the per-sample
-  // inlet_pulses window (opened at pour confirmation) never sees. Raw: analysis derives pump-on, pause
-  // and resume from the gaps. pre_pulse_total is how many lay in the window
-  // (PRE_PULSES_NONE = not captured: no press, flow tap off); at most
-  // PRE_PULSES_MAX are kept in pre_pulse_ms, the first ones.
+  // as ms after the press: the pre-infusion phase the per-sample
+  // inlet_pulses window (opened at pour confirmation) never sees. Raw:
+  // analysis derives pump-on, pause and resume from the gaps.
+  // pre_pulse_total is how many lay in the window (PRE_PULSES_NONE = not
+  // captured: no press, flow tap off); at most PRE_PULSES_MAX are kept in
+  // pre_pulse_ms, the first ones.
   uint16_t pre_pulse_total      = PRE_PULSES_NONE;
   uint8_t  pre_pulse_flags      = 0;
   uint16_t pre_pulse_count      = 0;
@@ -124,11 +125,10 @@ public:
   // A run's latest counted frame must be this recent for a frame to continue
   // it or to be judged against it. Dropouts last seconds; the display clock
   // is ~0.5 % off real time (docs/reference/display-bus.md), so a run's date
-  // would drift ~0.25 s over this (112-175 ms measured over 10-21 s runs on
-  // the 2026-10-03 captures), just inside RUN_AGREE_US; a dropout that long
-  // is not known to happen. And micros() wraps every
-  // ~71.6 min: a date compared across that could match a new brew to an old
-  // run (review of d24b655).
+  // would drift ~0.25 s over this (112-175 ms measured over 10-21 s runs),
+  // just inside RUN_AGREE_US; a dropout that long is not known to happen.
+  // And micros() wraps every ~71.6 min: a date compared across that could
+  // match a new brew to an old run.
   static constexpr uint32_t RUN_RECENT_US = 30000000;  // 30 s
   // A run whose value has not risen for this long while the display shows
   // it, date walking, is held: the pump is off. Longer than any misread
@@ -160,12 +160,13 @@ public:
       // AND THEY INVALIDATE the last one. Several non-boiler values decode
       // as TEMPERATURE: a blink's first cycle (it is recognised at its
       // second onset), steam's steady 165 for as long as steam holds
-      // temperature (minutes, live), and
-      // a held-button ramp. A later SETPOINT or TARGET frame marks them
-      // untrustworthy, so a pour after it records "the machine did not say".
-      // THIS SHORTENS THE EXPOSURE; IT DOES NOT CLOSE IT: a pour that starts
-      // inside one of those windows, before the next blink frame, still
-      // stores the value (CLAUDE.md, display-bus entry).
+      // temperature (minutes), and a held-button ramp. A later SETPOINT or
+      // TARGET frame marks them untrustworthy, so a pour after it records
+      // "the machine did not say". THIS SHORTENS THE EXPOSURE; IT DOES NOT
+      // CLOSE IT: a pour that starts inside one of those windows, before the
+      // next blink frame, still stores the value
+      // (docs/reference/display-bus.md, "What the stored boiler temperature
+      // means").
       have_boiler = false;
     }
     if (fresh) onTimerFrame(r);
@@ -181,37 +182,37 @@ public:
   // frame after frame; a misdecoded seconds digit moves it by a second or
   // more, so such a misread counts for nothing, and neither does the frame
   // after it. A tenths digit off by one or two passes the pair rule; the
-  // rise rule below keeps it out of the run's value.
-  // (2026-11-13: one idle frame decoded as TIMER " 95" between two
-  // temperature frames and, taken alone, overwrote a 28 s shot with 9.5 s.)
+  // rise rule below keeps it out of the run's value. (Seen live: one idle
+  // frame decoded as TIMER " 95" between two temperature frames; taken
+  // alone it would overwrite a 28 s shot with 9.5 s.)
   //   A RUN IS ITS DATE, TAKEN WHILE IT COUNTS UP: a counted frame whose date
-  // matches the run's latest RISING frame continues it -- across a dropout or
+  // matches the run's latest RISING frame continues it, across a dropout or
   // a loop() stall. THE DISPLAY HOLDS THE FINAL VALUE ~5 s AFTER PUMP-OFF
-  // (2026-10-03 captures: 105 for 5.2 s, 210 for 5.1 s; review of 059ef1e),
-  // and a held value's date walks forward with the clock, so a frame showing
-  // the run's own maximum keeps the run without moving its date.
-  //   ANYTHING ELSE IS A CANDIDATE, and becomes the run only once a later
-  // counted frame with the same date reads HIGHER -- a run that counts. A
-  // real restart, flush or brew does so within ~0.2 s; a misread that
-  // repeats (two idle " 95" frames, the same wrong digit twice) does not,
-  // so it never replaces the run, never locks the real one out, and never
-  // becomes a shot's timer. (Reviews of 0.16.1, 2026-11-25: a bound on high
-  // readings, a two-frame restart, a gap rule and a "no run predates the
-  // last" rule each left a frame that could set a run's value or date.)
+  // (captures: 105 for 5.2 s, 210 for 5.1 s), and a held value's date walks
+  // forward with the clock, so a frame showing the run's own maximum keeps
+  // the run without moving its date.
+  //   ANYTHING ELSE IS A CANDIDATE, and becomes the run only once later
+  // counted frames with the same date have read HIGHER twice: a run that
+  // counts. A real restart, flush or brew does so within ~0.3 s; a misread
+  // that repeats (two idle " 95" frames, the same wrong digit twice) does
+  // not, so it never replaces the run, never locks the real one out, and
+  // never becomes a shot's timer. Simpler rules (a bound on high readings,
+  // a two-frame restart, a gap rule, "no run predates the last") each
+  // leave a frame that can set a run's value or date.
   //   last_rise_us: when the run last counted up. onPourStart() carries the
-  // run only if that was within TIMER_LIVE_US -- a pump running now -- never
-  // a held final value, and never what the last shot stored (review of
-  // 3f34199).
+  // run only if that was within TIMER_LIVE_US (a pump running now), never
+  // a held final value, and never what the last shot stored.
   void onTimerFrame(const DisplayBus::Reading& r) {
     if (r.mode != DisplayBus::Mode::TIMER) {
       have_prev_est = false;
       run_broken = true;                            // see the blind-spot branch
       // Retire a run unseen for RUN_RECENT_US. Idle frames come every ~41 ms,
       // so while the machine is on this happens long before micros() wraps
-      // (~71.6 min) and an old run's times could look recent again (review
-      // of 9734611). With the machine off the bus is silent and nothing
-      // retires it; carrying it then needs a pour within 0.5 s of a wrap
-      // (docs/reference/display-bus.md, known limits).
+      // (~71.6 min) and an old run's times could look recent again. With
+      // the machine off the bus is silent and nothing retires it; carrying
+      // it then needs a pour within 0.5 s of a wrap
+      // (docs/reference/display-bus.md, "What the firmware stores as the
+      // shot timer", known limits).
       if (have_glass_run && (uint32_t)(r.at_us - run_seen_us) > RUN_RECENT_US)
         have_glass_run = false;
       return;
@@ -220,11 +221,10 @@ public:
     const bool counts = have_prev_est && near(est, prev_est);
     // A RISE NEEDS BOTH FRAMES OF THE PAIR: the value the run has surely
     // reached is the lower of the two. A digit misread by a tenth or two
-    // moves a frame's date by only 0.1-0.2 s -- inside RUN_AGREE_US -- so
-    // the pair rule alone let one frame read 106 for 105 raise the stored
-    // timer and refresh liveness (review of 9734611, injected into the
-    // 2026-10-03 captures). Each value shows on 2-3 frames, so this costs
-    // one frame per tick.
+    // moves a frame's date by only 0.1-0.2 s, inside RUN_AGREE_US, so under
+    // the pair rule alone one frame read 106 for 105 would raise the stored
+    // timer and refresh liveness. Each value shows on 2-3 frames, so this
+    // costs one frame per tick.
     const uint16_t sure_dl = r.timer_dl < prev_dl ? r.timer_dl : prev_dl;
     // The frame that showed sure_dl itself (the later one if both did).
     const uint32_t sure_at = r.timer_dl <= prev_dl ? r.at_us : prev_at;
@@ -239,22 +239,22 @@ public:
     // (the pair's lag, a skipped frame) plus one per 100 ms since a frame
     // last showed a value at or below run_dl (run_at_us). While the display
     // is in view and counting, or once a hold is confirmed, that is 2-3 (in
-    // the ~0.5 s before a hold is confirmed a few more: +5 measured), so a misread pair
-    // dated to match the run (+N s about N s into the hold) cannot raise it
-    // by seconds (review of 650f712, real captures: 115 for 105). After a
-    // dropout or a loop() stall it grows with the gap, and run_at_us moves
-    // only on a frame that showed run_dl or less, so the first frames after
-    // the gap cannot spend it (review 9's lock-out).
+    // the ~0.5 s before a hold is confirmed a few more: +5 measured), so a
+    // misread pair dated to match the run (+N s about N s into the hold)
+    // cannot raise it by seconds (seen in real captures: 115 for 105).
+    // After a dropout or a loop() stall it grows with the gap, and
+    // run_at_us moves only on a frame that showed run_dl or less, so the
+    // first frames after the gap cannot spend it and lock the run out.
     const uint32_t allow = 2u + (uint32_t)(r.at_us - run_at_us) / 100000u;
     const bool within = sure_dl <= (uint32_t)run_dl + allow;
     bool new_run = false;
     if (recent && near(est, run_last_est)) {
       // A HELD run has stopped: once the display has shown its final value,
       // date walking, for HOLD_US (run_held, below) the pump is off, and a
-      // run never resumes -- a restart is a new date. So nothing raises it
-      // after that: a misread pair of +N s about N s into the hold matches
-      // its date and was taken as a rise, into the shot or a draw (review of
-      // 6aa4443, real captures).
+      // run never resumes; a restart is a new date. So nothing raises it
+      // after that. Otherwise a misread pair of +N s about N s into the
+      // hold matches its date and is taken as a rise, into the shot or a
+      // draw.
       if (sure_dl > run_dl && !run_held && within) {  // counting: the run goes on
         run_broken = false;
         run_at_us = sure_at;
@@ -263,26 +263,25 @@ public:
         last_rise_us = r.at_us;
         if ((int32_t)(est - run_start_us) < 0) run_start_us = est;
       } else {
-        // Its date, but no rise: nothing to store. Falling through let a
-        // misread pair whose date matched (+N s, ~N s into the hold) push
-        // the old run into a hot-water draw's empty pour (review of
-        // 6aa4443, real captures).
+        // Its date, but no rise: nothing to store. Falling through would
+        // let a misread pair whose date matched (+N s, ~N s into the hold)
+        // push the old run into a hot-water draw's empty pour.
         run_seen_us = r.at_us;
         if (r.timer_dl <= run_dl) run_at_us = r.at_us;
         return;
       }
     } else if (recent && r.timer_dl <= run_dl && r.timer_dl + 5u >= run_dl) {
-      // The final value, held -- or up to five tenths below it, as far as a
-      // misread can raise the run before the hold is confirmed (review of
-      // 940efed: at two, a +3 raise left the hold unrecognised) (review of 650f712: the true held
-      // frames then matched nothing and the hold was never recognised). A
-      // new run starts at 000 and is never this close. Held once HOLD_US has
-      // passed since the run last rose: a 2-3 frame misread landing on
-      // run_dl mid-run crosses the date window too, but within ~0.1 s of a
-      // rise (review of 84ad239: one such frame froze a run, 77 for 169).
-      // It refreshes run_at_us only once the hold is confirmed: before that
-      // it may be a misread mid-run, and refreshing then starved the real
-      // run's next rise (case 41).
+      // The final value, held, or up to five tenths below it, which is as
+      // far as a misread can raise the run before the hold is confirmed.
+      // With a narrower band the true held frames match nothing after such
+      // a raise and the hold is never recognised. A new run starts at 000
+      // and is never this close. Held once HOLD_US has passed since the run
+      // last rose: a 2-3 frame misread landing on run_dl mid-run crosses
+      // the date window too, but within ~0.1 s of a rise, and must not
+      // freeze the run. It refreshes run_at_us only once the hold is
+      // confirmed: before that it may be a misread mid-run, and refreshing
+      // then would starve the real run's next rise (case 41 of
+      // machine_context_test).
       run_seen_us = r.at_us;
       if ((uint32_t)(r.at_us - last_rise_us) >= HOLD_US) run_held = true;
       if (run_held) run_at_us = r.at_us;
@@ -291,10 +290,10 @@ public:
                && sure_dl == r.timer_dl) {
       // THE FINAL VALUE AFTER A BLIND SPOT AT PUMP-OFF: higher than the last
       // rise seen, date walked (the display is holding it), and only TIMER
-      // frames since -- a blind spot, not idle time with a glitch in it.
+      // frames since: a blind spot, not idle time with a glitch in it.
       // Taken as the run's value without refreshing liveness, so the hold
-      // is recognised from here (review of 84ad239: unrecognised, its frames
-      // became candidates and a misread pair reached a draw).
+      // is recognised from here. Unrecognised, its frames would become
+      // candidates and a misread pair could reach a draw.
       run_dl = sure_dl;
       run_seen_us = run_at_us = r.at_us;
       if (!stopped) {
@@ -302,10 +301,10 @@ public:
         // or one with no run yet whose FIRST DRIP came while this run was
         // still going (run_start + its final value). A hot-water draw
         // confirmed during the blind spot drips after pump-off and gets
-        // nothing (review of 940efed: a draw 0.8 s after pump-off stored the
-        // brew's 10.5 s); a brew whose POURING was confirmed late, inside a
-        // stall or dropout, drips mid-run and gets its run (review of
-        // 273368a: 0 stored for 10.5 s).
+        // nothing (else a draw 0.8 s after pump-off would store the brew's
+        // 10.5 s); a brew whose POURING was confirmed late, inside a stall
+        // or dropout, drips mid-run and gets its run (else it would store
+        // 0 for 10.5 s).
         const uint32_t run_end_us = run_start_us + (uint32_t)run_dl * 100000u;
         if (n_runs > 0 && runs[n_runs - 1].start_us == run_start_us) {
           runs[n_runs - 1].dl = run_dl;
@@ -325,10 +324,10 @@ public:
       if (sure_dl <= cand_dl) return;
       // It counted up. TWICE makes it a run: a real restart, flush or brew
       // ticks every 100 ms, so it does so within ~0.3 s; a misread pair on
-      // a held value (one the tracker did not recognise as the hold -- a
+      // a held value (one the tracker did not recognise as the hold: a
       // blind spot at pump-off, watching from mid-hold, a slow loop) rises
-      // once and falls back, and promoted on that one rise it reached a
-      // hot-water draw (review of 84ad239, real captures).
+      // once and falls back, and promoted on that one rise it would reach
+      // a hot-water draw.
       cand_dl = sure_dl;
       cand_last_est = est;
       if (++cand_rises < 2) return;
@@ -338,7 +337,7 @@ public:
       run_held = false;
       run_broken = false;
       run_at_us = sure_at;   // the frame that showed it: r.at_us after a stall
-                             // spent the whole gap's allowance (review of 940efed: 0 stored)
+                             // would spend the whole gap's allowance and store 0
       run_start_us = (int32_t)(cand_start_us - est) < 0 ? cand_start_us : est;
       run_last_est = est;
       last_rise_us = r.at_us;
@@ -377,56 +376,57 @@ public:
   }
 
   // The display tap was switched off or on, or re-attached: a setpoint seen
-  // before it may no longer be the machine's — it could have been edited
-  // while nothing watched (review, 2026-11-15).
-  // An edit already pending STAYS pending: switching the tap mid-edit must
-  // not turn "unconfirmed" back into "carry the old one" (review 2026-11-15).
+  // before it may no longer be the machine's, because it could have been
+  // edited while nothing watched. An edit already pending STAYS pending:
+  // switching the tap mid-edit must not turn "unconfirmed" back into "carry
+  // the old one".
   void forgetSetpoint() {
     last_setpoint_dc = INT16_MIN;
     shown_setpoint_c = blinked_setpoint_c = INT16_MIN;
   }
 
-  // v6: MACHINE ON-TIME, from the display bus, which is silent while the
-  // machine is switched off (no frames at all, 2026-11-22). The first frame
-  // since watching started goes to onFirstFrame() (below); later frames to
+  // MACHINE ON-TIME, from the display bus, which is silent while the
+  // machine is switched off (no frames at all). The first frame since
+  // watching started goes to onFirstFrame() (below); later frames to
   // onBusFrame() with millis() and the time of the PREVIOUS poll, which
   // found no new frame.
   //   Only WITNESSED silence counts: frames are decoded when loop() polls, so
   // a loop blocked for 10 s or more (selftest, a drive sweep, a slow upload)
   // looks like a silent bus without being one. The gap that matters is from
-  // the last frame to the last poll that still saw none -- a blocked loop
-  // adds nothing to it (reviews 2026-11-22: a flag for "the board was blind"
-  // lingered while the machine was off and hid the next real power-on, and
-  // missed stalls just under 10 s).
-  //   THE POWER-ON SHAPE (docs/reference/display-bus.md, power-on table, two
+  // the last frame to the last poll that still saw none; a blocked loop
+  // adds nothing to it. A flag for "the board was blind" would not do: it
+  // lingers while the machine is off and hides the next real power-on, and
+  // it misses stalls just under 10 s.
+  //   THE POWER-ON SHAPE (docs/reference/display-bus.md, "Power-on", two
   // boots byte-identical): rails up at 0; a ~1.1 s initialisation burst the
   // decoder rejects; then ~3 s with NO transactions while U2.4 shows; the
   // first counted frame at +4.1 s. A running machine sends a frame every
   // ~41 ms. So, for the FIRST frame since watching started (boot,
-  // watchBusAgain) -- onFirstFrame():
+  // watchBusAgain), onFirstFrame() judges:
   //   - at least POWERUP_SILENCE_MS of whole capture before it: a power-up,
-  //     seen whole or in part -- including board and machine powered up by
-  //     one switched strip, where the board misses the burst (operator,
-  //     2026-11-22). Not flagged. Judged on the FRAME'S OWN TIME (the
-  //     decoder's, from the ISR edge stamps), not when loop() got to it;
-  //     the tap is enabled first thing in setup() and the ring is drained
-  //     through the 2 s wait and between bring-up steps (not during the
-  //     LittleFS mount), so the +4.1 s frames are not lost to a ring full of
-  //     the init burst. Silence counts only from when capture was whole:
-  //     the tap's enable, or the drain after the ring's latest drop -- so a
-  //     drop during the init burst does not hide the silence after it, and
-  //     a frame drained from a full ring is not mistaken for the first.
+  //     seen whole or in part, including board and machine powered up by
+  //     one switched strip, where the board misses the burst. Not flagged.
+  //     Judged on the FRAME'S OWN TIME (the decoder's, from the ISR edge
+  //     stamps), not when loop() got to it; the tap is enabled first thing
+  //     in setup() and the ring is drained through the 2 s wait and between
+  //     bring-up steps (not during the LittleFS mount), so the +4.1 s
+  //     frames are not lost to a ring full of the init burst. Silence
+  //     counts only from when capture was whole: the tap's enable, or the
+  //     drain after the ring's latest drop. So a drop during the init burst
+  //     does not hide the silence after it, and a frame drained from a full
+  //     ring is not mistaken for the first.
   //   - sooner: the machine was already running; MACHINE_ON_LOWER_BOUND.
-  //   Later frames -- onBusFrame(): one after more than MACHINE_OFF_GAP_MS
-  // of witnessed silence is a power cycle. The threshold stays long because
-  // a running bus has dropped frames for seconds for causes not yet
-  // identified (CLAUDE.md, 0e). KNOWN LIMIT: such a dropout of 0.5 s or more
-  // starting right at watch start would read a running machine as a
+  //   Later frames go to onBusFrame(): one after more than
+  // MACHINE_OFF_GAP_MS of witnessed silence is a power cycle. The threshold
+  // stays long because a running bus has been seen to drop frames for
+  // seconds, cause not identified. KNOWN LIMIT: such a dropout of 0.5 s or
+  // more starting right at watch start would read a running machine as a
   // power-up; nothing shows it has happened, nothing rules it out.
   //   RAW, invariant 3: machine_on counts from the first COUNTED frame. The
   // machine was powered ~STARTUP_MS before it (0.1 s or so either way:
   // skip_first can spend the first frame on the watch-start path); analysis
-  // adds it. 0.15.0 and 0.15.1 values are therefore on the same footing.
+  // adds it. Values from firmware 0.15.0 and 0.15.1 are therefore on the
+  // same footing.
   //   A frame is stamped when polled in onBusFrame(), so a power cycle
   // during a blocked loop is anchored at the end of the block.
   static constexpr uint32_t MACHINE_OFF_GAP_MS = 10000;
@@ -436,7 +436,7 @@ public:
   // silence_ms since watching started (0 when frames may have been lost);
   // poll_ms when it was polled. last_bus_ms is the POLL time, as everywhere
   // else, so the blind time between the frame and its poll never counts as
-  // witnessed silence (review 2026-11-22).
+  // witnessed silence.
   void onFirstFrame(uint32_t frame_ms, uint32_t silence_ms, uint32_t poll_ms) {
     bus_on_since_ms = frame_ms;
     bus_lower_bound = silence_ms < POWERUP_SILENCE_MS;
@@ -477,11 +477,11 @@ public:
     watch_since_ms = now_ms;
   }
 
-  // Is the machine's shot timer counting NOW -- a run that counted up
-  // within TIMER_LIVE_US -- i.e. a pump running a timed brew or flush? The
-  // same test onPourStart() carries a run by. Not "the display is in TIMER
+  // Is the machine's shot timer counting NOW (a run that counted up within
+  // TIMER_LIVE_US), i.e. a pump running a timed brew or flush? The same
+  // test onPourStart() carries a run by. Not "the display is in TIMER
   // mode": it holds the final value ~5 s after pump-off. A hot-water draw
-  // is not timed, so it never reads true. The detector's hold (0a.9) uses
+  // is not timed, so it never reads true. The detector's pump hold uses
   // runFacts() below instead, judged per sample.
   bool timerCounting(uint32_t now_us, bool display_live) const {
     return display_live && have_glass_run
@@ -489,11 +489,11 @@ public:
         && (uint32_t)(now_us - last_rise_us) <= TIMER_LIVE_US;
   }
 
-  // The run on the glass, for ShotDetector::PumpRun (0a.9): when it
-  // started -- refined by a fraction of a second as frames arrive; a new
-  // run (a flush pressed after a shot) moves it by its whole distance --
-  // and when it last counted up, both in micros(). False when there is no
-  // run, or it was last seen more than RUN_RECENT_US before at_us.
+  // The run on the glass, for ShotDetector::PumpRun: when it started
+  // (refined by a fraction of a second as frames arrive; a new run, such as
+  // a flush pressed after a shot, moves it by its whole distance) and when
+  // it last counted up, both in micros(). False when there is no run, or it
+  // was last seen more than RUN_RECENT_US before at_us.
   bool runFacts(uint32_t at_us, uint32_t& start_us, uint32_t& rise_us) const {
     if (!have_glass_run || (uint32_t)(at_us - run_seen_us) > RUN_RECENT_US) return false;
     start_us = run_start_us;
@@ -504,26 +504,24 @@ public:
   // Call when the detector reaches POURING. Takes the temperature from
   // before the pump started, which is the only time it is readable, and
   // keeps whatever the timer has reached for this brew.
-  //   THE TIMER IS KEPT ONLY IF A RUN IS COUNTING NOW -- it counted up
-  // within TIMER_LIVE_US -- because then it is this pour's pump (POURING is
-  // confirmed while the pump runs). A held final value is not: the display
-  // keeps it ~5 s after pump-off (review of 059ef1e: a hot-water draw
-  // pressed inside that hold stored the flush's timer). Until 0.16.1 it was
-  // kept unconditionally, so a pour with no timer of its own (a hot-water
+  //   THE TIMER IS KEPT ONLY IF A RUN IS COUNTING NOW (it counted up within
+  // TIMER_LIVE_US), because then it is this pour's pump: POURING is
+  // confirmed while the pump runs. A held final value is not: the display
+  // keeps it ~5 s after pump-off, and a hot-water draw pressed inside that
+  // hold would store the flush's timer. Kept unconditionally, as it was
+  // before firmware 0.16.1, a pour with no timer of its own (a hot-water
   // draw, which the display does not time; the display tap off or stale)
-  // stored the PREVIOUS brew's or flush's timer (review of the PWA's
-  // shot-time headline, 2026-11-25). Dropping it costs nothing while the
-  // run goes on: its next counted frames put it back in the pour. It
-  // costs the value when the timer has stopped counting by the time POURING
-  // is confirmed -- first drip + POUR_HOLD_MS (~300 ms) + BLE and loop
-  // latency -- i.e. the pump stopped at or just after first drip: then 0,
-  // "no timer seen", not another run.
-  //   There is still no onShotWritten(): a reset there was tried and no test
-  // could be made to fail without it. The liveness rule above is what case
-  // 16 of machine_context_test fails without.
+  // stores the PREVIOUS brew's or flush's timer. Dropping it costs nothing
+  // while the run goes on: its next counted frames put it back in the pour.
+  // It costs the value when the timer has stopped counting by the time
+  // POURING is confirmed (first drip + POUR_HOLD_MS (~300 ms) + BLE and
+  // loop latency), i.e. the pump stopped at or just after first drip: then
+  // 0, "no timer seen", not another run.
+  //   Nothing is reset when the shot is written: the liveness rule above
+  // does that job (case 16 of machine_context_test fails without it).
   // display_live: the display bus is on and decoding now. Without it the
-  // remembered setpoint is not stamped — an edit could be going unseen —
-  // and no timer is carried.
+  // remembered setpoint is not stamped, because an edit could be going
+  // unseen, and no timer is carried.
   // t0_us: the detector's backdated first drip, in micros() (main.cpp
   // derives it from started_at_ms); 0 = now. It decides whether a run whose
   // held value is first seen after a blind spot is this pour's (onTimerFrame).
@@ -542,8 +540,8 @@ public:
     timer_follow = false;
     // Field by field, not `mc = MachineContext{}`: that builds a ~530-byte
     // temporary on the loop task's 8 KB stack in the middle of the sample
-    // drain (review, 2026-11-15). pre_pulse_ms needs no clearing — only
-    // pre_pulse_count entries of it are ever read.
+    // drain. pre_pulse_ms needs no clearing: only pre_pulse_count entries
+    // of it are ever read.
     mc.boiler_temp_start_dc = INT16_MIN;
     mc.setpoint_touched     = false;
     mc.setpoint_pending     = false;
@@ -556,34 +554,36 @@ public:
     // The setpoint as it stood when the pour began: an edit DURING the shot
     // applies to the next one. Kept across shots, unlike everything above.
     mc.setpoint_dc = display_live ? last_setpoint_dc : INT16_MIN;
-    // An edit begun and not confirmed before this pour: this shot's setpoint is unknown and
-    // the server must not carry one onto it, or across it (noteSetpoint).
-    // Its OWN flag (v5 SETPOINT_PENDING), not setpoint_touched: a pending
-    // brew-temperature edit says nothing about pre-infusion, and touched
-    // also stops that carry and condemns a 0f run (review 2026-11-15).
+    // An edit begun and not confirmed before this pour: this shot's setpoint
+    // is unknown and the server must not carry one onto it, or across it
+    // (noteSetpoint). Its OWN flag (SETPOINT_PENDING), not setpoint_touched:
+    // a pending brew-temperature edit says nothing about pre-infusion, and
+    // touched also stops that carry and rules the shot out of a noise-floor
+    // run.
     mc.setpoint_pending = setpoint_pending;
     // It marks ONE shot. The server carries nothing across that shot, so
-    // later ones get what was typed on it, or nothing — while a pending
-    // that waited for a confirmation stuck for the rest of the boot when
-    // the pump's timer ended the blinking (review, 2026-11-15). The
-    // setpoint itself stays unknown until the next confirmed edit.
+    // later ones get what was typed on it, or nothing. A pending that
+    // waited for a confirmation instead would stick for the rest of the
+    // boot when the pump's timer ends the blinking. The setpoint itself
+    // stays unknown until the next confirmed edit.
     setpoint_pending = false;
     if (have_boiler && (uint32_t)(now_us - last_boiler_us) < BOILER_MAX_AGE_US) {
       mc.boiler_temp_start_dc = last_boiler_dc;
     }
   }
 
-  // Call when the detector leaves POURING for SETTLING -- the stop is
-  // confirmed -- and again at completion, for a shot that finished straight
-  // from POURING (a lift during the pour, a scale lost mid-pour). FREEZES THE TIMER AT THE STOP. Until 0.16.1 it was read at
-  // completion, after the 5 s settle, so a flush pressed while SETTLING
-  // restarted the timer and the shot stored the flush's run (review,
-  // 2026-11-25). ms_since_stop: how long ago the detector's (backdated)
-  // stop was, millis() now − (started_at_ms + stop_ms); the stop is
-  // confirmed STOP_WINDOW_MS after it, so a restart in that window has
-  // already replaced the value and is undone here. After this, only the run
-  // in force at the stop may keep counting (onTimerFrame). Repeat calls
-  // before the next onPourStart() do nothing.
+  // Call when the detector leaves POURING for SETTLING (the stop is
+  // confirmed) and again at completion, for a shot that finished straight
+  // from POURING (a lift during the pour, a scale lost mid-pour). FREEZES
+  // THE TIMER AT THE STOP. Read at completion instead, after the 5 s
+  // settle, as it was before firmware 0.16.1, a flush pressed while
+  // SETTLING restarts the timer and the shot stores the flush's run.
+  // ms_since_stop: how long ago the detector's (backdated) stop was,
+  // millis() now − (started_at_ms + stop_ms); the stop is confirmed
+  // STOP_WINDOW_MS after it, so a restart in that window has already
+  // replaced the value and is undone here. After this, only the run in
+  // force at the stop may keep counting (onTimerFrame). Repeat calls before
+  // the next onPourStart() do nothing.
   //   KNOWN LIMITS: a flush pressed after pump-off but before the stop (the
   // cup still dripping, the weight not yet flat) is the latest run AT the
   // stop and is stored as the shot's, followed to its full length, which can
@@ -614,7 +614,7 @@ public:
   // Each press is remembered whether it STARTED the pump or stopped it: the
   // board latches, so the poller cannot tell the two apart. resolvePump()
   // sorts that out from the shot's own timing.
-  // idle_ms (v6): how long the pump had stood idle before this press -- the
+  // idle_ms: how long the pump had stood idle before this press, the
   // caller's PulseLog::idleBefore(); PUMP_IDLE_NONE when not known.
   void onPumpPress(uint8_t line, uint32_t pressed_at_ms, uint32_t idle_ms = PUMP_IDLE_NONE) {
     if (line == PUMP_NONE) return;
@@ -624,12 +624,12 @@ public:
   }
 
   // Call AT POUR START, right after onPourStart(), with the detector's t=0
-  // (millis(), the backdated first-drip crossing — known from the moment
+  // (millis(), the backdated first-drip crossing, known from the moment
   // the detector enters POURING). Attributes the LATEST remembered press at
   // or before t=0 and no more than PUMP_LEAD_MAX_MS before it. Resolving
   // here rather than at completion means presses made during the shot (the
   // stop press, a flush started while it settles) cannot push the start
-  // press out of the ring (review, 2026-11-14).
+  // press out of the ring.
   //
   // KNOWN LIMITS. (1) If this shot's start press was never confirmed (the
   // poller's two-poll debounce can miss a very fast press), an earlier
@@ -676,27 +676,25 @@ public:
 
   // Call when the shot completes. If pour start found no press, look again:
   // the poller drains after the scale samples in loop(), so a press whose
-  // first drip came within ~300 ms (or during a slow loop) is confirmed —
-  // backdated to its edge, before t=0 — only after the POURING transition.
+  // first drip came within ~300 ms (or during a slow loop) is confirmed,
+  // backdated to its edge, before t=0, only after the POURING transition.
   // A press already found at pour start is kept; this only fills a gap.
-  // (Resolving solely at pour start lost that case: review, 2026-11-15.)
   void resolvePumpIfUnknown(uint32_t t0_ms) {
     if (mc.pump_line == PUMP_NONE) resolvePump(t0_ms);
   }
 
   // Call at the POURING transition with millis() then: that is when
   // beginPour() takes inlet_pulses' base, so a pre-drip window ending here
-  // meets it — pre_pulse_total + the last inlet_pulses counts the press to
-  // the stop with no pulse in neither.
+  // meets it. pre_pulse_total + the last inlet_pulses counts the press to
+  // the stop with no pulse falling between the two.
   void notePourConfirmed(uint32_t now_ms) { confirm_ms = now_ms; }
 
   // Copy the pulses from this shot's press to pour confirmation out of the
   // log, as ms after the press. Call at pour start after resolvePump() and
-  // notePourConfirmed() — the log holds ~22 s, so the pulses are surely
-  // still there — and again at completion only if pour start found no press
+  // notePourConfirmed() (the log holds ~22 s, so the pulses are surely
+  // still there) and again at completion only if pour start found no press
   // (resolvePumpIfUnknown()), when they may be gone: the COMPLETE flag then
-  // says so. Both end at the noted confirmation (until review 2026-11-15
-  // the fallback ended at t=0, ~300 ms early). The window is clamped to
+  // says so. Both end at the noted confirmation. The window is clamped to
   // 65535 ms so no offset saturates. Does nothing without a press, so the
   // record says "not captured" rather than "no pulses".
   void capturePrePulses(const PulseLog& log, uint32_t t0_ms) {
@@ -728,7 +726,7 @@ private:
   uint8_t press_head = 0;
   uint8_t press_count = 0;
   uint32_t confirm_ms = 0;
-  // v6 on-time state (onBusFrame).
+  // On-time state (onFirstFrame, onBusFrame).
   bool     bus_seen = false;
   bool     bus_lower_bound = true;
   uint32_t bus_on_since_ms = 0;
@@ -779,19 +777,18 @@ private:
   int16_t  blinked_setpoint_c = INT16_MIN;   // the last value that blinked
 
   // The setpoint is the value that BLINKS. An edit ends with the display
-  // blinking the new value for ~3 s (2026-10-03 buttons and setup-menu
-  // captures: six or more blinks), so a value counts once it has been shown
-  // as SETPOINT and then blanked, TWICE IN A ROW with the same value. That
+  // blinking the new value for ~3 s (six or more blinks in the buttons and
+  // setup-menu captures), so a value counts once it has been shown as
+  // SETPOINT and then blanked, TWICE IN A ROW with the same value. That
   // keeps out a ramp's passing values (no blank between them), the steady
-  // frames after the blink stops — which still decode as SETPOINT for
-  // ~0.6 s and could be the boiler after a large edit — and a single
-  // misread frame (review, 2026-11-15: the first version took whatever
-  // SETPOINT frame came last). The range check keeps out anything that is
-  // not a brew temperature; the SET UP menu's values never decoded as
-  // SETPOINT. TARGET (steam's 165, the 95 it cools back to) is the machine
-  // moving its own target and is never taken. NOT persisted: after a
-  // reboot it is unknown until the next edit, and the server carries the
-  // last value meanwhile.
+  // frames after the blink stops, which still decode as SETPOINT for
+  // ~0.6 s and could be the boiler after a large edit, and a single
+  // misread frame. The range check keeps out anything that is not a brew
+  // temperature; the SET UP menu's values never decoded as SETPOINT.
+  // TARGET (steam's 165, the 95 it cools back to) is the machine moving
+  // its own target and is never taken. NOT persisted: after a reboot it is
+  // unknown until the next edit, and the server carries the last value
+  // meanwhile.
   void noteSetpoint(const DisplayBus::Reading& r) {
     if (r.mode == DisplayBus::Mode::SETPOINT) return;          // shown; see onReading
     if (r.mode == DisplayBus::Mode::BLANK) {
@@ -806,26 +803,26 @@ private:
         setpoint_pending = false;
       }
       // TWO blinks in a row that are not the remembered value and do not
-      // agree: an edit is passing through values. One alone is ignored — a
-      // misread frame on an edit's last blink set this for the rest of the
-      // boot (review, 2026-11-15); a real new value confirms on its second
-      // blink anyway, and a lever pressed before that is caught by the
-      // TIMER rule below.
+      // agree: an edit is passing through values. One alone is ignored: a
+      // misread frame on an edit's last blink would otherwise set this for
+      // the rest of the boot. A real new value confirms on its second blink
+      // anyway, and a lever pressed before that is caught by the TIMER rule
+      // below.
       else if (deviant(v) && prev_deviant)
         // A DIFFERENT value blinked: an edit is under way (or a misread),
         // so the remembered setpoint is no longer known to be the machine's
         // until the new one confirms. Without this a shot pulled in the
-        // second before confirmation recorded the pre-edit value as the
-        // machine's, and so did every shot after it (review, 2026-11-15).
-        // The steady frames after a blink stops are never followed by a
-        // blank, so they cannot clear it.
+        // second before confirmation records the pre-edit value as the
+        // machine's, and so does every shot after it. The steady frames
+        // after a blink stops are never followed by a blank, so they cannot
+        // clear it.
         //
-        // Clearing alone only relabelled the old value: the server then
-        // carried it from the last shot (review, 2026-11-15). So the edit is
-        // also PENDING, and a shot pulled while it is carries the
-        // SETPOINT_PENDING flag (onPourStart): the server records no brew
-        // temperature on it and carries none across it until a value is
-        // confirmed, or typed on a later shot.
+        // Clearing alone would only relabel the old value: the server would
+        // carry it from the last shot. So the edit is also PENDING, and a
+        // shot pulled while it is carries the SETPOINT_PENDING flag
+        // (onPourStart): the server records no brew temperature on it and
+        // carries none across it until a value is confirmed, or typed on a
+        // later shot.
       {
         last_setpoint_dc = INT16_MIN;
         setpoint_pending = true;
@@ -835,26 +832,26 @@ private:
     }
     // The pump's TIMER cutting off a run whose latest value was a different
     // one: the lever was pressed mid-edit, and the new value will never get
-    // to confirm. Pending, so the old value is not stamped as the machine's
-    // (review, 2026-11-15: an edit's first two blinks decode as
-    // TEMPERATURE, so a one-degree edit could reach the lever with a single
-    // SETPOINT blink, and the old value went out as 'display' on every shot
-    // until the next edit). A TEMPERATURE frame ending the run — the normal
-    // end of an edit — leaves a lone different blink ignored: a misread.
+    // to confirm. Pending, so the old value is not stamped as the machine's.
+    // An edit's first two blinks decode as TEMPERATURE, so a one-degree
+    // edit can reach the lever with a single SETPOINT blink; without this
+    // rule the old value would go out as 'display' on every shot until the
+    // next edit. A TEMPERATURE frame ending the run, the normal end of an
+    // edit, leaves a lone different blink ignored: a misread.
     // KNOWN LIMITS: a lever pressed before the new value has shown as
     // SETPOINT even once (~1 s after the press) is not seen; nor is one
     // pressed while a re-edit's first new value shows during the confirmed
     // value's own blinking, before it blanks (the blinked value decides);
     // and one decoded non-TIMER frame between the first two TIMER frames
-    // resets the run (review, 2026-11-15 — the decoded button bits would
-    // settle both, and are not used yet).
+    // resets the run. The decoded button bits would settle these, and are
+    // not used yet.
     //
     // TWO TIMER frames in a row, like onTimerFrame above: a stray TIMER
-    // frame was seen live, so the first one leaves the run as it is. And the
-    // value that BLINKED decides, the shown one only if nothing has blinked
-    // yet in this run: after an edit confirms, the display can keep showing
-    // a different number for ~0.6 s (the steady tail), and a lever pressed
-    // then threw the confirmed edit away (review, 2026-11-15).
+    // frame has been seen live, so the first one leaves the run as it is.
+    // And the value that BLINKED decides, the shown one only if nothing has
+    // blinked yet in this run: after an edit confirms, the display can keep
+    // showing a different number for ~0.6 s (the steady tail), and a lever
+    // pressed then would otherwise throw the confirmed edit away.
     if (r.mode == DisplayBus::Mode::TIMER) {
       if (prev_frame_mode != DisplayBus::Mode::TIMER) return;
       const int16_t latest = blinked_setpoint_c != INT16_MIN ? blinked_setpoint_c : shown_setpoint_c;

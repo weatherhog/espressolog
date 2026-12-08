@@ -85,8 +85,14 @@ crimp contacts (AWG 28–22).
   measured: the clock's low period takes two values (65 and 66 µs at 1 MHz
   sampling) where the data line's takes 31, and with the two exchanged no
   frame longer than 10 bits assembles.
+- The schematic's net names `ESD1` and `ESD4` come from the ESD protection
+  array the two lines pass through (U26, an ESDA6V1SC6).
 - Which MCU pins the two lines reach is not traced
   ([Open questions](#open-questions)).
+- Ascaso's part numbers: `I.4312` for the display harness, `I.3959` for the
+  display board, `I.3957` for the main board (`I.4312` from parts
+  listings, `I.3959` from a repairer's report, `I.3957` also on the board's
+  silkscreen).
 
 ### Identifying a JST XH
 
@@ -139,6 +145,20 @@ What the firmware's serial commands show:
   line near the input threshold, `pins` flickered between 0 and 1 while no
   frame arrived, because a polled read cannot tell a signal from a pin
   hovering at the threshold (observed).
+
+Two things to know when fitting the tap:
+
+- **Check the levels before testing for a swap.** With a wrong shunt
+  neither orientation decodes, so exchanging the two wires shows nothing
+  and looks as if a swap had been ruled out. Fix the levels first; a swap
+  then shows at once (observed).
+- **Connecting in the middle of a frame does not fake a blank display.**
+  The digit bytes sit in the last 66 bits of a merged pair, so a fragment
+  of exactly that length is a correctly aligned digit write. Most other
+  fragments are rejected by length, and the few that decode come out as
+  text such as `-88`, which the firmware ignores (calculated; 60,000
+  simulated connection points on three captures gave no blank). A data
+  line that reads zero while the clock runs is a different matter, below.
 
 Two things that have gone wrong when fitting the tap:
 
@@ -486,6 +506,10 @@ From the Ascaso Dream PID user manual, confirmed against the captures:
 Four keyscan payloads exist: neither button, LEFT, RIGHT, and both. Both
 together was seen only during the `SET UP` gesture.
 
+The firmware decodes the two button bits and only prints them in `status`.
+A setpoint edit is recognised from the blink period and the `PrG` text, not
+from the buttons.
+
 ### Power-on
 
 Times are from the first edge on any line. Measured on two boots
@@ -618,16 +642,29 @@ The interrupt handler puts edges in a 512-slot ring (511 usable) that
 keyscan reads of 67 and 19.9 digit writes of 66), so the ring holds about
 170 ms of average traffic. The densest stretch fills it in about 135 ms
 (measured on three captures), so **a `loop()` stall of more than about
-135 ms can drop edges**. The comment in `main.cpp` assumes 133 edges every
-41 ms and says 158 ms. `status` prints the count as `dropped_edges` with a
-percentage.
+135 ms can drop edges**. `status` prints the count as `dropped_edges` with
+a percentage.
 
+- **`frames` counts frames and `dropped_edges` counts single edges**, 66 or
+  more to a frame, so the two numbers are not comparable; use the
+  percentage. Both count from boot or from the last `display on`, which
+  zeroes them.
+- The expected stalls, a shot's flash write and uploads, wait until the
+  machine is quiet, when the display is back to showing the temperature.
+  Edges lost there cost no data, though they still count in
+  `dropped_edges`.
 - Serial traffic can cause drops: during one run of repeated `status`
-  polling the count went from 0 to 10,266 and stayed there after the
-  polling stopped. Polling every 3 s on other runs dropped none.
+  polling the count went from 0 to 10,266 (about 3.4 s of bus traffic) and
+  stayed there after the polling stopped. Polling every 3 s on other runs
+  dropped none.
 - A burst of about 6,000 dropped edges at pump start was seen on two shots.
   Its cause is unresolved; [`taps-and-dividers.md`](taps-and-dividers.md)
-  has what is known.
+  has what is known. A test that would say whether the work done at the
+  start of a pour is the cause: nothing waiting to upload (`ls` shows no
+  records), `display on` to zero the counters, no serial polling, then one
+  flush with the cup scale switched off so that nothing is recorded, and
+  one `status` afterwards, including `worst poll gap`. Few drops would
+  point at the pour-start work. Not run.
 - On the machine the firmware decodes about 20 digit frames per second.
   That is the bus's own rate of digit writes (19.9 per second), not a
   loss.
@@ -807,7 +844,11 @@ patterns copied from them by hand. They are needed only to re-check or
 extend this decode. The button sequences in them cannot be re-recorded
 identically.
 
-All are sigrok `.sr` files from an fx2lafw analyser.
+All are sigrok `.sr` files from an fx2lafw analyser. The analyser stores
+all eight inputs whatever was enabled; `Channels` below is how many were
+enabled and exported. Where checked (three files), an input with nothing
+connected reads flat, 50 Hz hum, or tens of kHz (inferred: crosstalk from
+the clock).
 
 | File | Rate | Clock on | Channels | Tap | Holds |
 |---|---|---|---|---|---|

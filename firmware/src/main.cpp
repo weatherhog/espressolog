@@ -106,8 +106,8 @@ static bool display_on = false;
 // read can ever happen inside the ISR.
 struct DbusEdge { uint32_t t_us; uint8_t bit; };
 static constexpr uint16_t DBUS_RING = 512;      // 511 usable slots: ~50 ms of a burst at 9.9 kHz, but the bus
-                                                 // averages 3244 edges/s (133 per 41 ms), so a loop() stall must
-                                                 // exceed ~158 ms to drop edges (docs/reference/display-bus.md)
+                                                 // averages ~3000 edges/s, so the ring holds ~170 ms of average
+                                                 // traffic and ~135 ms of the densest (docs/reference/display-bus.md)
 static volatile DbusEdge dbus_ring[DBUS_RING];
 static volatile uint16_t dbus_head = 0, dbus_tail = 0;
 static volatile uint32_t dbus_dropped = 0;
@@ -1871,7 +1871,7 @@ void loop() {
   // call net.tick(), whose HTTP path is synchronous with a 3 s connect and
   // 5 s response timeout. With the server unreachable and a record pending,
   // loop() stalls seconds at a time; the 64-entry sample queue holds ~3-6 s,
-  // the 512-entry display ring ~158 ms of average traffic (~50 ms of a
+  // the 512-entry display ring ~170 ms of average traffic (~50 ms of a
   // continuous burst), and a switch press (80-295 ms,
   // 2026-10-19) is missed outright. (Cited "345-480 ms" until 2026-10-27:
   // the superseded 2026-10-08 range. A SHORTER press makes the stall worse,

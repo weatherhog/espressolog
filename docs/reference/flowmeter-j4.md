@@ -90,6 +90,13 @@ At the datasheet K an espresso inlet flow of about 2 ml/s is about 4.8 Hz,
 and the top of the rated range is 15.9 Hz (calculated). At 50 % duty and
 16 Hz the half-period is about 31 ms.
 
+If the over-pressure valve stays shut, the meter sees the water that
+enters, not the water in the cup: yield plus what the puck keeps plus what
+the 3-way valve dumps. For a 36 g shot that is perhaps 55 to 75 ml
+(estimated, not weighed), or about 130 to 180 pulses at the datasheet K.
+What share really reaches the cup is part of the open question in
+[What the counts are](#what-the-counts-are).
+
 ---
 
 ## The connector
@@ -596,6 +603,9 @@ power-cycled, the next 2Cup ran clean.
   connector itself. "Fault with the tap, none without" does not separate
   loading a net from opening the connector.
 - The analyser input used has not been re-checked.
+- What this incident leaves as a rule: before a tap is powered, write down
+  what is fitted, which conductor each wire is on and every series and
+  shunt value.
 
 ### Incident 2, 2026-11-13: mirrored branch plug
 

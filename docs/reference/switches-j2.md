@@ -70,7 +70,8 @@ Measured 2026-10-04:
 ```
 
 - Position 1 reads 5.0 V against the machine's ground. All four direction
-  lines read 0 V at rest.
+  lines read 0 V at rest. Across an open lever contact (position 1 to 4)
+  the meter read 4.95 V, and zero with the lever held.
 - A lever closes position 1 to its direction line. **Pressed is high, idle
   is low.** 5 V logic; nothing on J2 is mains.
 - The 5 V rail comes from an isolated supply module (IRM-03-5, 3 W). The
@@ -83,10 +84,16 @@ Measured 2026-10-04:
   is. If the line has only the MCU's internal pull-down, a few tens of kΩ
   (datasheet, about 40 kΩ typical), a press draws about 0.1 mA (calculated,
   not checked). To measure it, read position 1 against ground at the J2
-  plug with the machine on and a lever held: the drop from 5.0 V is the
-  drop across R45. Do not probe R45 itself; it is on the powered machine
-  board, which carries mains. R45 limits a dead short from
+  plug with the machine on, lever released (V0) and lever held (V), both to
+  the millivolt: the difference is the drop across R45, and the pull-down
+  is 100 Ω × V / (V0 − V), in parallel with the tap's 370 kΩ if the tap is
+  fitted. A 40 kΩ pull-down drops only about 12 mV. Do not probe R45
+  itself; it is on the powered
+  machine board, which carries mains. R45 limits a dead short from
   position 1 to 50 mA.
+- The sense tap draws 13.5 µA from a pressed line. If the pull-down is the
+  weak internal one, that is about a tenth of the press current
+  (calculated), so the tap is not negligible in the press loop.
 
 ### The two levers
 
@@ -196,7 +203,12 @@ so the same care applies to the board's J2 headers.
 Source: `firmware/src/machine_io.{h,cpp}`, `firmware/src/main.cpp`.
 
 - **The lines are polled** from `loop()`, nominally every 5 ms. They are not
-  interrupt inputs.
+  interrupt inputs: a press lasts tens to hundreds of milliseconds, and a
+  polled input cannot be flooded by a floating line the way an edge
+  interrupt can. Interrupts would sharpen the logged widths and catch a
+  press shorter than the worst poll gap, which polling can miss (see the
+  brew guard's gaps below). The lines stay polled (decided), and `status`
+  prints the worst poll gap.
 - **A level counts once two polls at least 20 ms apart agree**
   (`DEBOUNCE_MS`). A press seen high on one poll and low on the next is
   never reported.
@@ -260,6 +272,14 @@ All by hand on the levers, as logged by the firmware.
   is that each was seen high by only one poll during a slow `loop()`
   (inferred): at the nominal 5 ms an 80 ms press spans many polls.
 - No row is "the machine's press range". Each is one session.
+- **The worst poll gap differs between sessions and the reason is not
+  established.** The flow tap enabled with nothing plugged into J4 cost
+  about 15 ms of it on 2026-10-19 (57 ms with the tap on, 42 ms after
+  `flow off`): a floating input fires the flowmeter interrupt constantly.
+  Nothing explains the rest of the step from 10 ms. All taps were live in
+  the 10 ms session too, so the candidates are the work done at the start
+  of a pour and serial traffic, neither tested. Read `worst poll gap` on
+  every run that depends on a width.
 
 ---
 
@@ -273,7 +293,9 @@ be running, from three things:
    `BREW_GUARD_MS`.
 2. **A brew:** if the display is being decoded, its shot timer decides in
    both directions. Only without a usable display does a 1Cup or 2Cup press
-   count as "pump running" for `BREW_GUARD_MS` after the press.
+   count as "pump running" for `BREW_GUARD_MS` after the press. "Usable"
+   means the display tap is enabled and a frame arrived within the last
+   2 s (`DISPLAY_FRESH_US` in `main.cpp`).
 3. **Hot water:** the display does not time it, so a hot-water press always
    counts for `BREW_GUARD_MS` after the press.
 
@@ -282,6 +304,13 @@ be running, from three things:
 It is a guess, not a measurement. The guard runs from the start of the
 press. Steam is left out on the assumption that steam does not run the
 pump, which is not established (see the open questions).
+
+While the guard reports the pump as running, routine flash writes and
+uploads wait: held shots and weighings stay in RAM, uploads and the first
+clock sync wait, and the live stream keeps running (the exceptions are in
+[architecture](architecture.md#one-pass-of-loop)). A hot-water press
+therefore holds all of that back for the full 75 s, however short the
+draw.
 
 **Known gaps, all for hot water unless the display is missing too, none
 fixed:**
@@ -297,7 +326,17 @@ fixed:**
   because the display's timer covers it. Without a usable display, a
   missed 1Cup or 2Cup press fails to arm the guard in the same way.
 - **With `switches off` a hot-water draw is never guarded**, and a brew is
-  guarded only while the display is being decoded.
+  guarded only while the display is being decoded. In that state, if no
+  frame decodes for more than 2 s during a brew, the guard reports "not
+  running" until the next one. Before the cup scale sees the pour, during
+  pre-infusion, that lets a weighing write or an upload through. A burst
+  of about 6,000 dropped display edges at pump start, seen on two shots
+  ([display bus](display-bus.md#dropped-edges)), is about 2 s of bus
+  traffic (calculated), so this is close to something that has happened
+  (inferred). With `switches on` the press itself still covers the brew.
+- **Both taps are off until enabled** (`display on`, `switches on`; the
+  settings are stored). With neither, the guard never reports the pump as
+  running. Enable both on a board that is on the machine.
 
 An obvious fix does not work alone: treating the time from one press to the
 next as "pump running" would never clear when the machine stops a draw by
@@ -379,6 +418,8 @@ part that comes from the levers.
 - Whether the machine doses by time, by flow count, or both (the 11.7 s
   flush).
 - The machine board's pull-down on the lever lines.
+- Why the worst poll gap was 10 ms in one session and 42 to 75 ms in later
+  ones.
 - Whether steam runs the pump. The brew guard assumes it does not.
 - What the four DIP switches on the machine board (SW1, on PB0 to PB3) do.
 - Whether the one-shot reasoning holds unchanged for two levers on a shared

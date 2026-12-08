@@ -126,12 +126,14 @@ read the same file; `session_warmup.py` can read a running server instead
 
 ## What CI checks
 
-Seven jobs on every push to `main` and every pull request: `server`
-(gofmt, vet, staticcheck, and the tests under the race detector), `vuln`
+Eight jobs on every push to `main` and every pull request: `server` (gofmt,
+vet, staticcheck, and the tests under the race detector), `vuln`
 (govulncheck), `secrets` (gitleaks over the whole history, for credentials
 and keys), `firmware-logic` (the host tests, plain and again under
-AddressSanitizer and UndefinedBehaviorSanitizer), `firmware-build`
-(`pio run`), `web` (lint with `--max-warnings 0`, then build) and `facts`.
+AddressSanitizer and UndefinedBehaviorSanitizer), `firmware-build` (`pio
+run`), `tools` (the Python tests in `tools/tests`, then ruff with the rules
+in `ruff.toml`), `web` (lint with `--max-warnings 0`, then build) and
+`facts`.
 
 `facts` runs `tools/check-facts.py`. Some numbers that matter appear in
 more than one file and carry a marker: an HTML comment with an id and the

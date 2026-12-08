@@ -1,4 +1,4 @@
-# Seven jobs, all on standard GitHub-hosted runners so a public repo pays
+# Eight jobs, all on standard GitHub-hosted runners so a public repo pays
 # nothing. Do NOT switch any of these to a larger runner: those are billed
 # even on public repositories.
 #
@@ -40,6 +40,10 @@
 #                    copies disagree or the text beside a tag stops saying
 #                    it. tools/check-links.py fails on a relative link or
 #                    heading anchor that no longer resolves.
+#   tools          — the Python tests: the display-bus decoder against
+#                    frames cut from real captures, and the two checkers
+#                    the facts job relies on. Then ruff over all the
+#                    Python, for defects only (ruff.toml).
 #   web            — catches a PWA that no longer builds, which would
 #                    otherwise only surface at `make deploy`, and lints the
 #                    React. The lint is here because `vite build` is blind to
@@ -244,6 +248,19 @@ jobs:
       # cheapest job in the matrix the slowest one.
       - run: python3 tools/check-facts.py
       - run: python3 tools/check-links.py
+
+  tools:
+    name: tools (python tests + lint)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      # The tests are stdlib unittest, so no setup-python.
+      - run: python3 -m unittest discover -s tools/tests
+      # The rule set is in ruff.toml. pipx is on the runner image and keeps
+      # ruff out of the system Python, which refuses a plain pip install.
+      - run: pipx run --spec ruff==0.17.6 ruff check tools analysis hardware
 
   web:
     name: web (lint + build)

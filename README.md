@@ -87,7 +87,8 @@ docs/       status.md, overview.md, build/ (software, hardware, safety,
             reference/ (one file per subsystem).
 hardware/   The PCB (generator scripts, KiCad files, Gerbers, BOM) and a draft
             printed case.
-tools/      Display-bus decoder, check-facts.py and check-links.py (both run in CI).
+tools/      Display-bus decoder, check-facts.py and check-links.py (both run in
+            CI), and their tests in tests/.
 ```
 
 ## Licence

@@ -445,7 +445,7 @@ def main():
             lines = e["lines"]
             i = e["line"] - 1
 
-            def hits_for(needle, span):
+            def hits_for(needle, span, lines=lines, i=i):
                 n = normalise(needle)
                 return [
                     j + 1
@@ -517,7 +517,7 @@ def main():
     print(f"fact check OK: {len(sites)} facts, {total} sites agree and are anchored.")
 
 
-    for fact, rule in sorted(REQUIRED.items()):
+    for fact in sorted(REQUIRED):
         files = sorted({e["path"] for e in sites.get(fact, [])})
         print(f"  {fact:22s} {len(files)} file{'' if len(files) == 1 else 's'}: {', '.join(files)}")
 

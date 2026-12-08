@@ -61,9 +61,11 @@ until the perfboard replaced it on 2026-11-13.
   about 45 kΩ and change the divider. On J5 an internal pull-down takes
   the open-drain high level from 2.80 V to 2.41 V, under the threshold
   (calculated).
-- **All resistors are 1 % parts**, and the corners here assume it. With 5 %
-  parts the J4 and J2 dividers still clear their corners (about +270 mV
-  and +110 mV, calculated); the J5 shunt, with +18 mV at 1 %, does not.
+- **Use 1 % resistors for every tap.** The corners here assume them, and
+  the PCB's parts list does not state a tolerance for the tap parts. With
+  5 % parts the J4 and J2 dividers still clear their corners (about
+  +270 mV and +110 mV, calculated); the J5 shunt fails its corner (about
+  −60 mV, calculated).
 - **Ground takes no series resistor.** 8.2 kΩ in the ground wire would lift
   the logger's ground by about 1.8 to 2.0 V and couple the two bus lines together
   (calculated).

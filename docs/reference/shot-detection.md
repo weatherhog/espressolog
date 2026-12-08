@@ -484,9 +484,10 @@ shots; seven of them were lifted at the stop, so their offset of 0 is not a
 measurement and they are left out. Later the spread about doubles (σ 0.12 g
 at 5 s), because the load cell drifts under a hot cup. So a trigger set
 0.2 g below the target, with the result read 2 s after the stop, can land
-within about ±0.14 g. It is a threshold, not a control loop, so the flow
-noise floor above does not limit it. What is read at 2 s does not depend
-on `SETTLE_MS`, which only sets how long the record runs.
+within about ±0.14 g (2σ). It is a threshold, not a control loop, so the
+flow noise floor above does not limit it. The 2 s figure is read from the
+samples and does not depend on `SETTLE_MS`, which sets when `yield_final_g`
+and `settle_offset_g` are taken; at 5 s that is inside the drift.
 
 This is why `settle_offset_g` matters: shots are stopped by hand when the
 scale reads the target, so the overshoot is the calibration for stopping

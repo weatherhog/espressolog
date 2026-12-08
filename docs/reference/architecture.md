@@ -260,8 +260,9 @@ settling. The LED is on GPIO48 on this board.
 Both serial ports (native USB and the UART bridge) take the same commands,
 one per line. The USB port also carries the raw sample stream. **Opening
 the UART bridge's port resets the board** (observed); opening the native
-USB port does not. A reset during a shot loses it, so use the native port
-while the machine is in use.
+USB port does not. A reset loses a shot in progress, any held shot not yet
+written and the queued weighings, so use the native port while the machine
+is in use.
 
 | Command | Does | Refused when |
 |---|---|---|
@@ -330,8 +331,8 @@ What the board does with the answer:
 
 A spool file that is not a record at all (wrong magic, impossible header
 length, cut short) is moved to `/spool/bad/` without being sent. `ls`
-reports quarantined records only while files are in `/spool/bad/`; the
-empty directory is not shown.
+prints a QUARANTINED count when `/spool/bad/` holds files and says nothing
+about it otherwise.
 
 The header exists because a 2xx alone proves nothing: the service answers
 any unknown path outside `/api/` with the web UI and status 200, so a wrong endpoint would
@@ -379,6 +380,8 @@ flashing firmware that changes the record format.**
   write fails.
 - `reboot` during a shot loses that shot, and any `reboot` loses the
   weighings still in the queue.
+- Opening the UART bridge's serial port resets the board, with the same
+  losses as a `reboot`, and a held shot not yet written.
 - `rm`, `format yes` and `reboot force`, by request.
 
 ## Server
@@ -418,7 +421,7 @@ source is `'flow'`).
 A deploy does not back up the database. Before deploying a version with a
 new migration, stop the service and copy the database file, or use
 `sqlite3 <file> ".backup <copy>"`. A migration that rewrites or clears
-stored values cannot be undone: run it on a copy first and compare the
+stored values cannot be undone except from the copy: run it on a copy first and compare the
 result with what its comments say to expect.
 
 ### HTTP API

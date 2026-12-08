@@ -58,7 +58,7 @@ function ShotRow({ shot, curve, selected, tone, onClick, onDelete }) {
 }
 
 // Which bag is in the hopper is SERVER state (bean.loaded_at), not a
-// per-browser preference. In localStorage the server would never learn it:
+// per-browser preference. Kept in localStorage, it would never reach the server:
 // a shot could only get a bean if a human opened the Capture screen, and
 // opening the app on another device would show an empty hopper. Ingest
 // attributes the loaded bag to every shot, so this has to be the same
@@ -118,7 +118,8 @@ export default function App() {
     return () => clearTimeout(t);
   }, [justSaved]);
 
-  // sparklines load lazily, oldest request wins are fine — shots are immutable
+  // Every curve is requested on each refresh (cached in api.js); the first
+  // response wins, which is fine because a shot's samples never change.
   useEffect(() => {
     if (!shots) return;
     shots.forEach((s) => {

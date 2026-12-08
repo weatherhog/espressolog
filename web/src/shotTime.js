@@ -15,9 +15,10 @@
 // run it saw start, with two exceptions (docs/reference/display-bus.md,
 // "What the firmware stores as the shot timer"): a flush pressed after
 // pump-off but before the scale's stop is stored at its own full length,
-// which can read above OR below the press-to-stop span p (a 1Cup flush
-// after a 2Cup shot: 10.5 against 32); and a pour confirmed within 0.5 s of
-// another run's last count carries that run.
+// which can read above OR below the press-to-stop span p (for example a
+// 1Cup flush after a 2Cup shot: 10.5 against 32); and a pour with no timer
+// of its own, confirmed within 0.5 s of another run's last count, carries
+// that run.
 //
 // The rule, in order:
 //  - a confirmed hot-water press (pump_line 3), any firmware: rejected --
@@ -49,8 +50,9 @@
 // wrong (a borrowed press, a lift mid-pour) can still be read off the row.
 // Not caught: a stale timer inside the window; on records with no switch
 // data a stale timer >= 15 s (the display tap off); and on 0.16.1 a pour
-// confirmed within 0.5 s of another run's last count, whose carried timer
-// lands inside the window or has no p to check it.
+// with no timer of its own, confirmed within 0.5 s of another run's last
+// count, whose carried timer lands inside the window or has no p to check
+// it.
 // Fallbacks say what they are: "Press→stop" (p), then "Pour" (first drip
 // to a flat weight, ~10 s short of the machine on a pre-infused shot).
 const MIN_BREW_S = 15;

@@ -5,9 +5,9 @@ import { timeReadout } from "./shotTime.js";
 import { patchShot, postTasting } from "./api.js";
 
 // The capture screen: everything pre-filled, nothing required. Machine
-// settings (grind, dose, preinfusion, temp) are sticky — seeded from the
-// most recent shot that has them, because they only change when you change
-// the machine. Never a tax paid while holding a portafilter.
+// settings (grind, dose, preinfusion, temp) are sticky — they start from
+// this shot's own values, else from the most recent shot with a grind
+// setting, because they only change when you change the machine. Never a tax paid while holding a portafilter.
 // Where a recipe value came from (migration 012), as the badge beside it.
 const SOURCE_COL = { preinf: "preinfusion_source", temp: "brew_temp_source" };
 const SOURCE_BADGE = {
@@ -31,8 +31,8 @@ export default function Capture({ shots, beans, justSaved, onSaved }) {
   // the grinder scale automatically, so it's usually already right.
   //
   // Seeding a field and then sending it unconditionally records a value
-  // nobody typed as though a human confirmed it. server/migrations/009 has
-  // what that did: 18 of 80 shots carried dose_source='manual' with no
+  // nobody typed as though a human confirmed it (the bean comment in `save`
+  // is the same rule). server/migrations/009 has what that did: 18 of 80 shots carried dose_source='manual' with no
   // weighing behind them, 17 of them the identical value 18.109 written in
   // one batch-tagging session, and shot 3 carried the literal defaults below
   // (dial 2.4, temp 93) when the real settings were 7.9 and 95. Hence
@@ -46,8 +46,8 @@ export default function Capture({ shots, beans, justSaved, onSaved }) {
   // else, so it answers that question directly and cannot be wrong.
   //
   // Comparing state against named seed consts instead does not work: those
-  // consts recompute on every render while useState
-  // captures only on mount, and App keys this component on the shot's `id`,
+  // consts recompute on every render while useState captures only on mount,
+  // and App keys this component on the shot's `id`,
   // so a 30 s refresh that returns the SAME shot with CHANGED fields moves
   // the seed and leaves the state. That is the normal case, not a corner —
   // Spool::oldest() is a lexicographic minimum and "s-" sorts before "w-",
@@ -63,13 +63,13 @@ export default function Capture({ shots, beans, justSaved, onSaved }) {
   // at 0 calls onChange(0) — an identical value that would otherwise mark the
   // field touched and PATCH it.
   //
-  // WHAT IT DOES NOT CLOSE: "+ then –" back to the
-  // starting value. The second press moves relative to the CURRENT value, so
+  // WHAT IT DOES NOT CLOSE: "+ then –" back to the starting value. The
+  // second press moves relative to the CURRENT value, so
   // `touched` stays set and the save still sends the field — on the Dose that
   // flips a measured value to dose_source='manual' without changing the
   // number, because UpdateShot stamps 'manual' on the mere PRESENCE of the
   // key. Catching that needs a comparison against the SEED, which is
-  // not used because the seed moves. Only the clamped no-op is
+  // deliberately not made because the seed moves. Only the clamped no-op is
   // closed here.
   const mark = (k, set, cur) => (v) => {
     if (v !== cur) setTouched((t) => (t[k] ? t : { ...t, [k]: true }));
@@ -140,33 +140,32 @@ export default function Capture({ shots, beans, justSaved, onSaved }) {
       if (discard) {
         await patchShot(pending.id, { excluded: 1, exclude_reason: "discarded at capture" });
       } else {
-        // SEND ONLY WHAT THE USER TOUCHED. Sent unconditionally, opening
-        // this screen would stamp the seeded value onto the shot — and for
-        // a shot with no weighing
-        // the server reads a dose arriving here as dose_source='manual',
-        // i.e. "a human confirmed this". Leaving a field alone must leave
+        // SEND ONLY WHAT THE USER TOUCHED. If every field were sent
+        // unconditionally, opening this screen would stamp the seeded value
+        // onto the shot — and the server reads a dose arriving here as
+        // dose_source='manual', i.e. "a human confirmed this". Leaving a field alone must leave
         // the column alone; an unconfirmed guess belongs nowhere, and NULL
         // is the honest value for "not recorded".
         const patch = {};
         if (touched.grind)  patch.grind_dial = grind;
         if (touched.preinf) patch.preinfusion_s = preinf;
         if (touched.temp)   patch.brew_temp_c = temp;
-        // Sent only when the user actually picked a bean, exactly as
-        // dose_ground_g is handled below. Sending the hopper's value
-        // unconditionally is wrong three ways: with no bag loaded it sends
-        // null and ERASES a correct inference; when it matches it promotes
-        // bean_source 'loaded' -> 'user', claiming a confirmation nobody
-        // made; and on a shot pulled before a bag change it overwrites the
-        // bag actually used. A deliberate pick is none of those things — it
+        // Sent only when the user actually picked a different bean, as
+        // dose_ground_g is sent only when touched. Sending the hopper's
+        // value unconditionally would be wrong three ways: with no bag
+        // loaded it would send null and ERASE a correct inference; when it
+        // matched it would promote bean_source 'loaded' -> 'user', claiming
+        // a confirmation nobody made; and on a shot pulled before a bag
+        // change it would overwrite the bag actually used. A deliberate pick is none of those things — it
         // is the only thing on this screen that earns bean_source='user'.
         if (beanPick !== undefined && beanPick !== pending.bean_id) patch.bean_id = beanPick;
         // Only send the dose when the user actually corrected it — an
         // untouched scale-attributed value must keep dose_source='measured'.
         //
-        // Not a comparison against `pending.dose_ground_g`, which looks
-        // right and is not: when the shot has no weighing that field is
-        // null, the seeded `dose` is a number, and `dose !== null` is true
-        // on every save.
+        // Not `dose !== pending.dose_ground_g`, which looks right and is
+        // not: when the shot has no weighing that field is null, the seeded
+        // `dose` is a number, and the check is true on every save, so it
+        // would guarantee the write it is meant to suppress.
         if (touched.dose) patch.dose_ground_g = dose;
         // A PATCH with no recognised fields currently 500s server-side, and
         // an all-untouched save is the common case.
@@ -182,8 +181,8 @@ export default function Capture({ shots, beans, justSaved, onSaved }) {
       // Only re-enable on failure. On success the buttons stay disabled
       // until refresh() delivers the next pending shot, which remounts this
       // component and resets busy — because the shot is still on screen in
-      // the meantime and no tab switch hides it. If
-      // refresh never lands they stay disabled, which is the safe direction:
+      // the meantime and no tab switch hides it. If refresh never lands
+      // they stay disabled, which is the safe direction:
       // a second press would write a second tasting row for a shot the
       // banner already says is saved.
       setError(String(e));
@@ -244,11 +243,12 @@ export default function Capture({ shots, beans, justSaved, onSaved }) {
               run corresponds to — Pr only comes in whole seconds, hence the
               stepper's step of 1), 'carried', 'user'. The badge below says
               which, so a carried guess does not read as a confirmed
-              setting. Rows from before 012 have no source and get
-              no badge. */}
-          {/* KNOWN GAP: once `touched[k]` is set this ignores every later server
-              value for that field, so the lost-update window is narrowed, not
-              closed. Tap the dose once on a dose-less shot, let the grinder
+              setting. Rows from before 012 have no source and get no badge,
+              except a pre-infusion the server backfilled from the pulse
+              train ('flow'). */}
+          {/* KNOWN GAP: once `touched[k]` is set this ignores every later
+              server value for that field, so the lost-update window is
+              narrowed, not closed. Tap the dose once on a dose-less shot, let the grinder
               weighing land, save — and the guess still overwrites the
               measurement. `moved` surfaces that rather than silently losing
               it; closing it properly means deciding whose value wins, which

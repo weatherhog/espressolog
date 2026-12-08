@@ -8,7 +8,7 @@ const API = process.env.ESPRESSOLOG_API || "http://espressolog.lan:8080";
 export default defineConfig({
   plugins: [react()],
   server: {
-    // dev only: the Go service (or the LXC) owns /api.
+    // dev only: the Go service owns /api.
     proxy: {
       // ws: true is not optional — Pull opens /api/v1/live as a WebSocket,
       // and a string-shorthand proxy entry does not handle the upgrade, so

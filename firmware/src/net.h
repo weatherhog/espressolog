@@ -3,10 +3,10 @@
 
 class Spool;
 
-// WiFi + SNTP + spool upload. Everything here is best-effort and non-fatal:
+// WiFi, SNTP and spool upload. Everything here is best-effort and non-fatal:
 // the spool absorbs any outage, so the radio being down never costs a shot.
-// tick() only acts when the caller says the detector is quiet — no network
-// (or flash) work during a pour.
+// tick() uploads only when the caller says the machine is quiet: no upload
+// and no flash work during a pour.
 class Net {
 public:
   void begin(Spool* spool);
@@ -15,9 +15,9 @@ public:
   bool timeValid() const;
   void status(Stream& out);
 
-  // Live stream: fire-and-forget frames over WebSocket to the server's fan-
-  // out. Drops silently when disconnected — nothing may ever depend on it;
-  // the spool is the record, this is only the picture on the wall.
+  // Live stream: fire-and-forget frames over WebSocket to the server's
+  // fan-out. Drops silently when disconnected. Nothing may depend on it:
+  // the spool is the record, this is only the live picture.
   bool sendLive(const char* json);   // false = not sent (link down)
   bool liveUp() const;
 
@@ -28,16 +28,13 @@ private:
   bool tz_configured = false;
   uint32_t next_upload_ms = 0;
   uint32_t backoff_ms = 5000;
-  // Consecutive failures on the SAME record. Narrowing quarantine to 422
-  // alone (2026-10-12) was the right call for the data — a 404 or a 503 now
-  // keeps the shot instead of binning it — but it removed the only escape
-  // from head-of-line blocking: Spool::oldest() returns the same record
-  // forever, so one the server will never accept (a 413, or a 2xx without
-  // the ingest marker) stalls every record behind it until the spool fills
-  // and writeShot starts refusing new shots at 90 %. That is invariant 6
-  // again, just slower and quieter. This counter exists so the condition is
-  // at least VISIBLE; it does not skip ahead, because skipping risks
-  // uploading out of order and the right answer is for a human to look.
+  // Consecutive failures on the SAME record. Only a marked 422 quarantines,
+  // so a record the server will never accept otherwise (a 413, or a 2xx
+  // without the ingest marker) stays at the head of the queue:
+  // Spool::oldest() returns it every time and every record behind it waits,
+  // until the spool fills and new shots are refused at 90 % (invariant 6,
+  // slowly). This counter makes that visible. It does not skip ahead:
+  // skipping would upload out of order, and a human should look.
   uint32_t stuck_n = 0;
   String   stuck_path;
   // Was the most recent failure a verdict on THIS record (a misdirected

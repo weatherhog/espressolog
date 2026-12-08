@@ -8,17 +8,15 @@
 // A screen, never a record: the shot's machine facts come from
 // MachineContextTracker and the spool header, not from this.
 //
-// Pure logic, host-tested (test/host/live_display_test.cpp). It sat inline in
-// main.cpp for one commit, which is how machine_context.h's first version
-// shipped two bugs a green suite could not see.
+// Pure logic, host-tested (test/host/live_display_test.cpp).
 //
 // The rules:
 //   - A mode must hold for HOLD_FRAMES consecutive DECODED frames before it
 //     is sent. Counted in frames (Reading::at_us changing), not wall-clock,
-//     so re-polling one glitch frame through a loop() stall cannot pass it.
-//     2026-11-13: one idle frame decoded as TIMER " 95" between two
-//     temperature frames; forwarded, it flashed "9.5 s" on the PWA.
-//     Cost: the PrG banner (a frame or two) is never forwarded — the PWA
+//     so re-polling one misread frame through a loop() stall cannot pass it.
+//     A single idle frame can decode as TIMER " 95" between two temperature
+//     frames; forwarded, it would flash "9.5 s" on the web app.
+//     Cost: the PrG banner (a frame or two) is never forwarded; the web app
 //     shows the blinking setpoint that follows it instead.
 //   - BLANK must hold for BLANK_HOLD_US of frame time. The display blinks
 //     while a value is dialled (blank runs ~200 ms) and during steam
@@ -33,11 +31,11 @@
 //   - Leaving stale resets the frame count, so the hold applies again after
 //     the machine has been off.
 //
-// KNOWN LIMIT: frames are counted as this class OBSERVES them, one reading
+// Known limit: frames are counted as this class observes them, one reading
 // per poll. After a loop() stall, two observed frames of one mode can have
 // unobserved frames of another between them and still count as consecutive.
-// The cost is a cosmetic flash on the PWA; the real fix is counting frames
-// inside DisplayBus, which MachineContextTracker needs too.
+// The cost is a cosmetic flash on the web app. Counting frames inside
+// DisplayBus would fix it, here and in MachineContextTracker.
 class LiveDisplayGate {
 public:
   static constexpr uint8_t  HOLD_FRAMES   = 3;         // ~82 ms at 41 ms/frame
@@ -83,8 +81,8 @@ public:
     if (!link_up) return false;
     // Back off after a failed send. Unsigned elapsed time, like sent_ms, and
     // the flag is dropped once the wait is over: a signed compare against a
-    // deadline that is never cleared locks sends out for ~24.8 days after a
-    // 24.8-day quiet spell (third review, 2026-11-13).
+    // deadline that is never cleared would lock sends out for about 24.8
+    // days after a quiet spell of that length.
     if (have_attempt) {
       if (now_ms - attempt_ms < MIN_GAP_MS) return false;
       have_attempt = false;

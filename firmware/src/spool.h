@@ -3,39 +3,30 @@
 #include "detector.h"
 #include "machine_context.h"
 
-// On-flash / on-wire record header. The upload (stage 4) POSTs the spool file
-// verbatim, so this struct IS the wire format — self-describing, versioned,
-// CRC'd. Fields for stages 4–5 (wall clock, weighing records) exist now so
-// the format never changes underneath already-spooled records.
+// The record header, on flash and on the wire: the upload POSTs the spool
+// file as it is, so this struct is the wire format. It carries its own
+// length and version and a CRC. docs/reference/record-format.md describes
+// every field in every version.
 //
-// Derived shot fields here don't violate invariant 3 (store raw, not
-// derived): the raw samples travel in the same record and detector_version
-// makes them recomputable — they exist so the server can populate `shot`
-// without re-running a detector on day one.
+// The derived shot fields do not break invariant 3 (store raw, not derived):
+// the raw samples travel in the same record and detector_version makes the
+// derived values recomputable.
 //
-// FORMAT VERSION 2 (2026-10-03) added the two machine-sourced fields below
-// and one flag bit. FORMAT VERSION 3 (2026-11-14) added the lever press that
-// started the pump (0c): pump_line and pump_lead_ms. FORMAT VERSION 4
-// (2026-11-15) added the flowmeter pulse train from that press to pour
-// confirmation: three header fields, and the pulse offsets as a TAIL after
-// the samples (see SPOOL_PRE_TAIL_BYTES). FORMAT VERSION 5 (firmware
-// 0.12.0) added setpoint_dc, the brew setpoint dialled on the front panel.
-// FORMAT VERSION 6 (firmware 0.15.0) added machine_on_ms, machine_on_flags
-// and pump_idle_ms: the machine's on-time (raw, from its first counted
-// display frame -- ~4.1 s after power-on) and the pump idle at
-// this shot's press, for the first-shot warm-up question. Older records still
-// exist, both spooled and as fixtures, so the server decodes EVERY version —
-// see server/internal/record. The original intent was that this struct would
-// never change; it changed because 0e and 0c produced facts the machine knows
-// and the logger did not.
+// Format versions: v2 added the two display fields and a flag bit; v3 the
+// lever press that started the pump (pump_line, pump_lead_ms); v4 the
+// flowmeter pulse train from that press to pour confirmation (three header
+// fields and a tail after the samples, SPOOL_PRE_TAIL_BYTES); v5
+// setpoint_dc (firmware 0.12.0); v6 machine_on_ms, machine_on_flags and
+// pump_idle_ms (firmware 0.15.0). Records of every version exist, so the
+// server decodes them all (server/internal/record).
 typedef struct __attribute__((packed)) {
   uint32_t magic;              // 'ESPL' = 0x4C505345
-  uint8_t  format_version;     // 6 — see the version note above
+  uint8_t  format_version;     // 6
   uint8_t  record_type;        // 1 = shot, 2 = weighing
-  uint16_t header_len;         // sizeof(spool_header_t); forward-compat skip
+  uint16_t header_len;         // sizeof(spool_header_t); lets a reader skip a newer header
   uint32_t boot_id;            // + seq = idempotency key
   uint32_t seq;
-  uint64_t started_at_unix_ms; // 0 until SNTP (stage 4)
+  uint64_t started_at_unix_ms; // 0 until the clock is set
   uint32_t started_at_millis;  // always valid; relative ordering within boot
   int16_t  tz_offset_min;
   uint8_t  time_valid;         // 1 = unix_ms trustworthy
@@ -44,11 +35,9 @@ typedef struct __attribute__((packed)) {
   uint8_t  flags;              // bit0 FAULT, bit1 TRUNCATED, bit2 REJECT,
                                // bit3 SETPOINT_TOUCHED, bit4 FLOW_TAP,
                                // bit5 PLACEMENT, bit6 SETPOINT_PENDING,
-                               // bit7 DISTURBED.
+                               // bit7 DISTURBED. All eight are in use.
                                // Keep this list in step with the #defines
-                               // below: this struct is what a second reader
-                               // reads, and a list that stops short reads as
-                               // "the rest are reserved".
+                               // below.
   char     detector_version[8];
   char     firmware_version[16];
   // shot-only (zero for weighing records):
@@ -60,51 +49,52 @@ typedef struct __attribute__((packed)) {
   int32_t  mean_flow_mgps;
   uint32_t flow_win_start_ms;
   uint32_t flow_win_end_ms;
-  // --- format v2: read off the machine's own front display (0e) ---
-  // The boiler temperature the machine was showing immediately before the
-  // pump started. INT16_MIN = not available: the display bus was off, the
-  // tap was not wired, or the reading was stale. NOT the same thing as
-  // brew_temp_c, which is the PID setpoint someone typed in.
+  // --- format v2: read off the machine's front display ---
+  // The temperature the display showed immediately before the pump started.
+  // INT16_MIN = not available: the display tap was off or the reading was
+  // stale. Not the same thing as the brew setpoint (setpoint_dc).
   int16_t  boiler_temp_start_dc;
-  // The machine's OWN shot timer, in tenths of a second — its pump-on to
-  // pump-off measurement, which is truer than the scale's plateau. 0 = not
-  // available. Note it does NOT say which switch direction ran: 1Cup and
-  // 2Cup are byte-identical on the display bus, so that still needs 0c.
+  // The machine's own shot timer for this shot's pump run, in tenths of a
+  // second (from firmware 0.16.1, with exceptions:
+  // docs/reference/record-format.md, "Shot timer: machine_timer_dl").
+  // 0 = not available. It does not say which lever ran: 1Cup and 2Cup look
+  // the same on the display bus (pump_line says).
   uint16_t machine_timer_dl;
-  // --- format v3: the lever press that started the pump (0c) ---
+  // --- format v3: the lever press that started the pump ---
   // Which direction: PumpLine in machine_context.h — 0 not known, 1 1Cup,
   // 2 2Cup, 3 hot water. Steam never runs the pump and is never recorded.
   uint8_t  pump_line;
   // Milliseconds from that press to the detector's t=0 (the backdated first
-  // drip): the pump-on to first-liquid time the schema calls first_drip_ms.
-  // Raw: the difference of two millis() stamps. 0xFFFFFFFF = not known —
-  // switches off, no press within 60 s before t=0, or a pre-v3 record.
+  // drip). Raw: the difference of two millis() stamps. 0xFFFFFFFF = not
+  // known: switches off, no press within 60 s before t=0, or a record
+  // older than v3.
   uint32_t pump_lead_ms;
   // --- format v4: the pulse train from that press to pour confirmation ---
   // Every counted flowmeter pulse from the press until inlet_pulses' window
   // opens, as ms after the press, oldest first: the pre-infusion phase the
-  // per-sample window never sees. Raw — analysis derives pump-on, pause and
+  // per-sample window never sees. Raw: analysis derives pump-on, pause and
   // resume from the gaps. pre_pulse_total is how many lay in the window,
   // 0xFFFF = not captured (no press, flow tap off, weighing record); the
   // first pre_pulse_count of them (at most 256) follow the samples as a
-  // TAIL of uint16 offsets, padded with 0xFFFF to a multiple of 5 entries so
-  // the record still ends on a 10-byte boundary after the header — which,
-  // with the crc as the header's last field, is all a server needs to
-  // recognise a newer format as intact. In the header it would have been a
-  // fixed 512 bytes on every record, weighings included, and pushed them out
-  // of LittleFS's inline storage (review, 2026-11-15).
+  // TAIL of uint16 offsets, padded with 0xFFFF to a multiple of 5 entries.
+  // That way the record still ends on a 10-byte boundary after the header,
+  // which, with the crc as the header's last field, is all a server needs to
+  // recognise a newer format as intact. The offsets are a tail and not a
+  // header field because a fixed 512 bytes on every record, weighings
+  // included, would push those out of LittleFS's inline storage.
   uint16_t pre_pulse_total;
   uint8_t  pre_pulse_flags;    // bit0 COMPLETE: no pulse in the window was lost
   uint16_t pre_pulse_count;    // offsets in the tail
-  // --- format v5: the brew setpoint, off the front display (0e) ---
+  // --- format v5: the brew setpoint, off the front display ---
   // The value last dialled in on the machine (a SETPOINT frame, 80-130 C)
   // while this board watched, in decidegrees, as it stood at pour start.
   // INT16_MIN = no confirmed edit seen since boot (or since the display tap
   // was switched), an edit not yet confirmed (SETPOINT_PENDING is then set),
-  // the display not decoding at pour start, or a weighing. THIS is brew_temp_c's
-  // source when present; boiler_temp_start_dc is what the boiler showed.
+  // the display not decoding at pour start, or a weighing. This is the
+  // source of brew_temp_c when present; boiler_temp_start_dc is what the
+  // display showed.
   int16_t  setpoint_dc;
-  // --- format v6: warm-up (2026-11-22) ---
+  // --- format v6: warm-up ---
   // ms from the machine's first counted display frame -- ~4.1 s after it was
   // powered, which analysis adds -- to this shot's pump press; 0xFFFFFFFF =
   // not known (display tap off, no press, or the newest frame more than 10 s
@@ -127,14 +117,10 @@ typedef struct __attribute__((packed)) {
   uint32_t crc32;              // over header (this field zeroed) + samples + v4 tail
 } spool_header_t;
 
-// The first 8 bytes are identical in every format version, by design —
-// header_len's own comment has always promised "forward-compat skip" and
-// until 2026-10-03 nothing implemented it. Read THIS first, then decide.
-//
-// This matters: a v1 weighing record is a bare 109-byte header, so a
-// reader doing `f.read(&h, sizeof(h))` against the 113-byte v2 struct gets
-// a short read, calls the record invalid and quarantines it. That is
-// losing a shot's dose, which invariant 6 forbids.
+// The first 8 bytes are the same in every format version. A reader reads
+// these first and then header_len bytes, never sizeof(spool_header_t): an
+// older record has a shorter header (a v1 weighing is a bare 109 bytes), and
+// a short read would quarantine it and lose that dose (invariant 6).
 typedef struct __attribute__((packed)) {
   uint32_t magic;
   uint8_t  format_version;
@@ -165,49 +151,45 @@ static_assert(PRE_PULSES_MAX == 256, "the server's PrePulsesMax is 256");
 #define SPOOL_FLAG_TRUNCATED 0x02
 #define SPOOL_FLAG_REJECT    0x04   // detected but <5 g: kept for visibility, excluded server-side
 // v2. Someone entered temperature programming or edited a value while this
-// shot was being recorded. A setpoint change silently invalidates a
-// noise-floor run, and it is over long before anyone reads a level — so it
-// is latched, not sampled.
+// shot was being recorded, which makes the shot not comparable with its
+// neighbours. An edit is over long before anyone reads a level, so it is
+// latched, not sampled.
 #define SPOOL_FLAG_SETPOINT_TOUCHED 0x08
-// v2 (0d). The flowmeter tap was live while this shot was recorded, so each
-// sample's inlet_pulses is a MEASUREMENT. Without it the field is the
-// placeholder 0 it has carried since 0a, and a reader cannot tell "no water
-// moved" from "nothing was counting" — the same distinction INT16_MIN draws
-// for temperature.
+// v2. The flowmeter tap was live while this shot was recorded, so each
+// sample's inlet_pulses is a measurement. Without the flag the field is a
+// placeholder 0, and a reader could not tell "no water moved" from "nothing
+// was counting".
 //
-// A flag rather than a format bump on purpose: the field has existed in
-// sample_t since 0a precisely so the flash layout would not change when 0d
-// arrived, and it did not. What changed is whether the bytes mean anything,
-// which is exactly what a flag is for. Format v2 records written by firmware
-// 0.8.x carry placeholder zeros and no flag, so they read correctly as
-// "the machine did not say".
+// A flag and not a format bump: the field has always been in sample_t, so
+// the layout did not change; what changed is whether the bytes mean
+// anything.
 #define SPOOL_FLAG_FLOW_TAP 0x10
-// 0.11.1. The detector judged the "shot" a cup being set down (ShotResult::
-// placement): its curve rose >20 g within 1 s, which espresso cannot. Kept,
-// so a misjudged real shot is not lost; the server excludes it.
+// Firmware 0.11.1. The detector judged the "shot" a cup being set down
+// (ShotResult::placement): its curve rose more than 20 g within 1 s, which
+// espresso cannot. Kept, so a misjudged real shot is not lost; the server
+// excludes it.
 #define SPOOL_FLAG_PLACEMENT 0x20
-// v5 (0.12.0). A brew-temperature edit had begun and not confirmed before
-// this pour — still blinking at pour start, or cut off earlier by the pump's
-// timer (MachineContext::setpoint_pending; it marks one shot): the setpoint
-// is unknown, and the server must neither carry one onto this shot nor
-// across it. Separate from
-// SETPOINT_TOUCHED on purpose, which also stops the pre-infusion carry.
+// v5 (firmware 0.12.0). A brew-temperature edit had begun and not confirmed
+// before this pour: still blinking at pour start, or cut off earlier by the
+// pump's timer (MachineContext::setpoint_pending; it marks one shot). The
+// setpoint is unknown, and the server must neither carry one onto this shot
+// nor across it. Separate from SETPOINT_TOUCHED, which also stops the
+// pre-infusion carry.
 #define SPOOL_FLAG_SETPOINT_PENDING 0x40
 // Detector 0a.7 (firmware 0.14.0). Something landed on the scale after the
-// shot had substance -- more than 5 g above the peak (ShotResult::disturbed
+// shot had substance: more than 5 g above the peak (ShotResult::disturbed
 // has the exact rule for each phase). While settling after a confirmed stop
 // its mass was kept out of the yield; during the pour, or after a forced
 // stop, it is only flagged, and a reader should distrust that shot's yield
-// and mean flow. The flag alone does
-// not exclude. A clear bit means "not disturbed" only from 0a.7; older
-// detectors never set it.
+// and mean flow. The flag alone does not exclude. A clear bit means "not
+// disturbed" only from 0a.7; older detectors never set it.
 #define SPOOL_FLAG_DISTURBED 0x80
 
 
 // LittleFS spool: one file per record under /spool, written only when no
 // shot is in progress (invariant 2), deleted only on confirmed upload
-// (invariant 6, stage 4). At >90 % full it refuses new writes and screams —
-// silently dropping the oldest record is also "losing a shot".
+// (invariant 6). Above 90 % full it refuses new writes and says so loudly:
+// silently dropping the oldest record would also be losing a shot.
 class Spool {
 public:
   bool begin();
@@ -219,7 +201,7 @@ public:
   bool remove(const String& name);
   void list(Stream& out);
   bool dump(const String& name, Stream& out);   // header summary + sample CSV
-  String oldest();                              // "" if empty (stage 4 upload order)
+  String oldest();                              // "" if empty; the upload order
   size_t pendingCount();
   // Records sitting in /spool/bad. They never upload and `format` destroys
   // them, so anything that asks "how much would I lose" must count these too.

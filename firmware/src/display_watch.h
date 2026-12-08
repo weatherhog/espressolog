@@ -2,11 +2,13 @@
 #include <stdint.h>
 #include "machine_context.h"
 
-// v6 (firmware 0.15.1): the display-ring bookkeeping that judges the FIRST
-// bus activity after the tap is switched on -- a power-up is frame-silent
-// until +4.1 s, a running machine is not (MachineContextTracker). Pure, so
-// the host tests can simulate the ring (test/host/machine_context_test.cpp);
-// main.cpp feeds it once per drain (pollDisplay).
+// The display-ring bookkeeping that judges the first bus activity after the
+// tap is switched on (the record-format v6 field machine_on_ms; this
+// judgement from firmware 0.15.1): a machine powering up sends no counted
+// frame (66, 67 or 133 bits) until about 4.1 s, a running machine does
+// (MachineContextTracker). Pure, so the host tests can simulate the
+// ring (test/host/machine_context_test.cpp); main.cpp feeds it once per
+// drain (pollDisplay).
 //
 // "Whole capture": the ISR ring keeps the OLDEST edges and drops the newest
 // when full, so after a drop the bus was watched whole again only from the

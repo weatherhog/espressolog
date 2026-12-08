@@ -6,12 +6,10 @@
 // (test/host/drive_bench_test.cpp); main.cpp's `drive` command owns the
 // pins and feeds this with sampled levels.
 //
-// THIS IS A BENCH TOOL, NOT `drivetest`. It times one channel per run and
-// reports what it saw; it does not decide whether a press would latch, and
-// it reads no machine line. The on-machine `drivetest` of
-// docs/reference/drive.md still has open design defects (a positive control
-// for the sense line, continuous sense sampling, the half-failed photoMOS)
-// and is not built.
+// This is a bench tool, not the on-machine self-test (`drivetest`). It times
+// one channel per run and reports what it saw; it does not decide whether a
+// press would latch, and it reads no machine line. `drivetest` is not built
+// and its design has open defects (docs/reference/drive.md, "Not built").
 
 // One Q readback, sampled continuously from the trigger.
 struct QTrace {

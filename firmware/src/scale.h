@@ -12,20 +12,19 @@ class RemoteScalesScanner;
 enum class ScaleRole : uint8_t { YIELD = 0, DOSE = 1 };
 
 // Queue element, producer (NimBLE host task) → consumer (loop()). The BLE
-// callback does nothing but convert g→mg, stamp millis() and enqueue —
-// timestamps at arrival make the consumer latency-tolerant, and no detector
-// or flash work ever runs on the BLE stack's task.
+// callback only converts g to mg, stamps millis() and enqueues: a stamp at
+// arrival makes the consumer tolerant of latency, and no detector or flash
+// work runs on the BLE stack's task.
 struct ScaleSample {
   uint32_t t_ms;
   int32_t  weight_mg;
   uint8_t  role;
 };
 
-// Dual-Bookoo manager around the vendored remote_scales library: slot per
-// role, role bound to a MAC in NVS, reconnect with backoff (the Themis
-// sleeps after ~9 min idle, MEASURED — reconnection is a steady state, not
-// an error).
-// Stage 1 uses only the YIELD slot; the DOSE slot arrives in stage 5.
+// Manager for two Bookoo scales around the vendored remote_scales library:
+// one slot per role, each role bound to a MAC in NVS, reconnect with
+// backoff. The scale sleeps after about 9 min idle (measured), so
+// reconnecting is the normal case, not an error.
 class ScaleManager {
 public:
   enum class SlotState : uint8_t { UNBOUND, SCANNING, CONNECTING, CONNECTED, LOST };
@@ -71,8 +70,9 @@ private:
 
   static constexpr uint32_t STALE_MS      = 3000;
   // The shot detector ends a shot when the yield scale is quiet this long
-  // (ShotDetector::tick()); a shorter limit than the link's own give-up time
-  // ends normal shots on routine BLE gaps (review 2026-11-23).
+  // (ShotDetector::tick()). The two limits must be equal: a detector limit
+  // shorter than the link's own give-up time ends normal shots on routine
+  // BLE gaps.
   static_assert(STALE_MS == ShotDetector::SCALE_QUIET_MS,
                 "ShotDetector::SCALE_QUIET_MS must equal ScaleManager::STALE_MS");
   static constexpr uint32_t BACKOFF_MIN_MS = 1000;
@@ -94,18 +94,13 @@ private:
   void updateScanState();
   bool anyConnecting() const;
 
-  // The blocking BLE connect, off loop(). Until 2026-11-15 tryConnect() ran
-  // dev->connect() inline, and with the grinder scale gone loop() stalled
-  // ~1.8 s every few seconds retrying it: switch presses fell inside the
-  // stalls and were missed outright (shot 181), and the brew guard — which
-  // needs those presses — went blind with them (invariant 2). Why "every
-  // few seconds" rather than a growing backoff is INFERRED, not observed: a
-  // scale that accepts the connection and then sends nothing went stale in
-  // 3 s, and dropConnection() reset the backoff to 1 s each time. It now
-  // grows to 30 s across links that delivered no weight, and only to 4 s
-  // across links that did (dropConnection has both). (A draft of
-  // this comment blamed the scanner for never forgetting a scale; it does —
-  // every scan restart clears its list.)
+  // The blocking BLE connect runs in its own task, off loop(). Inline it
+  // stalled loop() about 1.8 s per attempt, and with one scale absent the
+  // retries came every few seconds: lever presses fell inside the stalls
+  // and were missed, and the brew guard, which needs them, missed them too
+  // (invariant 2). The retry backoff grows to 30 s across links that
+  // delivered no weight and only to 4 s across links that did
+  // (dropConnection()).
   QueueHandle_t connect_queue = nullptr;
   static void connectTask(void* arg);
 

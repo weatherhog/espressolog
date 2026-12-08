@@ -1,18 +1,18 @@
 #pragma once
 #include <stdint.h>
 
-// The most recent counted flowmeter pulses, as millis() timestamps, so a shot
-// can carry the pulse train from the lever press to pour confirmation (spool
-// v4): the pre-infusion phase, which the per-sample inlet_pulses window —
-// opened at pour confirmation — never sees.
+// The most recent counted flowmeter pulses, as millis() timestamps. A shot
+// record carries the pulse train from the lever press to pour confirmation
+// (record format v4 and later): the pre-infusion phase, which the per-sample
+// inlet_pulses count, opened at pour confirmation, never sees.
 //
-// Pure logic, host-tested (test/host/pulse_log_test.cpp). Fed from
-// pollFlow() with each pulse the glitch filter COUNTED, so the train matches
-// the counts the shot already stores.
+// Pure logic, host-tested (test/host/pulse_log_test.cpp). pollFlow() feeds
+// it each pulse the glitch filter counted, so the train matches the counts
+// the shot stores.
 //
-// 512 entries is ~22 s at the ~23 pulses/s a 2026-11-13 flush showed: more
-// than a press-to-confirmation phase (seconds) needs, so the pulses are still here
-// at pour start, when they are copied out.
+// 512 entries is about 22 s at the ~23 pulses/s seen on a flush: more than
+// the seconds from press to confirmation, so the pulses are still here at
+// pour start, when they are copied out.
 class PulseLog {
 public:
   static constexpr uint16_t N = 512;
@@ -46,9 +46,9 @@ public:
   // window in all — more than were copied if max_out was too small.
   // `complete` is false when pulses in the window may be missing, so the
   // total is only a lower bound: the ring is full and its oldest entry is
-  // not before the window (it has overwritten the start of it — or all of
-  // it, review 2026-11-15), or a gap (clear(), markGap()) was recorded at or
-  // in the window or within GAP_SLACK_MS after its end (the drain notices a
+  // not before the window (it has overwritten the start of the window, or
+  // all of it), or a gap (clear(), markGap()) was recorded at or in the
+  // window or within GAP_SLACK_MS after its end (the drain notices a
   // loss late). Offsets saturate at 65535 ms; callers keep windows shorter
   // than that.
   uint16_t extract(uint32_t from_ms, uint32_t to_ms, uint16_t* out, uint16_t max_out,
@@ -65,21 +65,19 @@ public:
     }
     *copied = n;
     // A full ring whose oldest entry is at or after from_ms has overwritten
-    // whatever lay between from_ms and it. (Until 2026-11-15 this only
-    // caught an oldest entry INSIDE the window, so a window overwritten
-    // entirely read "complete, 0 pulses".)
+    // whatever lay between from_ms and it, possibly the whole window.
     const bool overwritten = count == N && (int32_t)(ring[oldest] - from_ms) >= 0;
     // Unsigned offset from the window's start, like the pulses: a gap long
-    // before the window is a huge offset and does not count, and — unlike the
-    // signed compare used until review 2026-11-15 — a gap 25 days old does
-    // not flip sign and condemn every window after it.
+    // before the window is a huge offset and does not count, however old
+    // it is.
     const bool gapped = have_gap && (uint32_t)(gap_ms - from_ms) <= span + GAP_SLACK_MS;
     *complete = !overwritten && !gapped;
     return total;
   }
 
-  // v6: how long the flowmeter had been silent before press_ms -- the newest
-  // pulse strictly before it, i.e. the end of the previous pump run. False
+  // Record format v6: how long the flowmeter had been silent before
+  // press_ms, counted from the newest pulse strictly before it, which is
+  // the end of the previous pump run. False
   // (not known) when no pulse before it is logged, or a gap (clear(),
   // markGap()) lies between that pulse and the press: pulses may be missing
   // there, so the idle time could be shorter than it looks. A ring that has
@@ -87,8 +85,8 @@ public:
   //   Also false when that pulse is within RUNNING_MS of the press: press_ms
   // is the first POLL that saw the lever, and pulses carry their interrupt
   // time, so after a loop() stall across the press the new run's own first
-  // pulses sit just before it (review 2026-11-22). An idle under a second
-  // is not told apart from that and is reported as not known.
+  // pulses sit just before it. An idle under a second is not told apart
+  // from that and is reported as not known.
   bool idleBefore(uint32_t press_ms, uint32_t* idle_ms) const {
     const uint16_t oldest = (uint16_t)((head + N - count) % N);
     bool found = false;

@@ -34,9 +34,9 @@ void ScaleManager::begin(QueueHandle_t out_queue) {
     s.bound_mac = prefs.getString(nvsKey(s.role), "");
     s.bound_mac.toLowerCase();
   }
-  // The dose slot only runs once deliberately bound ('assign dose <mac>' or
-  // secrets.h) — auto-binding the *second* scale would be a guess about
-  // which physical scale plays which role.
+  // The dose slot only runs once it has been bound on purpose (`assign dose
+  // <mac>` or secrets.h): binding the second scale automatically would be a
+  // guess about which physical scale plays which role.
   slots[1].enabled = !slots[1].bound_mac.isEmpty();
 #ifdef SCALE_YIELD_MAC
   if (slots[0].bound_mac.isEmpty()) {
@@ -88,8 +88,8 @@ void ScaleManager::tickSlot(Slot& s, uint32_t now) {
       // Staleness beats the BLE supervision timeout when the scale falls
       // asleep: "connected" with no notifications is not a working scale.
       // Signed: last_sample_ms is written from the BLE task with its own
-      // millis(), which can be newer than this `now` — unsigned, that wrapped
-      // and dropped a healthy scale as stale (review, 2026-11-15).
+      // millis(), which can be newer than this `now`; unsigned, that would
+      // wrap and drop a healthy scale as stale.
       if ((int32_t)(now - s.last_sample_ms) > (int32_t)STALE_MS) {
         dropConnection(s, now, "stale (no samples)");
         break;
@@ -129,10 +129,10 @@ void ScaleManager::tickSlot(Slot& s, uint32_t now) {
         // a DROP backs off is link_backoff_ms's business (dropConnection).
         s.backoff_ms = BACKOFF_MIN_MS;
         s.connected_at_ms = now;
-        // MUST STAY HERE, AFTER the acquire load above: it overwrites the
-        // stamp of the lib's injected setWeight(0) — which ran inside
-        // connect(), before connectTask's release store — so dropConnection
-        // can tell a real notification by a stamp after connected_at_ms.
+        // Must stay here, after the acquire load above: it overwrites the
+        // stamp of the library's injected setWeight(0), which ran inside
+        // connect(), before connectTask's release store. dropConnection can
+        // then tell a real notification by a stamp after connected_at_ms.
         s.last_sample_ms = now;
         Serial.printf("# scale[%s] connected: %s (%lu ms, off the loop)\n",
                       s.role == ScaleRole::YIELD ? "yield" : "dose",
@@ -154,18 +154,17 @@ void ScaleManager::dropConnection(Slot& s, uint32_t now, const char* why) {
                 s.role == ScaleRole::YIELD ? "yield" : "dose", why);
   s.dev.reset();   // destroys the NimBLE client; no sample lands after this
   s.state = SlotState::LOST;
-  // Did this link deliver a real sample? Decided here, from the stamps,
-  // rather than by a flag set on a later CONNECTED tick, which a loop()
-  // stall could skip (review 3, 2026-11-15). One gap remains: samples that
-  // arrive between connect() returning and loop() seeing CONNECT_OK are
-  // overwritten there with the injected 0 g's stamp, so a link that
-  // delivers only in that window and then drops reads as silent. See
-  // CONNECT_OK on why the lib's injected 0 g does not count.
+  // Did this link deliver a real sample? Decided here, from the stamps, and
+  // not by a flag set on a later CONNECTED tick, which a loop() stall could
+  // skip. One gap remains: samples that arrive between connect() returning
+  // and loop() seeing CONNECT_OK are overwritten there with the injected
+  // 0 g's stamp, so a link that delivers only in that window and then drops
+  // reads as silent. See CONNECT_OK on why the injected 0 g does not count.
   const bool delivered = (int32_t)(s.last_sample_ms - s.connected_at_ms) > 0;
-  // Two drop backoffs (reviews 2026-11-15):
-  //  - silent links (connect, then nothing — what an asleep scale is
-  //    inferred to do) grow link_backoff_ms to BACKOFF_MAX_MS, so they no
-  //    longer retry every second;
+  // Two drop backoffs:
+  //  - silent links (connect, then nothing, which is what an asleep scale
+  //    is inferred to do) grow link_backoff_ms to BACKOFF_MAX_MS, so they
+  //    do not retry every second;
   //  - delivering links grow flap_backoff_ms only to FLAP_BACKOFF_MAX_MS: a
   //    hiccup just after a wake never waits 30 s (a whole pour), and a scale
   //    flapping at the edge of range does not hold the radio every second.

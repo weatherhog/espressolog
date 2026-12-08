@@ -1,9 +1,9 @@
 #pragma once
-// 0a.9: what the detector's pump hold is told each loop() pass
-// (ShotDetector::PumpRun, detector.h). Pure, so the host test can drive the
-// real MachineContextTracker through display gaps into the real detector
-// (pump_run_test.cpp) -- a simulated tracker missed that the tracker records
-// a rise only on the second frame after a gap (review of 0379cd2).
+// What the detector's pump hold is told on each loop() pass
+// (ShotDetector::PumpRun, detector.h; detector 0a.9). A pure function, so the
+// host test drives the real MachineContextTracker through display gaps into
+// the real detector (pump_run_test.cpp): the tracker records a rise only on
+// the second frame after a gap, which a simulated tracker would not show.
 #include <stdint.h>
 #include "detector.h"
 #include "machine_context.h"
@@ -26,8 +26,8 @@ inline ShotDetector::PumpRun makePumpRun(bool live, bool fresh, const MachineCon
   pr.known = true;
   pr.start_ms = back(start_us);
   pr.last_rise_ms = back(rise_us);
-  // The last DECODED frame, not the poll: polls go on through dropped
-  // frames (review of 5e7653f).
+  // The last decoded frame, not the poll: polls go on through dropped
+  // frames.
   pr.read_until_ms = back(frame_us);
   return pr;
 }

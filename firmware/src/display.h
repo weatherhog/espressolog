@@ -2,58 +2,51 @@
 #include <stdint.h>
 #include <stddef.h>
 
-// Ascaso Dream PID front-display bus. Decoded over 0b (2026-09-28) and
-// 0e (2026-10-03). See docs/reference/display-bus.md for the probe point,
-// the measured protocol, and where the captures everything here was derived
-// from are kept, with their channel mapping and sample rates.
+// Ascaso Dream PID front-display bus. docs/reference/display-bus.md has the
+// probe point, the measured protocol and the captures all of this was
+// derived from, with their channel mapping and sample rates.
 //
 // The bus is I²C: the mainboard is the master, the display board's LED
-// driver is the slave at address 0x00 — almost certainly an AS1115 with
-// keyscan at its factory address, though no chip on this machine has been
-// read (I²C observed, AS1115 inferred, 2026-10-31, from the captures; docs/reference/display-bus.md has the
-// transaction anatomy). ~9.9 kHz SCL on ESD4, SDA on ESD1. This decoder
-// does not speak I²C: it counts SCL rising edges, samples SDA on each, and
-// reads segment bits by offset — which works because the mainboard's
-// transactions are fixed in shape. Every frame below is three I²C
-// transactions, and each STOP set-up — plus the repeated START in the
-// keyscan read — adds one SCL edge: three in the digit frame, four in the
-// keyscan frame, so the counts are 66 and 67 rather than 63.
-// (This header said "plain synchronous serial, NOT I²C whatever sigrok's
-// i2c decoder claims" until 2026-10-31. sigrok was right.)
+// driver is the slave at address 0x00. The driver is inferred to be an
+// AS1115 with keyscan at its factory address; no chip on this machine has
+// been read. About 9.9 kHz SCL on ESD4, SDA on ESD1. This decoder does not
+// speak I²C: it counts SCL rising edges, samples SDA on each, and reads
+// segment bits by offset, which works because the mainboard's transactions
+// are fixed in shape. Every frame below is three I²C transactions, and each
+// STOP set-up, plus the repeated START in the keyscan read, adds one SCL
+// edge: three in the digit frame, four in the keyscan frame, so the counts
+// are 66 and 67 rather than 63.
 //
 // FRAME STRUCTURE. Every ~41 ms the bus sends a 67-bit frame carrying the
 // BUTTON state, then a 66-bit frame carrying the DIGITS. The gap between
 // the pair usually falls under FRAME_GAP_US, so they arrive glued together
-// as one 133-bit frame — 67 + 66 = 133. When the gap runs long they arrive
+// as one 133-bit frame (67 + 66). When the gap runs long they arrive
 // separately, which happens 1–8 % of the time depending on how hard the
-// heater is working. An earlier version of this decoder only understood
-// the merged form and silently dropped every split digit frame, including
-// the timer's own `000`.
+// heater is working. All three lengths have to be decoded: a decoder that
+// knows only the merged form drops every split digit frame, including the
+// timer's own `000`.
 //
 // DIGITS. Three 7-segment fields, MSB = segment a, order abcdefg. Idle the
 // display shows boiler temperature in °C; during a brew the machine takes
 // it over for a shot timer in tenths of a second. That timer is the
-// machine's own pump-on to pump-off measurement — a truer shot boundary
+// machine's own pump-on to pump-off measurement, a truer shot boundary
 // than a scale can infer. It does NOT say which switch direction ran:
-// 1Cup and 2Cup emit byte-identical button frames, so J2 sensing (0c)
-// still has a job.
+// 1Cup and 2Cup emit byte-identical button frames, so that comes from the
+// J2 switch tap.
 //
 // THE MODE BIT. Bit 47 of the digit frame is the middle digit's DECIMAL
-// POINT — D7 of the AS1115 digit-1 byte — and the mainboard lights it
-// while the display is showing a timer (it reads `16.9`) and never while it
-// is showing a temperature — verified across every capture, including a
+// POINT, D7 of the AS1115 digit-1 byte. The mainboard lights it while the
+// display is showing a timer (it reads `16.9`) and never while it is
+// showing a temperature: verified across every capture, including a
 // setpoint ramp through 96…120 °C where it stays clear. So "100" is
-// unambiguous. (Called a mode flag here until 2026-10-31; functionally it
-// still is one.) This decoder used to guess,
-// by assuming three digits that stopped changing for 1.5 s must be a
-// temperature; the machine had been saying so outright all along.
+// unambiguous and the decoder needs no heuristic to tell the two apart.
 //
 // LETTERS. The display is not digits-only: the SET UP menu renders Ud, Pr,
 // Cr, OFF and U, and a short press of the left button shows PrG while the
-// brew temperature is being changed — which is exactly the event that
-// silently invalidates an 0f noise-floor run. Note `S` is the same seven
-// segments as `5` and `O` the same as `0`, so `PrS` reads `Pr5` and `OFF`
-// reads `0FF`. That is the display's limitation, not ours.
+// brew temperature is being changed, which is the event a shot record has
+// to flag (setpointTouched()). Note `S` is the same seven segments as `5`
+// and `O` the same as `0`, so `PrS` reads `Pr5` and `OFF` reads `0FF`.
+// That is the display's limitation, not the decoder's.
 //
 // Pure logic, exactly like ShotDetector: no I/O, no clock of its own. It
 // consumes edges timestamped by the caller at arrival, so ISR latency can
@@ -73,40 +66,38 @@ public:
   static constexpr uint32_t FRAME_GAP_US = 1000;     // clock idle this long ends a frame
 
   // BLANK is its own mode on purpose. An all-blank display is NOT zero
-  // degrees, and folding it into TEMPERATURE made the decoder report
-  // 0 °C every time the display blinked — which it does, constantly,
-  // whenever the setpoint is being adjusted.
+  // degrees, and the display blanks constantly while the setpoint is being
+  // adjusted; folded into TEMPERATURE, every blink would read as 0 °C.
   //
-  // SETPOINT is a number shown while the display is blinking: the value
-  // being dialled in, not the boiler. Mode::TEMPERATURE used to cover
-  // both, so a ramp to 120 looked like a boiler at 120.
+  // SETPOINT is a number shown while the display is blinking fast: the
+  // value being dialled in, not the boiler. Without it a ramp to 120 looks
+  // like a boiler at 120.
   //
-  // TARGET is a number shown during the SLOW blink — steam (`165`) and the
-  // cooldown after it (` 95`): "a target it has not reached"
+  // TARGET is a number shown during the SLOW blink, steam (`165`) and the
+  // cooldown after it (` 95`): a target the machine has not reached
   // (docs/reference/display-bus.md). Not the boiler either, and not an edit.
-  // Appended last so the existing values keep their numbers.
+  // It is last so that the other values keep their numbers.
   enum class Mode : uint8_t { NONE, TEMPERATURE, TIMER, TEXT, BLANK, SETPOINT, TARGET };
 
   // THE DISPLAY BLINKS FOR TWO REASONS AND ONLY THE PERIOD TELLS THEM APART.
-  // The period is measured between blank ONSETS — the first blank after a
-  // value shown for at least MIN_SHOWN_US (below) — never between blank
-  // frames: one blank lasts several
-  // frames 41 ms apart, and counting frames latched every steam cycle until
-  // 2026-11-13. Measured (docs/reference/display-bus.md):
+  // The period is measured between blank ONSETS, the first blank after a
+  // value shown for at least MIN_SHOWN_US (below), never between blank
+  // frames: one blank lasts several frames 41 ms apart, so counting frames
+  // would latch on every steam cycle. Measured
+  // (docs/reference/display-bus.md):
   //   setpoint edit       onset-to-onset ~410 ms   -> adjusting, latches
   //   steam / cooldown    onset-to-onset 1.021-1.101 s -> target, no latch
-  // One onset alone is nothing — which is what keeps a cold boot's single
+  // One onset alone is nothing, which is what keeps a cold boot's single
   // blank, and a hot-plug fragment followed by a blank, from latching.
   //
   // AN ONSET COUNTS ONLY IF THE VALUE WAS SHOWN FOR MIN_SHOWN_US. A single
   // decodable non-blank frame inside one of steam's ~0.55 s blanks would
-  // otherwise make a second onset 41 ms later and latch exactly as the
-  // pre-0.9.9 rule did (review, 2026-11-13). Measured in TIME, not frames:
-  // a setpoint blink can send ONE frame for the shown value and then nothing
-  // until the next blank ~209 ms later (2026-10-03-display-bus-buttons.sr,
-  // 6.150 -> 6.359 s), while steam's shown phases carry 10-11 frames. A
-  // frame-count guard was tried first and stopped real edits being
-  // recognised.
+  // otherwise make a second onset 41 ms later and latch. The guard is in
+  // TIME, not frames: a setpoint blink can send ONE frame for the shown
+  // value and then nothing until the next blank ~209 ms later
+  // (2026-10-03-display-bus-buttons.sr, 6.150 -> 6.359 s), while steam's
+  // shown phases carry 10-11 frames. A frame-count guard was tried and
+  // stopped real edits being recognised.
   static constexpr uint32_t MIN_SHOWN_US        = 120000;
   static constexpr uint32_t BLINK_WINDOW_US     = 600000;   // < this: setpoint edit
   static constexpr uint32_t TARGET_BLINK_MAX_US = 1600000;  // < this: steam-class blink
@@ -183,49 +174,46 @@ public:
     return last.mode == Mode::NONE || (t_us - last.at_us) > max_age_us;
   }
 
-  // Call when the reader is attached to a live bus — `display on`, and the
+  // Call when the reader is attached to a live bus: `display on`, and the
   // boot path that restores it from NVS. The ISR starts wherever the bus
   // happens to be, so the first frame assembled is a FRAGMENT of the one
-  // already in progress: arbitrary length, arbitrary alignment. It is
-  // garbage and should not be decoded.
+  // already in progress: arbitrary length, arbitrary alignment. It must not
+  // be decoded, so the first decodable frame after this call is discarded.
   //
-  // In practice the fragment is usually rejected by LENGTH first — only
-  // ~2.4 % of attach points land on 66/67/133 — so the guard normally
+  // In practice the fragment is usually rejected by LENGTH first (only
+  // ~2.4 % of attach points land on 66/67/133), so the guard normally
   // spends itself on the first *good* frame instead. That costs one frame,
-  // ~41 ms, to prevent a bogus decode 2.4 % of the time. Cheap end of the
-  // trade. On the boot path the whole init burst is non-decodable, so the
-  // guard survives it and is spent on the first 66-bit reading at +4.1 s.
+  // ~41 ms, to prevent a bogus decode 2.4 % of the time. On the boot path
+  // the whole init burst is non-decodable, so the guard survives it and is
+  // spent on the first 66-bit reading at +4.1 s.
   //
-  // What it actually decodes as, measured over 60000 simulated attach
-  // points against three real captures: **`-88`-class readings**, 37–51
-  // times per capture. Not blanks — ZERO blank-decoding fragments on a
-  // non-blinking display. Blast radius is small (`-` fails the numeric
-  // test, so it lands in Mode::TEXT, which MachineContextTracker ignores)
-  // but a reading invented from the wrong bit offsets has no business
-  // reaching a consumer.
+  // What a fragment decodes as, measured over 60000 simulated attach
+  // points against three real captures: `-88`-class readings, 37–51 times
+  // per capture, and never a blank on a non-blinking display. The damage
+  // would be small (`-` fails the numeric test, so it lands in Mode::TEXT,
+  // which MachineContextTracker ignores) but a reading invented from the
+  // wrong bit offsets should not reach a consumer.
   //
-  // There is a structural reason the obvious fear does not materialise:
-  // the digit field offsets 106/115/124 are exactly 67 — the button-frame
-  // length — above 39/48/57, so **the digit frame is the last 66 bits of
-  // the merged 133**. A tail fragment of exactly 66 bits IS the correctly
-  // aligned digit frame. The one length that reaches readDigits() is
-  // self-correcting.
+  // A tail fragment of exactly 66 bits is harmless for a structural
+  // reason: the digit field offsets 106/115/124 are exactly 67, the
+  // button-frame length, above 39/48/57, so the digit frame is the last 66
+  // bits of the merged 133 and such a fragment IS the correctly aligned
+  // digit frame.
   //
-  // DO NOT cite this as the cause of the 2026-10-07 SETPOINT-TOUCHED. It
-  // was first attributed here and that was wrong twice over: a clean
-  // attach yields one fragment, one blank cannot latch, and fragments do
-  // not decode as blanks anyway. The cause was reproduced on the bench
-  // instead — see docs/reference/display-bus.md, "Tapping it".
+  // A clean attach cannot set the setpoint-touched latch: it yields one
+  // fragment, one blank cannot latch, and fragments do not decode as
+  // blanks. What can set it at the tap is in
+  // docs/reference/display-bus.md, "Tapping it".
   //
   // It also drops a half-frame left behind by a previous detach, which
-  // used to be flushed on the next attach stamped with the pre-detach
-  // timestamp. Nobody had hit that; it is fixed here regardless.
+  // would otherwise be flushed on the next attach with the pre-detach
+  // timestamp.
   void beginCapture();
-  // v6 (0.15.1): the timestamp (micros) of the first bus ACTIVITY since
-  // beginCapture() -- the first frame of a recognised length, decodable or
-  // not; the frame's own time, not when it was polled -- for telling a
-  // machine powering up (frame-silent until +4.1 s) from one already
-  // running (a frame every 41 ms). False until there is one.
+  // The timestamp (micros) of the first bus ACTIVITY since beginCapture():
+  // the first frame of a recognised length, decodable or not, at the
+  // frame's own time, not when it was polled. It tells a machine powering
+  // up (frame-silent until +4.1 s) from one already running (a frame every
+  // 41 ms). False until there is one.
   bool firstFrameUs(uint32_t* t_us) const { if (have_first) *t_us = first_us; return have_first; }
 
   // Exposed for the host test: decode one complete frame directly.

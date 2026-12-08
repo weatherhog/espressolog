@@ -58,11 +58,11 @@ function ShotRow({ shot, curve, selected, tone, onClick, onDelete }) {
 }
 
 // Which bag is in the hopper is SERVER state (bean.loaded_at), not a
-// per-browser preference. It used to live in localStorage, which meant the
-// server never learned it — so a shot could only get a bean if a human
-// opened the Capture screen, and opening the app on another device showed
-// an empty hopper. Ingest now attributes the loaded bag to every shot, so
-// this has to be the same answer everywhere.
+// per-browser preference. In localStorage the server would never learn it:
+// a shot could only get a bean if a human opened the Capture screen, and
+// opening the app on another device would show an empty hopper. Ingest
+// attributes the loaded bag to every shot, so this has to be the same
+// answer everywhere.
 function loadedBeanId(beans) {
   const loaded = (beans || []).filter((b) => b.loaded_at);
   if (!loaded.length) return null;
@@ -200,8 +200,8 @@ export default function App() {
           key={(shots || []).find((s) => !s.excluded && s.tasting_id == null)?.id ?? "none"}
           shots={shots} beans={beans} justSaved={justSaved}
           // Deliberately does NOT switch tabs. Jumping to Shots on every
-          // save cost a tab-switch back for the common case of tagging
-          // several pending shots in a row.
+          // save would cost a tab-switch back for the common case of
+          // tagging several pending shots in a row.
           onSaved={(info) => { setJustSaved(info); refresh(); }} />
       )}
       {tab === "beans" && (

@@ -2,10 +2,10 @@
 //
 // A hooks violation is invisible to `vite build` and to every test in this
 // repo — it compiles, it bundles, it deploys, and then React throws at
-// runtime the first time the hook count changes between renders. That
-// happened here: a `useState` below an early `return` white-screened the
-// capture screen on its own advertised workflow, and four rounds of
-// human-and-model review had missed it. Static analysis would not have.
+// runtime the first time the hook count changes between renders. A
+// `useState` below an early `return` white-screens the capture screen on
+// its own advertised workflow (src/Capture.jsx), and reading the code does
+// not reliably catch it. Static analysis does.
 //
 // Everything else is deliberately quiet. This is a single-user PWA, not a
 // codebase that needs a style opinion, and a lint that cries wolf about

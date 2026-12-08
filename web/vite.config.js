@@ -1,8 +1,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
-// The default is the scrubbed placeholder — the real host was removed from
-// this repo's history when it went public. Pass the target in:
+// The default is a placeholder host. Pass the real target in:
 //   ESPRESSOLOG_API=http://<host>:8080 npm run dev
 const API = process.env.ESPRESSOLOG_API || "http://espressolog.lan:8080";
 

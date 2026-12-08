@@ -11,13 +11,13 @@
 // hot-water draw (the display runs no timer then) or with the display tap
 // off; a flush pressed inside the 5 s settle (the timer is copied at
 // completion), which leaves the flush's first seconds; and before 0.9.7 a
-// misread " 95" idle frame, 9.5 s. From 0.16.1 (the timer-own-run fix,
-// branch claude/timer-own-run until it merges) the firmware stores only a
-// run it saw start, with two exceptions that branch's CLAUDE.md lists: a
-// flush pressed after pump-off but before the scale's stop is stored at its own full length, which can read above OR below the
-// press-to-stop span p (a 1Cup flush after a 2Cup shot: 10.5 against 32);
-// and a pour confirmed within 0.5 s of another run's last count carries
-// that run.
+// misread " 95" idle frame, 9.5 s. From 0.16.1 the firmware stores only a
+// run it saw start, with two exceptions (docs/reference/display-bus.md,
+// "What the firmware stores as the shot timer"): a flush pressed after
+// pump-off but before the scale's stop is stored at its own full length,
+// which can read above OR below the press-to-stop span p (a 1Cup flush
+// after a 2Cup shot: 10.5 against 32); and a pour confirmed within 0.5 s of
+// another run's last count carries that run.
 //
 // The rule, in order:
 //  - a confirmed hot-water press (pump_line 3), any firmware: rejected --
@@ -32,8 +32,8 @@
 //    check real 0a.9 records before widening), 9 s on 0a.7 and earlier
 //    (a lift while settling pushed stop_ms up to ~7 s late; shot 212:
 //    timer 35.9, p 42.3) or any other detector, until one is checked and
-//    named here (as migrations 016/017 name the versions they judge). That also catches
-//    0.16.1's late flush, which is detector 0a.8 or 0a.9;
+//    named here (as migrations 016/017 name the versions they judge). That
+//    also catches 0.16.1's late flush, which is detector 0a.8 or 0a.9;
 //  - 0.16.1+ with no usable p: trusted;
 //  - older, no usable p: on a v3+ record (pump_line set) with no press
 //    at all (pump_line 0), unchecked -- a missed hot-water press looks the

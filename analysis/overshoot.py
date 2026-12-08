@@ -16,7 +16,7 @@ FINDINGS (2026-09-28, n=38 after exclusions)
   within +-0.14 g at 2 sigma -- a third of a +-0.5 g tolerance. Stop-at-
   weight is viable on this machine.
 
-  This is a THRESHOLD TRIGGER, not a control loop, so 0f's 12% flow noise
+  This is a THRESHOLD TRIGGER, not a control loop, so the 12 % flow noise
   floor does not gate it. Different problem, much easier.
 
   Measured later than ~3 s the spread doubles, because the Bookoo's load
@@ -31,18 +31,17 @@ TWO EXCLUSIONS, both earned rather than assumed
 
   Lift-terminated shots. Seven of the 45 rows CLEAN returns have NO samples
   after stop_ms at all -- the curve ends exactly there because the cup was
-  lifted and the detector finalised at the peak. (Said "seven of the 46"
-  until 2026-10-27, which disagreed with this docstring's own n=38: 46 - 7
-  is 39. 46 is the notebook's clean set; CLEAN drops ids 25, 26 and 37 on
-  top of it -- net effect shot 37, since 25/26 are already excluded -- so
-  this query returns 45 and 45 - 7 = 38.) Their settle_offset_g is 0 by
+  lifted and the detector finalised at the peak. (45, not the 46 of the
+  notebook's clean set: CLEAN drops ids 25, 26 and 37 on top of it -- net
+  effect shot 37, since 25/26 are already excluded -- and 45 - 7 = 38.)
+  Their settle_offset_g is 0 by
   construction, not by measurement, and pooling them drags the mean down
   while telling you nothing. Detected here by the curve's tail rather than
   by trusting the field: a settle that ran its course ends at least
   STOP_WINDOW_MS + SETTLE_MS (7 s) after stop_ms, SETTLE_MS (5 s) after a
-  forced stop at 60 s -- the test migration 016's v_shot_end applies. (Until
-  2026-11-23 a flat ">= 4 s"; on 0a.6 that separates the same shots, since
-  a lift there ends the curve AT stop_ms. From detector 0a.8 a lift while
+  forced stop at 60 s -- the test migration 016's v_shot_end applies. (On
+  0a.6 a flat ">= 4 s" separates the same shots, since a lift there ends
+  the curve AT stop_ms. From detector 0a.8 a lift while
   settling keeps stop_ms and stores a real-looking settle_offset_g, with a
   tail of 2-7 s, so only the exact test keeps it out -- and that is what
   must hold before this script admits 0a.8. v_shot_end has the one case it

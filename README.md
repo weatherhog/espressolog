@@ -4,15 +4,16 @@
 
 Instrumentation for an **Ascaso Dream PID** espresso machine and a **Eureka
 Mignon Single Dose** grinder. An ESP32-S3 reads two Bluetooth scales, detects
-shots from the weight curve alone, spools them to flash, and uploads them to a
+shots from the weight curve, spools them to flash, and uploads them to a
 small Go service that stores them in SQLite and serves a PWA.
 
 ![Shot log with three curves overlaid](docs/images/shots.png)
 
-**It logs; it does not control.** Nothing it adds changes what the machine
-does: every tap on a machine signal is high-impedance and read-only. The
+**It logs; it does not control.** It is designed never to change what the
+machine does: every tap on a machine signal is high-impedance and read-only. The
 circuit board also has a stage that could press the brew levers, behind
-open jumpers that leave it unable to conduct, and nothing uses it.
+open jumpers that leave it unable to conduct. Nothing in service uses it; the firmware has
+only a bench test command for it.
 
 **Status:** the software is in daily use on one machine, on a hand-wired
 prototype. The circuit board in this repository replaces that prototype and
@@ -66,8 +67,8 @@ noise floor does not limit it. Both are in
 inside the machine, its signals are 5 V and the ESP32 is not 5 V tolerant,
 and all three incidents so far came from fitting a tap.
 
-Everything here was measured on one machine, whose display shows `02.4` at
-power-on. Hostnames, IPs and MAC addresses in the docs and configs are
+Everything here was measured on one machine, whose display shows `U2.4` at
+power-on (read on the glass as `02.4`). Hostnames, IPs and MAC addresses in the docs and configs are
 placeholders (`espressolog.lan`, `espresso.example.com`,
 `aa:bb:cc:dd:ee:01`).
 
@@ -81,8 +82,8 @@ server/     Go. SQLite via modernc (no CGO), embedded migrations, PWA served
             from embed.FS, WebSocket live stream.
 web/        Vite + React PWA.
 analysis/   A notebook and two scripts reading the SQLite file directly.
-docs/       status.md, build/ (software, hardware, safety) and reference/
-            (one file per subsystem).
+docs/       status.md, overview.md, build/ (software, hardware, safety),
+            reference/ (one file per subsystem), drive-bench.md (draft).
 hardware/   The PCB (generator scripts, KiCad files, Gerbers, BOM) and a draft
             printed case.
 tools/      Display-bus decoder, and check-facts.py (a CI job).

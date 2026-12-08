@@ -28,8 +28,9 @@ cd web && npm ci && cd ../server && make web && go run ./cmd/espressolog
 It listens on `:8080` and creates `espressolog.db` in `server/`, with all
 migrations applied. Both are flags: `-addr`, `-db`.
 
-**The database starts empty.** The repository holds no sample data, so the
-web app comes up working with nothing in it. Shots arrive from the firmware
+**The database starts with no shots.** The repository holds no sample data,
+so the web app comes up working with nothing in it. The schema seeds one
+machine, one grinder and a first grind epoch dated at the first start. Shots arrive from the firmware
 by HTTP POST.
 
 To put the server on another machine, `make deploy` in `server/`
@@ -69,18 +70,25 @@ in the Makefile has no effect, because make already has a default for
 ### Flashing
 
 This needs an ESP32-S3-DevKitC-1 with an **N16R8** module (16 MB flash,
-8 MB octal PSRAM). `platformio.ini` sets `memory_type = qio_opi` for it; on
+8 MB octal PSRAM), and at least one Bookoo Themis scale to do anything
+useful. `platformio.ini` sets `memory_type = qio_opi` for it; on
 a different module that setting boot-loops
 ([board](../reference/board.md)).
 
 1. Copy `firmware/include/secrets.h.example` to `secrets.h` and fill in the
-   WiFi and the server address. The file is gitignored and must stay so.
+   WiFi and the server address. The address is plain `http://host:port`,
+   with no path and no trailing slash; with `https://` the live stream is
+   off. The file is gitignored and must stay so.
    These values are only defaults for the first boot: the board stores them
    and they are then changed over the serial console, not by reflashing.
-   The time zone is the exception; it is compiled in.
+   The time zone is the exception: it is compiled in and defaults to
+   Central European Time, so set `TIMEZONE_POSIX` if you are elsewhere.
+   The scales can be bound here too (`SCALE_YIELD_MAC`, `SCALE_DOSE_MAC`).
+   The board needs to reach an NTP server for its clock.
 2. `cd firmware && pio run -t upload`.
-3. On a board flashed for the first time, run `format yes` once on the
-   serial console. The spool partition is never formatted automatically,
+3. Open the serial console with `pio device monitor` (115200 baud) on
+   the native USB port. On a board flashed for the first time, run
+   `format yes` once. The spool partition is never formatted automatically,
    and until it is, no shot is kept.
 4. Switch on only the cup scale for the first boot, so that it is bound as
    the yield scale; bind the second one with `assign dose <mac>`.
@@ -105,7 +113,9 @@ cd analysis && jupyter lab 0f-noise-floor.ipynb
 
 The notebook reads `analysis/espressolog.db`, which is gitignored and not
 in the repository. Copy a database there, or point `DB` at one, for example
-the `server/espressolog.db` from the steps above. Without the file sqlite
+the `server/espressolog.db` from the steps above. Copy a database that is
+in use with `sqlite3 <db> ".backup copy.db"`, not `cp`: the server
+writes through a write-ahead log, and a plain copy can miss recent shots. Without the file sqlite
 creates an empty one and the first query fails with
 `no such table: v_shot`. With an empty database the notebook runs and
 computes nothing.

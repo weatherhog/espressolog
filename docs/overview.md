@@ -104,15 +104,17 @@ go/no-go this project exists to produce. Workings in
 
 ```
 Bookoo ×2 ──BLE──► ESP32-S3 ──WebSocket──► Go service ──► SQLite
-                    (buffer     (live)         │
-J5 display bus ───►  in RAM)                   ├─► serves the PWA
-                          ──HTTP POST──►       └─► MQTT summary ──► Home Assistant
-                            (shot complete)
+display bus ──────►  (buffer    (live)         │
+lever lines ──────►   in RAM)                  ├─► serves the PWA
+flowmeter ────────►       ──HTTP POST──►       └◄─ Home Assistant
+                            (shot complete)        (room temp, humidity)
 ```
 
 The tablet only ever talks to the Go service. Web Bluetooth doesn't exist on
 iPadOS in any browser, and a sleeping tablet must never be able to lose a shot —
 so the ESP32 owns the radio and the timing, spools every shot to flash, and
 deletes its copy only once the server has confirmed receipt.
+
+The details are in [reference/architecture.md](reference/architecture.md).
 
 Current state and what's next: [phase-0-status.md](phase-0-status.md).

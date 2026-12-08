@@ -1,0 +1,40 @@
+# Monthly update pull requests: minor and patch updates grouped into one
+# per ecosystem, each new major on its own. PlatformIO libraries are
+# not covered: Dependabot does not read platformio.ini, so lib_deps there is
+# updated by hand.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /server
+    schedule:
+      interval: monthly
+    assignees: [weatherhog]
+    groups:
+      go:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: monthly
+    assignees: [weatherhog]
+    groups:
+      web:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: pip
+    directory: /firmware
+    schedule:
+      interval: monthly
+    assignees: [weatherhog]
+
+  # The workflow names actions by major (`@v5`), so every pull request here
+  # is a new major. Read the note on action majors in workflows/ci.yml
+  # before merging one.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    assignees: [weatherhog]

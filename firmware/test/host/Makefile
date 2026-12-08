@@ -18,6 +18,22 @@ CXX ?= clang++
 # flag does not.
 CXXFLAGS = -std=c++17 -Wall -UNDEBUG
 
+# `make test SAN=1` builds with AddressSanitizer and
+# UndefinedBehaviorSanitizer, and either one aborts the test on its first
+# report. `override`, so a CXXFLAGS given on the command line does not drop
+# them.
+ifeq ($(SAN),1)
+override CXXFLAGS += -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all
+endif
+
+# Every binary depends on this stamp, which is rewritten only when the
+# compiler or its flags change. Without it `make test SAN=1` after a plain
+# `make test` would rebuild nothing and report a green run with no
+# sanitizer in it.
+.flags: FORCE
+	@echo '$(CXX) $(CXXFLAGS)' | cmp -s - $@ || echo '$(CXX) $(CXXFLAGS)' > $@
+FORCE:
+
 test: detector_test display_test machine_context_test machine_io_test armed_test brew_guard_test upload_policy_test spool_pick_test live_display_test pulse_log_test drive_bench_test pump_run_test
 	./detector_test
 	./display_test
@@ -32,49 +48,50 @@ test: detector_test display_test machine_context_test machine_io_test armed_test
 	./drive_bench_test
 	./pump_run_test
 
-detector_test: detector_test.cpp ../../src/detector.cpp ../../src/detector.h
+detector_test: detector_test.cpp ../../src/detector.cpp ../../src/detector.h .flags
 	$(CXX) $(CXXFLAGS) -o $@ detector_test.cpp ../../src/detector.cpp
 
-pulse_log_test: pulse_log_test.cpp ../../src/pulse_log.h
+pulse_log_test: pulse_log_test.cpp ../../src/pulse_log.h .flags
 	$(CXX) $(CXXFLAGS) -o $@ pulse_log_test.cpp
 
-drive_bench_test: drive_bench_test.cpp ../../src/drive_bench.h
+drive_bench_test: drive_bench_test.cpp ../../src/drive_bench.h .flags
 	$(CXX) $(CXXFLAGS) -o $@ drive_bench_test.cpp
 
-live_display_test: live_display_test.cpp ../../src/live_display.h ../../src/display.h
+live_display_test: live_display_test.cpp ../../src/live_display.h ../../src/display.h .flags
 	$(CXX) $(CXXFLAGS) -o $@ live_display_test.cpp
 
-display_test: display_test.cpp ../../src/display.cpp ../../src/display.h
+display_test: display_test.cpp ../../src/display.cpp ../../src/display.h .flags
 	$(CXX) $(CXXFLAGS) -o $@ display_test.cpp ../../src/display.cpp
 
-pump_run_test: pump_run_test.cpp ../../src/pump_run.h ../../src/detector.cpp ../../src/detector.h ../../src/machine_context.h ../../src/machine_io.h ../../src/pulse_log.h ../../src/display.cpp ../../src/display.h
+pump_run_test: pump_run_test.cpp ../../src/pump_run.h ../../src/detector.cpp ../../src/detector.h ../../src/machine_context.h ../../src/machine_io.h ../../src/pulse_log.h ../../src/display.cpp ../../src/display.h .flags
 	$(CXX) $(CXXFLAGS) -o $@ pump_run_test.cpp ../../src/detector.cpp ../../src/display.cpp
 
-machine_context_test: machine_context_test.cpp ../../src/machine_context.h ../../src/machine_io.h ../../src/pulse_log.h ../../src/display.cpp ../../src/display.h
+machine_context_test: machine_context_test.cpp ../../src/machine_context.h ../../src/machine_io.h ../../src/pulse_log.h ../../src/display.cpp ../../src/display.h .flags
 	$(CXX) $(CXXFLAGS) -o $@ machine_context_test.cpp ../../src/display.cpp
 
-machine_io_test: machine_io_test.cpp ../../src/machine_io.cpp ../../src/machine_io.h
+machine_io_test: machine_io_test.cpp ../../src/machine_io.cpp ../../src/machine_io.h .flags
 	$(CXX) $(CXXFLAGS) -o $@ machine_io_test.cpp ../../src/machine_io.cpp
 
-armed_test: armed_test.cpp ../../src/detector.cpp ../../src/detector.h
+armed_test: armed_test.cpp ../../src/detector.cpp ../../src/detector.h .flags
 	$(CXX) $(CXXFLAGS) -o $@ armed_test.cpp ../../src/detector.cpp
 
 # machine_io.h, not .cpp: BrewGuard uses only SwitchBank's enum constants, so
 # the suite links without the object — but renumbering the Line enum MUST
 # rebuild this, and only the header dependency makes that happen.
-brew_guard_test: brew_guard_test.cpp ../../src/brew_guard.cpp ../../src/brew_guard.h ../../src/machine_io.h
+brew_guard_test: brew_guard_test.cpp ../../src/brew_guard.cpp ../../src/brew_guard.h ../../src/machine_io.h .flags
 	$(CXX) $(CXXFLAGS) -o $@ brew_guard_test.cpp ../../src/brew_guard.cpp
 
-upload_policy_test: upload_policy_test.cpp ../../src/upload_policy.cpp ../../src/upload_policy.h
+upload_policy_test: upload_policy_test.cpp ../../src/upload_policy.cpp ../../src/upload_policy.h .flags
 	$(CXX) $(CXXFLAGS) -o $@ upload_policy_test.cpp ../../src/upload_policy.cpp
 
-spool_pick_test: spool_pick_test.cpp ../../src/spool_pick.cpp ../../src/spool_pick.h
+spool_pick_test: spool_pick_test.cpp ../../src/spool_pick.cpp ../../src/spool_pick.h .flags
 	$(CXX) $(CXXFLAGS) -o $@ spool_pick_test.cpp ../../src/spool_pick.cpp
 
-replay: replay.cpp ../../src/detector.cpp ../../src/detector.h
+replay: replay.cpp ../../src/detector.cpp ../../src/detector.h .flags
 	$(CXX) $(CXXFLAGS) -o $@ replay.cpp ../../src/detector.cpp
 
 clean:
 	rm -f detector_test display_test machine_context_test pump_run_test machine_io_test armed_test \
 	      brew_guard_test upload_policy_test spool_pick_test live_display_test pulse_log_test drive_bench_test replay
-.PHONY: test clean
+	rm -rf *.dSYM .flags
+.PHONY: test clean FORCE

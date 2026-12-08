@@ -1,0 +1,3 @@
+# The build tool for the firmware, pinned so CI and a rebuilder use the same
+# one: pip install -r firmware/requirements.txt
+platformio==6.2.0

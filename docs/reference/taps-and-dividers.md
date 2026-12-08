@@ -58,7 +58,12 @@ until the perfboard replaced it on 2026-11-13.
   from the machine carries the raw machine lines, and a cable fault reaches
   them with nothing in series.
 - **Never enable an internal pull-up or pull-down on a tap pin.** They are
-  about 45 kΩ and change the divider.
+  about 45 kΩ and change the divider. On J5 an internal pull-down takes
+  the open-drain high level from 2.80 V to 2.41 V, under the threshold
+  (calculated).
+- **All resistors are 1 % parts**, and the corners here assume it. With 5 %
+  parts the J4 and J2 dividers still clear their corners (about +270 mV
+  and +110 mV, calculated); the J5 shunt, with +18 mV at 1 %, does not.
 - **Ground takes no series resistor.** 8.2 kΩ in the ground wire would lift
   the logger's ground by about 1.8 to 2.0 V and couple the two bus lines together
   (calculated).
@@ -248,8 +253,10 @@ All calculated:
     are open-drain and 2.50 V if push-pull: under the threshold, or level
     with it. The bus then reads nothing or intermittently (`frames=0`).
   - A shunt with one half missing is no shunt. The pin is pushed into its
-    clamp whenever the line is high, and the bus probably still decodes
-    (inferred, not tried).
+    clamp whenever the line is high, with about 0.1 mA if the lines are
+    open-drain and about 0.16 mA if push-pull (calculated), and the bus
+    probably still decodes (inferred, not tried). Nothing shows it but a
+    meter.
   - On the logger board the 8.2 kΩ, 100 kΩ and 220 kΩ parts sit close
     together. Check each value before soldering: a swapped part changes a
     divider.
@@ -259,7 +266,9 @@ All calculated:
   16.4 kΩ (calculated), and the next bullet applies.
 - **If the lines turn out to be open-drain**, the ceiling no longer applies
   and a larger shunt gives more room: the worst-case margin is +127 mV at
-  18 kΩ and about +356 mV at 22 kΩ, against +18 mV.
+  18 kΩ and about +356 mV at 22 kΩ, against +18 mV. The upper end is then
+  about 26 kΩ, where the pin reaches the clamp in the worst corner
+  (calculated). This is what the pull-up measurement below is worth.
 
 ### Two measurements worth taking
 

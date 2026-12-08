@@ -478,12 +478,15 @@ version; mixing detector versions inflates σ.
 
 ### Overshoot after the stop
 
-`analysis/overshoot.py`, 38 shots that settled fully (lifted shots left
-out): two seconds after the stop the weight is **+0.20 g, σ 0.071 g**
-higher. Later the spread about doubles, because the load cell drifts under
-a hot cup. So a trigger that stops at a target weight can land within
-about ±0.14 g. It is a threshold, not a control loop, so the flow noise
-floor above does not limit it.
+`analysis/overshoot.py`, 38 shots that settled fully: two seconds after the
+stop the weight is **+0.20 g, σ 0.071 g** higher. The script admits 45
+shots; seven of them were lifted at the stop, so their offset of 0 is not a
+measurement and they are left out. Later the spread about doubles (σ 0.12 g
+at 5 s), because the load cell drifts under a hot cup. So a trigger set
+0.2 g below the target, with the result read 2 s after the stop, can land
+within about ±0.14 g. It is a threshold, not a control loop, so the flow
+noise floor above does not limit it. What is read at 2 s does not depend
+on `SETTLE_MS`, which only sets how long the record runs.
 
 This is why `settle_offset_g` matters: shots are stopped by hand when the
 scale reads the target, so the overshoot is the calibration for stopping

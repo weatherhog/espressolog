@@ -75,8 +75,9 @@ idle high and the firmware reports zero frames
 
 ### Drive pins
 
-The drive stage presses a lever line through two photoMOS relays in
-series, each fired by its own one-shot channel. It is on the PCB. **On
+The drive stage ([drive](drive.md)) presses a lever line through two
+photoMOS relays in series, each fired by its own one-shot channel. It is
+on the PCB. **On
 the machine its output jumpers stay open and the gate chip is out, so
 nothing can arm.** It is bench-tested off the machine with the `drive`
 command, with the gate chip and its readback resistor fitted

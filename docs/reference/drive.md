@@ -1,0 +1,417 @@
+# The drive stage
+
+The circuit that lets the logger press the 1Cup or 2Cup lever
+electrically: what it consists of, why each part is there, how it is kept
+from acting, and how it can fail. It is the hardware for stopping a shot
+at a target weight, which is not built.
+
+**Nothing here is in service.** The PCB carries the circuit
+([`hardware/pcb/README.md`](../../hardware/pcb/README.md)), and on the
+machine its output jumpers are open and its gate chip is out, so it cannot
+press anything (invariant 1). Only the one-shot timing has been measured,
+on a breadboard. The bench procedure for a built board is
+[`drive-bench.md`](../drive-bench.md). What a press has to look like, seen
+from the machine, is in [switches](switches-j2.md), "Pressing a lever
+electrically"; the pins are in [board](board.md).
+
+In this doc **decided** means the design is settled and on the PCB,
+**proposed** means the PCB has the footprint but the choice is open, and
+**not built** means no hardware or firmware exists.
+
+## What it does
+
+A lever closes the machine's +5 V switch common (J2 position 1, fed
+through the machine's 100 Ω R45) to a direction line. The drive stage does
+the same with two solid-state relays in series:
+
+```
+J2 pos 1 ── jumper (a) ── photoMOS 1 ── photoMOS 2 ── direction line (raw, at J2)
+                                                            │
+                                                         150 K ── GPIO (sense tap)
+                                                            │
+                                                         220 K ── GND
+```
+
+- **Nothing on the drive path touches ground.** A relay from the direction
+  line to ground would do the opposite of a press, and one from the common
+  to ground would load R45 with 50 mA continuously.
+- The relay output joins the direction line on the machine side of the
+  150 kΩ sense resistor. Through 150 kΩ it could not pull the line high.
+- Only 1Cup and 2Cup are driven: two lines, four relays.
+- Each relay has its own one-shot channel and its own LED driver, so each
+  can be fired alone.
+
+A press pulls the line high against the machine board's pull-down, whose
+value is not measured. The current is 0.1 to 1 mA depending on it
+([switches](switches-j2.md)). The 50 mA that R45 would allow needs the
+line shorted to ground, which no press does. The sense tap takes 13.5 µA
+of that.
+
+## Parts
+
+### PhotoMOS relay: AQY212EH (decided)
+
+Four, two in series per driven line. A photoMOS is a true contact
+replacement: it conducts both ways, has no saturation voltage, and is
+optically isolated from the logic. Its on-resistance (0.85 Ω typical,
+2.5 Ω maximum) does not matter against a loop of kilohms.
+
+| | |
+|---|---|
+| Pin 1 | LED anode |
+| Pin 2 | LED cathode |
+| Pins 3, 4 | the output; interchangeable |
+| Load rating | 60 V, 0.55 A |
+| Off-state leakage | 1 µA maximum, at 25 °C |
+| LED operate current | 1.2 mA typical, 3.0 mA maximum, at 25 °C |
+| LED current recommended | 5 to 30 mA (5 to 10 mA in older editions of the datasheet) |
+| LED forward voltage | 1.14 V typical at 5 mA, 1.5 V maximum |
+| Turn-on / turn-off | 1 ms / 0.05 ms typical |
+
+(Panasonic "PhotoMOS GE DIP4 1 Form A" catalogue. The family sheet's
+feature text describes the AQY210EH and AQY211EH; take figures from the
+table row for the AQY212EH only.)
+
+- **The LED is the only polarity to get wrong.** A reversed LED is not
+  damaged; the relay just never closes.
+- The pin-1 dimple is shown in the datasheet drawing and not stated in
+  words. The printed marking reads `212EH`.
+- **Buy the bare `AQY212EH`**, the through-hole part. `AQY212EHA`,
+  `AQY212EHAX` and `AQY212EHAZ` are surface-mount.
+- 1 µA of leakage into a pull-down of 5 to 50 kΩ is 5 to 50 mV on the
+  direction line, far below a logic high. Leakage rises with temperature
+  and no document gives the slope.
+- On the PCB each sits at the pin-1 end of a DIP-8 footprint.
+
+### LED driver (decided)
+
+One per relay: the one-shot's `Q` drives a **BC547B** through 8.2 kΩ, with
+100 kΩ from base to emitter; the collector sinks the relay's LED, which is
+fed from the LED rail (3V3 behind jumper (b)) through 330 Ω.
+<!-- fact:led-drive-resistor 330 Ω, 1 % -->
+<!-- fact:photomos-guarantee-25c 3.0 mA at 25 °C -->
+
+- **The resistor is 330 Ω, 1 %**: about 6.2 mA nominal and about 4.3 mA at
+  the worst corner at 25 °C (supply 5 % low, LED at 1.5 V). The relay is
+  guaranteed to operate at 3.0 mA at 25 °C only; the typical 1.2 mA is not
+  a design figure.
+- **Never 1 kΩ.** It gives about 2 mA, which is above the typical operate
+  current and below the guaranteed one: it works on the bench and fails
+  later.
+- **Hot, the margin is thinner and not fully known.** The datasheet's
+  curve for one sample needs about 3.1 mA at 85 °C; 330 Ω gives 5.75 mA at
+  that corner. Scaling the 25 °C worst case by the same factor would ask
+  for about 7.8 mA, which only 220 Ω would meet. That scaling is an
+  extrapolation, not a datasheet figure, and the temperature inside the
+  logger's case has not been measured.
+- The transistor is there for margin. The one-shot could source about
+  4.5 mA into the LED directly at 3.3 V, which is under the recommended
+  5 mA.
+- Not a 2N7000: its gate threshold can be as high as 3.0 V, which leaves
+  0.2 V of drive from a 3.3 V output.
+- The 100 kΩ holds each base low when the one-shot chip is pulled from its
+  socket.
+- **A BC547 is C-B-E; a 2N3904 is E-B-C** and would go in reversed.
+- **Take `Q`, never `Q̄`.** On the complement the LED is on whenever the
+  channel is idle or disarmed.
+
+### One-shot: CD74HC221E (decided)
+
+Firmware may trigger a press and must never be able to hold one, because a
+line held for 2 s reprograms the machine. So the pulse length is set by a
+resistor and a capacitor. Why a '221 and not a '123 or a 555, and the
+measured pulse width, are in [switches](switches-j2.md).
+
+Two dual chips give four channels, one per relay. **On the PCB they are
+crossed**: U1 fires relay 1 of both lines and U2 relay 2 of both, so a
+fault in one package closes at most one relay per line.
+
+| Pin | Channel 1 | Pin | Channel 2 |
+|---|---|---|---|
+| 1 | `A̅` (trigger) | 9 | `A̅` |
+| 2 | `B` | 10 | `B` |
+| 3 | `R̅` (reset) | 11 | `R̅` |
+| 13 | `Q` | 5 | `Q` |
+| 4 | `Q̄` | 12 | `Q̄` |
+| 14 | `Cx` | 6 | `Cx` |
+| 15 | `RxCx` | 7 | `RxCx` |
+
+Pin 8 is ground, pin 16 the supply. (TI datasheet SCHS166F.)
+
+A channel fires one pulse on any of three edges:
+
+| `A̅` | `B` | `R̅` | |
+|---|---|---|---|
+| falls | high | high | pulse |
+| low | rises | high | pulse |
+| low | high | rises | pulse |
+| any | any | low | no pulse; a running pulse ends at once |
+
+- Once fired, a channel ignores its trigger inputs until the pulse ends.
+- `B` has a Schmitt-trigger input; `A̅` does not.
+- The pulse is 0.7 × R × C by the datasheet, given at 4.5 V. At 3.3 V the
+  measured factor was about 0.67.
+- **The chips run from 3.3 V.** An HC input needs 0.7 × its supply for a
+  high, which at 5 V is 3.5 V, more than the ESP32 delivers.
+- 100 nF from pin 16 to ground at each chip.
+
+How the inputs are wired:
+
+| Input | Wired to |
+|---|---|
+| `B`, all channels | 3V3 |
+| `A̅`, each channel | its trigger GPIO, with 10 kΩ up to 3V3 |
+| `R̅`, the four drive channels | tied together: the **arm net**, with 10 kΩ down |
+| `RxCx`, `Cx` | 330 kΩ to 3V3 and 1 µF; soldered |
+
+**`A̅` must idle high, including while the ESP32 is in reset**, because
+with `B` high a rising `R̅` fires any channel whose `A̅` is low. The ESP32
+does not hold its pins during reset, and a reset from the serial port does
+not power-cycle the one-shots. Hence the external pull-ups, and 10 kΩ
+(not 100 kΩ) because `A̅` has no Schmitt input.
+
+**The timing parts are soldered, never socketed, before any output jumper
+is fitted.** A resistor that loses contact leaves `Q` high: a hold. A
+capacitor that loses contact gives a pulse too short to register.
+
+## Arming
+
+### The arm net (decided)
+
+The drive channels are armed through `R̅`: low, no channel can fire and a
+running pulse ends; high, a trigger fires it. The pull-down keeps the net
+low at power-on, during a reset, and with the devkit out of its headers.
+
+`R̅` was chosen over `B` because a low `R̅` also ends a pulse the timing
+parts have failed to end, at no extra parts. It works only if firmware
+disarms every time: arm, trigger, wait, drop the arm net.
+
+It does not bound a `Q` that is stuck high inside the chip.
+
+### The gate (proposed)
+
+A stuck or crashed firmware could leave the arm net high. The proposal is
+a third '221 whose `Q` drives the arm net, so that each arm window ends by
+itself:
+
+| Gate pin | Wired to |
+|---|---|
+| `A̅` | gate trigger, GPIO10, 10 kΩ up |
+| `B` | 3V3 |
+| `R̅` | gate enable, GPIO38, 10 kΩ down |
+| `Q` | the arm net |
+| timing | 470 kΩ and 1 µF (candidate) |
+
+The unused second channel is held in reset (pins 9, 10 and 11 to ground).
+
+To press: check the gate trigger is high, raise the gate enable, check the
+four drive triggers are high, pulse the gate trigger, fire the drive
+triggers, wait, drop the gate enable. **Never let a reset input rise
+without first reading every trigger it releases as high.**
+
+<!-- fact:arm-window-cap 500 ms -->
+- The gate pulse must be at most 500 ms at its worst tolerance corner, and
+  longer than the drive pulses.
+<!-- fact:gate-rc-candidate 470 K / 1 µF|315 ms -->
+- 470 K / 1 µF measured 315 ms at 3.3 V on a breadboard. It is a
+  candidate. Both measured pairs used the same 1 µF capacitor, so the 0.67
+  factor may belong to that capacitor as much as to the chip.
+- **The gate bounds each window, not the gap between windows.** Firmware
+  that re-fires the gate the moment it ends produces back-to-back windows
+  the machine may read as one long press. Nothing is designed against
+  that.
+- **A gate `Q` stuck high arms all four channels with nothing left to
+  disarm them.** This is the main argument against the gate.
+- An open timing resistor on the gate holds the arm net high until the
+  gate enable drops, which is a firmware bound again. That takes two
+  faults at once.
+
+**Whether to keep the gate is undecided** and waits for the bench
+measurements ([`drive-bench.md`](../drive-bench.md)). The rule proposed
+for it: keep the gate if its shortest pulse is clearly longer than every
+drive channel's longest and its longest is at most 500 ms.
+
+On the PCB the gate's socket is fitted and **the chip and its readback
+resistor (R36) are left out. They go in or come out together**: with the
+resistor fitted and the chip out, the readback pin, if firmware ever set
+it as an output, would hold the arm net high through 1 kΩ.
+
+Dropping the gate for good means a wire from GPIO38 to the arm net, a
+firmware change, and removing the gate's readback resistor. Fitting a
+gate chip again later means removing that wire first, or GPIO38 fights
+the gate's output.
+
+### Readback
+
+Each `Q`, and the gate's, goes back to a GPIO through a series resistor so
+firmware can see every pulse. The value is open: 1 kΩ is on the BOM. A
+larger one would limit what a readback pin wrongly set as an output could
+do; 10 kΩ against the pin's internal pull-down gives about 2.7 V, only
+0.2 V above the input threshold.
+
+## Jumpers
+
+| Jumper | Where | On the machine |
+|---|---|---|
+| (a1), JP1 | between J2 position 1 and the 1Cup relay pair | **open** |
+| (a2), JP2 | between J2 position 1 and the 2Cup relay pair | **open** |
+| (b), JP3 | the LED supply, shared | **open**; fitted only on the bench |
+
+- **Only a jumper in series with the output survives a relay failing
+  short.** Cutting the LED supply or the trigger does not.
+- The output jumpers sit on the position-1 side of the relays, so that
+  with them open the relays have no voltage across them.
+- Bare pins, no switches: an open jumper can be seen. Keep the shunts out
+  of the case.
+- **Order:** (b) goes on first, on the bench, off the machine, with the
+  one-shot outputs being watched. It comes off again before the board
+  returns to the machine. The output jumpers go on last, at the machine,
+  and that is a separate decision that nothing has yet justified.
+- (b) open proves nothing about firmware: a fault that would fire a
+  channel is as invisible with the supply open as closed. Its value is
+  the order in which risk is taken on.
+- Keep the two jumper fields apart. One bridge across both puts the
+  machine's 5 V on the 3V3 rail.
+
+An open jumper is not an absent part. A shunt fitted by mistake, a solder
+splash or a loose washer closes it.
+
+## Firmware rules
+
+Only the bench `drive` command exists. It follows these, and so must
+anything that comes after it:
+
+- Write a trigger HIGH before making the pin an output. `pinMode` sets the
+  direction, not the level, so the other order can drive `A̅` low for an
+  instant.
+- The first thing `setup()` does is hold the gate enable low.
+- Disarm at the end of every run, whatever happened.
+- **Never subscribe the main loop to the task watchdog** to bound an arm
+  window. Uploads and `selftest` block the loop for seconds and it would
+  reboot the board; and a 5 s watchdog cannot enforce a 2 s limit.
+- Every test of a relay goes through its one-shot. A relay LED driven from
+  a bare GPIO has no pulse limit.
+
+## How it can fail
+
+### Not mitigated
+
+These are known and nothing in the design stops them once the output
+jumpers are fitted:
+
+- **A relay output fails short.** The usual way a MOSFET fails. With both
+  relays of a pair shorted, the line is held: the pump does not stop and
+  the stored time is reprogrammed within 2 s. There is no way to stop the
+  machine by opening the lever line.
+- **A one-shot `Q` stuck high** inside the chip. An AND gate after each
+  `Q` was considered and declined: it moves the same failure to another
+  chip.
+- **A gate `Q` stuck high**, above.
+- **A bridge from J2 position 1 to a direction line** in the cable or on
+  the board. No jumper is in that path. It exists from the moment position
+  1 is in the cable, drive stage or not ([switches](switches-j2.md)).
+
+### Two relays in series
+
+A single shorted relay does not press: the other still blocks. How much
+safer that is has not been quantified, and it is not "the failure rate
+squared": the two parts come from one reel, sit at one temperature and
+see the same surges.
+
+Each relay is two MOSFETs back to back. If only the FET on the +5 V side
+of each relay shorts, the other FETs' body diodes conduct and the line
+sits at about 3.6 to 4.2 V (an estimate; the datasheet does not
+characterise the diodes). The machine would read that as a press. If the
+other FET shorts, the relay still blocks.
+
+**The pair hides its first failure.** One relay shorts, nothing changes,
+and the pair is now a single relay. Finding it takes a test of each relay
+alone: fire relay 1 only and the line must stay low, then relay 2 only.
+That test has a price: if the partner has already failed, firing one relay
+alone is a press, and a cycle starts. That cycle is the alarm.
+
+A bench test before fitting does not replace this. The failure builds up
+in service.
+
+### Things that do not help
+
+- **A fuse or resettable fuse in the drive path.** A press and a permanent
+  short draw the same 0.1 to 1 mA, and nothing trips at that current. A
+  resettable fuse would also reset and press again.
+- **The sense tap as a fault detector.** The operator presses these lines
+  for every shot, so a high line is not a fault. Firmware flags only a
+  high of 2 s or more, on release; a line already high at boot is adopted
+  and never released ([switches](switches-j2.md)). And a half-failed pair
+  puts 2.1 to 2.5 V on the sense pin, at its 2.475 V threshold: a digital
+  read cannot tell.
+- **A watchdog relay in the LED supply.** It is on the control side and
+  does not bound a shorted output.
+
+### Solder bridges
+
+With the output jumpers open none of these reaches the machine, but most
+cannot be seen by a static check: an armed board and a held one-shot look
+normal while nothing fires. Inspect under a loupe.
+
+| Bridge | Effect |
+|---|---|
+| '221 pins 2–3 or 10–11 (`B` to `R̅`) | arm net held high: all four channels armed |
+| '221 pins 3–4 or 11–12 (`R̅` to `Q̄`) | `Q̄` is high while disarmed and holds the arm net high |
+| '221 pins 4–5 or 12–13 (`Q̄` to `Q`) | that relay's LED lit while the readback reads low |
+| gate chip pins 12–13 | arm net held high |
+| '221 pins 7–8 (timing node to ground) | that one-shot holds |
+| BC547 collector to base | that relay's LED lit whenever (b) is fitted; the readback does not show it |
+
+BC547 bridges that fail safe: collector to the LED rail, base to emitter,
+`Q` to emitter.
+
+One static check exists: with (b) fitted, J2 unplugged and every trigger
+idle, pins 3 and 4 of each relay read open. A closed one is an LED lit by
+a fault. It finds the last two rows of the table and none of the others.
+
+## Not built
+
+- **`drivetest`**: a self-test that fires each channel alone, the gate
+  included, before the first press after every boot, and aborts if the
+  machine's sense line goes high. Its design still has known defects:
+  - a half-failed relay can press while the sense line reads low;
+  - nothing proves first that the sense line can read high (J2 has no
+    ground of its own, so with J4 and J5 unplugged it reads low whatever
+    happens);
+  - samples at intervals cannot show the line stayed low throughout;
+  - it would refuse to run in the states a first request normally arrives
+    in (a cup on the scale, or a shot under way), so the first
+    stop-at-weight after a reboot would fail;
+  - once per boot is not periodic, and its result lives in RAM.
+- **A check of each pulse as a window**: `Q` high shortly after the
+  trigger and low after the longest allowed width. This would catch an
+  open capacitor (pulse too short) and an open resistor (pulse held).
+- **A timer interrupt that drops the gate enable** at a fixed limit, as a
+  firmware backstop. It must run from RAM, or a flash write holds it off.
+- **A minimum gap between arm windows.**
+- **A loaded bench test of the output**: 5 V through 100 Ω and the relay
+  pair into the pull-down's value to ground, measuring whether the node
+  reaches a logic high. A relay into a short proves only that it closes.
+
+## Open questions
+
+- Keep the gate or drop it.
+- The readback resistor value.
+- The gate's timing parts, and the sample points and firmware limit that
+  depend on the measured widths.
+- The shortest press the machine latches, and the width of the overlap of
+  two one-shot pulses ([switches](switches-j2.md)). A lower limit for a
+  pulse check has to sit above the first.
+- The machine board's pull-down on the lever lines, and the input
+  threshold of its microcontroller. No figure for the threshold has been
+  checked against the STM32F030 datasheet.
+- The relay's leakage and operate current at the temperature inside the
+  case, and that temperature.
+- Whether pressing the display's two buttons the same way is worth
+  building. It would need four more relays, four more one-shot channels
+  and up to eight pins against four free. Its attraction is that the
+  display would confirm every step. Which end of the display link sends
+  the button frame is not recorded.
+- Whether to fit the output jumpers at all. The noise-floor result
+  ([shot detection](shot-detection.md)) leaves it open how much a
+  controller could gain.

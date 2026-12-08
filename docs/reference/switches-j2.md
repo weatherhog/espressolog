@@ -229,8 +229,8 @@ Source: `firmware/src/machine_io.{h,cpp}`, `firmware/src/main.cpp`.
 - **What is stored:** presses go to the serial log and the live stream.
   Each shot stores the lever that started its pump and the time from that
   press to the first drip (`pump_line`, `first_drip_ms`,
-  `switch_direction`; see "Shot detection" in
-  [`CLAUDE.md`](../../CLAUDE.md)). Single presses are not stored: the
+  `switch_direction`; see
+  [shot detection](shot-detection.md)). Single presses are not stored: the
   `machine_event` table in the schema is unused, and its `direction` column
   could not tell lever A from lever B.
 

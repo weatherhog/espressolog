@@ -4,10 +4,10 @@ Overshoot after the pump stops — the calibration number Phase 1 needs.
 
     cd analysis && python3 overshoot.py
 
-CLAUDE.md: "settle_offset_g matters more than it looks: today you stop the
-shot by hand when the scale reads target, so the overshoot distribution IS
-the calibration data Phase 1 needs. Phase 0 measures it before any wire is
-cut." This is that measurement.
+settle_offset_g matters more than it looks: today you stop the shot by
+hand when the scale reads target, so the overshoot distribution IS the
+calibration data Phase 1 needs. This is that measurement
+(docs/reference/shot-detection.md, "What the data showed").
 
 FINDINGS (2026-09-28, n=38 after exclusions)
 

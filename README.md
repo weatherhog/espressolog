@@ -48,8 +48,10 @@ Workings in [analysis/0f-noise-floor.ipynb](analysis/0f-noise-floor.ipynb),
 including why pooling detector versions inflates it and why shot time correlates
 with yield. A companion measurement,
 [analysis/overshoot.py](analysis/overshoot.py), finds that weight overshoot
-after the pump stops is **+0.20 g with σ 0.071 g at the 2 s mark** — which makes
-stop-at-weight viable even though continuous flow control is not.
+after the stop is **+0.20 g with σ 0.071 g at the 2 s mark** — which makes
+stop-at-weight viable: it is a threshold, not a control loop, so the flow
+noise floor does not limit it. Both are in
+[docs/reference/shot-detection.md](docs/reference/shot-detection.md).
 
 ## Layout
 

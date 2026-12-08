@@ -149,9 +149,9 @@ struct ShotResult {
   // 25, 26 and 37 (net effect 37; 25/26 are already excluded), leaving 45
   // rows -- 45 - 7 = 38, the n=38 its docstring reports. Those 45 are a
   // subset of the 2026-09-29 ANALYSIS SNAPSHOT, which is not the archive:
-  // production is larger and has been counted separately. CLAUDE.md's
-  // lift-path entry carries both numbers and their scopes; deliberately NOT
-  // restated here, because restating it is how this drifted twice. The lift
+  // production is larger and has been counted separately. The numbers are
+  // deliberately NOT restated here, because restating them is how this
+  // drifted twice. The lift
   // RATE is unknown against either, and 7/45 does not approximate it -- the
   // filter strips the low-yield and excluded shots most likely to BE lifts
   // (finalizeLifted() sets valid = running_max >= REJECT_MIN_MG, so a
@@ -200,7 +200,7 @@ struct ShotResult {
   const sample_t* samples;
 };
 
-// Shot state machine, thresholds per CLAUDE.md. Pure logic: no I/O, no
+// Shot state machine, see docs/reference/shot-detection.md. Pure logic: no I/O, no
 // millis() of its own — it consumes samples timestamped at BLE arrival, so
 // consumer latency can never distort the curve and dt is never assumed
 // uniform. feed() returns true when a completed ShotResult is available
@@ -211,7 +211,7 @@ struct ShotResult {
 // being load-bearing after two real shots were lost to a skipped tare
 // (2026-08-28 and 2026-09-02); a tare is just a baseline the scale applied
 // for you, and detection never needed the absolute value.
-// Anonymous stable-weight events, per CLAUDE.md's weighing attribution: the
+// Anonymous stable-weight events (docs/reference/shot-detection.md): the
 // UI never asks "are you about to weigh a dose?" — every stable reading is
 // recorded blind and a closing shot claims the last one retroactively on
 // the server. Runs per scale, both roles: one scale doing both jobs must

@@ -35,7 +35,7 @@
 // per poll. After a loop() stall, two observed frames of one mode can have
 // unobserved frames of another between them and still count as consecutive.
 // The cost is a cosmetic flash on the web app. Counting frames inside
-// DisplayBus would fix it.
+// DisplayBus would fix it, here and in MachineContextTracker.
 class LiveDisplayGate {
 public:
   static constexpr uint8_t  HOLD_FRAMES   = 3;         // ~82 ms at 41 ms/frame

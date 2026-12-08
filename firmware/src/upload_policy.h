@@ -8,8 +8,9 @@
 // The table is strict because each loose reading of a status code can lose
 // a shot:
 //   * a 2xx alone does not mean "stored": the server answers 200 with the web
-//     app's index.html for any unmatched path, so a wrong endpoint would
-//     delete the whole spool, record by record;
+//     app's index.html for any unmatched path outside /api/ (the site
+//     root, say), so a wrong endpoint would delete the whole spool, record
+//     by record;
 //   * a 4xx alone does not mean "bad record": a 404 after a redeploy, a 429
 //     or a proxy's 401 says nothing about the record, and nothing undoes a
 //     quarantine;

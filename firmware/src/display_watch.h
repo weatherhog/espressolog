@@ -3,9 +3,10 @@
 #include "machine_context.h"
 
 // The display-ring bookkeeping that judges the first bus activity after the
-// tap is switched on (record format v6, firmware 0.15.1 and later): a
-// machine powering up sends no frame until about 4.1 s, a running machine
-// does (MachineContextTracker). Pure, so the host tests can simulate the
+// tap is switched on (the record-format v6 field machine_on_ms; this
+// judgement from firmware 0.15.1): a machine powering up sends no counted
+// frame (66, 67 or 133 bits) until about 4.1 s, a running machine does
+// (MachineContextTracker). Pure, so the host tests can simulate the
 // ring (test/host/machine_context_test.cpp); main.cpp feeds it once per
 // drain (pollDisplay).
 //

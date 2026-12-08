@@ -403,7 +403,8 @@ bool ShotDetector::jumpsOntoScale(uint32_t t, int32_t w, int32_t prev_w, int32_t
       && (gap_at == 0 || (uint32_t)(t - gap_at) > PLACEMENT_RISE_MS);
 }
 
-// The pump hold (detector.h, PumpRun). Signed differences throughout: millis() wraps.
+// The pump hold (detector.h, PumpRun). Signed differences throughout:
+// millis() wraps.
 bool ShotDetector::pumpOnAt(uint32_t t) const {
   // Before the run's start is not this run (a sample from before a stall,
   // judged once the tracker already dates a newer run).
@@ -520,9 +521,10 @@ bool ShotDetector::feed(uint32_t t, int32_t w, uint32_t inlet_pulses_total) {
       appendSample(t, rel);
       // During the pour a jump onto the scale is only FLAGGED. The true
       // weight is moving, so taking the object out reliably needs more than
-      // the curve gives: an offset carried under a pour grows with a
-      // wobbling hand and ends shots early. The yield is computed as if
-      // nothing had landed, and the flag tells the reader.
+      // the curve gives: an offset carried under a pour was tried, grew
+      // with a wobbling hand and ended shots early. The yield is computed
+      // by the ordinary rules, so the object can be in it; the flag tells
+      // the reader.
       if (jumpsOntoScale(t, w, prev_w, rel)) res.disturbed = true;
       if (rel > running_max) running_max = rel;
       if (flow_now > res.peak_flow_mgps) res.peak_flow_mgps = flow_now;
@@ -576,7 +578,8 @@ bool ShotDetector::feed(uint32_t t, int32_t w, uint32_t inlet_pulses_total) {
           if (ringAt(t - STOP_WINDOW_MS, t_then, w_then) && t - t_then >= STOP_WINDOW_MS) {
             int32_t delta = w - w_then;
             if (delta < STOP_DELTA_MG && delta > -STOP_DELTA_MG && hold) {
-              // No flat stop while the pump runs; a stop prevented.
+              // No flat stop while held. One prevented while the timer
+              // visibly counts marks the shot disturbed.
               if (pumpCountingAt(t)) res.disturbed = true;
             } else if (delta < STOP_DELTA_MG && delta > -STOP_DELTA_MG) {
               // The plateau began at t_then; that's the stop.
@@ -587,7 +590,8 @@ bool ShotDetector::feed(uint32_t t, int32_t w, uint32_t inlet_pulses_total) {
           // Never reached 5 g and flat for a long while: a false trigger.
           int32_t delta = w - w_then;
           if (delta < STOP_DELTA_MG && delta > -STOP_DELTA_MG && hold) {
-            // No abort while the pump runs; an abort prevented.
+            // No abort while held. One prevented while the timer visibly
+            // counts marks the shot disturbed.
             if (pumpCountingAt(t)) res.disturbed = true;
           } else if (delta < STOP_DELTA_MG && delta > -STOP_DELTA_MG) {
             res.yield_final_mg = running_max;

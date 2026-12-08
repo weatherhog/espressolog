@@ -11,9 +11,10 @@
 // and the measured node impedances are in docs/reference/taps-and-dividers.md;
 // what matters here is what the levels mean:
 //
-//   flowmeter `#`  Digmesa FHKSC, NPN open collector. Idles HIGH on the
+//   flowmeter `#`  Digmesa FHKSC, NPN open collector. Pulled HIGH by the
 //                  machine board's 10.04 k pull-up (measured 4.69 V) and
-//                  pulses LOW. Count falling edges.
+//                  pulses LOW; at rest it can sit either way. Count
+//                  falling edges.
 //   switches       +5 V -> 100 R -> switch common -> direction line.
 //                  Idle LOW, pressed HIGH (measured).
 
@@ -22,8 +23,8 @@
 //
 // Raw pulses only, never millilitres (invariant 3).
 //
-// Datasheet, part #932-9525-B (1.00 mm nozzle, 0 deg):
-// fact:digmesa-k-factor 2382 pulses/L
+// Datasheet, part #932-9525-B (1.00 mm orifice, 0 deg):
+// fact:digmesa-k-factor@1 2382 pulses/L
 // 2382 pulses/L, 0.41 g/pulse, rated 0.033-0.40 L/min. The rated range is
 // where K is specified, not a hydraulic limit.
 //
@@ -35,11 +36,11 @@ public:
   // Glitch floor. Espresso flow is about 2 ml/s; at the datasheet's
   // 2382 pulses/L that is about 4.8 Hz, and the sensor's rated maximum
   // (0.40 L/min) is 15.9 Hz, a 63 ms period. 2 ms rejects nothing real
-  // below 500 Hz and removes contact bounce and switching noise.
+  // below 500 Hz and limits contact bounce and switching noise.
   //
-  // On a shot it rejects far more edges than it counts (about 128 per
-  // second against 22 counted, on the bench rig), in bursts shorter than
-  // 2 ms. Do not raise it to swallow mains hum: that would also swallow a
+  // On a measured shot it rejected far more edges than it counted (about
+  // 128 per second against 22 counted, on the bench rig), in bursts
+  // shorter than 2 ms. Do not raise it to swallow mains hum: that would also swallow a
   // real signal near 100 Hz and hide a bad tap.
   static constexpr uint32_t MIN_PERIOD_US = 2000;   // the default
 
@@ -102,12 +103,13 @@ private:
 class SwitchBank {
 public:
   // The order of the GPIOs in main.cpp, not of the J2 connector, which runs
-  // +5 V, Steam, 2Cup, 1Cup, Water.
+  // +5 V, Steam, 2Cup, 1Cup, Water (measured).
   enum Line : uint8_t { ONE_CUP = 0, TWO_CUP, STEAM, HOT_WATER, N_LINES };
 
   // Bounce on a lever switch lasts up to a few ms. 20 ms is well past it
   // and well short of the shortest human press. It also covers the ~60 us
-  // low pulse some ESP32-S3 pins emit at power-up.
+  // low pulse GPIO1-17 emit at power-up (docs/reference/board.md), which a
+  // line that reads a press as HIGH could not take for one anyway.
   static constexpr uint32_t DEBOUNCE_MS  = 20;
   // The reprogram threshold, from the machine's observed behaviour ("over
   // about 2 s"), not from a datasheet. Flagged, never acted on.

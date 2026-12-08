@@ -3,7 +3,7 @@
 
 void OldestPicker::consider(const char* name, bool is_dir) {
   if (!name || !*name) return;
-  if (is_dir) return;          // /spool/bad — the entry that wedged the queue
+  if (is_dir) return;          // /spool/bad: would wedge the queue (spool_pick.h)
   if (strlen(name) >= MAX_NAME) return;   // not a name this spool writes
 
   n_records++;

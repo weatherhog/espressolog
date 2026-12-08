@@ -426,7 +426,8 @@ their version.
 
 **Up to 0a.7, a lift while settling overwrote `stop_ms`.** The lift could
 come any time in the settle window, so `stop_ms` can be up to
-`STOP_WINDOW_MS + SETTLE_MS`, ~7 s, after the real stop. <!-- fact:stop-ms-lift-bound@1 STOP_WINDOW_MS + SETTLE_MS|~7 s --> It also set
+`STOP_WINDOW_MS + SETTLE_MS`, ~7 s, after the real stop. <!-- fact:stop-ms-lift-bound@1 STOP_WINDOW_MS + SETTLE_MS|~7 s --> After a
+forced stop, which is not backdated, the bound is `SETTLE_MS`. It also set
 `settle_offset_g` to 0, and a shot that was force-stopped and then lifted
 keeps `truncated` with lift values. On those versions the lift also needed
 no 2 s hold: the first sample more than 5 g under the peak ended the
@@ -482,7 +483,10 @@ version; mixing detector versions inflates σ.
 `analysis/overshoot.py`, 38 shots that settled fully: two seconds after the
 stop the weight is **+0.20 g, σ 0.071 g** higher. The script admits 45
 shots; seven of them were lifted at the stop, so their offset of 0 is not a
-measurement and they are left out. Later the spread about doubles (σ 0.12 g
+measurement and they are left out. Seven of 45 is not a lift rate: the
+script's filter drops the low-yield and excluded shots, the ones most
+likely to be lifts, and the 45 are an analysis snapshot, not the archive.
+Later the spread about doubles (σ 0.12 g
 at 5 s), because the load cell drifts under a hot cup. So a trigger set
 0.2 g below the target, with the result read 2 s after the stop, can land
 within about ±0.14 g (2σ). It is a threshold, not a control loop, so the

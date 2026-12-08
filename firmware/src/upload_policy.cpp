@@ -2,8 +2,9 @@
 
 UploadVerdict classifyResponse(int code, bool from_ingest) {
   // A 2xx without the marker is not success: the server answers any
-  // unmatched path with index.html and 200, which is what a wrong endpoint
-  // looks like. Deleting is unrecoverable, so keep the record and warn.
+  // unmatched path outside /api/ with index.html and 200, which is what a
+  // wrong endpoint looks like. Deleting is unrecoverable, so keep the
+  // record and warn.
   if (code >= 200 && code < 300)
     return from_ingest ? UploadVerdict::Delete : UploadVerdict::KeepAndWarn;
 

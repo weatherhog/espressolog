@@ -46,7 +46,8 @@ struct ShotResult {
   //   sample more than 5 g above the peak, rising faster than
   //   MAX_POUR_MGPS (10 g/s), not within 1 s after a > 1 s sample gap. The
   //   yield is computed as usual there: taking an object out from under a
-  //   moving weight makes things worse. A jump mid-pour can still reach the
+  //   moving weight was tried and made things worse. A jump mid-pour can
+  //   still reach the
   //   yield or the mean-flow window, and the flag is what tells the reader
   //   to look.
   // The record is kept; the flag alone never excludes (SPOOL_FLAG_DISTURBED).
@@ -60,7 +61,10 @@ struct ShotResult {
   // the pour RESUMES after a confirmed stop, the peak stops following it
   // for good at the first step of 0.5 g or more (flow x sample interval,
   // so a single 240 ms BLE gap at 2.5 g/s is enough, or a 5 g/s resumption
-  // at a clean 100 ms) and freezes it low, flagged.
+  // at a clean 100 ms). If the weight then ends up more than
+  // PLACEMENT_STEP_MG above the peak, the peak is frozen low and flagged;
+  // below that nothing is flagged, a full settle reads last_w and a lift
+  // the low peak.
   // KNOWN LIMITS, during the pour: an object that creeps on slower than a
   // pour, or in steps of 5 g or less, is not seen, and one landing more
   // than 20 g above its earlier peak within 1 s is still a placement and
@@ -83,9 +87,9 @@ struct ShotResult {
   //   truncated (MAX_SHOT_MS): the confirming sample itself, NOT backdated.
   //   finalizeLifted() (a lift DURING THE POUR): the last retained sample.
   //     Not backdated.
-  //   tick() on a pour whose scale went quiet (65 s on), a short pending
-  //     drop trimmed off first, which is a reject or a scale-lost fault:
-  //     as finalizeLifted().
+  //   tick() on a pour whose scale went quiet (65 s on), which ends as a
+  //     reject or a scale-lost fault after a short pending drop is trimmed
+  //     off: as finalizeLifted().
   //   finishLiftedSettling() (a lift WHILE SETTLING): whatever
   //     enterSettling() stored, from the flat or the truncated path, KEPT;
   //     yield_at_stop_mg too. The lift only ends settling early, after the
@@ -129,7 +133,7 @@ struct ShotResult {
   // earlier sample than the one stop_ms names.
   int32_t  yield_at_stop_mg;
   int32_t  yield_final_mg;
-  int32_t  settle_offset_mg;   // final − at_stop. THE PHASE-1 CALIBRATION.
+  int32_t  settle_offset_mg;   // final − at_stop: the calibration for stopping at a weight
   int32_t  peak_flow_mgps;
   int32_t  mean_flow_mgps;     // over 5 g-out .. 80 % of final
   uint32_t flow_win_start_ms;
@@ -157,7 +161,7 @@ public:
   // (max−min ≤ RANGE_MG), so a cup landing costs no settle window and a
   // grinder filling the cup (~1 g/s) breaks the range within 0.4 s. A dose
   // cup needs ~1.1 s on the scale. In use it sits there for about 2 s, so
-  // a rule that needs much longer misses doses.
+  // a rule needing 2 s or more misses doses (a 2.2 s rule missed shot 20's).
   static constexpr int32_t  STEP_MG          = 250;
   static constexpr int32_t  RANGE_MG         = 300;
   static constexpr uint32_t STABLE_HOLD_MS   = 1000;
@@ -300,7 +304,7 @@ public:
   // stalled over 2 s (the display ring keeps only ~80 ms of the oldest
   // edges, so the newest frame after it is ~2 s old): the hold is released
   // for good and the shot can split. Accepted, because stalls that long
-  // are rare now that the BLE connect no longer blocks loop(). The price:
+  // are rare because the BLE connect runs in its own task. The price:
   // the hold lets go ~2.5 s after the last rise (plus the tracker's second
   // frame and a poll), so a flat stop taken then (backdated STOP_WINDOW_MS)
   // can sit up to ~0.7 s after pump-off (pump_run_test: 0.70 s).

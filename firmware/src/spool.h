@@ -55,10 +55,11 @@ typedef struct __attribute__((packed)) {
   // stale. Not the same thing as the brew setpoint (setpoint_dc).
   int16_t  boiler_temp_start_dc;
   // The machine's own shot timer for this shot's pump run, in tenths of a
-  // second. 0 = not available. It does not say which lever ran: 1Cup and
-  // 2Cup look the same on the display bus (pump_line says).
+  // second (from firmware 0.16.1, with exceptions:
+  // docs/reference/record-format.md, "Shot timer: machine_timer_dl").
+  // 0 = not available. It does not say which lever ran: 1Cup and 2Cup look
+  // the same on the display bus (pump_line says).
   uint16_t machine_timer_dl;
-  // --- format v3: the lever press that started the pump ---
   // --- format v3: the lever press that started the pump ---
   // Which direction: PumpLine in machine_context.h — 0 not known, 1 1Cup,
   // 2 2Cup, 3 hot water. Steam never runs the pump and is never recorded.
@@ -76,8 +77,8 @@ typedef struct __attribute__((packed)) {
   // 0xFFFF = not captured (no press, flow tap off, weighing record); the
   // first pre_pulse_count of them (at most 256) follow the samples as a
   // TAIL of uint16 offsets, padded with 0xFFFF to a multiple of 5 entries.
-  // That way the record still ends on a 10-byte boundary after the header, which,
-  // with the crc as the header's last field, is all a server needs to
+  // That way the record still ends on a 10-byte boundary after the header,
+  // which, with the crc as the header's last field, is all a server needs to
   // recognise a newer format as intact. The offsets are a tail and not a
   // header field because a fixed 512 bytes on every record, weighings
   // included, would push those out of LittleFS's inline storage.
@@ -150,8 +151,9 @@ static_assert(PRE_PULSES_MAX == 256, "the server's PrePulsesMax is 256");
 #define SPOOL_FLAG_TRUNCATED 0x02
 #define SPOOL_FLAG_REJECT    0x04   // detected but <5 g: kept for visibility, excluded server-side
 // v2. Someone entered temperature programming or edited a value while this
-// shot was being recorded. An edit is over long before anyone reads a
-// level, so it is latched, not sampled.
+// shot was being recorded, which makes the shot not comparable with its
+// neighbours. An edit is over long before anyone reads a level, so it is
+// latched, not sampled.
 #define SPOOL_FLAG_SETPOINT_TOUCHED 0x08
 // v2. The flowmeter tap was live while this shot was recorded, so each
 // sample's inlet_pulses is a measurement. Without the flag the field is a

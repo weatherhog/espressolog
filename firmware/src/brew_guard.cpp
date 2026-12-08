@@ -10,7 +10,9 @@ bool BrewGuard::pressGuard(uint8_t line, uint32_t now_ms) const {
   if (line >= SwitchBank::N_LINES || !have_press[line]) return false;
   // Unsigned subtraction, correct across one millis() wrap. A timestamp
   // that is never cleared re-enters the window once every 49.7 days and
-  // gives one spurious BREW_GUARD_MS of busy: uploads deferred, nothing lost.
+  // gives one spurious BREW_GUARD_MS of busy: uploads and flash writes are
+  // deferred for that long. Accepted, because the alternative is a clock
+  // wider than 32 bits.
   return (now_ms - last_press_ms[line]) < BREW_GUARD_MS;
 }
 

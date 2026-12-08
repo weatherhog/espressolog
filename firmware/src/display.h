@@ -96,8 +96,8 @@ public:
   // TIME, not frames: a setpoint blink can send ONE frame for the shown
   // value and then nothing until the next blank ~209 ms later
   // (2026-10-03-display-bus-buttons.sr, 6.150 -> 6.359 s), while steam's
-  // shown phases carry 10-11 frames. A frame-count guard stops real edits
-  // being recognised.
+  // shown phases carry 10-11 frames. A frame-count guard was tried and
+  // stopped real edits being recognised.
   static constexpr uint32_t MIN_SHOWN_US        = 120000;
   static constexpr uint32_t BLINK_WINDOW_US     = 600000;   // < this: setpoint edit
   static constexpr uint32_t TARGET_BLINK_MAX_US = 1600000;  // < this: steam-class blink

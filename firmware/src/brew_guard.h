@@ -16,9 +16,10 @@ class BrewGuard {
 public:
   // How long a press keeps the guard up once the lever has sprung back.
   // Sized from the 2Cup factory default of 60 s plus margin: a guess, not a
-  // measurement. The stored brew durations are user-set (on the measured
-  // machine 1Cup is about 10.5 s and 2Cup 45 s) and stay inside it. A
-  // hot-water draw does not: it runs for minutes
+  // measurement. The stored brew durations are user-set (on the machine
+  // this project was built on about 10.5 s for 1Cup and 45 s for 2Cup, set
+  // by the operator) and stay inside it. A hot-water draw does not: it is
+  // reported to run for "a couple of minutes"
   // (docs/reference/switches-j2.md, "The brew guard").
   //
   // fact:brew-guard-ms@1 75 s
@@ -46,9 +47,10 @@ public:
   // STEAM before calling this; busy() does not depend on that filtering.
   void onRelease(uint8_t line, uint32_t pressed_at_ms);
 
-  // Const on purpose: asking must not change the answer. It is called more
-  // than once per loop() pass, and a guard cleared as a side effect of one
-  // call would be gone for the rest of the brew.
+  // Const on purpose: asking must not change the answer. A guard cleared
+  // as a side effect of one call on a momentary input (a stale display
+  // reads fresh for 2 s in every 71.58 min, main.cpp DISPLAY_FRESH_US)
+  // would be gone for the rest of the brew.
   bool busy(uint32_t now_ms, const Inputs& in) const;
 
 private:

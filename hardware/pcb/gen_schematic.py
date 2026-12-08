@@ -23,8 +23,8 @@ KICAD_CLI = os.environ.get(
 
 # ---------------------------------------------------------------- footprints
 FP_R = "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal"
-# drive-side resistors (R20 and up) stand upright, as on the perfboard; the
-# sense ones lie flat, because the shunts sit under the devkit (10 mm clearance)
+# drive-side resistors (R20 and up) stand upright; the sense ones lie flat,
+# because the shunts sit under the devkit (10 mm clearance)
 FP_R_UP = "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P2.54mm_Vertical"
 # J2's four 150 K stand in a row of columns in the machine corner: 7.62 mm
 # pitch keeps each raw pad well clear of the resistor's own sense pad
@@ -120,7 +120,7 @@ def R(ref, value, a, b, dnp=False):
 def C(ref, value, a, b, fp, dnp=False):
     part(ref, "C", value, fp, {"1": a, "2": b}, dnp)
 
-# --- harness headers: the T-pieces live on the board (decided 2026-11-24).
+# --- harness headers: the T-pieces live on the board.
 # Each machine connector gets an IN header (side-entry, top edge) that the
 # ORIGINAL harness plug mates, and an OUT header (vertical, right behind it)
 # with an XH cable to the machine board (made with the crimp set).
@@ -136,19 +136,20 @@ def C(ref, value, a, b, fp, dnp=False):
 #       docs/reference/flowmeter-j4.md).
 #       T (yellow) and # (black) are the outer pins: # on pad 1, T on pad 3
 #       (J4_T_PIN below).
-#   J3  1 NTC P1 · 2 NTC P2   -- 109 k between them (2026-11-24); which is
+#   J3  1 NTC P1 · 2 NTC P2   -- 109 k between them (measured); which is
 #       the divider node is unmeasured; the tap is DNP
 #   J2  1 pos 1 · 2 Steam · 3 2Cup · 4 1Cup · 5 Water   -- positional
 # J4 + and J5 Disp-P4 cross the board as isolated pass-throughs: nothing else
 # connects to them, ever (the J4 + rule in CLAUDE.md).
 # Which outer J4 pin is T (yellow): pad 3, the board-left one. Read off the
 # plug, looking at the WIRE-ENTRY end of the machine-side plug, latches up:
-# green middle, yellow on the RIGHT, black on the LEFT. Seen from above the board (opening away) that is yellow LEFT ->
-# pad 3 = T, pad 1 = #. The plug's latch faces up on a side-entry header
-# (confirmed the same day). J5 (Disp-P4 on pad 1) and J2 (+5 V common on
-# pad 1) were read off their plugs the same day and match the map above.
-# HARD-CODED, no environment override (pre-order review S9): the other
-# value puts # on our ground, and --check would still pass.
+# green middle, yellow on the RIGHT, black on the LEFT. Seen from above the
+# board (opening away) that is yellow LEFT -> pad 3 = T, pad 1 = #. The
+# plug's latch faces up on a side-entry header (confirmed). J5
+# (Disp-P4 on pad 1) and J2 (+5 V common on pad 1) were read off their plugs
+# too and match the map above.
+# HARD-CODED, no environment override: the other value puts # on our ground,
+# and --check would still pass.
 J4_T_PIN = "3"
 J4_FLOW_PIN = "1"
 PIN = {
@@ -180,7 +181,7 @@ part("J11", "DevKit_SignalColumn", "ESP32-S3-DevKitC-1 signal column (A)",
 part("J12", "DevKit_OppositeColumn", "ESP32-S3-DevKitC-1 opposite column (K)",
      FP_SOCK22, {str(k): K.get(k) for k in range(1, 23)})
 
-# --- sense: series legs (on the board since 2026-11-03/05) and shunts
+# --- sense: series legs and shunts
 R("R1", "8.2k", "ESD1_RAW", "ESD1")
 R("R2", "8.2k", "ESD4_RAW", "ESD4")
 R("R3", "100k", "FLOW_RAW", "FLOW")
@@ -206,12 +207,12 @@ part("JP4", "Jumper2", "selftest GPIO8-GPIO6 - NEVER fitted in service",
      FP_HDR2, {"1": "SELFTEST_IO8", "2": "FLOW"})
 
 # --- drive: the three '221s
-# CROSSED (pre-order review S1, 2026-11-24): each '221 package drives ONE
-# photoMOS of EACH chain -- U1 the two first devices, U2 the two second ones.
-# A package-level fault (an unseated GND pin, latch-up) then closes at most
-# one device per chain, which is what the series pair is for. Net names and
-# GPIOs are unchanged, so DRIVE_CH[] in main.cpp is untouched; only which
-# chip a TRIG / Q net lands on moved (the prototype had U1 = 1Cup).
+# CROSSED: each '221 package drives ONE photoMOS of EACH chain -- U1 the two
+# first devices, U2 the two second ones. A package-level fault (an unseated
+# GND pin, latch-up) then closes at most one device per chain, which is what
+# the series pair is for. Net names and GPIOs follow the chain, not the
+# package, so DRIVE_CH[] in main.cpp does not depend on which chip a TRIG / Q
+# net lands on.
 def drive221(ref, ch1, ch2):
     part(ref, "74HC221", "CD74HC221E", FP_DIP16, {
         "1": f"TRIG_{ch1}", "2": "+3V3", "3": "ARM", "4": None,
@@ -280,7 +281,7 @@ part("TP1", "TestPoint", "GND loop", FP_TP, {"1": "GND"})
 # --- J3 NTC tap. ALL DNP until J3 is measured and the tap has its own design
 # pass: the machine's PID regulates on this NTC, so any load shifts the brew
 # temperature, and a fault that reads cold keeps the heater on.
-# Measured 2026-11-24 (operator): J3 is a 2-pin XH, the sensor reads 109 k
+# Measured (by the operator): J3 is a 2-pin XH, the sensor reads 109 k
 # between its two wires at room temperature, so a 100 k NTC. Which pin is the
 # divider node, and its voltage, are NOT measured yet.
 # Two 4.7 M in series, so no single bridged or failed part leaves less than

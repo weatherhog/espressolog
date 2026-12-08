@@ -49,8 +49,8 @@ symmetric: n lines either side. Use `@1` on the sentence next to the marker
 when the paragraph around it repeats the value, because with the default
 window those repetitions satisfy the needle and the sentence itself can be
 edited freely. The cost: a comment or paragraph above a tight marker is
-inside the window too (see brew_guard.h, where the comment had to stop
-quoting the numbers), and rewrapping a line can move the value out of the
+inside the window too (see brew_guard.h, where the line above a tight marker
+must not restate the number), and rewrapping a line can move the value out of the
 window. Do not contort prose to satisfy this script.
 
 `@n` is part of the id token, not the value, so it does not take part in the
@@ -112,8 +112,8 @@ REQUIRED = {
     # source of truth.
     "brew-guard-ms":       {"min_files": 4, "claude_md": True},
     # The constant itself, as opposed to the seconds the prose quotes. One
-    # file on purpose: `brew-guard-ms` on the same line did not guard it,
-    # because the comment above satisfied the seconds needle.
+    # file on purpose: `brew-guard-ms` alone cannot guard it, because its
+    # needle is the seconds, which the comment above satisfies.
     "brew-guard-ms-const": {"min_files": 1, "claude_md": False},
     # Which colour is which conductor on the J4 lead. `+` is the conductor
     # with the read-only rule, so a wrong row puts a probe on it.
@@ -160,19 +160,19 @@ SCAN_SUFFIXES = (".md", ".h", ".cpp", ".c", ".go", ".sql", ".py")
 SKIP_PATHS = {"tools/check-facts.py"}
 
 # `<!--` for markdown/HTML, `//` for C/C++/Go, `--` for SQL, `#` for python
-# and shell. SCAN_SUFFIXES covers .sql and .py, and an earlier version of this
-# regex accepted neither of their comment leaders -- so a tag written there
-# was silently ignored, and the registry could not notice a site that never
-# registered in the first place. Found by review, 2026-10-19.
+# and shell. SCAN_SUFFIXES covers .sql and .py, so this regex must accept
+# their comment leaders too: otherwise a tag written there is silently
+# ignored, and the registry cannot notice a site that never registered in the
+# first place.
 MARKER = re.compile(
     # `(@\S*)?` is deliberately loose. With `(@\d+)?` a typo like `@1x`, `@ `
-    # or a bare `@` made the whole pattern fail to match, so the marker was
-    # SILENTLY DROPPED -- not reported, just gone -- and its text was not
-    # stripped from a neighbour's context either, so its value could vacuously
-    # anchor a sibling marker. Planted `@1x` plus `FIT 16.4K -> FIT 15K` and
-    # the run was green with the superseded shunt back in the firmware and
-    # min_files still satisfied. Matching loosely and validating below turns
-    # a typo into an error. Found by review, 2026-10-20.
+    # or a bare `@` makes the whole pattern fail to match, so the marker is
+    # SILENTLY DROPPED -- not reported, just gone -- and its text is not
+    # stripped from a neighbour's context either, so its value can vacuously
+    # anchor a sibling marker. With that regex, a planted `@1x` plus
+    # `FIT 16.4K -> FIT 15K` was tried: the run stayed green with the wrong
+    # shunt in the firmware and min_files still satisfied. Matching loosely
+    # and validating below turns a typo into an error.
     r"(?:<!--|//|--|#)\s*fact:([a-z0-9][a-z0-9-]*)(@\S*)?\s+(.+?)\s*(?:-->|$)"
 )
 
@@ -181,8 +181,7 @@ def needle_in(needle, context):
     """Substring match, but a needle that starts like a number or a word
     must not match in the MIDDLE of one: "330 ohm, 1 %" is not present in
     "1330 ohm, 1 %", and "2.9 %" is not present in "12.9 %". Without this the
-    check pinned a character sequence, not a value. Found by review of
-    00439f6.
+    check would pin a character sequence, not a value.
 
     The start boundary rejects a preceding word character (any script),
     digit, `.`, `,` or `-`: so `-134 mV` (normalise() turns a minus sign into
@@ -193,23 +192,21 @@ def needle_in(needle, context):
     "pin 1." or "pin 1, and" -- punctuation, no digit after). A consequence
     worth knowing: an UNSPACED list or range after a needle ("150k,220k",
     "0.4-0.65" when the needle is "0.4") is rejected too. No live site is
-    affected. It deliberately does
-    NOT reject a following letter: normalise() strips markdown emphasis and
+    affected. It deliberately does NOT reject a following letter: normalise() strips markdown emphasis and
     backticks, which GLUES words together ("pin 1 `VSS`" becomes "pin 1vss"),
-    and a letter-rejecting end boundary failed a live site on exactly that.
+    and a letter-rejecting end boundary would fail a live site on exactly that.
     So "75s" still matches inside "75 seconds" -- after normalise() collapses
     the space, "75 seconds" is "75seconds" -- an open hole, stated here.
-    Some live needles end in a digit after normalise() (the J4 conductor row
-    and the 3 W IRM-03-5 rule), which is why the end boundary exists; the
-    history of how it was found is in the commit log, not here, because a
-    docstring cannot be checked against its own count.
-    Review of 271a1f9 found the start-only version let the signed, comma and
-    trailing-digit cases through. Known false failure, deliberately kept: a needle
-    glued to a period with no space ("stock.330") is rejected, because the
-    alternative is allowing "0.330" to match "330".
+    Some live needles end in a digit after normalise() (the AS1115 and
+    `address 0x00` needles, the 3 W IRM-03-5 rule, and the `*-const`
+    markers), which is why the end boundary exists: without it "pin 1" would
+    match "pin 10", "pin 1,5" and "pin 1-5". Known false failure,
+    deliberately kept: a needle glued to a period with no space ("stock.330")
+    is rejected, because the alternative is allowing "0.330" to match "330".
 
     A needle that STARTS with a non-alphanumeric ("+5 V", "(x)") skips the
-    boundary entirely and is a plain substring. None exists today."""
+    boundary entirely and is a plain substring. The `stop-ms-row-mapping` row
+    needle, which starts with `|`, is one."""
     if needle[0].isalnum():
         return re.search(
             r"(?<![\w.,\-])" + re.escape(needle) + r"(?![0-9]|[.,\-][0-9])", context
@@ -221,10 +218,10 @@ def split_needles(value):
     """`;;` wins when present, so a needle can contain a literal `|`.
 
     Without this, a tag on a markdown table could only assert that a set of
-    words appears nearby -- which does not pin a MAPPING. Reproduced by
-    review on 2026-10-19: swapping the `yellow` and `green` cells between
-    the `T` and `+` rows of the J4 conductor table still passed, on the one
-    connector where a swapped colour puts a probe on the read-only wire.
+    words appears nearby -- which does not pin a MAPPING. Swapping the
+    `yellow` and `green` cells between the `T` and `+` rows of the J4
+    conductor table would still pass, on the one connector where a swapped
+    colour puts a probe on the read-only wire.
     """
     sep = ";;" if ";;" in value else "|"
     return [n for n in value.split(sep) if n.strip()]
@@ -262,10 +259,10 @@ def normalise(text):
 def repo_root():
     """Everything below is relative to the repo root.
 
-    SKIP_PATHS and the `claude_md` registry rule are root-relative paths, so
-    running this from tools/ used to produce a page of false errors AND scan
-    this file's own docstring, inventing facts from its examples. Found by
-    review, 2026-10-19.
+    SKIP_PATHS and the `claude_md` registry rule are root-relative paths.
+    Resolving files against the working directory instead would make a run
+    from tools/ produce a page of false errors AND scan this file's own
+    docstring, inventing facts from its examples.
     """
     return subprocess.run(
         ["git", "rev-parse", "--show-toplevel"],
@@ -279,7 +276,7 @@ def tracked_files():
     # --others --exclude-standard includes files that are new and not yet
     # `git add`ed. Without it a brand-new doc is invisible to this check
     # until the commit that adds it -- which is precisely the commit where
-    # its markers are most likely to be wrong, and it cost a false pass.
+    # its markers are most likely to be wrong.
     out = subprocess.run(
         ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
         capture_output=True,
@@ -306,14 +303,13 @@ def collect():
         except (FileNotFoundError, IsADirectoryError):
             # `git ls-files --cached` lists a file that has been deleted or
             # moved in the worktree but not yet staged. That is an ordinary
-            # mid-edit state, not a reason to traceback. Found by review.
+            # mid-edit state, not a reason to traceback.
             continue
         for i, line in enumerate(lines):
             # finditer, not search: a markdown table row cannot take a
             # marker on its own line, so two facts tagged inline on one row
-            # are legitimate -- and `search` silently registered only the
-            # first, which let a site lose its tag without the build noticing.
-            # Found 2026-10-19 while tagging the photoMOS drive figures.
+            # are legitimate -- and `search` would silently register only the
+            # first, letting a site lose its tag without the build noticing.
             for m in MARKER.finditer(line):
                 # `@n` on the id tightens this marker's window. See the
                 # docstring: the default of 10 lines is satisfied by the
@@ -355,10 +351,9 @@ def collect():
                 lo = max(0, i - span)
                 hi = min(len(lines), i + span + 1)
                 # No marker's text is evidence for anything. Stripping only
-                # line i left an ADJACENT marker line's value in the window,
-                # so two facts with overlapping needles on neighbouring lines
-                # could anchor each other vacuously. Found by review of
-                # d5f36d8; no live fact was affected.
+                # line i would leave an ADJACENT marker line's value in the
+                # window, so two facts with overlapping needles on
+                # neighbouring lines could anchor each other vacuously.
                 context = "\n".join(
                     MARKER.sub("", lines[j]) for j in range(lo, hi)
                 )
@@ -408,8 +403,8 @@ def main():
     for fact, rule in sorted(REQUIRED.items()):
         entries = sites.get(fact, [])
         # Count distinct FILES, not markers. The point of a minimum is
-        # cross-FILE coverage; two markers in one file satisfied the old
-        # count while proving nothing about any other file. Found by review.
+        # cross-FILE coverage; two markers in one file would satisfy a
+        # marker count while proving nothing about any other file.
         files = {e["path"] for e in entries}
         if len(entries) < rule.get("min_sites", 0):
             errors.append(
@@ -460,9 +455,9 @@ def main():
 
             needles = [nd for nd in split_needles(e["value"]) if normalise(nd)]
             # A needle that failed anchoring is already an error; reporting it
-            # here too would print "not auditable for weakness" beside its own
-            # failure. The gate used to sit above this pass and a comment here
-            # claimed we were past it; moving the pass earlier made that false.
+            # here too would list it as "satisfied across a line break" beside
+            # its own failure. This pass runs before the `if errors:` exit
+            # below, so it filters them out itself.
             needles = [nd for nd in needles if needle_in(normalise(nd), e["context"])]
             if not needles:
                 continue
@@ -470,9 +465,10 @@ def main():
             per = {nd: hits_for(nd, e["span"]) for nd in needles}
             if any(len(h) >= 2 for h in per.values()):
                 # Smallest window leaving exactly one satisfier for EVERY needle
-                # of this marker. Per-needle hints could flip exit 0 to 1 when a
-                # sibling disagreed -- the same class as the regression the
-                # comment above records. Found by review, 2026-10-20.
+                # of this marker. A hint computed per needle can name a window
+                # in which a sibling needle of the same marker no longer
+                # anchors, so following it would turn a passing run into a
+                # failing one.
                 fix = next(
                     (
                         f"@{n}"

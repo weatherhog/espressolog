@@ -9,17 +9,18 @@ The parts and nets come from gen_schematic.py, so the board cannot drift from
 the schematic. Each footprint is linked to its symbol by uuid.
 
 Coordinates are mm on the board, origin at the top-left corner, y down. The
-board is 100 x 100 mm, the size of the perfboard it replaces.
+board is 100 x 100 mm.
 
-WHY THE MACHINE NETS ARE HAND-LAID (layout review, 2026-11-24): an autorouter
-treats a netclass as "keep N mm away" and nothing else. The perfboard rules
-also say WHICH copper a machine net may run beside -- never the LED (3V3) side
-of the photoMOS, never along the other line's chain, never as a pair. Freerouting
-broke two of those, each a single-short path around the open (a) jumpers.
+WHY THE MACHINE NETS ARE HAND-LAID: an autorouter treats a netclass as
+"keep N mm away" and nothing else. The layout rules also say WHICH copper a
+machine net may run beside -- never the LED (3V3) side of the photoMOS, never
+along the other line's chain, never as a pair. Freerouting broke two of
+those: one a short around the open (a) jumpers, the other a short past both
+series relays with (a2) fitted (README.md).
 So every machine net below is a fixed, locked track; route.py routes only the
 rest, and keeps it 2 mm away (netclass `Machine`).
 
-The T-pieces are on the board (2026-11-24): each machine connector has an
+The T-pieces are on the board: each machine connector has an
 IN header (side-entry, top edge, the original harness plug) and an OUT header
 (vertical, right behind it, cable to the machine board), joined pin k to pin
 k by a straight track. The taps hang off the OUT pins.
@@ -49,7 +50,7 @@ def at(ref, x, y, rot=0):
     POS[ref] = (x, y, rot)
 
 # --- devkit: A column (signal) and K column, 25.4 mm apart, pin 1 at the top
-# (8 mm lower than the first layout, to make room for the OUT headers)
+# (low enough to leave room above it for the OUT headers)
 DEV_Y1 = 32.0
 at("J11", 6.0, DEV_Y1)
 at("J12", 31.4, DEV_Y1)
@@ -79,7 +80,7 @@ at("JP4", 36.5, 92.0)              # selftest: beside the USB end; 2.8 mm from R
 
 # --- MACHINE CORNER. J2's 150 K lie flat, raw pad (pad 1) on the right
 # two columns away from the next lever's fan, so that no fan passes another
-# lever's raw pad closer than 2 mm (pre-order review S5): Water's pad sits
+# lever's raw pad closer than 2 mm: Water's pad sits
 # 3 mm LEFT of its pin, 2Cup's 1.5 mm RIGHT of its pin, and Steam's fan runs
 # down a lane at x 82.6 to stay clear of 2Cup's pad.
 # 2Cup's row is ABOVE 1Cup's: the 2Cup return comes from the outer lane
@@ -104,7 +105,7 @@ for n, y in CELL_Y.items():
 
 # --- the three '221s and their passives. Upright resistors are placed by
 # where pad 1 goes and which way pad 2 points, so the bridge-prone neighbours
-# face each other with benign nets (review finding 6).
+# face each other with benign nets.
 CHIP_X = 43.0
 LEFT_X, CAP_R_X, COL1_X, COL2_X = 36.5, 55.3, 60.0, 63.5
 UP = []          # (ref, x, pad1_y, "up"|"down")
@@ -221,7 +222,7 @@ def MACHINE_TRACKS():
         ("GND", F_, [("J24", S.J4_T_PIN), (26.5, 28.5), (29.9, 31.9),
                      ("J12", "1")]),
         # J5 VSS: B.Cu down the left and across at y 30 to a via on the T
-        # anchor's diagonal (a B.Cu run on to J12 walled off the shunts)
+        # anchor's diagonal (a B.Cu run on to J12 would wall off the shunts)
         ("GND", B_, [("J25", "4"), (9.0, 20.9), (9.0, 30.0), (28.0, 30.0)]),
         ("GND", V_, [(28.0, 30.0)]),
         # pos 1: J2 IN pin 1 -> (a1) pin 1 -> (a2) pin 1, along the top
@@ -248,7 +249,7 @@ def MACHINE_TRACKS():
         ("A1_LEG", F_, [("JP1", "2"), (88.0, 13.0), (88.5, 13.5), (88.5, 34.4),
                         ("U4", "8")]),
         # x 96.4: 1.8 mm lateral from its own return on the other layer
-        # (x 98.6), 2.6 mm from the MID_1CUP jog (pre-order review S8)
+        # (x 98.6), 2.6 mm from the MID_1CUP jog
         ("A2_LEG", F_, [("JP2", "2"), (94.46, 13.5), (96.4, 13.5),
                         (96.4, CELL_Y[3]), ("U6", "8")]),
         # the MID links jog right round the empty socket pads 5/6 between them
@@ -266,16 +267,16 @@ def MACHINE_TRACKS():
 
 
 def OUR_FIXED_TRACKS():
-    """Two nets of OURS that the autorouter must not place (pre-order review
-    S6, S7). Laid like the machine nets; route.py re-lays them the same way.
+    """Two nets of OURS that the autorouter must not place. Laid like the
+    machine nets; route.py re-lays them the same way.
 
-    +3V3 trunk: the board's only 3V3 feed used to run between the J5 IN and
-    OUT rows, under Disp-P4 and the bus. It now leaves J11 under the devkit
-    (B.Cu, y 33.27), rounds the VSS via and J12 pin 1, and ends on R20.2;
+    +3V3 trunk: left to the router, the board's only 3V3 feed ran between
+    the J5 IN and OUT rows, under Disp-P4 and the bus. It leaves J11 under
+    the devkit (B.Cu, y 33.27), rounds the VSS via and J12 pin 1, and ends on R20.2;
     the router takes 3V3 on from there, and is kept out of the header block.
 
     LED_RAIL: the router threaded it between TO-92 pads and past JP3.1 (the
-    3V3 side of jumper (b)). It is now a trunk at x 65.25, left of the cells,
+    3V3 side of jumper (b)). It is a trunk at x 65.25, left of the cells,
     with one stub per cell 1 mm above the cell's resistor row, and it reaches
     JP3.2 from below, away from JP3.1."""
     rail = [("LED_RAIL", B_, [(65.25, CELL_Y[1] - 1.0), (65.25, 81.5),

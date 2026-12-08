@@ -1,7 +1,8 @@
 #pragma once
 // A stand-in for the Arduino core, for the host tests of code that cannot
 // be made pure: spool.cpp reads and writes files. It has what spool.cpp
-// uses and nothing else. The file system is in LittleFS.h.
+// uses and nothing else: String::substring does not swap reversed bounds
+// and one printf is cut at 511 characters, which the real ones are not. The file system is in LittleFS.h.
 //
 // Everything a test steers is in namespace host: the two clocks, the
 // boot's random number, and the file system's faults.
@@ -16,8 +17,8 @@
 
 namespace host {
 inline uint32_t millis_now = 0;
-// The wall clock gettimeofday() reports. tv_sec 0 is a board whose clock
-// was never set.
+// The wall clock gettimeofday() reports. spool.cpp takes anything up to
+// 1600000000 s as a clock that was never set.
 inline struct timeval wall = {0, 0};
 inline uint32_t random_value = 0;
 inline int wall_clock(struct timeval* tv) { *tv = wall; return 0; }
@@ -82,7 +83,7 @@ public:
     va_end(ap);
     text += line;
   }
-  void println(const char* c) { text += c; text += "\n"; }
+  void println(const char* c) { text += c; text += "\r\n"; }   // as Print::println
 };
 
 inline Stream Serial;

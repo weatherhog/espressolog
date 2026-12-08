@@ -5,11 +5,20 @@
 //     directory does not exist;
 //   - open(path) on a directory gives a handle whose openNextFile() walks
 //     the entries directly inside it, and name() is the basename;
+//   - mkdir fails on a path that exists or whose parent does not;
 //   - a File that failed to open is false.
-// What it does not copy: usedBytes() is whatever the test sets, because the
-// real figure counts flash blocks and metadata, and the walk order is
-// sorted by name where the real one promises no order (host::fs.reverse
-// turns it round, which is enough to show a caller does not lean on it).
+// These are taken from reading the arduino-esp32 core, not measured on the
+// board. What it does not copy:
+//   - usedBytes() is whatever the test sets, because the real figure counts
+//     flash blocks and metadata;
+//   - the walk order is sorted by name where the real one promises no order
+//     (host::fs.reverse turns it round, which is enough to show a caller
+//     does not lean on it);
+//   - a full flash shows as a short write() here. The real stack buffers,
+//     so it may report the failure only when the file is closed, and
+//     close() returns nothing: a test passing here does not show that
+//     spool.cpp notices a full flash on the board;
+//   - every mode but "w" opens for reading.
 #include <map>
 #include <memory>
 #include <set>
@@ -116,8 +125,10 @@ public:
     return host::fs.isDir(path.c_str()) || host::fs.files.count(path.c_str());
   }
   bool mkdir(const String& path) {
-    if (host::fs.fail_mkdir) return false;
-    host::fs.dirs.insert(path.c_str());
+    std::string p = path.c_str();
+    if (host::fs.fail_mkdir || host::fs.isDir(p) || host::fs.files.count(p)) return false;
+    if (!host::fs.isDir(host::Fs::parent(p))) return false;
+    host::fs.dirs.insert(p);
     return true;
   }
   File open(const String& path, const char* mode = "r") { return File::at(path.c_str(), mode); }

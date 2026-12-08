@@ -5,8 +5,11 @@
 // The ROM routine is the reflected CRC-32 (polynomial 0xEDB88320) with the
 // register inverted on the way in and out, so a call with 0 gives the
 // IEEE checksum zlib and Go's crc32.ChecksumIEEE give, and passing a result
-// back in continues it. spool_test checks this copy against the standard
-// check value and against the Go decoder, through the two golden records.
+// back in continues it. The evidence that the ROM does this: the two
+// shot-fw040 fixtures in server/internal/record/testdata were written on
+// the board by two chained calls, and the server verifies them with
+// ChecksumIEEE over the whole record. spool_test checks this copy against
+// the standard check value.
 inline uint32_t esp_rom_crc32_le(uint32_t crc, const uint8_t* buf, uint32_t len) {
   crc = ~crc;
   for (uint32_t i = 0; i < len; i++) {

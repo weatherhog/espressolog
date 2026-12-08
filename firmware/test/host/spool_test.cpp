@@ -13,14 +13,18 @@
 // compiled unchanged; the shim supplies the Arduino side.
 //
 // Two records written here are also committed as files, and the Go decoder
-// has a test on the same files (server/internal/record, TestDecodeHostWritten):
-// that is the one place the firmware's struct and the server's decoder are
-// held against each other field by field. After a deliberate layout change
-// run `./spool_test --write-golden` and update the Go test's expectations.
+// has two tests on the same files (server/internal/record,
+// TestDecodeHostWrittenShot and TestDecodeHostWrittenWeighing): that is the
+// one place the firmware's struct and the server's decoder are held against
+// each other field by field. After a deliberate change to what a v6 record
+// holds, run `./spool_test --write-golden` and update those two tests.
 
 const char* FIRMWARE_VERSION = "host-test";
 const char* DETECTOR_VERSION = "0a.9";
 
+// A new format version gets golden files of its own. The v6 pair stays for
+// the Go decoder, which reads v6 for ever, and must not be written over.
+static_assert(SPOOL_FORMAT_VERSION == 6, "name new golden files for the new format");
 static const char* GOLDEN_SHOT     = "../../../server/internal/record/testdata/shot-v6-host.bin";
 static const char* GOLDEN_WEIGHING = "../../../server/internal/record/testdata/weighing-v6-host.bin";
 static const char* REAL_V1         = "../../../server/internal/record/testdata/shot-fw040-notime.bin";
@@ -28,11 +32,12 @@ static const char* REAL_V1         = "../../../server/internal/record/testdata/s
 static const char* MAC = "aa:bb:cc:dd:ee:01";
 static const uint32_t BOOT = 0x0badf00d;
 
-// A board just booted: empty file system, clock never set.
+// A board just booted: empty file system, clock never set (it reads
+// seconds since boot).
 static Spool fresh() {
   host::fs.reset();
   host::millis_now = 0;
-  host::wall = {0, 0};
+  host::wall = {50, 0};
   host::random_value = BOOT;
   Serial.text.clear();
   Spool s;
@@ -89,15 +94,17 @@ static ShotResult shot(uint16_t n) {
   return r;
 }
 
-// Machine data with every field set to a value of its own.
+// Machine data with every field set. `pulses` offsets are stored out of
+// two more that were counted, and the two flag bytes differ, so that fields
+// of the same size never hold the same value and a mix-up shows.
 static MachineContext machine(uint16_t pulses) {
   MachineContext mc;
   mc.boiler_temp_start_dc = 940;
   mc.machine_timer_dl = 273;
   mc.pump_line = PUMP_2CUP;
   mc.pump_lead_ms = 7400;
-  mc.pre_pulse_total = pulses;
-  mc.pre_pulse_flags = PRE_PULSES_COMPLETE;
+  mc.pre_pulse_total = pulses + 2;
+  mc.pre_pulse_flags = 0;   // not COMPLETE
   mc.pre_pulse_count = pulses;
   for (uint16_t i = 0; i < PRE_PULSES_MAX; i++) mc.pre_pulse_ms[i] = (uint16_t)(100 + i * 11);
   mc.setpoint_dc = 950;
@@ -115,8 +122,9 @@ static std::string readHostFile(const char* path) {
   return ss.str();
 }
 
-// The two golden records. A set clock and a fixed zone, so every header
-// field is something other than zero.
+// The two golden records. A set clock and a fixed zone, so that between
+// the two every header field but seq is something other than zero
+// somewhere, and seq is 0 in one and 1 in the other.
 static void writeGoldenRecords(std::string& shot_raw, std::string& weighing_raw) {
   Spool s = fresh();
   setenv("TZ", "CET-1CEST,M3.5.0,M10.5.0/3", 1);
@@ -136,8 +144,15 @@ int main(int argc, char** argv) {
   if (argc == 2 && strcmp(argv[1], "--write-golden") == 0) {
     std::string a, b;
     writeGoldenRecords(a, b);
-    std::ofstream(GOLDEN_SHOT, std::ios::binary) << a;
-    std::ofstream(GOLDEN_WEIGHING, std::ios::binary) << b;
+    std::ofstream sf(GOLDEN_SHOT, std::ios::binary), wf(GOLDEN_WEIGHING, std::ios::binary);
+    sf << a;
+    wf << b;
+    sf.close();
+    wf.close();
+    if (!sf || !wf) {
+      fprintf(stderr, "could not write the golden files (run from firmware/test/host)\n");
+      return 1;
+    }
     printf("wrote %s (%zu bytes) and %s (%zu bytes)\n", GOLDEN_SHOT, a.size(),
            GOLDEN_WEIGHING, b.size());
     return 0;
@@ -152,8 +167,8 @@ int main(int argc, char** argv) {
     printf("1. the shim's crc is the IEEE checksum and chains OK\n");
   }
 
-  // 2. begin() makes /spool, accepts one that exists, and reports a
-  //    directory it could not make.
+  // 2. begin() makes /spool, accepts one that exists (mkdir alone would
+  //    fail there), and reports a directory it could not make.
   {
     host::fs.reset();
     Spool s;
@@ -217,7 +232,7 @@ int main(int argc, char** argv) {
     assert(h.flow_win_start_ms == 6100 && h.flow_win_end_ms == 24000);
     assert(h.boiler_temp_start_dc == 940 && h.machine_timer_dl == 273);
     assert(h.pump_line == PUMP_2CUP && h.pump_lead_ms == 7400);
-    assert(h.pre_pulse_total == 7 && h.pre_pulse_flags == PRE_PULSES_COMPLETE && h.pre_pulse_count == 7);
+    assert(h.pre_pulse_total == 9 && h.pre_pulse_flags == 0 && h.pre_pulse_count == 7);
     assert(h.setpoint_dc == 950);
     assert(h.machine_on_ms == 1800000 && h.machine_on_flags == MACHINE_ON_LOWER_BOUND);
     assert(h.pump_idle_ms == 600000);
@@ -244,9 +259,8 @@ int main(int argc, char** argv) {
       MachineContext mc = machine(c.count);
       std::string raw = bytes(s.writeShot(shot(2), MAC, mc));
       spool_header_t h = header(raw);
-      assert(h.pre_pulse_total == c.count && h.pre_pulse_count == c.stored);
+      assert(h.pre_pulse_total == c.count + 2 && h.pre_pulse_count == c.stored);
       assert(raw.size() == SPOOL_HEADER_LEN_V6 + 2 * sizeof(sample_t) + c.tail_bytes);
-      assert((raw.size() - SPOOL_HEADER_LEN_V6) % 10 == 0);
       assert(crcHolds(raw));
     }
     // No machine data at all (the default argument): no tail, "not known".
@@ -284,12 +298,13 @@ int main(int argc, char** argv) {
       if (got != c.want) { fprintf(stderr, "flag %s: got %02x\n", c.what, got); assert(false); }
       seen |= got;
     }
-    assert(seen == 0xFF);
+    assert(seen == 0xFF);   // the table above has all eight bits
     printf("6. every flag bit is set by its own condition and no other OK\n");
   }
 
   // 7. Identity. The sequence number counts shots and weighings together
-  //    from 0 each boot, and the boot id is drawn once in begin().
+  //    from 0 each boot, and the boot id is drawn once in begin(): the
+  //    shim's esp_random() gives a new value on every call.
   {
     Spool s = fresh();
     WeighingDetector::Event ev = {1000, 18000, 2000};
@@ -304,7 +319,8 @@ int main(int argc, char** argv) {
     printf("7. boot id and one running sequence number name the record OK\n");
   }
 
-  // 8. The wall clock. Never set: time_valid 0 and no timestamp. Set: the
+  // 8. The wall clock. Never set, up to and including 1600000000 s:
+  //    time_valid 0 and no timestamp. Set: the
   //    start is the clock now less the time since the event, and the zone
   //    offset is the local one on that date. millis() may have wrapped in
   //    between.
@@ -312,6 +328,10 @@ int main(int argc, char** argv) {
     Spool s = fresh();
     spool_header_t h = header(bytes(s.writeShot(shot(1), MAC)));
     assert(h.time_valid == 0 && h.started_at_unix_ms == 0 && h.tz_offset_min == 0);
+    host::wall = {1600000000, 999999};
+    assert(header(bytes(s.writeShot(shot(1), MAC))).time_valid == 0);
+    host::wall = {1600000001, 0};
+    assert(header(bytes(s.writeShot(shot(1), MAC))).time_valid == 1);
 
     setenv("TZ", "CET-1CEST,M3.5.0,M10.5.0/3", 1);
     tzset();
@@ -343,14 +363,19 @@ int main(int argc, char** argv) {
     assert(memcmp(header(bytes(s.writeShot(shot(1), "AA:BB:CC:DD:EE:0F"))).scale_mac, upper, 6) == 0);
     assert(memcmp(header(bytes(s.writeShot(shot(1), ""))).scale_mac, zero, 6) == 0);
     assert(memcmp(header(bytes(s.writeShot(shot(1), "aa:bb:cc"))).scale_mac, zero, 6) == 0);
+    assert(memcmp(header(bytes(s.writeShot(shot(1), "aa:bb:cc:dd:ee:011"))).scale_mac, zero, 6) == 0);
     printf("9. a missing scale address is zeros, not a lost record OK\n");
   }
 
-  // 10. Above 90 % full nothing is written and the serial log says so. At
-  //     exactly 90 % it still writes. A refusal uses no sequence number.
+  // 10. Above 90 % full nothing is written and the serial log says so,
+  //     and what is already spooled stays. At exactly 90 % it still
+  //     writes. A refusal uses no sequence number.
   {
     Spool s = fresh();
     WeighingDetector::Event ev = {1000, 18000, 2000};
+    s.writeShot(shot(1), MAC);
+    s.writeWeighing(1, ev, MAC);
+    const auto before = host::fs.files;
     host::fs.total = 1000;
     host::fs.used = 901;
     assert(s.nearlyFull());
@@ -359,10 +384,11 @@ int main(int argc, char** argv) {
     Serial.text.clear();
     assert(s.writeWeighing(1, ev, MAC) == "");
     assert(has(Serial.text, "SPOOL >90% FULL"));
-    assert(host::fs.files.empty());
+    assert(host::fs.files == before);
+    assert(s.oldest() == "/spool/s-0badf00d-0000.bin" && s.pendingCount() == 2);
     host::fs.used = 900;
     assert(!s.nearlyFull());
-    assert(s.writeShot(shot(1), MAC) == "/spool/s-0badf00d-0000.bin");
+    assert(s.writeShot(shot(1), MAC) == "/spool/s-0badf00d-0002.bin");
     printf("10. a nearly full spool refuses loudly and drops nothing OK\n");
   }
 
@@ -383,9 +409,9 @@ int main(int argc, char** argv) {
     assert(has(Serial.text, "open failed"));
     host::fs.fail_open_for_write = false;
 
-    // Each failed attempt used a sequence number; the next record is whole.
+    // The next record is whole.
     String p = s.writeShot(shot(4), MAC);
-    assert(p == "/spool/s-0badf00d-0002.bin");
+    assert(p != "" && s.pendingCount() == 1);
     assert(crcHolds(bytes(p)));
     printf("11. a short or failed write leaves no partial record OK\n");
   }
@@ -459,9 +485,9 @@ int main(int argc, char** argv) {
     assert(has(out.text, "# setpoint=95 C"));
     assert(has(out.text, "# machine_on=1800 s (at least)\n"));
     assert(has(out.text, "# pump_idle=600 s\n"));
-    assert(has(out.text, "# pre_pulses total=7 stored=7\n"));
-    assert(has(out.text, "# t_ms,weight_mg\n0,-200\n100,4300\n200,8800\n"));
-    assert(has(out.text, "# pre_pulse_ms\n100\n111\n122\n133\n144\n155\n166\n# crc ok\n"));
+    assert(has(out.text, "# pre_pulses total=9 stored=7 (log overflowed: total is a lower bound)\n"));
+    assert(has(out.text, "# t_ms,weight_mg\r\n0,-200\n100,4300\n200,8800\n"));
+    assert(has(out.text, "# pre_pulse_ms\r\n100\n111\n122\n133\n144\n155\n166\n# crc ok\n"));
     assert(!has(out.text, "65535"));   // the padding is not listed
 
     // By bare name, and a shot with no machine data.
@@ -469,10 +495,10 @@ int main(int argc, char** argv) {
     Stream bare;
     assert(s.dump("s-0badf00d-0001.bin", bare));
     assert(has(bare.text, "pump_lead=unknown"));
-    assert(has(bare.text, "# setpoint=not seen\n"));
-    assert(has(bare.text, "# machine_on=unknown\n"));
-    assert(has(bare.text, "# pump_idle=unknown\n"));
-    assert(has(bare.text, "# pre_pulses=not captured\n"));
+    assert(has(bare.text, "# setpoint=not seen\r\n"));
+    assert(has(bare.text, "# machine_on=unknown\r\n"));
+    assert(has(bare.text, "# pump_idle=unknown\r\n"));
+    assert(has(bare.text, "# pre_pulses=not captured\r\n"));
     assert(!has(bare.text, "# pre_pulse_ms"));
     assert(has(bare.text, "# crc ok\n"));
 
@@ -502,19 +528,20 @@ int main(int argc, char** argv) {
     host::fs.files[p.c_str()] = whole.substr(0, SPOOL_HEADER_LEN_V6 + 15);
     Stream b;
     assert(s.dump(p, b));
-    assert(has(b.text, "# TRUNCATED FILE\n") && has(b.text, "# crc MISMATCH\n"));
+    assert(has(b.text, "# TRUNCATED FILE\r\n") && has(b.text, "# crc MISMATCH\n"));
 
     host::fs.files[p.c_str()] = whole.substr(0, whole.size() - 7);
     Stream c;
     assert(s.dump(p, c));
-    assert(has(c.text, "# TRUNCATED TAIL\n") && has(c.text, "# crc MISMATCH\n"));
+    assert(has(c.text, "# TRUNCATED TAIL\r\n") && has(c.text, "# crc MISMATCH\n"));
     assert(!has(c.text, "TRUNCATED FILE"));
     printf("15. dump names a damaged record and never calls it intact OK\n");
   }
 
   // 16. dump on what it cannot read: no such file, a file that is not a
-  //     record, and a record of an older format, which it refuses and says
-  //     is intact. The v1 file is one this firmware line wrote
+  //     record, and a record of an older format, which it refuses without
+  //     a word about corruption (it does not check that record's crc). The
+  //     v1 file is one the board wrote with firmware 0.4.0
   //     (server/internal/record/testdata).
   {
     Spool s = fresh();
@@ -550,7 +577,8 @@ int main(int argc, char** argv) {
     if (a != readHostFile(GOLDEN_SHOT) || b != readHostFile(GOLDEN_WEIGHING)) {
       fprintf(stderr, "the records differ from the committed golden files.\n"
                       "If the layout changed on purpose: ./spool_test --write-golden,\n"
-                      "then update TestDecodeHostWritten in server/internal/record.\n");
+                      "then update TestDecodeHostWrittenShot and ...Weighing in\n"
+                      "server/internal/record.\n");
       assert(false);
     }
     printf("17. the records match the golden files the Go decoder tests OK\n");

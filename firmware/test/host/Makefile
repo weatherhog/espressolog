@@ -88,8 +88,8 @@ upload_policy_test: upload_policy_test.cpp ../../src/upload_policy.cpp ../../src
 spool_pick_test: spool_pick_test.cpp ../../src/spool_pick.cpp ../../src/spool_pick.h .flags
 	$(CXX) $(CXXFLAGS) -o $@ spool_pick_test.cpp ../../src/spool_pick.cpp
 
-# The one suite that needs the Arduino core: -Ishim puts a stand-in for it
-# and an in-memory LittleFS ahead of the real headers.
+# The one suite whose source needs the Arduino core: -Ishim supplies a
+# stand-in for it and an in-memory LittleFS.
 spool_test: spool_test.cpp ../../src/spool.cpp ../../src/spool.h ../../src/spool_pick.cpp ../../src/spool_pick.h ../../src/detector.h ../../src/machine_context.h ../../src/machine_io.h ../../src/pulse_log.h ../../src/display.h $(wildcard shim/*.h) .flags
 	$(CXX) $(CXXFLAGS) -Ishim -o $@ spool_test.cpp ../../src/spool.cpp ../../src/spool_pick.cpp
 

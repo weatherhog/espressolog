@@ -13,7 +13,8 @@ import (
 
 // The fixtures are real records captured from the device (fw 0.4.0-stage4,
 // the CLI's `fake` command): one written with SNTP synced, one without.
-// They pin the wire format — if Decode drifts from spool.h, these fail.
+// They pin the v1 wire format; the v6 one is pinned by
+// TestDecodeHostWrittenShot and TestDecodeHostWrittenWeighing.
 
 func load(t *testing.T, name string) []byte {
 	t.Helper()
@@ -74,9 +75,10 @@ func TestDecodeRealRecordNoTime(t *testing.T) {
 }
 
 // The two records firmware/test/host/spool_test.cpp writes with the real
-// spool.cpp, every header field set to a value of its own. That test holds
-// the firmware to these bytes and this one holds the decoder to them, so a
-// field that moves on one side only fails one of the two.
+// spool.cpp. Between them every header field is set, and no two fields of
+// the same size hold the same value in both. That test holds the firmware
+// to these bytes and these two hold the decoder to them, so a field that
+// moves on one side only fails on that side.
 func TestDecodeHostWrittenShot(t *testing.T) {
 	r, err := Decode(load(t, "shot-v6-host.bin"))
 	if err != nil {
@@ -99,7 +101,7 @@ func TestDecodeHostWrittenShot(t *testing.T) {
 		PeakFlowMgps: 2100, MeanFlowMgps: 1650, FlowWinStartMs: 6100, FlowWinEndMs: 24000,
 		BoilerTempStartDc: 940, MachineTimerDl: 273,
 		PumpLine: Pump2Cup, PumpLeadMs: 7400,
-		PrePulseTotal: 7, PrePulseFlags: 1, PrePulseCount: 7,
+		PrePulseTotal: 9, PrePulseFlags: 0, PrePulseCount: 7,
 		SetpointDc:  950,
 		MachineOnMs: 1800000, MachineOnFlags: 1, PumpIdleMs: 600000,
 		SampleCount: 8,

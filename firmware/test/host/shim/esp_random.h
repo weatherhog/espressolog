@@ -1,4 +1,5 @@
 #pragma once
 #include "Arduino.h"
 
-inline uint32_t esp_random() { return host::random_value; }
+// A new value on every call, so a caller that draws twice is seen.
+inline uint32_t esp_random() { return host::random_value++; }

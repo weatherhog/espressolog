@@ -108,7 +108,7 @@ All in `firmware/src/`.
 | `main.cpp` | `setup()`, `loop()`, the serial commands, the two interrupt handlers, held shots |
 | `scale.{h,cpp}` | BLE connection to both scales, reconnect, the connect task |
 | `detector.{h,cpp}` | shot detector and weighing detector |
-| `spool.{h,cpp}` | one file per record on LittleFS; the header struct is the wire format ([record format](record-format.md)). Host-tested against an in-memory file system (`test/host/shim/`) |
+| `spool.{h,cpp}` | one file per record on LittleFS; the header struct is the wire format ([record format](record-format.md)). Host-tested against an in-memory file system (`firmware/test/host/shim/`) |
 | `spool_pick.{h,cpp}` | which spool file uploads next |
 | `upload_policy.{h,cpp}` | what to do with a record for each HTTP answer |
 | `net.{h,cpp}` | WiFi, clock, live WebSocket, HTTP upload |
@@ -130,7 +130,8 @@ the scale's protocol at `github.com/BooKooCode/OpenSource`.
 
 Everything except `main.cpp`, `scale`, `spool` and `net` is plain C++ with
 no Arduino dependency and is compiled and tested on the host
-(`firmware/test/host`, `make test`). `make replay` builds `replay`, which
+(`firmware/test/host`, `make test`). `spool` is tested there too, against
+a stand-in for the Arduino core. `make replay` builds `replay`, which
 reads lines of `t_ms,weight_mg` on standard input and runs them through the
 real detector.
 

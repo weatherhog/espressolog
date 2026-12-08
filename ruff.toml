@@ -1,0 +1,17 @@
+# Lint for the Python in tools/, analysis/ and hardware/pcb/, run in CI.
+#
+# Rules that find defects, not style: pyflakes (F), syntax errors (E9) and
+# bugbear (B). Layout and naming rules (one import per line, semicolons, a
+# variable called `l`) are left out on purpose: the PCB scripts cannot be
+# re-checked without re-running KiCad and comparing the board, so they are
+# not edited for style.
+target-version = "py310"
+
+[lint]
+select = ["F", "E9", "B"]
+
+[lint.per-file-ignores]
+# zip(xy, xy[1:]) walks consecutive pairs and is meant to stop one short
+# (B905); the rows of the parts table are unpacked whole for readability
+# even where a loop uses two of the six fields (B007).
+"hardware/pcb/*" = ["B905", "B007"]

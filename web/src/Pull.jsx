@@ -21,16 +21,18 @@ import { fetchCurve } from "./api.js";
 // they're a per-screen aiming aid, not data (the shot records what happened).
 // The time band is POUR time, the live chart's clock (the scale, from the
 // pour's start), not the machine's: a "25-30 s" recipe counts from pump
-// start, ~10 s earlier with pre-infusion. 22-32 was that recipe's band and
-// left normal shots short of the box. Saved targets (localStorage) win.
+// start, ~10 s earlier with pre-infusion. A pump-time band for that recipe,
+// such as 22-32, leaves normal shots short of the box on this clock. Saved
+// targets (localStorage) win.
 const DEFAULT_TARGETS = { y0: 34, y1: 38, t0: 16, t1: 24 };
 
 function loadTargets() {
   try {
     const saved = JSON.parse(localStorage.getItem("pullTargets")) || {};
-    // Every edit saved the whole object, so a browser that changed any target
-    // carries the old pump-time band 22-32 too. Once, drop it so the
-    // pour-time default shows; after that a 22-32 someone types is kept.
+    // Every edit saves the whole object, so a browser that changed any
+    // target before the default moved to pour time still holds the pump-time
+    // band 22-32. Drop it once so the pour-time default shows; after that a
+    // 22-32 someone types is kept.
     if (!localStorage.getItem("pullTargetsPourTime")) {
       if (saved.t0 === 22 && saved.t1 === 32) { delete saved.t0; delete saved.t1; }
       // Writes get their own try: a failed write must not throw away the
@@ -128,11 +130,12 @@ export default function Pull({ shots, beans, activeBeanId, onIngested }) {
   // A 1 Hz clock, in state. The freshness dots further down are a function of
   // "how long since the last frame", and once both scales go quiet NOTHING
   // else re-renders this screen — so computing them from Date.now() during
-  // render froze them on their last value. The cup scale sleeps after ~9 min
-  // and the panel went on claiming "● cup scale · IDLE" until you switched
-  // tabs. A clock that ticks is what makes a timeout observable. 1 Hz against
-  // a 3 s threshold: the dot goes out somewhere between 3 and 4 seconds after
-  // the last frame, which is as much precision as a status dot deserves.
+  // render would freeze them on their last value. The cup scale sleeps after
+  // ~9 min and the panel would go on claiming "● cup scale · IDLE" until you
+  // switched tabs. A clock that ticks is what makes a timeout observable.
+  // 1 Hz against a 3 s threshold: the dot goes out somewhere between 3 and 4
+  // seconds after the last frame, which is as much precision as a status dot
+  // deserves.
   const [nowTs, setNowTs] = useState(() => Date.now());
   useEffect(() => {
     const t = setInterval(() => setNowTs(Date.now()), 1000);

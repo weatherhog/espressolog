@@ -11,12 +11,13 @@
 // hot-water draw (the display runs no timer then) or with the display tap
 // off; a flush pressed inside the 5 s settle (the timer is copied at
 // completion), which leaves the flush's first seconds; and before 0.9.7 a
-// misread " 95" idle frame, 9.5 s. From 0.16.1 (the timer-own-run fix,
-// branch claude/timer-own-run until it merges) the firmware stores only a
-// run it saw start, with two exceptions that branch's CLAUDE.md lists: a
-// flush pressed after pump-off but before the scale's stop is stored at its own full length, which can read above OR below the
-// press-to-stop span p (a 1Cup flush after a 2Cup shot: 10.5 against 32);
-// and a pour confirmed within 0.5 s of another run's last count carries
+// misread " 95" idle frame, 9.5 s. From 0.16.1 the firmware stores only a
+// run it saw start, with two exceptions (docs/reference/display-bus.md,
+// "What the firmware stores as the shot timer"): a flush pressed after
+// pump-off but before the scale's stop is stored at its own full length,
+// which can read above OR below the press-to-stop span p (for example a
+// 1Cup flush after a 2Cup shot: 10.5 against 32); and a pour with no timer
+// of its own, confirmed within 0.5 s of another run's last count, carries
 // that run.
 //
 // The rule, in order:
@@ -32,8 +33,8 @@
 //    check real 0a.9 records before widening), 9 s on 0a.7 and earlier
 //    (a lift while settling pushed stop_ms up to ~7 s late; shot 212:
 //    timer 35.9, p 42.3) or any other detector, until one is checked and
-//    named here (as migrations 016/017 name the versions they judge). That also catches
-//    0.16.1's late flush, which is detector 0a.8 or 0a.9;
+//    named here (as migrations 016/017 name the versions they judge). That
+//    also catches 0.16.1's late flush, which is detector 0a.8 or 0a.9;
 //  - 0.16.1+ with no usable p: trusted;
 //  - older, no usable p: on a v3+ record (pump_line set) with no press
 //    at all (pump_line 0), unchecked -- a missed hot-water press looks the
@@ -49,8 +50,9 @@
 // wrong (a borrowed press, a lift mid-pour) can still be read off the row.
 // Not caught: a stale timer inside the window; on records with no switch
 // data a stale timer >= 15 s (the display tap off); and on 0.16.1 a pour
-// confirmed within 0.5 s of another run's last count, whose carried timer
-// lands inside the window or has no p to check it.
+// with no timer of its own, confirmed within 0.5 s of another run's last
+// count, whose carried timer lands inside the window or has no p to check
+// it.
 // Fallbacks say what they are: "Press→stop" (p), then "Pour" (first drip
 // to a flat weight, ~10 s short of the machine on a pre-infused shot).
 const MIN_BREW_S = 15;

@@ -4,7 +4,8 @@
 #include "machine_io.h"
 #include "pulse_log.h"
 
-// What the machine itself contributed to a shot record.
+// What the machine itself contributed to a shot record (spool format v2
+// and later).
 //
 // Kept out of ShotResult on purpose: the detector is pure scale logic and
 // must stay host-testable without a display bus. Kept out of main.cpp for
@@ -124,9 +125,9 @@ public:
   static constexpr uint32_t RUN_AGREE_US = 300000;     // 0.3 s
   // A run's latest counted frame must be this recent for a frame to continue
   // it or to be judged against it. Dropouts last seconds; the display clock
-  // is ~0.5 % off real time (docs/reference/display-bus.md), so a run's date
-  // would drift ~0.25 s over this (112-175 ms measured over 10-21 s runs),
-  // just inside RUN_AGREE_US; a dropout that long is not known to happen.
+  // runs slightly off real time (a run's date drifted 112-175 ms over
+  // 10-21 s runs, measured), so over this a date would drift ~0.25 s, just
+  // inside RUN_AGREE_US; a dropout that long is not known to happen.
   // And micros() wraps every ~71.6 min: a date compared across that could
   // match a new brew to an old run.
   static constexpr uint32_t RUN_RECENT_US = 30000000;  // 30 s
@@ -188,7 +189,7 @@ public:
   //   A RUN IS ITS DATE, TAKEN WHILE IT COUNTS UP: a counted frame whose date
   // matches the run's latest RISING frame continues it, across a dropout or
   // a loop() stall. THE DISPLAY HOLDS THE FINAL VALUE ~5 s AFTER PUMP-OFF
-  // (captures: 105 for 5.2 s, 210 for 5.1 s), and a held value's date walks
+  // (captures: 105 and 210, each for ~5.1 s), and a held value's date walks
   // forward with the clock, so a frame showing the run's own maximum keeps
   // the run without moving its date.
   //   ANYTHING ELSE IS A CANDIDATE, and becomes the run only once later
@@ -241,7 +242,8 @@ public:
     // is in view and counting, or once a hold is confirmed, that is 2-3 (in
     // the ~0.5 s before a hold is confirmed a few more: +5 measured), so a
     // misread pair dated to match the run (+N s about N s into the hold)
-    // cannot raise it by seconds (seen in real captures: 115 for 105).
+    // cannot raise it by seconds (replayed with an injected misread on real
+    // captures: 115 for 105).
     // After a dropout or a loop() stall it grows with the gap, and
     // run_at_us moves only on a frame that showed run_dl or less, so the
     // first frames after the gap cannot spend it and lock the run out.
@@ -252,9 +254,9 @@ public:
       // A HELD run has stopped: once the display has shown its final value,
       // date walking, for HOLD_US (run_held, below) the pump is off, and a
       // run never resumes; a restart is a new date. So nothing raises it
-      // after that. Otherwise a misread pair of +N s about N s into the
-      // hold matches its date and is taken as a rise, into the shot or a
-      // draw.
+      // after that. Without the run_held check a misread pair of +N s about
+      // N s into the hold would match its date and be taken as a rise, into
+      // the shot or a draw.
       if (sure_dl > run_dl && !run_held && within) {  // counting: the run goes on
         run_broken = false;
         run_at_us = sure_at;
@@ -336,8 +338,8 @@ public:
       run_dl = sure_dl;
       run_held = false;
       run_broken = false;
-      run_at_us = sure_at;   // the frame that showed it: r.at_us after a stall
-                             // would spend the whole gap's allowance and store 0
+      run_at_us = sure_at;   // the frame that showed it: r.at_us would, after
+                             // a stall, spend the gap's allowance and store 0
       run_start_us = (int32_t)(cand_start_us - est) < 0 ? cand_start_us : est;
       run_last_est = est;
       last_rise_us = r.at_us;
@@ -419,7 +421,8 @@ public:
   //   Later frames go to onBusFrame(): one after more than
   // MACHINE_OFF_GAP_MS of witnessed silence is a power cycle. The threshold
   // stays long because a running bus has been seen to drop frames for
-  // seconds, cause not identified. KNOWN LIMIT: such a dropout of 0.5 s or
+  // seconds, cause not identified (docs/reference/record-format.md,
+  // "Machine on-time and pump idle"). KNOWN LIMIT: such a dropout of 0.5 s or
   // more starting right at watch start would read a running machine as a
   // power-up; nothing shows it has happened, nothing rules it out.
   //   RAW, invariant 3: machine_on counts from the first COUNTED frame. The
@@ -508,10 +511,11 @@ public:
   // TIMER_LIVE_US), because then it is this pour's pump: POURING is
   // confirmed while the pump runs. A held final value is not: the display
   // keeps it ~5 s after pump-off, and a hot-water draw pressed inside that
-  // hold would store the flush's timer. Kept unconditionally, as it was
-  // before firmware 0.16.1, a pour with no timer of its own (a hot-water
-  // draw, which the display does not time; the display tap off or stale)
-  // stores the PREVIOUS brew's or flush's timer. Dropping it costs nothing
+  // hold would store the previous run's timer. If the timer were kept
+  // unconditionally (as before firmware 0.16.1), a pour with no timer of
+  // its own (a hot-water draw, which the display does not time; the
+  // display tap off or stale) would store the PREVIOUS brew's or flush's
+  // timer. Dropping it costs nothing
   // while the run goes on: its next counted frames put it back in the pour.
   // It costs the value when the timer has stopped counting by the time
   // POURING is confirmed (first drip + POUR_HOLD_MS (~300 ms) + BLE and
@@ -575,9 +579,9 @@ public:
   // Call when the detector leaves POURING for SETTLING (the stop is
   // confirmed) and again at completion, for a shot that finished straight
   // from POURING (a lift during the pour, a scale lost mid-pour). FREEZES
-  // THE TIMER AT THE STOP. Read at completion instead, after the 5 s
-  // settle, as it was before firmware 0.16.1, a flush pressed while
-  // SETTLING restarts the timer and the shot stores the flush's run.
+  // THE TIMER AT THE STOP. Were it read at completion instead (after the
+  // 5 s settle, as before firmware 0.16.1), a flush pressed while SETTLING
+  // would restart the timer and the shot would store the flush's run.
   // ms_since_stop: how long ago the detector's (backdated) stop was,
   // millis() now − (started_at_ms + stop_ms); the stop is confirmed
   // STOP_WINDOW_MS after it, so a restart in that window has already
@@ -843,8 +847,8 @@ private:
     // pressed while a re-edit's first new value shows during the confirmed
     // value's own blinking, before it blanks (the blinked value decides);
     // and one decoded non-TIMER frame between the first two TIMER frames
-    // resets the run. The decoded button bits would settle these, and are
-    // not used yet.
+    // resets the run. The decoded button bits would settle the first two,
+    // and are not used yet.
     //
     // TWO TIMER frames in a row, like onTimerFrame above: a stray TIMER
     // frame has been seen live, so the first one leaves the run as it is.

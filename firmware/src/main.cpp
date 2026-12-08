@@ -25,7 +25,8 @@
 // version at or above that must carry the timer fix. For builds reporting
 // 0.15.1 or 0.16.0 the version does not say which pin the bench `drive`
 // command reads the 1Cup photoMOS 1 Q on (GPIO1 or GPIO11): `drive status`
-// prints the pin.
+// prints the pin. Earlier builds read GPIO1; 0.15.2 and 0.16.1 onward read
+// GPIO11.
 const char* FIRMWARE_VERSION = "0.17.0";
 const char* DETECTOR_VERSION = "0a.9";
 
@@ -117,7 +118,7 @@ static MachineContextTracker machine_ctx;
 // Interrupt detached before the ring is zeroed, for the same race reason.
 static uint32_t frames_seen = 0;      // dbus_frames as machineContextPoll last saw it
 static uint32_t dbus_watch_ms = 0;    // millis() when the tap was last switched on (not micros:
-                                      // a 71-minute wrap would break the silence judgement)
+                                      // a 71-min wrap would break the silence check)
 static DisplayWatch dwatch;            // v6: the first-activity judgement (display_watch.h)
 static uint32_t ctx_last_poll_ms = 0; // when machineContextPoll last ran
 static uint32_t ctx_last_poll_us = 0; // the same instant in micros() (for PumpRun)
@@ -199,7 +200,8 @@ static void machineContextPoll() {
 //
 // NOT MachineContextTracker::BOILER_MAX_AGE_US. That is a DATA-ATTRIBUTION
 // bound ("how old a pre-shot temperature may be and still be called this
-// shot's", deliberately 60 s) and an unrelated decision.
+// shot's", deliberately 60 s) and a different decision; reusing it would
+// couple the two.
 //
 // The micros() aliasing in DisplayBus::stale() is REDUCED, NOT REMOVED: a
 // last-seen TIMER frame still reads fresh for 2 s out of every 71.58 min.
@@ -256,10 +258,10 @@ static void printDisplay(Stream& out) {
   // that makes anyone read this line.
   uint32_t fr = dbus_frames, dr = dbus_dropped;
   // ~128 bits/frame. The merged pair is 67+66 = 133, and the pair splits into
-  // two separately-counted frames some of the time: about 1 % idle but 3.6
-  // to 6.6 % during a flush and settling (docs/reference/display-bus.md,
-  // "The 133-bit merge"), which is when this is read, so 133/(1+p) lands
-  // near 128. 64-bit because fr*128 overflows uint32 past ~33 M frames.
+  // two separately-counted frames some of the time: about 1 % idle before
+  // a flush, 3.6 % during it and 5.2 % settling, up to 6.6 % idle while the
+  // boiler recovers (docs/reference/display-bus.md, "The 133-bit merge").
+  // Those are the times this is read, so 133/(1+p) lands near 128. 64-bit because fr*128 overflows uint32 past ~33 M frames.
   // GUARD ON EITHER COUNTER. Guarding on frames alone would print "~0 %"
   // when frames==0 and dropped is climbing, which is what a clock line so
   // noisy that no frame ever completes looks like.
@@ -285,8 +287,8 @@ static void printDisplay(Stream& out) {
 // The pin choices are in docs/reference/board.md. They avoid 0/3/45/46
 // (strapping), 19/20 (native USB), 26-32 (flash) and 33-37 (octal PSRAM on
 // this N16R8 module; configuring one of those typically crashes the
-// firmware). The pin map was checked against the devkit's silkscreen for
-// all seven pins.
+// firmware). The pin map was checked for all seven pins
+// (docs/reference/board.md, "How the pin map was checked").
 //
 // NEVER enable an internal pull-up or pull-down on any of these. The taps are
 // resistor dividers in the hundreds of kilohms, and the ESP32's internal
@@ -308,7 +310,7 @@ static bool flow_on = false, switches_on = false;
 // would discard real counts.
 //
 // The command handler REFUSES while POURING or SETTLING, so the tap cannot
-// in fact change mid-shot. That refusal is what makes this safe; the clear
+// in fact change mid-shot. That refusal is what keeps it from changing; the clear
 // there is belt-and-braces for a future caller that does not go through
 // the CLI.
 static bool flow_tap_shot = false;
@@ -330,10 +332,11 @@ static bool     flow_ever = false;
 // Same producer/consumer split as the display bus: the ISR stamps and
 // enqueues, loop() is the only consumer, and the glitch filter runs in the
 // pure class so the logic that ships is the logic the host tests exercise.
-// 64 entries is about a second even at ~59 Hz, far above the ~16 Hz the
-// datasheet's 2382 pulses/L gives at the sensor's rated maximum (the
+// 64 entries is about a second even at ~59 Hz (a hot-water draw at the
+// 5900-6500 pulses/L a free flush counts), far above the ~16 Hz the
+// datasheet's 2382 pulses/L gives at the sensor's rated maximum. The
 // counts measured in the machine run several times the datasheet figure
-// and are unresolved, docs/reference/flowmeter-j4.md). The loop drains
+// and are unresolved (docs/reference/flowmeter-j4.md). The loop drains
 // every ~5 ms, so an overflow here does not mean "busy": it means the line
 // is carrying something that is not flow. That is a bench-test result,
 // which is why it is counted rather than smoothed.
@@ -342,7 +345,7 @@ static volatile uint32_t flow_ring[FLOW_RING];
 static volatile uint16_t flow_head = 0, flow_tail = 0;
 static volatile uint32_t flow_dropped = 0;
 
-// The Digmesa is an NPN open collector: pulled high by the board's own
+// The Digmesa is an NPN open collector: pulled high by the machine's own
 // 10.04K pull-up (4.69 V measured), it pulses low, so the falling edge is
 // the pulse. Counting FALLING rather than CHANGE also halves the ISR rate.
 static void IRAM_ATTR flowIsr() {
@@ -486,8 +489,8 @@ static void reportSwitch(const SwitchBank::Event& e) {
 // FALLBACK: a 1Cup/2Cup/Water press, for when the J5 tap is not fitted or
 // the bus has gone stale. Then a press is the only start-of-cycle signal
 // there is, and the stored duration is user-set state the firmware does not
-// know (on the machine this project was built on, about 10.5 s for 1Cup
-// and 45 s for 2Cup, set by the operator; the factory default is 60 s).
+// know (docs/reference/switches-j2.md, "The stored times are settings":
+// factory 15 s and 60 s, other values on the machine this was built on).
 //
 // NEITHER IS THE BINDING CASE. Lever B latches the same way and a hot-water
 // draw runs for "a couple of minutes" before the machine self-terminates, so
@@ -495,7 +498,7 @@ static void reportSwitch(const SwitchBank::Event& e) {
 // BREW_GUARD_MS (75 s) CAN EXPIRE WITH THE PUMP STILL RUNNING. See
 // brew_guard.h.
 //
-// So the guard is generous for 1Cup/2Cup (10.5 s and 45 s stored) and
+// So the guard is generous for the stored 1Cup/2Cup durations and
 // INSUFFICIENT for a lever-B draw. It is still deliberately long: the cost of
 // expiring early is a flash write during a pour, the cost of being long is
 // only that an upload waits a minute. Fixing the lever-B case needs an
@@ -569,9 +572,10 @@ static void pollSwitches() {
 //
 // GPIO8 is deliberately NOT one of the seven tap pins, and is the only pin
 // this firmware drives that can reach a machine line (through the jumper
-// the operator fits for this test). The other outputs cannot: updateLed()
-// drives the onboard RGB LED on GPIO48, and the bench `drive` command
-// drives the drive block's inputs, whose outputs sit behind open jumpers
+// the operator fits for this test). The other outputs: updateLed() drives
+// the onboard RGB LED on GPIO48, which reaches nothing outside the DevKit,
+// and the bench `drive` command drives the drive block's inputs, whose
+// outputs cannot reach the machine while their jumpers stay open
 // (invariant 1). GPIO8 is returned to INPUT the moment the run ends.
 static constexpr uint8_t SELFTEST_PIN = 8;
 
@@ -592,8 +596,9 @@ static void runSelfTest(Stream& out, uint32_t pulses, uint32_t hz) {
     return;
   }
   if (pulses < 1 || pulses > 5000) pulses = 500;
-  // Cap the blocking time rather than silently substituting a rate. Flooring
-  // hz first would quietly turn `selftest 500 1` (an easy argument-order
+  // Cap the blocking time rather than silently substituting a rate.
+  // Replacing any hz below 20 with the default 100 before this check would
+  // quietly turn `selftest 500 1` (an easy argument-order
   // slip) into a 5 s run at 100 Hz, and `selftest 100 5` (5 Hz, the
   // realistic espresso rate and the most useful bench case) into something
   // else. Refusing and saying why is better than running a different test
@@ -689,8 +694,9 @@ static void makeTapPinsReadable() {
   // a live interrupt on it. Without this, `pins` would print clk=0 data=0
   // whenever the display tap is off: an ESP32-S3 pad comes out of reset with
   // its input buffer disabled, so gpio_get_level() reads 0 regardless of pin
-  // voltage. Both J5 lines idle HIGH on 4.7 K pull-ups, so that output
-  // would read as a dead tap on a working harness.
+  // voltage. Both J5 lines idle HIGH on the machine's pull-ups (4.7 K on
+  // the schematic, not measured), so that output would read as a dead tap
+  // on a working harness.
   for (const TapPin& t : TAP_PINS)
     if (!t.display || !display_on) pinMode(t.pin, INPUT);
   delayMicroseconds(100);   // a pad just switched to INPUT settles on its divider
@@ -931,7 +937,8 @@ static void handleShotComplete(const ShotResult& r) {
   else
     Serial.println("# setpoint not known (no confirmed edit seen, or the display was not decoding) — the server may carry an earlier one");
 
-  // No PSRAM: nowhere to hold it, so write now.
+  // No PSRAM: nowhere to hold it, so write now, at completion, even with
+  // the pump running. Without PSRAM there is no invariant-2 hold.
   if (!held_shots[0].samples) {
     writeShotRecord(r, machine_ctx.context(), flow_tap_shot, scales.slotMac(ScaleRole::YIELD));
     Serial.println("# ---- end shot ----");
@@ -1355,7 +1362,7 @@ static void handleCommand(String line, Stream& out) {
     if (mutating) {
       ShotState st_now = detector.state();
       if (st_now == ShotState::POURING || st_now == ShotState::SETTLING) {
-        // Two reasons, as the flow/switches guard has always had: an NVS
+        // Two reasons, the same as for the flow/switches guard: an NVS
         // write is tens of ms of flash, which invariant 2 forbids during a
         // shot; and changing the tap or the filter width mid-pour changes the
         // counting basis inside a single record, which nothing in that record
@@ -1817,7 +1824,7 @@ void loop() {
   // connect and 5 s response timeout) can stall for seconds with the server
   // unreachable and a record pending: the 64-entry sample queue holds
   // ~3-6 s, the 512-entry display ring ~170 ms of average traffic (~50 ms
-  // of a continuous burst), and a switch press (80-295 ms measured,
+  // of a continuous burst), and a switch press (as short as 80 ms,
   // docs/reference/switches-j2.md) is missed outright. That is a candidate
   // explanation, not a proven one, for the burst of ~6086 dropped display
   // edges at pump start that docs/reference/flowmeter-j4.md records as
@@ -1830,7 +1837,8 @@ void loop() {
   // pump starts and the first drips break the episode (RANGE_MG = 0.3 g)
   // while tryPourOnset still needs >300 mg/s for 300 ms, which pre-infusion
   // drips need not meet. emit() fires, queueWeighing() queues, and without
-  // the machine guard the flush would write LittleFS mid-pre-infusion.
+  // the machine guard the pending-weighing write below would hit LittleFS
+  // mid-pre-infusion.
   //
   // `ARMED` IS DELIBERATELY STILL IN `quiet` BELOW. Removing it would block
   // every upload for as long as a cup sits on the scale, which is most of

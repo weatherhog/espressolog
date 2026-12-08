@@ -19,9 +19,10 @@ WHAT A SESSION IS
   A session whose FIRST RECORD is not a clean shot -- a drip under 5 g, a
   reject, a shot from another stratum or detector, a shot flagged
   disturbed -- is reported on its own line and left out of the main result:
-  its first clean shot was not the first time the machine ran. Even so, "first" can only mean "first shot the scale saw":
-  a flush with no cup on the scale, or a ground and dumped dose, leaves no
-  record and is invisible here.
+  its first clean shot was not the first time the machine ran. Even so,
+  "first" can only mean "first shot the scale saw": a flush with no cup on
+  the scale, or a ground and dumped dose, leaves no record and is invisible
+  here.
 
 FINDINGS (2026-11-20, against the LIVE SERVER at user_version 12 -- not the
 2026-09-29 snapshot of 80 shots that the noise-floor notebook uses. That day
@@ -36,8 +37,8 @@ were opened by another record, leaving 69 shots in 32 sessions.)
   38.3 g shot with no bean recorded (id 80), so this line is not only
   flushes; read it as "the machine ran before the first clean shot". On the
   live server its bean and dial are recorded (Moonwalker, 7.9), so there it
-  is clean and not an opener -- which is why the live
-  "before" period (20 sessions, 18 with 2+) is not the snapshot's (19, 17).
+  is clean and not an opener -- which is why the live "before" period
+  (20 sessions, 18 with 2+) is not the snapshot's (19, 17).
 
   The first shot of a session flows ~9 % slower:
 
@@ -62,23 +63,25 @@ were opened by another record, leaving 69 shots in 32 sessions.)
   itself, +0.146 g/s, is about two thirds of sigma -- a large shift on a
   minority of shots, not a small one.)
   Real, but a small part of the spread. Nothing here says anything about
-  the noise floor's 0.21 g/s, which comes from the 2026-09-29 snapshot: on that snapshot
-  this script finds +0.06 g/s, 11 of 17, p ~0.39 -- no significant effect,
-  which is weak evidence on 17 sessions, not a shown absence.
+  the noise floor's 0.21 g/s, which comes from the 2026-09-29 snapshot: on
+  that snapshot this script finds +0.06 g/s, 11 of 17, p ~0.39 -- no
+  significant effect, which is weak evidence on 17 sessions, not a shown
+  absence.
 
   IT IS CONCENTRATED AFTER 2026-09-30. `--split 2026-09-30`: before,
   +0.065 g/s, 12 of 18, p ~0.34; from that date, +0.267 g/s, 11 of 12,
   p ~0.0026. Each of those tests a period against zero, which does not show
   the periods differ. The script's between-period test on the paired means
   gives p ~0.048 -- borderline, from one test with a split date chosen
-  after looking (the noise-floor snapshot boundary), and a Fisher test on the sign
-  counts gives ~0.19. So "it grew" is a candidate, not a finding. If it
-  holds, a colder kitchen in October and November would fit a machine
+  after looking (the noise-floor snapshot boundary), and a Fisher test on
+  the sign counts gives ~0.19. So "it grew" is a candidate, not a finding.
+  If it holds, a colder kitchen in October and November would fit a machine
   warm-up cause, and so would anything else seasonal; the archive recorded
   no ambient temperature then (ambient_c NULL throughout, 2026-11-20). From
   2026-11-22 the server fills it from a room thermometer in Home Assistant
-  (docs/reference/architecture.md). A first look that day, from the thermometer's
-  hourly means read straight from Home Assistant's statistics (not the
+  (docs/reference/architecture.md, "Room readings from Home Assistant"). A
+  first look that day, from the thermometer's hourly means read straight
+  from Home Assistant's statistics (not the
   server's stored values, which did not exist yet), over the 28 main
   sessions with two shots or more as this script found them on 2026-11-22
   (0a.6 only, after the exclusions of 2026-11-20 to 22 -- not the 30 of the
@@ -104,9 +107,9 @@ were opened by another record, leaving 69 shots in 32 sessions.)
   out. A ground and dumped dose is the only direct grinder test; the
   operator declined it as wasteful.
 
-SECOND RUN, 2026-11-22: detectors 0a.6 AND 0a.7 pooled (see DETECTORS), disturbed
-shots left out. Since the 2026-11-20 run: 200/201 were excluded that day,
-81 and 205 on 2026-11-21, 65 on 2026-11-22, and shots 206-208 were pulled.
+SECOND RUN, 2026-11-22: detectors 0a.6 AND 0a.7 pooled (see DETECTORS),
+disturbed shots left out. Since the 2026-11-20 run: 200/201 were excluded
+that day, 81 and 205 on 2026-11-21, 65 on 2026-11-22, and shots 206-208 were pulled.
 Live server: 67 clean shots in 32 sessions, ONE of them 0a.7 (207), later
 faster in 22 of 28 (was 23 of 30), +0.153 g/s, p ~0.010 (was ~0.0075);
 13.8 % of the variance (was 12.1 %), sigma cut 7.2 % (was 6.3 %). Split:
@@ -130,9 +133,9 @@ NO ID EXCLUSIONS, unlike overshoot.py. 25/26, 200/201 and 65, 81, 205 are
 excluded = 1 in the database. Shot 37 is kept: its knock (19.44 s) falls in
 the stop window and its slow lift in the settle window, which pulls
 yield_final_g to 33.8 g from ~35.9 g, the settle peak. The flow window ends
-at 80 % of yield_final_g (detector.cpp computeFlowWindow), so its mean_flow_gps reads ~0.02 g/s low
-(1.996 against ~2.019, recomputed from its samples) -- far below the
-effect measured here.
+at 80 % of yield_final_g (detector.cpp computeFlowWindow), so its
+mean_flow_gps reads ~0.02 g/s low (1.996 against ~2.019, recomputed from
+its samples) -- far below the effect measured here.
 """
 import argparse
 import datetime as dt
@@ -148,18 +151,20 @@ SENSITIVITY_GAPS = [30, 60, 120, 240]
 PERMUTATIONS = 20000
 SEED = 1
 
-# One stratum, as the noise floor is measured (docs/reference/
-# shot-detection.md, "Noise floor"): one bean, one dial, one epoch. Detector
-# versions are pooled below, which is not the default: each detector version
-# is its own stratum.
+# One stratum, as the noise floor is measured: one bean, one dial, one epoch
+# (docs/reference/shot-detection.md, "Noise floor"). Detector versions are
+# pooled below, which that doc advises against unless the difference is
+# checked ("Detector versions"): each version is its own stratum. The check
+# for this question is in the docstring, POOLING IS NOT EXACT.
 STRATUM = {"bean_name": "Moonwalker", "grind_dial": 7.9, "grind_epoch_id": 1}
 # Detector versions pooled: 0a.6 and 0a.7 run the same pour logic. They
 # differ while settling, which reaches mean_flow_gps through yield_final_g:
 # on a shot 0a.7 flags disturbed (left out here -- and only 0a.7 can set the
 # flag, so it filters nothing on 0a.6 rows), and on an unflagged
 # lift-terminated shot whose grip 0a.7 keeps out of the yield. The docstring's
-# 2026-11-22 update shows the latter does not move the result yet. Anything
-# older than 0a.6 changed the stop rule and stays out. 0a.8 is
+# POOLING IS NOT EXACT (second run, 2026-11-22) shows the latter does not
+# move the result yet. Anything older than 0a.6 changed the stop rule and
+# stays out. 0a.8 is
 # 0a.7 except while settling: a lift keeps stop_ms and measures
 # settle_offset_g, only a drop held 2 s is a lift, and a quiet scale ends
 # settling on the clock. It sets the disturbed flag exactly as 0a.7 does.

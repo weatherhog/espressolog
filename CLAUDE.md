@@ -1526,8 +1526,9 @@ The live conclusions:
 - **Up to 0a.7 a lift while settling overwrote `stop_ms`**, which can then be up to
   `STOP_WINDOW_MS + SETTLE_MS`, ~7 s, after the real stop. <!-- fact:stop-ms-lift-bound@1 STOP_WINDOW_MS + SETTLE_MS|~7 s -->
   Most of the archive is from those versions.
-- **From 0a.9 no shot ends while the machine's timer counts** (the pump
-  hold). It needs the display tap; without it a shot can still split in
+- **From 0a.9 a pour that began at least 1 s into the machine's timed run
+  takes no flat stop, no sub-5 g abort and no lift above half its peak
+  until the timer stops** (the pump hold). It needs the display tap; without it a shot can still split in
   two. A hold that prevented an ending sets `disturbed`.
 - **`disturbed` never excludes; distrust the yield and `mean_flow_gps` of a
   disturbed shot** unless the curve shows the jump after the stop.

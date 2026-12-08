@@ -14,7 +14,9 @@ them.
 
 - Cup-scale samples at about 10 Hz, each stamped with `millis()` when it
   arrives over BLE. The interval is never assumed to be even.
-- The flowmeter's running pulse count, stored with each sample.
+- The flowmeter's pulse count. Each sample stores the pulses counted since
+  the pour was confirmed, about 300 ms after `t = 0`; the backdated samples
+  before that store 0 ([flowmeter](flowmeter-j4.md)).
 - From detector 0a.9: the state of the machine's shot timer, read from the
   display bus (see "Pump hold").
 
@@ -98,9 +100,9 @@ tracked. Two samples in the same millisecond keep the later reading.
 
 | Ending | When | `stop_ms` | `yield_at_stop` | `yield_final` |
 |---|---|---|---|---|
-| Flat stop, then a full settle | net change under 0.3 g over 2 s, once the shot has 5 g | where the 2 s window **opened** | the weight at that instant | the last weight after settling |
+| Flat stop, then a full settle | net change under 0.3 g over 2 s, once the shot has 5 g | where the 2 s window **opened** | the weight at that instant | the last weight after settling (the frozen peak if something landed, see "Flags") |
 | Forced stop, then a full settle | 60 s after `t = 0` | the sample that hit the limit | the weight at that instant | the last weight after settling |
-| Cup lifted during the pour | weight more than 5 g under the peak for 2 s | the last sample before the drop | the peak | the peak |
+| Cup lifted during the pour | weight more than 5 g under the peak for 2 s | the last sample before the drop (under the pump hold: before the hold let go, see its known gap) | the peak | the peak |
 | Cup lifted while settling | same test, during settling | as stored by the stop | as stored by the stop | the peak |
 | Abort under 5 g | flat for 8 s and never reached 5 g | 0 | 0 | the peak |
 | Scale went quiet | no sample for 3 s, see below | depends | depends | depends |
@@ -111,12 +113,14 @@ when the window opened, and that is the stop. The other endings do not
 backdate, so a query cannot subtract 2 s across the board.
 
 **Settling.** After a stop the detector keeps sampling for 5 s past the
-sample that confirmed it. On a flat stop that is 7 s after `stop_ms`.
+sample that confirmed it. On a flat stop that is at least 7 s after
+`stop_ms`.
 `settle_offset = yield_final - yield_at_stop`.
 
 While settling after a flat stop, the peak follows a reading only when it
 is less than 0.5 g above the peak. That keeps the press of a hand gripping
-the cup out of the yield.
+the cup out of the yield when the shot then ends by a lift. A full settle
+reads the last weight, whatever the peak did.
 
 **Lift.** A shorter dip than 2 s is a bump and is ignored. The samples of
 the drop are cut off the curve. Lifting the cup after a pour is normal and
@@ -131,7 +135,8 @@ only the time settled. After a forced stop it is 0.
 60 s mark ends as a lift and not as a stop taken mid-dip.
 
 **Abort under 5 g.** This is the one ending that sets no `stop_ms`, no
-`yield_at_stop` and no flow figures. It is stored as a reject. Other
+`yield_at_stop` and no mean flow (`peak_flow_gps` is set). It is stored as
+a reject and reads `total_s = 0.0` in `v_shot`. Other
 rejects (a lift under 5 g, a stop whose final yield is under 5 g) do have a
 `stop_ms`.
 
@@ -139,7 +144,8 @@ rejects (a lift under 5 g, a stop whose final yield is under 5 g) do have a
 has sent nothing for 3 s:
 
 - settling with a lift pending past its 2 s: ends as a lift;
-- settling past its window: ends normally on the last weight;
+- settling past its window: ends normally on the last weight (the frozen
+  peak if something landed);
 - pouring, 65 s after `t = 0` (when a forced stop would have settled):
   under 5 g it is a reject, otherwise it is stored at the peak as a
   **fault**, "yield scale lost mid-pour".
@@ -162,7 +168,8 @@ weight is at least half its peak.
 Why: about 8 s into some brews the cup weight jumps 12 to 16 g and then
 sinks a few grams. The sink used to read as a stop or a lift, and the real
 pour became a second record. What the jump is (a hand, the cup shifting, a
-gush) is not known.
+gush) is not known. It falls about where the pump resumes after a 5 s
+pre-infusion pause, which is an inference, not a finding.
 
 `main.cpp` hands the detector the timer's state on every pass
 (`pump_run.h`): the run's start, its last rise and the last decoded display
@@ -189,7 +196,8 @@ The hold lets go for the rest of that pour when:
 - the curve rises like a cup being set down.
 
 The ordinary rules then apply to what has accumulated. A cup taken off,
-swapped or tared drops below half the peak and ends the shot at once.
+swapped or tared drops below half the peak and ends the shot as a lift,
+after the usual 2 s.
 
 Consequences:
 
@@ -200,10 +208,13 @@ Consequences:
   sink in its curve and has `t = 0` at the jump, so its `mean_flow_gps`
   (about half the pour's) and `first_drip_ms` are not the pour's. A choked
   shot that sits flat while the pump runs is flagged too. An ending
-  prevented inside a display frame gap is not flagged.
+  prevented inside a display frame gap, or in the 1.5 s after the last
+  rise, is not flagged.
 - **Known gap:** a drop that is still there when the hold lets go ends the
   shot as a lift, with the peak (jump included) as the yield, and a
-  `stop_ms` about 2.6 s after pump-off.
+  `stop_ms` about 2.6 s after pump-off. The web UI accepts the machine
+  timer only within 3 s of the press-to-stop time (`web/src/shotTime.js`),
+  so on such a shot it can reject the right timer.
 
 Without a usable display reading (tap off, display silent, a hot-water
 draw, the `replay` tool) the detector behaves as 0a.8, and such a shot can
@@ -219,13 +230,18 @@ still split in two.
 | truncated | forced stop at 60 s | not stored; `stop_ms >= 60000` identifies it |
 | disturbed | something landed on the scale, or the pump hold prevented an ending | stored as `shot.disturbed`; **does not exclude** |
 
-Every result is written to the spool, rejects included.
+Every result is written to the spool, rejects included. When several
+apply, the server takes the first of placement, scale-lost fault, old
+cup-removed fault, reject. The placement flag exists from firmware 0.11.1;
+older records are never flagged, so a cup set down can be stored there as
+a shot.
 
 **Placement.** The steepest of 75 real shots rose 7.7 g in one second, so
 20 g is far outside espresso. The rise is measured against the highest
 weight before the one-second window, not against the window's lowest
 reading. A shot recovering from a dip only climbs back to where it was. For
-one second after a gap in the samples nothing is judged, because the rise
+one second after a gap of more than a second in the samples nothing is
+judged, because the rise
 across the gap is unknown; a cup set down in that second goes unflagged.
 
 **Disturbed, while settling after a flat stop.** A weight that ends up more
@@ -234,8 +250,9 @@ frozen for the rest of settling and never unfrozen, so the object stays out
 of the yield, and the placement test stops at that sample. Drips after the
 landing are lost.
 
-**Disturbed, during the pour or after a forced stop.** Only flagged: one
-sample lands more than 5 g above the peak and rose faster than 10 g/s. The
+**Disturbed, during the pour or after a forced stop.** Only flagged: once
+the shot has 5 g, one sample lands more than 5 g above the peak and rose
+faster than 10 g/s (not judged in the second after a sample gap). The
 yield is computed as usual, so the object can be in it. **Do not trust the
 yield or mean flow of a disturbed shot unless its curve shows the jump
 after the stop.**
@@ -244,8 +261,9 @@ after the stop.**
 
 ## Derived numbers
 
-- **Flow rate** is a backward slope: from the sample nearest 700 ms ago to
-  now, over the real time between them.
+- **Flow rate** is a backward slope: from the newest sample that is at
+  least 700 ms old (or the oldest one there is) to now, over the real time
+  between them.
 - **`peak_flow_gps`** is the highest flow rate while pouring.
 - **`mean_flow_gps`** runs from the first sample at 5 g to the first sample
   at 80 % of the final yield. That skips the first-drop lag and the
@@ -253,6 +271,8 @@ after the stop.**
 - **`first_drip_ms`** is how long before `t = 0` the lever was pressed. It
   needs the lever tap. The press is the latest pump press at or before
   `t = 0`, within 60 s. `switch_direction` and `pump_line` say which lever.
+  All of these are NULL on records from before firmware 0.10.0, and
+  `switch_direction` is NULL for a hot-water draw.
 - **`stop_ms` counts from first drip**, not from pump-on.
 
 Limits of `first_drip_ms`: a start press the poller missed gets an earlier
@@ -271,14 +291,17 @@ restart before first drip counts from the restart; and `t = 0` includes
 | `pump_to_stop_s` | `(first_drip_ms + stop_ms) / 1000`: lever press to stop |
 | `machine_timer_s` | the machine's own timer, see [display bus](display-bus.md) |
 
-`v_shot` does not filter excluded shots. A query has to.
+`v_shot` does not filter excluded shots. A query has to. (`v_dialin`
+does.)
 
 `v_shot_end` (migrations 016 and 017) derives `ended_by_lift` from the
 samples: a full settle leaves samples until at least 7 s after `stop_ms`
 (5 s after a forced stop); a curve that ends sooner was lifted. It judges
-detectors 0a.5 to 0a.9 and is NULL for any other. It also reads 1 when the
-scale went quiet during the settle, even if the settle then closed on time
-with a full yield. Near the 65.5 s sample limit it can be wrong either way.
+detectors 0a.5 to 0a.9 and is NULL for any other, and for a record with
+`stop_ms` 0. It also reads 1 when the scale went quiet, during the pour or
+during the settle, even if the settle then closed on time with a full
+yield. After a gap in the samples a lift late in the settle can pass as a
+full settle, and near the 65.5 s sample limit it can be wrong either way.
 
 ## Known limits
 
@@ -287,8 +310,10 @@ with a full yield. Near the 65.5 s sample limit it can be wrong either way.
 - Anything that creeps onto the scale in steps under 0.5 g (a hand leaning
   in) is followed like drips. It cannot be told from a pour that resumed.
 - If the pour resumes after a flat stop, the peak stops following it at
-  the first step of 0.5 g or more and the yield is frozen low, flagged
-  `disturbed`.
+  the first step of 0.5 g or more. If the weight then climbs more than 5 g
+  above the peak, the yield is frozen low and flagged `disturbed`. Below
+  that nothing is flagged: a full settle reads the last weight, a lift the
+  low peak.
 - During the pour, an object that lands in steps of 5 g or less is not
   seen.
 - After a gap in the samples, a flat stop can be backdated further than
@@ -338,7 +363,8 @@ wins, not the last one before the shot.
 
 **A record excluded at ingest takes no dose**: reject, placement, or an old
 cup-removed fault. A knock must not take the real shot's dose. The
-exception is a scale-lost fault, which was a real shot and used the coffee.
+exception is a scale-lost fault, which was a real shot and used the coffee
+(unless it is also a placement).
 A shot the user excluded by hand can still receive a dose.
 
 The exclusion reasons are stored as text, and attribution matches on that
@@ -346,9 +372,9 @@ text. Changing a reason string needs a migration for the stored rows.
 
 **Corrections.** The capture screen shows the dose with a stepper. It is a
 default to correct, not a required input. Saving a changed dose sets
-`dose_source = 'manual'`. `dose_in_g` (the weight before grinding) is never
-written by the server; `v_shot` falls back to the bag's `portion_target_g`
-for it.
+`dose_source = 'manual'`. `dose_in_g` (the weight before grinding) is only
+ever typed by the user. Where it is empty, `v_shot` computes `retention_g`
+from the bag's `portion_target_g` and says so in `retention_basis`.
 
 ### Fragments
 
@@ -381,8 +407,9 @@ Conditions and gaps:
 
 ## Detector versions
 
-Every record carries `detector_version`. Stored records are never
-recomputed, so older rows keep the behaviour of their version.
+Every record carries `detector_version`. Neither the firmware nor the
+server recomputes a stored record, so older rows keep the behaviour of
+their version.
 
 | Version | Change | What it means for stored rows |
 |---|---|---|
@@ -399,8 +426,11 @@ recomputed, so older rows keep the behaviour of their version.
 come any time in the settle window, so `stop_ms` can be up to
 `STOP_WINDOW_MS + SETTLE_MS`, ~7 s, after the real stop. <!-- fact:stop-ms-lift-bound@1 STOP_WINDOW_MS + SETTLE_MS|~7 s --> It also set
 `settle_offset_g` to 0, and a shot that was force-stopped and then lifted
-keeps `truncated` with lift values. Nothing in the row marks such a shot;
-use `v_shot_end`.
+keeps `truncated` with lift values. On those versions the lift also needed
+no 2 s hold: the first sample more than 5 g under the peak ended the
+settle, so a bump or the single 0 g of a scale reconnect did too. And a
+forced stop could fall in the middle of a dip and store a negative
+`yield_at_stop`. Nothing in the row marks such a shot; use `v_shot_end`.
 
 **Up to 0a.6, a lift-terminated yield can read high** by the press of the
 hand that picked the cup up (0.7 to 7.6 g seen). Nothing marks which.
@@ -413,12 +443,14 @@ in particular changes meaning at 0a.8 for lifted shots.
 
 `firmware/test/host` compiles the detector on the host. `make test` runs
 the suites; `detector_test` and `pump_run_test` cover the endings above and
-replay three real curves (`shot_curves.h`).
+replay three real curves (two in `shot_curves.h`, one inline in
+`detector_test.cpp`).
 
 `replay` reads `t_ms,weight_mg` lines and prints the records the detector
 makes of them. It calls `tick()` as the firmware would, skips dose-scale
 lines, and does not simulate the pump hold. Input can come from the serial
-stream or the server's live journal ([architecture](architecture.md)).
+stream, or be extracted from the server's live journal
+([architecture](architecture.md)).
 
 ## What the data showed
 
@@ -447,14 +479,19 @@ version; mixing detector versions inflates σ.
 
 `analysis/overshoot.py`, 38 shots that settled fully (lifted shots left
 out): two seconds after the stop the weight is **+0.20 g, σ 0.071 g**
-higher. Later the spread grows (σ 0.12 g at 5 s), because the load cell
-drifts under a hot cup. So stopping at a target weight is feasible within
-about ±0.14 g, although continuous flow control is not.
+higher. Later the spread about doubles, because the load cell drifts under
+a hot cup. So a trigger that stops at a target weight can land within
+about ±0.14 g. It is a threshold, not a control loop, so the flow noise
+floor above does not limit it.
+
+This is why `settle_offset_g` matters: shots are stopped by hand when the
+scale reads the target, so the overshoot is the calibration for stopping
+automatically. The same habit is why shot time follows yield.
 
 ### The first shot of a session is slower
 
-`analysis/session_warmup.py`, 69 shots in 32 sessions (a session is
-records at most 60 minutes apart):
+`analysis/session_warmup.py`. First run, detector 0a.6 only, 69 shots in
+32 sessions (a session is records at most 60 minutes apart):
 
 | Position in session | Mean flow |
 |---|---|
@@ -465,6 +502,10 @@ records at most 60 minutes apart):
 Within sessions, later shots were faster in 23 of 30, by 0.15 g/s (about
 9 %, p ≈ 0.0075). The split explains 12 % of the variance; separating first
 shots would cut σ by about 6 %. So group by position as well.
+
+The script now also pools 0a.7 and 0a.8 and leaves disturbed shots out.
+Run that way two days later: 67 shots, later shots faster in 22 of 28
+sessions, +0.15 g/s, p ≈ 0.010, 14 % of the variance.
 
 Open:
 

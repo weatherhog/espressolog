@@ -2,9 +2,9 @@
 #include <stdint.h>
 #include <stddef.h>
 
-// On-flash sample record, per CLAUDE.md. In 0a inlet_pulses is always 0 and
-// temp_dc is always INT16_MIN (no reading) — the fields exist so the flash
-// format never changes when 0c/0d/0e arrive.
+// On-flash sample record (docs/reference/record-format.md). inlet_pulses is
+// a count only when the record's FLOW_TAP flag is set, else a placeholder 0;
+// temp_dc is always INT16_MIN (no reading).
 typedef struct __attribute__((packed)) {
   uint16_t t_ms;          // offset from shot start
   int32_t  weight_mg;     // signed; tare drift goes negative

@@ -263,8 +263,7 @@ Source: `firmware/src/machine_io.{h,cpp}`, `firmware/src/main.cpp`,
   a ring overflow since the last pulse, and after `selftest` or `flow on`
   until the pump has run again.
 
-The record layout is described in [`CLAUDE.md`](../../CLAUDE.md), "On-flash
-format".
+The record layout is described in [record format](record-format.md).
 
 ---
 

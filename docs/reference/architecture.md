@@ -108,7 +108,7 @@ All in `firmware/src/`.
 | `main.cpp` | `setup()`, `loop()`, the serial commands, the two interrupt handlers, held shots |
 | `scale.{h,cpp}` | BLE connection to both scales, reconnect, the connect task |
 | `detector.{h,cpp}` | shot detector and weighing detector |
-| `spool.{h,cpp}` | one file per record on LittleFS; the header struct is the wire format |
+| `spool.{h,cpp}` | one file per record on LittleFS; the header struct is the wire format ([record format](record-format.md)) |
 | `spool_pick.{h,cpp}` | which spool file uploads next |
 | `upload_policy.{h,cpp}` | what to do with a record for each HTTP answer |
 | `net.{h,cpp}` | WiFi, clock, live WebSocket, HTTP upload |
@@ -342,7 +342,8 @@ otherwise. `net` shows the same from 5 failures. Someone has to look.
 
 ### On the server
 
-The handler first decodes the record (formats v1 to v6). One that cannot
+The handler first decodes the record (formats v1 to v6,
+[record format](record-format.md)). One that cannot
 be decoded is answered 422 and stored nowhere. The rest is one transaction:
 
 1. Look up `(device, boot_id, seq)` in `ingest_record`. A record seen

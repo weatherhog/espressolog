@@ -80,7 +80,10 @@ function timerVerdict(shot, p) {
   if (m == null || !(m > 0)) return null;
   if (shot.pump_line === 3) return "disagreed";
   if (p != null) {
-    return p - m <= timerUnderPMax(shot.detector_version) && m - p <= TIMER_OVER_P_MAX_S
+    // In whole milliseconds: as floats, 20.1 - 11.1 is 9.000000000000002
+    // and a timer exactly on the edge of the window would be rejected.
+    const under = Math.round((p - m) * 1000);
+    return under <= timerUnderPMax(shot.detector_version) * 1000 && -under <= TIMER_OVER_P_MAX_S * 1000
       ? "ok" : "disagreed";
   }
   if (firmwareAtLeast(shot.firmware_version, [0, 16, 1])) return "ok";

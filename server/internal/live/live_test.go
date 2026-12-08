@@ -87,25 +87,23 @@ func TestDeviceFrameReachesEveryBrowserVerbatim(t *testing.T) {
 	}
 }
 
+// A closed tab is unsubscribed when it closes, with no frame needed to
+// find out, and the other browser stays.
 func TestBrowserThatLeavesIsUnsubscribed(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	h, url := serve(t, "")
 
 	a := dial(t, ctx, url+"/browser")
-	dial(t, ctx, url+"/browser")
+	b := dial(t, ctx, url+"/browser")
 	waitClients(t, h, 2)
 
-	// The handler notices a closed tab only when its next write fails, so
-	// keep broadcasting until it has.
 	a.Close(websocket.StatusNormalClosure, "")
-	deadline := time.Now().Add(5 * time.Second)
-	for h.clientCount() != 1 {
-		if time.Now().After(deadline) {
-			t.Fatalf("hub still has %d clients", h.clientCount())
-		}
-		h.Broadcast([]byte(`{}`))
-		time.Sleep(5 * time.Millisecond)
+	waitClients(t, h, 1)
+
+	h.Broadcast([]byte(`{"t":1}`))
+	if _, got, err := b.Read(ctx); err != nil || string(got) != `{"t":1}` {
+		t.Fatalf("the browser that stayed got %q, %v", got, err)
 	}
 }
 
@@ -225,6 +223,32 @@ func TestJournalKeepsEveryDeviceFrame(t *testing.T) {
 		if rec.TS < start.UnixMilli() || rec.TS > end.UnixMilli() {
 			t.Errorf("line %d: ts %d outside [%d, %d]", i, rec.TS, start.UnixMilli(), end.UnixMilli())
 		}
+	}
+}
+
+// A frame after midnight goes to the next day's file, named for the local
+// day, and the first day's file keeps its lines.
+func TestJournalRotatesAtTheDayBoundary(t *testing.T) {
+	dir := t.TempDir()
+	h := New(dir)
+	clock := time.Date(2026, 3, 1, 23, 59, 59, 0, time.Local)
+	h.now = func() time.Time { return clock }
+	h.journal([]byte(`{"t":1}`))
+	h.journal([]byte(`{"t":2}`))
+	clock = clock.Add(2 * time.Second)
+	h.journal([]byte(`{"t":3}`))
+
+	for name, want := range map[string]int{"2026-03-01.ndjson": 2, "2026-03-02.ndjson": 1} {
+		data, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Count(string(data), "\n"); got != want {
+			t.Errorf("%s has %d lines, want %d", name, got, want)
+		}
+	}
+	if !strings.HasPrefix(journalLines(t, dir)[2], fmt.Sprintf(`{"ts":%d,`, clock.UnixMilli())) {
+		t.Errorf("the line after midnight does not carry the clock's time")
 	}
 }
 

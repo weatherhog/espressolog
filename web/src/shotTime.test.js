@@ -41,6 +41,22 @@ test('the window on 0a.7 and earlier, or an unknown detector: 9 s under', () => 
   }
 })
 
+test('the edges of the window hold at any decimal, not only where floats are exact', () => {
+  // 20.1 - 11.1 is 9.000000000000002 in floating point.
+  const edge = (detector_version, pump_to_stop_s, machine_timer_s) =>
+    shotTime(shot({ detector_version, pump_to_stop_s, machine_timer_s })).timer
+  assert.equal(edge('0a.7', 20.1, 11.1), null)
+  for (let tenths = 200; tenths <= 450; tenths++) {
+    const p = tenths / 10
+    assert.equal(edge('0a.7', p, (tenths - 90) / 10), null, `0a.7, ${p} s, 9 s under`)
+    assert.equal(edge('0a.9', p, (tenths - 30) / 10), null, `0a.9, ${p} s, 3 s under`)
+    assert.equal(edge('0a.9', p, (tenths + 30) / 10), null, `0a.9, ${p} s, 3 s over`)
+    assert.equal(edge('0a.7', p, (tenths - 91) / 10), 'disagreed', `0a.7, ${p} s, 9.1 s under`)
+    assert.equal(edge('0a.9', p, (tenths - 31) / 10), 'disagreed', `0a.9, ${p} s, 3.1 s under`)
+    assert.equal(edge('0a.9', p, (tenths + 31) / 10), 'disagreed', `0a.9, ${p} s, 3.1 s over`)
+  }
+})
+
 test('a lift while settling on 0a.7: timer 35.9 against 42.3 pressed to stop (the figures of shot 212)', () => {
   const s = shot({ detector_version: '0a.7', machine_timer_s: 35.9, pump_to_stop_s: 42.3 })
   assert.equal(shotTime(s).s, 35.9)

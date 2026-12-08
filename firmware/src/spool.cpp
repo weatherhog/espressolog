@@ -33,11 +33,8 @@ size_t Spool::quarantinedCount() {
 }
 
 size_t Spool::pendingCount() {
-  // Counted by the SAME object that picks, so the two cannot drift about what
-  // a record is. They were separate walks with separate filters until
-  // 2026-10-13, which also left OldestPicker::records() with no production
-  // caller at all — a tested function nothing used, which is worse than
-  // untested code because it reads as covered.
+  // Counted by the same object that picks, so the two cannot disagree about
+  // what a record is.
   OldestPicker pick;
   File d = LittleFS.open(DIR);
   for (File f = d.openNextFile(); f; f = d.openNextFile())
@@ -107,7 +104,8 @@ String Spool::writeShot(const ShotResult& r, const String& scale_mac,
                         const MachineContext& mc, bool flow_tap) {
   if (nearlyFull()) {
     // Refusing is deliberate: dropping the oldest silently is also losing a
-    // shot. ~90 % full means months of failed uploads — that needs a human.
+    // shot. About 90 % full means months of failed uploads, which needs a
+    // human.
     Serial.println("# SPOOL >90% FULL — record NOT written. Fix the uploads.");
     return "";
   }
@@ -185,12 +183,9 @@ bool Spool::remove(const String& name) {
 }
 
 String Spool::oldest() {
-  // The WALK lives here; the CHOICE lives in spool_pick.h, where it is tested
-  // over a stream of (name, is_dir) pairs. Until 2026-10-12 the choice was
-  // inline and considered directories — see spool_pick.h for what that cost.
-  //
-  // Streaming, so there is no bound on how many entries a pass considers and
-  // the behaviour is identical to the loop it replaced.
+  // The walk is here; the choice is in spool_pick.h, where it is tested
+  // over a stream of (name, is_dir) pairs. Streaming, so a pass has no
+  // bound on how many entries it considers.
   OldestPicker pick;
   File d = LittleFS.open(DIR);
   for (File f = d.openNextFile(); f; f = d.openNextFile())
@@ -205,8 +200,7 @@ void Spool::list(Stream& out) {
   for (File f = d.openNextFile(); f; f = d.openNextFile()) {
     if (f.isDirectory()) {
       // Almost certainly /spool/bad. Count it separately and say so: a
-      // quarantined record is invisible otherwise, and until 2026-10-12 its
-      // mere existence stopped every upload.
+      // quarantined record is invisible otherwise.
       File q = LittleFS.open(String(DIR) + "/" + f.name());
       // Filter directories here too, so this agrees with quarantinedCount().
       for (File qf = q.openNextFile(); qf; qf = q.openNextFile())
@@ -237,9 +231,8 @@ bool Spool::dump(const String& name, Stream& out) {
   if (p.header_len != SPOOL_HEADER_LEN_V6) {
     // Refuse rather than misread. Parsing an older file with the current
     // struct shifts every field past the first one that moved and reports a
-    // CRC mismatch, which looks like corruption instead of a version
-    // difference — in exactly the tool you reach for when a record looks
-    // wrong.
+    // CRC mismatch, which looks like corruption and not like a version
+    // difference.
     out.printf("# %s: format v%u, header %u bytes — this firmware dumps v%u only.\n",
                path.c_str(), (unsigned)p.format_version, (unsigned)p.header_len,
                (unsigned)SPOOL_FORMAT_VERSION);

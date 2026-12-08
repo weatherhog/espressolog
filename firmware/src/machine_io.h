@@ -2,145 +2,80 @@
 #include <stdint.h>
 #include <stddef.h>
 
-// Milestones 0c and 0d: the two taps that read the machine's own wiring
-// rather than its display. Pure logic, no Arduino, no clock of its own —
-// main.cpp owns the ISR and the polling, this owns every decision.
+// The two taps that read the machine's own wiring: the flowmeter and the
+// lever switches. Pure logic, no Arduino and no clock of its own: main.cpp
+// owns the interrupt and the polling, this owns every decision, so it is
+// host-tested (test/host/machine_io_test.cpp).
 //
-// That split is not stylistic. machine_context.h carries the note that the
-// first version of ITS logic lived inline in main.cpp, had no tests, and
-// shipped two bugs a green suite could not see. Same shape, same split.
-//
-// Both taps are read-only dividers into a GPIO (hard invariant 1). The
-// conditioning and the measured node impedances are in CLAUDE.md; what
-// matters here is only what the levels mean:
+// Both taps are read-only dividers into a GPIO (invariant 1). The values
+// and the measured node impedances are in docs/reference/taps-and-dividers.md;
+// what matters here is what the levels mean:
 //
 //   flowmeter `#`  Digmesa FHKSC, NPN open collector. Idles HIGH on the
-//                  board's own 10.04k pull-up (measured 4.69 V) and pulses
-//                  LOW. Count falling edges.
-//   switches       +5 V -> R45 (100R) -> switch common -> direction line.
-//                  Idle LOW, pressed HIGH — measured 2026-10-04, not
-//                  inferred from the schematic.
+//                  machine board's 10.04 k pull-up (measured 4.69 V) and
+//                  pulses LOW. Count falling edges.
+//   switches       +5 V -> 100 R -> switch common -> direction line.
+//                  Idle LOW, pressed HIGH (measured).
 
 // ---------------------------------------------------------------------------
-// 0d — flowmeter pulse counting.
+// Flowmeter pulse counting.
 //
-// Raw pulses only, never millilitres (hard invariant 3). The ml/pulse factor
-// is calibrated against water and lives in `flowmeter_calibration`.
+// Raw pulses only, never millilitres (invariant 3).
 //
-// THE DATASHEET IS IN HAND (2026-10-09): #932-9525-B, 1.00 mm, 0 deg,
+// Datasheet, part #932-9525-B (1.00 mm nozzle, 0 deg):
 // fact:digmesa-k-factor 2382 pulses/L
-// 2382 pulses/L, 0.41 g/pulse, rated 0.033-0.40 L/min. The old "~2400 from
-// search summaries, spread 2386-2494" is retracted -- that spread was four
-// different PART NUMBERS (-B/-B90/-B180/-B270), not a tolerance. The rated
-// range is where K is SPECIFIED, not a hydraulic limit; this machine has
-// already run the sensor past it.
+// 2382 pulses/L, 0.41 g/pulse, rated 0.033-0.40 L/min. The rated range is
+// where K is specified, not a hydraulic limit.
 //
-// WHAT THE IN-CIRCUIT COUNTS ARE IS UNRESOLVED -- see CLAUDE.md's 0d entry.
-// Two shots logged ~5x the datasheet; a published conclusion that they were
-// pump noise is WITHDRAWN (a dry pump run logged 11 counts where coupling
-// predicts 370). Derive nothing from in-circuit counts until it is settled.
+// What the counts measured in the machine are is unresolved: they run at
+// several times the datasheet figure (docs/reference/flowmeter-j4.md).
+// Derive nothing from them until that is settled.
 class PulseCounter {
 public:
-  // Glitch floor. Espresso flow is ~2 ml/s; at the datasheet's 2382 pulses/L
-  // that is ~4.8 Hz, and the rate at the sensor's rated max flow (0.40 L/min)
-  // is 15.9 Hz, a 63 ms period. 2 ms rejects nothing real until 500 Hz and
-  // kills contact bounce and any triac hash that gets in.
+  // Glitch floor. Espresso flow is about 2 ml/s; at the datasheet's
+  // 2382 pulses/L that is about 4.8 Hz, and the sensor's rated maximum
+  // (0.40 L/min) is 15.9 Hz, a 63 ms period. 2 ms rejects nothing real
+  // below 500 Hz and removes contact bounce and switching noise.
   //
-  // THE BENCH TEST THIS COMMENT ASKED FOR HAS RUN (2026-10-09). It said:
-  // if 100 Hz mains coupling shows up it must be COUNTED rather than quietly
-  // filtered, so the bench can see it. What a shot actually produced was
-  // ~22 Hz counted against ~128 Hz REJECTED, plus 629 ring overflows -- i.e.
-  // the hash is bursty on a sub-2 ms scale, not a clean 100 Hz train. So this
-  // floor is doing more rejecting than the comment anticipated, and it is the
-  // constant most likely to need revisiting once the open question in the
-  // header is settled and any filtering is fitted at the pin.
-  //
-  // Still do not raise it to swallow mains hum: that would also swallow a
-  // real 90 Hz signal and hide a bad tap instead of reporting it.
+  // On a shot it rejects far more edges than it counts (about 128 per
+  // second against 22 counted, on the bench rig), in bursts shorter than
+  // 2 ms. Do not raise it to swallow mains hum: that would also swallow a
+  // real signal near 100 Hz and hide a bad tap.
   static constexpr uint32_t MIN_PERIOD_US = 2000;   // the default
 
-  // RUNTIME-SETTABLE, for one specific experiment.
-  //
-  // CAUTION, 2026-10-09: everything below was written when the in-circuit
-  // figure (5900-6500 pulses/L) was believed to be a K-factor. It is not --
-  // see the header: what the counts measure is UNRESOLVED, and the two
-  // stories this sweep was built to separate are no longer the live ones.
-  // The sweep still works as a filter-width experiment; do not read its
-  // framing as current.
-  //
-  // SWEEP SEVERAL WIDTHS, DO NOT COMPARE TWO. The first version of this
-  // specified 2 ms against 20 ms and was unusable, because both outcomes
-  // produce the same signature:
-  //
-  //   a 20 ms window starts rejecting real pulses at 50 Hz = 7.7-8.5 ml/s
-  //   (across the withdrawn 5900-6500 p/L); the sensor's rated ceiling
-  //   (0.40 L/min) is 23-25 ms, only 15-27 % clear, and a hot-water draw at
-  //   10 ml/s is 15-17 ms — BELOW the window, where a 20 ms filter counts
-  //   every second pulse, i.e. a 50 % drop.
-  //   The "it was ringing" verdict is a drop toward 2382/K.
-  //   Indistinguishable. And the two calibration flushes' durations were
-  //   never recorded, so which regime they ran in is unknown. The 140 ms
-  //   figure the first version quoted is ESPRESSO flow (1.2 ml/s); the
-  //   experiment runs on a flush, which is unrestricted.
-  //
-  // THE WIDTH SWEEP IS THE SECONDARY TEST. On its own it cannot tell water
-  // from a periodic interference source, because a plateau is produced by
-  // anything whose period exceeds every width swept — and two such sources
-  // are live here: 100 Hz mains/triac coupling (10 ms, which machine_io.h
-  // deliberately does not reject) and one count per vibratory-pump stroke
-  // (50 Hz, 20 ms) -- a reading now DEAD: the shots measured ~22 Hz.
-  //
-  // Sweep 2 / 5 / 10 ms, one flush each, WEIGHT AND DURATION recorded.
-  // 20 ms is reported but NOT load-bearing: it starts rejecting real pulses
-  // at 8.5 ml/s, which is inside the band a free flush runs at, so a missing
-  // plateau there means nothing. 5 ms is marginal for the opposite reason —
-  // at 2.47 counts per real pulse some ringing must already span ~3 ms — so
-  // the comparison that carries weight is 2 vs 10.
-  //
-  //   2 and 10 agree      -> narrow-window ringing is not being counted
-  //   2 >> 10             -> it is, and the 2 ms figure is inflated
-  //
-  // The alternative was a logic analyser on `#` — which is the tap that
-  // produced the E01 fault on 2026-10-03, and whose corrected conditioning
-  // has never been re-tested. This reuses the ESP tap, which has been.
-  //
-  // Deliberately NOT persisted in NVS: a filter width left over from a bench
-  // run must not silently shape months of shot data. A reboot restores 2 ms.
+  // Settable at run time for a bench run that compares filter widths
+  // (`flow filter <us>`; docs/reference/flowmeter-j4.md, "Further runs").
+  // Not saved: a width left over from a bench run must not shape months of
+  // shot data. A reboot restores the default.
   void setMinPeriodUs(uint32_t us) { min_period_us = us; }
   uint32_t minPeriodUs() const { return min_period_us; }
 
   // One timestamped falling edge, in ISR arrival order. Returns true if it
   // was counted, false if the glitch filter ate it.
   //
-  // THE FILTER BOUNDS THE RATE OF FALSE COUNTS, NOT THEIR TOTAL. An earlier
-  // comment here claimed a noise burst "costs at most one spurious count";
-  // it does not. Sustained hash is counted once per MIN_PERIOD_US, so 50 ms
-  // of 10 kHz noise yields 25 phantom pulses — about 10 ml of phantom water
-  // at the datasheet's 2382 pulses/L. Measured against this class.
-  // `glitches()` is therefore a diagnostic, not a reassurance: a large
+  // The filter bounds the RATE of false counts, not their total: sustained
+  // noise is counted once per MIN_PERIOD_US, so 50 ms of 10 kHz noise gives
+  // 25 phantom pulses. `glitches()` is therefore a diagnostic: a large
   // rejected count means the counted one is suspect too.
   bool feedEdge(uint32_t t_us);
 
-  // Free-running since boot. Never reset — a reset would make two readings
-  // incomparable, and the windowing below is a subtraction, not a clear.
+  // Free-running since boot and never reset: users take differences across
+  // it.
   uint32_t total() const { return counted; }
   uint32_t glitches() const { return rejected; }
 
   // Forget the diagnostics, keep the running total. main.cpp calls this when
-  // the tap is enabled: `flow on` against an unwired GPIO6 lets a floating
-  // input oscillate, and the counts it racks up are lifetime figures that then
-  // describe a tap that no longer exists. `counted` is deliberately NOT reset —
-  // the detector takes a difference across it, and a discontinuity there would
-  // corrupt a shot rather than merely mislead a reader.
+  // the tap is enabled: with `flow on` on an unconnected pin the input
+  // floats and racks up rejected edges that say nothing about the tap fitted
+  // later. `counted` is not reset: the detector takes a difference across
+  // it, and a jump there would corrupt a shot.
   void resetDiagnostics() { rejected = 0; }
 
   // Microseconds since the last counted pulse; UINT32_MAX if none yet.
   //
-  // ONLY MEANINGFUL UNDER ~71 MINUTES — micros() wraps there, so a longer
-  // idle reports elapsed-modulo-71-min and a dead tap can look freshly
-  // active. Do not use this to decide "parked" vs "dead" over long spans;
-  // main.cpp tracks that on millis() instead. Kept for the short-interval
-  // case, where it is exact.
+  // Only meaningful under about 71 minutes: micros() wraps there, so a
+  // longer idle reads as elapsed modulo 71 min. main.cpp tracks long idle
+  // times on millis().
   uint32_t sinceLastUs(uint32_t now_us) const {
     return have_last ? (uint32_t)(now_us - last_us) : UINT32_MAX;
   }
@@ -154,33 +89,28 @@ private:
 };
 
 // ---------------------------------------------------------------------------
-// 0c — switch sensing, all four direction lines.
+// Lever switches, all four direction lines.
 //
-// THE SWITCHES ARE MOMENTARY, AND THAT CHANGES WHAT AN EVENT IS. Both levers
-// are SCI R13-29 ON-OFF-ON with spring return to centre, and the control
-// board latches: a short pulse starts the stored timer (or stops a running
-// cycle), and the lever is back at centre long before the shot ends. So the
-// line level NEVER means "a shot is in progress" — it means "a press is
-// happening right now". Duration is the press, not the brew.
+// The levers are momentary (ON-OFF-ON, spring return to centre) and the
+// machine latches: a short press starts the stored cycle or stops a running
+// one, and the lever is back at centre long before the cycle ends. So a
+// line level never means "a shot is in progress"; it means "a press is
+// happening now". An event's duration is the press, not the brew.
 //
-// A hold past ~2 s REPROGRAMS that direction's stored timer. That is the
-// machine changing its own configuration, which is worth logging loudly:
-// this machine's 1Cup is already ~10.5 s rather than the 15 s default
-// because it was reprogrammed by hand, and nothing recorded when.
+// A hold past about 2 s reprograms that direction's stored duration. That
+// is the machine changing its own configuration, so it is logged loudly.
 class SwitchBank {
 public:
-  // Order is the GPIO order in main.cpp, not J2's connector order — J2 runs
-  // +5V, Steam, 2Cup, 1Cup, Water (note 2Cup BEFORE 1Cup, measured).
+  // The order of the GPIOs in main.cpp, not of the J2 connector, which runs
+  // +5 V, Steam, 2Cup, 1Cup, Water.
   enum Line : uint8_t { ONE_CUP = 0, TWO_CUP, STEAM, HOT_WATER, N_LINES };
 
-  // Mechanical bounce on a lever switch is sub-millisecond to a few ms.
-  // 20 ms is far past it and far short of the ~50 ms floor on a human
-  // press. Also swallows the ~60 us low pulse GPIO15-18 emit at power-up,
-  // which could not be a false press anyway (these lines read a press as
-  // HIGH) but which is the kind of thing worth being immune to twice.
+  // Bounce on a lever switch lasts up to a few ms. 20 ms is well past it
+  // and well short of the shortest human press. It also covers the ~60 us
+  // low pulse some ESP32-S3 pins emit at power-up.
   static constexpr uint32_t DEBOUNCE_MS  = 20;
-  // CLAUDE.md records the reprogramming threshold as "> ~2 s", from the
-  // machine's behaviour rather than a datasheet. Flagged, never acted on.
+  // The reprogram threshold, from the machine's observed behaviour ("over
+  // about 2 s"), not from a datasheet. Flagged, never acted on.
   static constexpr uint32_t REPROGRAM_MS = 2000;
 
   struct Event {
@@ -188,15 +118,11 @@ public:
     uint32_t pressed_at_ms;   // backdated to the first edge, not to confirmation
     uint32_t duration_ms;
     bool     reprogram;       // held long enough to have rewritten the timer
-    // The press edge was NEVER SEEN: the line already read high on the first
-    // poll, so pressed_at_ms is when this firmware started looking, not when
-    // anyone pressed anything, and duration_ms is a lower bound on nothing in
-    // particular. `reprogram` is forced false on these — it is the loudest
-    // message this firmware prints, it asserts the machine rewrote its own
-    // stored timer, and an unwitnessed press is not evidence of that.
-    // Without this, enabling `switches` against an unwired (floating) line
-    // and letting it settle minutes later printed a REPROGRAM alarm for a
-    // press nobody made. Found in review, reproduced, then fixed.
+    // The press edge was never seen: the line already read high on the
+    // first poll, so pressed_at_ms is when the firmware started looking and
+    // duration_ms measures nothing. `reprogram` is forced false on these:
+    // an unseen press is not evidence that the machine rewrote its stored
+    // duration, and a floating line would otherwise raise that alarm.
     bool     synthetic;
   };
 
@@ -205,32 +131,27 @@ public:
   // loop() distorts nothing it does not have to.
   void feed(uint32_t t_ms, const bool level[N_LINES]);
 
-  // Forget every line and drop any queued event. main.cpp calls this when the
-  // tap is enabled, because the taps go in one at a time: without it, state
-  // adopted from a floating line during an earlier `switches on` survives the
-  // `switches off`, and the first poll after rewiring emits a release whose
-  // duration is the hours in between.
+  // Forget every line and drop any queued event. main.cpp calls this when
+  // the tap is enabled: otherwise a level adopted from a floating line
+  // during an earlier `switches on` survives `switches off`, and the first
+  // poll afterwards emits a release whose duration is the time in between.
   void reset();
 
-  // Drain completed events. More than one can complete in a single feed()
-  // when both levers are released in the same tick, which a single
-  // `event()` accessor would silently drop.
+  // Drain completed events. More than one can complete in a single feed(),
+  // when both levers are released in the same tick.
   bool popEvent(Event& out);
 
   bool pressed(uint8_t line) const {
     return line < N_LINES && st[line].stable;
   }
-  // True when the current press was never witnessed starting — the line
-  // already read high on the first poll. Callers must not present such a
-  // press as evidence of anything: `status` used to print "steam=PRESSED(10s!)"
-  // for a floating line, which is the status-pane form of the REPROGRAM alarm
-  // the event path refuses to raise, from the same evidence (none).
+  // True when the current press was never seen starting: the line already
+  // read high on the first poll. Callers must not present such a press as
+  // evidence of anything (a floating line reads like this).
   bool pressedSynthetic(uint8_t line) const {
     return line < N_LINES && st[line].stable && st[line].adopted;
   }
-  // How long the current press has been held, 0 if not pressed. Lets status
-  // show a stuck line; nothing here manufactures an event for one, because
-  // a synthetic release would be a reading nobody took.
+  // How long the current press has been held, 0 if not pressed. Lets
+  // `status` show a stuck line; no event is made up for one.
   uint32_t heldMs(uint8_t line, uint32_t now_ms) const {
     if (line >= N_LINES || !st[line].stable) return 0;
     return now_ms - st[line].since_ms;

@@ -89,8 +89,8 @@ bool Net::liveUp() const { return ws_up; }
 
 void Net::tick(uint32_t now, bool detector_quiet) {
   if (!have_creds) return;
-  // The live socket runs always — streaming during the pour is its purpose,
-  // and it's radio-only, no flash. Everything below stays gated on quiet.
+  // The live socket always runs: streaming during the pour is its purpose,
+  // and it is radio only, no flash. Everything below is gated on quiet.
   ws.loop();
   if (!detector_quiet) return;
 
@@ -105,14 +105,13 @@ void Net::tick(uint32_t now, bool detector_quiet) {
   if ((int32_t)(now - next_upload_ms) < 0) return;
 
   if (spool->oldest().isEmpty()) {
-    // Nothing pending is the normal state, not a failure — check again soon
-    // and don't let it inflate the failure backoff.
+    // Nothing pending is the normal state, not a failure: check again soon
+    // and do not let it inflate the failure backoff.
     //
-    // CLEAR THE STUCK STATE HERE TOO. tryUploadOldest() is the only other
-    // place that clears it, and this branch returns before reaching it — so a
-    // head record that was quarantined, `rm`'d or formatted away left
-    // `net status` reporting a file that no longer exists as blocking an
-    // empty queue, for ever.
+    // The stuck state is cleared here too. tryUploadOldest() is the only
+    // other place that clears it and this branch returns before reaching
+    // it, so a head record that was quarantined, removed or formatted away
+    // would otherwise be reported as blocking an empty queue for ever.
     stuck_n = 0;
     stuck_path = "";
     backoff_ms = BACKOFF_MIN_MS;
@@ -127,16 +126,14 @@ void Net::tick(uint32_t now, bool detector_quiet) {
   } else {
     next_upload_ms = now + backoff_ms;
     backoff_ms = min(backoff_ms * 2, BACKOFF_MAX_MS);
-    // ONLY BLAME THE RECORD WHEN THE FAILURE WAS ABOUT THE RECORD.
+    // Only blame the record when the failure was about the record.
     //
-    // stuck_n counts consecutive failures of any kind — a 503, a server that
-    // is simply down, LittleFS.open failing. (Not WiFi being down: tick()
-    // returns above when !wifiUp(), so those never reach the counter.) A draft announced all
-    // of them as "%s is blocking every record behind it. Inspect it with
-    // 'dump %s'", so during an ordinary two-hour outage the operator was told
-    // a blameless shot was poisoning the queue. The plausible next action is
-    // `rm`, which means a diagnostic that can cause the data loss it exists
-    // to prevent.
+    // stuck_n counts consecutive failures of any kind: a 503, a server that
+    // is down, LittleFS.open failing. (Not WiFi being down: tick() returns
+    // above when !wifiUp().) Announcing all of them as "this record blocks
+    // the queue, inspect it" would tell the operator during an ordinary
+    // outage that a good shot is the problem, and the likely next action
+    // is `rm`.
     if (stuck_path.length() && ++stuck_n % 20 == 0) {
       if (last_failure_was_about_the_record)
         Serial.printf("# net: STUCK — %s has failed %lu times in a row and the"
@@ -157,10 +154,7 @@ void Net::tick(uint32_t now, bool detector_quiet) {
 
 bool Net::tryUploadOldest() {
   String path = spool->oldest();
-  // Head-of-line tracking. (A draft claimed this "rides on the oldest() call
-  // we already make"; it does not — Net::tick calls oldest() separately for
-  // its empty check, so there are still two directory walks per tick. The
-  // placement is fine, the justification was wrong.)
+  // Head-of-line tracking.
   if (path != stuck_path) { stuck_path = path; stuck_n = 0; }
   last_failure_was_about_the_record = false;
   if (path.isEmpty()) return false;
@@ -168,10 +162,10 @@ bool Net::tryUploadOldest() {
   File f = LittleFS.open(path, "r");
   if (!f) return false;
 
-  // Validate from the prelude, NOT by reading sizeof(spool_header_t). A
-  // record written by an older firmware is shorter than the current struct
-  // and must still upload — the server decodes every version, and the file
-  // is POSTed verbatim either way.
+  // Validate from the prelude, not by reading sizeof(spool_header_t). A
+  // record written by older firmware is shorter than the current struct and
+  // must still upload: the server decodes every version, and the file is
+  // POSTed as it is.
   spool_prelude_t p;
   if (f.read((uint8_t*)&p, sizeof(p)) != sizeof(p) || p.magic != SPOOL_MAGIC ||
       p.header_len < SPOOL_HEADER_LEN_V1 || f.size() < p.header_len) {
@@ -200,15 +194,12 @@ bool Net::tryUploadOldest() {
   http.addHeader("Content-Type", "application/octet-stream");
   http.addHeader("X-Device-Id", WiFi.macAddress());
   http.addHeader("X-Record", record_id);
-  // A 2xx ALONE DOES NOT PROVE THE RECORD WAS STORED, so collect the marker
+  // A 2xx alone does not prove the record was stored, so collect the marker
   // the ingest handler sets and require it before deleting anything. The
-  // server's SPA fallback answers ANY unmatched path with 200 and
-  // index.html, so an endpoint with a typo, a stale prefix, or no path at
-  // all reads as success — and this function's next line is the only copy of
-  // the shot being erased, at one record per retry until the spool is empty.
-  // Probed on a running server 2026-10-12: POST to a wrong /api path
-  // returned 200 with an HTML body. The server now 404s unknown /api paths
-  // too; this covers an endpoint pointed at the site root, which that cannot.
+  // server answers an unmatched path outside /api/ with 200 and index.html,
+  // so an endpoint pointed at the site root reads as success, and the
+  // delete below would erase the only copy of each shot, one record per
+  // retry.
   static const char* kIngestMarker = "X-Espressolog-Ingest";
   const char* collect[] = { kIngestMarker };
   http.collectHeaders(collect, 1);
@@ -217,10 +208,7 @@ bool Net::tryUploadOldest() {
   http.end();
   f.close();
 
-  // ONE TABLE, TESTED AS A TABLE. The four branches that used to live here
-  // produced four findings across the 2026-10-12 reviews, three of which lost
-  // or nearly lost a shot — every one a claim about what a status code MEANS,
-  // made without reading what produces it. upload_policy.h holds the decision
+  // The decision is one table, tested as a table: upload_policy.h holds it
   // and upload_policy_test.cpp sweeps all 1000 (code, marker) cells.
   UploadVerdict verdict = classifyResponse(code, from_ingest);
   last_failure_was_about_the_record = failureIsPermanent(code, verdict);
@@ -228,7 +216,7 @@ bool Net::tryUploadOldest() {
   switch (verdict) {
     case UploadVerdict::Delete:
       // Delete only now: a lost 200 means a retry, and the server dedupes on
-      // (device, boot_id, seq). Never the other way around.
+      // (device, boot_id, seq). Never the other way round.
       LittleFS.remove(path);
       Serial.printf("# net: uploaded %s (%s) -> %d, deleted\n",
                     path.c_str(), record_id, code);
@@ -264,14 +252,12 @@ void Net::status(Stream& out) {
              timeValid() ? "synced" : "not synced",
              ws_up ? "connected" : "down",
              endpoint.c_str());
-  // Surface the head-of-line condition HERE, not only as a periodic Serial
-  // line. The 0d experiment plan calls for running with the console detached,
-  // and a stalled queue is invisible otherwise — the device looks healthy and
-  // simply stops delivering shots.
-  // A lower floor than the periodic serial line on purpose. That one speaks
-  // at 20 consecutive failures, which at BACKOFF_MAX_MS is ~19 minutes; this
-  // is a command the operator typed, so answer it sooner. (A draft claimed
-  // the two had "the same floor" — they do not, and should not.)
+  // Show the head-of-line condition here, not only as a periodic Serial
+  // line: with the console detached a stalled queue is invisible, the
+  // device looks healthy and simply stops delivering shots.
+  // The floor is lower than the periodic line's on purpose. That one speaks
+  // at 20 consecutive failures, about 19 minutes at BACKOFF_MAX_MS; this is
+  // a command the operator typed, so it answers sooner.
   if (stuck_n >= 5)
     out.printf("# net: %s has failed %lu times in a row — %s\n",
                stuck_path.c_str(), (unsigned long)stuck_n,

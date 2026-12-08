@@ -68,9 +68,8 @@ bool DisplayBus::readDigits(const uint8_t* bits, uint32_t t_us) {
           // Set even while an edit is live (adjust wins the decode while it
           // lasts). When in doubt, a value is NOT the boiler: if an edit's
           // one shown frame was dropped this costs ~1 s of TARGET after the
-          // edit, and refusing it instead let steam values count as the
-          // boiler ~1 s early after an edit made during steam (review,
-          // 2026-11-14).
+          // edit, whereas refusing it would let steam values count as the
+          // boiler ~1 s early after an edit made during steam.
           target = true;
         }
       }
@@ -180,12 +179,12 @@ bool DisplayBus::finishFrame(uint32_t t_us) {
   size_t n = count;
   count = 0;
   if (n == 0) return false;
-  // v6: the first bus ACTIVITY since beginCapture() -- any frame of a
-  // recognised length (66, 67 or 133 bits), digits or keyscan, decodable or
-  // not, and including the one skip_first spends. The power-on sequence
-  // sends only 1-, 48- and (clamped) 564-bit frames, so none of it counts;
-  // and a running machine whose digits fail to decode still shows its
-  // keyscan reads every 41 ms (review 2026-11-22).
+  // The first bus ACTIVITY since beginCapture(): any frame of a recognised
+  // length (66, 67 or 133 bits), digits or keyscan, decodable or not, and
+  // including the one skip_first spends. The power-on sequence sends only
+  // 1-, 48- and (clamped) 564-bit frames, so none of it counts; and a
+  // running machine whose digits fail to decode still shows its keyscan
+  // reads every 41 ms.
   if (!have_first && (n == MERGED_FRAME_BITS || n == BUTTON_FRAME_BITS || n == DIGIT_FRAME_BITS)) {
     have_first = true;
     first_us = t_us;

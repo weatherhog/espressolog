@@ -208,7 +208,7 @@ read. The identification rests on six matches with the datasheet (ams,
 | the power-on sequence writes `0x0E`, `0x0C`, `0x09`, `0x0A`, `0x0B`, `0x0F` with meaningful values | Feature, Shutdown, Decode, Intensity, Scan-limit, Display-test |
 
 The outside report: a repairer of these display boards (Ascaso part
-`I.3959`, forum user ccce4 on kaffee-netz) identifies the chip on them as an
+`I.3959`) on the kaffee-netz forum identifies the chip on them as an
 AS1115. The community schematic agrees in shape: 4.7 kΩ pull-ups to +5 V on
 both lines and 100 Ω series resistors at the MCU. Reading the chip marking
 would make the identification observed

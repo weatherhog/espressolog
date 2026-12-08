@@ -75,8 +75,8 @@ int main() {
   }
 
   // 6. The whole window overwritten — the ring's oldest entry is AFTER the
-  //    window (a capture made long after first drip). Reproduced by review
-  //    2026-11-15: it read "complete, 0 pulses".
+  //    window (a capture made long after first drip). It must not read
+  //    "complete, 0 pulses".
   {
     PulseLog p;
     for (uint32_t i = 0; i < 600; i++) p.push(114700 + i * 40);
@@ -141,7 +141,7 @@ int main() {
     PulseLog w;                                                 // a wrapped ring keeps the newest
     for (uint32_t i = 0; i < 2 * PulseLog::N; i++) w.push(100000 + i * 20);
     assert(w.idleBefore(200000, &idle) && idle == 200000 - (100000 + (2 * PulseLog::N - 1) * 20));
-    // Review 2026-11-22: a pulse under a second before the press may be this
+    // A pulse under a second before the press may be this
     // run's own (a stall across the press) -- not known, not "0.04 s idle".
     PulseLog r;
     for (uint32_t t = 1000; t < 3000; t += 50) r.push(t);

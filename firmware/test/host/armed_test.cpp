@@ -1,14 +1,11 @@
 // ARMED is "stable at ANY value for 1 s", not "near zero".
 //
-// This test exists because its absence cost a real finding. CLAUDE.md
-// described ARMED as "weight within +/-0.5 g of zero (i.e. tared with the cup
-// on)" -- stale against detector 0a.6 -- and that description was used to
-// WITHDRAW a correct invariant-2 report, on the reasoning that a weighing
-// episode needs w > 5 g and so could never complete while ARMED. ARM_BAND_MG
-// is a FLATNESS band measured against the current reading, so an un-tared cup
-// of any mass arms fine and the withdrawal was wrong.
-//
-// Pin the behaviour so the next person reads the code, not the prose.
+// It has its own test because the opposite reading is easy to make and has
+// a consequence: if ARMED meant "within +/-0.5 g of zero (tared with the cup
+// on)", a weighing episode, which needs w > 5 g, could never complete while
+// ARMED, and no flash write could follow from one. ARM_BAND_MG is a FLATNESS
+// band measured against the current reading, so an un-tared cup of any mass
+// arms fine (main.cpp, the invariant-2 block in loop()).
 #undef NDEBUG
 #include <cassert>
 #include <cstdio>

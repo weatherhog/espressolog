@@ -1,6 +1,6 @@
 // Real weight curves (t_ms, weight_mg relative to the armed baseline) from
-// the live archive, 2026-11-21: the two shots the 0a.7 disturbance rule was
-// written for. Stored samples as ingested, i.e. what the 0a.6 detector kept;
+// the live archive: shots 205 and 81, the two the disturbance rule
+// (detector 0a.7) was written for. Stored samples as ingested, i.e. what the 0a.6 detector kept;
 // detector_test.cpp replays them and then lifts the cup.
 #pragma once
 #include <stdint.h>

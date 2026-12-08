@@ -1,5 +1,6 @@
 // Host test for LiveDisplayGate — when the machine display goes out on the
-// live stream. Every case is a behaviour seen or reviewed on 2026-11-13.
+// live stream. Every case is a behaviour seen on the machine or a rule the
+// gate has to hold.
 #undef NDEBUG   // these suites assert with bare assert(); see the Makefile
 #include "../../src/live_display.h"
 #include <cstdio>
@@ -57,7 +58,7 @@ int main() {
     printf("1. steady reading: once, then the heartbeat OK\n");
   }
 
-  // 2. The 2026-11-13 glitch: one TIMER frame between temperature frames,
+  // 2. A glitch seen live: one TIMER frame between temperature frames,
   //    re-polled by a stalled loop for 300 ms, must never be sent.
   {
     Rig k;

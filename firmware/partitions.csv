@@ -12,8 +12,8 @@
 # writes distinct data above 0x800000, no address wrap), but any partition
 # table entry beyond 0x800000 makes the board boot-loop silently
 # (RTC_SW_SYS_RST before any output) on this clone's Macronix chip with
-# arduino-espressif32 2.0.17 / espressif32@7.0.1. Bisected empirically
-# 2026-08-27: 16 MB header + default_8MB.csv boots, 16 MB header +
+# arduino-espressif32 2.0.17 / espressif32@7.0.1. Bisected on the board:
+# 16 MB header + default_8MB.csv boots, 16 MB header +
 # default_16MB.csv loops. If the platform is ever upgraded, re-test a
 # >8 MB layout — but the spool does not need it.
 #

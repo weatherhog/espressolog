@@ -1,11 +1,11 @@
-// 0a.9: the pump hold end to end on the host -- display frames through the
+// The pump hold end to end on the host -- display frames through the
 // REAL MachineContextTracker, makePumpRun() (pump_run.h, what main.cpp
 // calls) and the real ShotDetector, in main.cpp's loop order: hand the
 // detector what the tracker knew, drain the scale samples, then poll the
 // display and feed the tracker its newest reading. The detector tests use a
 // simulated tracker, which records a rise on the first frame after a gap;
-// the real one records it on the second, and that difference ended the
-// hold (review of 0379cd2).
+// the real one records it on the second, and that difference can end the
+// hold.
 #undef NDEBUG   // these suites assert with bare assert(); see the Makefile
 #include "../../src/pump_run.h"
 #include <cstdio>

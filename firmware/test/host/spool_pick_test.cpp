@@ -82,11 +82,10 @@ int main() {
   }
 
   // 7. MAX_NAME MUST ACCOMMODATE THE LONGEST NAME THIS SPOOL ACTUALLY
-  //    WRITES. A review found every name in this corpus was 15 characters,
-  //    with no `.bin`, so shrinking MAX_NAME to 16 survived the whole suite —
-  //    and the header's comment quoted a format string that does not exist.
+  //    WRITES. With only short names in the corpus (15 characters, no
+  //    `.bin`), shrinking MAX_NAME to 16 would survive the whole suite.
   //    Pin both ends of the real range: 19 chars minimum, 25 at a full
-  //    uint32_t seq. If MAX_NAME were ever tightened to the remembered "21",
+  //    uint32_t seq. If MAX_NAME were ever tightened to 21,
   //    every record with seq >= 1000000 would silently stop uploading.
   {
     OldestPicker p;

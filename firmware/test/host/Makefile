@@ -3,15 +3,14 @@
 #   make test    — scenario suite; every real-world failure becomes a case here
 #   make replay  — reads a serial capture (t_ms,weight_mg[,state]) on stdin,
 #                  replays it through the detector, prints completed records.
-#                  This recovered a live shot on 2026-08-28.
+#                  It can recover a shot the firmware missed.
 #
 # DisplayBus is pure logic too, and its test frames are real ones recorded
 # off the machine (docs/reference/display-bus.md, "Captures"), not synthetic bit patterns.
 CXX ?= clang++
-# -UNDEBUG and the per-file #undef NDEBUG are belt and braces, NOT a fix for a
-# live hole — a draft of this comment claimed the latter. NDEBUG was never
-# defined by this Makefile, so every assertion has always been compiled in and
-# nothing changed behaviour. What they defend against is a future
+# -UNDEBUG and the per-file #undef NDEBUG are belt and braces: this Makefile
+# never defines NDEBUG, so every assertion is compiled in without them. What
+# they defend against is a
 # `make CXXFLAGS=-O2 -DNDEBUG`, which would otherwise silently compile away
 # every check (several of these suites do work inside the assert, so the
 # suites would not merely weaken, they would stop testing) and report a green

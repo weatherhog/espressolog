@@ -3,7 +3,8 @@
 Which devkit the logger runs on, what every header position is, which
 GPIO does what, and which pins must be left alone. The pin constants are
 in `firmware/src/main.cpp`; the PCB that carries the devkit is described
-in [`hardware/pcb/README.md`](../../hardware/pcb/README.md). Flash, PSRAM
+in [`hardware/pcb/README.md`](../../hardware/pcb/README.md), and building
+it in [the build guide](../build/hardware.md). Flash, PSRAM
 and the partition table are in [architecture](architecture.md), "Board
 constraints".
 
@@ -209,5 +210,5 @@ supply is itself isolated, which is what makes a shared ground safe
   Reflash with the machine cables unplugged.
 - An unpowered devkit still loads the machine: its protection diodes
   clamp the tap nodes. See
-  [`hardware/pcb/README.md`](../../hardware/pcb/README.md) before leaving
+  [the build guide](../build/hardware.md#what-the-board-does) before leaving
   the board connected and unpowered.

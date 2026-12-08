@@ -21,14 +21,20 @@ arrives at `stop_ms`, the yields and the flow numbers is in
 - **Raw values, never derived ones** (invariant 3): flowmeter pulses, not
   millilitres; pulse times, not a pre-infusion length. What the server
   derives is listed under "What the server derives" and can be recomputed.
+  The header does carry the detector's results (`stop_ms`, the yields, the
+  flow numbers), but the raw samples travel with them and
+  `detector_version` says which rules produced them, so they can be
+  recomputed too.
 - **Weights are integer milligrams** on the wire and in
   `shot_sample.weight_mg` (invariant 4). The per-shot summary columns
   (`yield_final_g`, `mean_flow_gps`, `weighing.grams` and the like) are
   REAL grams, converted once at ingest.
 - **Every format ever written still decodes** (invariant 6). The server
   reads v1 to v6.
-- **"Unknown" is never stored as 0.** Each field has a sentinel for "the
-  machine did not say", and the server turns it into NULL.
+- **"Unknown" is never a value that could be a measurement.** Each field
+  has a sentinel for "the machine did not say" (0 for `machine_timer_dl`
+  and `pump_line`, where no real value is 0), and the server stores NULL
+  for it, except in the four columns listed under "Versions".
 
 ## Container
 
@@ -60,9 +66,17 @@ The first eight bytes are the same in every version:
 | 5 | `record_type` | uint8 | 1 shot, 2 weighing |
 | 6 | `header_len` | uint16 | header size in bytes |
 
-The server refuses a record whose magic is wrong, whose `header_len` is
-not the one its version has, whose total length is not header plus samples
-plus tail, or whose CRC does not match.
+The server's decoder checks, in this order, and refuses the record at the
+first that fails:
+
+1. at least 6 bytes, and the magic;
+2. the version is 1 to 6 (for any other version see "Changing the
+   format");
+3. the record is at least as long as that version's header;
+4. `header_len` is the one that version has;
+5. from v4, `pre_pulse_count` is at most 256;
+6. the total length is exactly header plus samples plus tail;
+7. the CRC.
 
 ## Samples
 
@@ -205,9 +219,13 @@ Header byte 38. All eight bits are in use.
 
 - **No bit says the cup was lifted.** The view `v_shot_end` derives it from
   the samples ([shot detection](shot-detection.md), "Views").
-- `PLACEMENT` is read only from format v4 on. Firmware 0.11.0 also wrote
-  v4 and never set it, so a clear bit means "not a placement" only from
-  0.11.1.
+- The server reads a bit only from the version that defined it:
+  `SETPOINT_TOUCHED` and `FLOW_TAP` from format v2, `PLACEMENT` from v4,
+  `SETPOINT_PENDING` from v5, and `DISTURBED` from detector 0a.7 (a
+  detector string it cannot parse, such as a test build's, reads as
+  unknown). On older records the bit is ignored.
+- Firmware 0.11.0 also wrote v4 and never set `PLACEMENT`, so a clear bit
+  means "not a placement" only from 0.11.1.
 - `SETPOINT_TOUCHED` is cleared when a pour begins. An edit made between
   two shots therefore lands on no record, and a database full of zeros does
   not mean nothing was edited. **Before firmware 0.9.9 every steam cycle
@@ -232,18 +250,19 @@ was not switched on. Weighing records carry none of them.
 
 ### Boiler temperature: `boiler_temp_start_dc`
 
-The last temperature the display showed before the pour began, in
-decidegrees (whole degrees times ten), if it was read less than 60 s
-earlier. The server stores it as `boiler_temp_start_c`.
+The last temperature the display showed, as it stood when the pour was
+confirmed, in decidegrees (whole degrees times ten), if it was read less
+than 60 s earlier. The server stores it as `boiler_temp_start_c`.
 
 **It is not a verified boiler temperature.** At ` 95` the display cannot
 be told from the setpoint, and that is where a shot normally starts. A
 shot pulled during steam, for seconds after it, or after a setpoint change
 can store a value that is not a brew temperature, and a single misread
 frame just before the pour is stored as it is. From firmware 0.9.9 a
-blinking frame invalidates the reading, which shortens those windows and
-does not close them. [Display bus](display-bus.md), "What the display
-shows", has the evidence.
+frame decoded as a blinking setpoint or steam target invalidates the
+reading, which shortens those windows and does not close them.
+[Display bus](display-bus.md), "What the stored boiler temperature means",
+has the evidence.
 
 ### Shot timer: `machine_timer_dl`
 
@@ -305,9 +324,11 @@ The offsets live in a tail, not the header, because a fixed array in the
 header would push every weighing record out of LittleFS's inline storage.
 
 `COMPLETE` is clear when the board cannot vouch for the window: the
-512-entry pulse log had already overwritten its start, the interrupt ring
-overflowed, `flow on` or `selftest` cleared the log in or just after it,
-or the press was only matched when the shot completed.
+512-entry pulse log (about 22 s of pumping) had already overwritten its
+start, or the log has a gap in the window or within 2 s after it (the
+interrupt ring overflowed, or `flow on` or `selftest` cleared the log). A
+press that was only matched when the shot completed is captured then, and
+by that time the log has usually overwritten the window.
 
 The server stores the train only for a record that has the `FLOW_TAP`
 flag, a total other than `0xFFFF`, a count of at most 256 and no more than
@@ -335,6 +356,9 @@ next edit.
 An edit is **pending** when two blinks in a row differ from the remembered
 value and from each other, or when the pump's timer (two timer frames in a
 row) cuts off a blinking value that differs from the remembered one. The
+timer rule judges the value that last blinked, or the one shown if none
+has blinked yet, because the display can show a different number for about
+0.6 s after an edit confirms. The
 remembered setpoint is then dropped and the next shot gets the
 `SETPOINT_PENDING` flag instead of a value. A confirmed edit clears it.
 
@@ -346,15 +370,18 @@ Known limits:
 
 - A single different blink ended by an ordinary temperature frame is
   ignored, because a misread looks the same.
-- A lever pressed before the new value has blinked once (about 1 s after
-  the last button press) gets the old value, stored as `'display'`, on
+- A lever pressed before the new value has shown as a setpoint once
+  (about 1 s after the last button press; an edit's first two blinks
+  decode as plain temperature) gets the old value, stored as `'display'`, on
   that shot and on later ones until the next edit. The same happens when
   the lever is pressed while a re-edit's first new value shows, or when one
   misdecoded frame falls between the pump's first two timer frames. The
   button bits the bus also carries would settle both; the firmware does
   not use them.
 - Pending survives a `display` command and not a reboot.
-- An edit made while J5 was unplugged is not seen.
+- An edit made while J5 was unplugged, with `display` left on, is not
+  seen. Forgetting the setpoint on a quiet bus is not an option: the bus
+  is quiet at every machine power-off.
 
 ### Machine on-time and pump idle: `machine_on_ms`, `pump_idle_ms`
 
@@ -364,9 +391,10 @@ the first shot of a session differs because the machine is not warm
 slower").
 
 **`machine_on_ms`** is the time from the machine's first display frame to
-the press. The display bus is silent while the machine is off and for
-about 4.1 s after power-on, and sends a frame every 34 to 41 ms once
-running:
+the press. The display bus is silent while the machine is off. After
+power-on it carries a set-up burst for about 1.1 s, which the decoder does
+not count as frames, then nothing until the first counted frame at about
+4.1 s. A running machine sends a frame every 34 to 41 ms:
 
 - The first frame the board sees, after at least 0.5 s of watched silence,
   is a power-up. If frames were there sooner, the machine was already
@@ -374,8 +402,16 @@ running:
 - A frame after more than 10 s of watched silence is a power cycle and
   restarts the count.
 
-The value is stored raw: **add about 4.1 s** for the time the machine had
-been powered before its first frame. It is unknown without the display
+Silence counts only while capture was whole: from the moment the tap was
+enabled, or from the drain that emptied the edge ring after it last
+overflowed. A drop during the set-up burst therefore does not hide the
+silence after it, and a frame drained from a full ring is not taken for
+the first. The boot log prints the silence the board judged.
+
+The value is stored raw: **add about 4.1 s** (±0.1 s for a power-up seen
+as the first frame) for the time the machine had been powered before its
+first counted frame. Values from firmware 0.15.0 and 0.15.1 are on the
+same footing. It is unknown without the display
 tap, without a matched press, or when the bus was not seen within 10 s of
 the first drip. The server stores `machine_on_s` and
 `machine_on_lower_bound`.
@@ -383,16 +419,22 @@ the first drip. The server stores `machine_on_s` and
 **`pump_idle_ms`** is the time from the last counted flowmeter pulse before
 the press to the press. The server stores it as `s_since_flush`, which
 despite the name is the time since *any* pump run: a shot, a flush, a
-hot-water draw, or noise that got past the glitch filter. It is unknown
-with the flow tap off, with no earlier pulse logged, after a gap in the
-pulse log (`flow on`, `selftest`, a ring overflow), and under 1 s.
+hot-water draw, or noise that got past the glitch filter. Whether steam
+runs the pump, and so counts, is not established. It is unknown with the
+flow tap off, with no earlier pulse logged, after a gap in the pulse log
+(`flow on`, `selftest`, a ring overflow), and under 1 s (a stalled loop
+across the press can put the run's own first pulses before it).
 
 Known limits:
 
 - Firmware 0.15.0 flagged a power-up as a lower bound when board and
   machine share one switched socket. 0.15.1 and later do not.
 - A running bus that drops frames for 0.5 s just as watching begins reads
-  as a power-up. So does J5 plugged into a running machine.
+  as a power-up. Such dropouts happen and their cause is not known.
+- J5 plugged into a running machine for the first time, 0.5 s or more
+  after watching began, reads as a power-up at that moment. Unplugged and
+  plugged back without a `display` command, it is not seen at all within
+  10 s, and reads as a power-on after that.
 - An off period the board did not watch for a full 10 s, for instance
   across a long upload, keeps the older on-time. A stalled loop across a
   power cycle shortens the on-time, unflagged.
@@ -461,13 +503,16 @@ train, and only three shapes:
 
 1. a gap of at least 1 s among the stored pulses: the run before it, with
    the coasting tail (gaps over 150 ms) stripped;
-2. the first drip fell inside the pause: no gap is stored, but the last
-   pulse is at least 1 s before pour confirmation;
-3. one unbroken run of at least 6 s: a measured 0, the pump ran straight
-   through.
+2. the first drip fell inside the pause: no gap is stored, the whole
+   train is stored, and the dense run, coasting tail stripped, ends at
+   least 1 s before pour confirmation (first drip plus 300 ms);
+3. the whole train is stored and is one unbroken run (no gap over 150 ms)
+   of at least 6 s: a measured 0, the pump ran straight through.
 
-Anything else is not measured. A run that matches no `Pr` leaves
-`preinfusion_s` empty on that shot.
+Anything else is not measured, and neither is a run of a single pulse or
+of less than 0.5 s. A run that matches no `Pr` leaves `preinfusion_s`
+empty on that shot only, so the next shot carries the earlier value across
+it.
 
 **The thresholds come from one shot** (shot 179, `Pr` = 5 s, measured
 5.1 s). They are the first thing to revisit if a measurement disagrees
@@ -477,8 +522,8 @@ value a person typed or cleared.
 
 ### Carried recipe values
 
-At ingest the server fills in what the record cannot know, from earlier
-shots, bounded by the shot's own `started_at` so that a backlog uploaded
+At ingest the server fills in what the record cannot know, from the bean
+table and from earlier shots, bounded by the shot's own `started_at` so that a backlog uploaded
 late is not stamped with today's values:
 
 | Column | Carried from |
@@ -491,14 +536,15 @@ late is not stamped with today's values:
 `'display'` or `'flow'` (measured, above), `'carried'`, or `'user'` (typed
 in the web UI, or cleared there: an empty value with `'user'` is a
 deliberate blank and is not refilled). A measured value outranks a carried
-one. Rows older than migration 012 have no source.
+one. Rows older than migration 012 have no source, except where the
+re-measurement at server start has since given one `'flow'`.
 
 The carry stops at an edit:
 
 - A shot with `setpoint_touched` gets no carried brew temperature or
   pre-infusion, and later shots carry only from it onward. Its own
-  measured values predate the edit, so it is a carry source only once a
-  person has typed its value.
+  measured values predate the edit, so its `'display'` or `'flow'` value
+  is not carried on; a value a person typed on it is.
 - A shot with `setpoint_pending` stops the brew-temperature carry the same
   way. Pre-infusion is not affected.
 
@@ -519,26 +565,30 @@ Known limits:
   `server/internal/record`, and every older version still decoding.
 - **Deploy the server before flashing firmware that writes a new format.**
   A server that does not know the version answers 503 if the record looks
-  intact (version 7 to 16, a plausible `header_len`, a CRC that verifies),
-  and the board keeps the record and retries. A server older than that
-  rule answers 422 and the board quarantines the record.
+  intact, and the board keeps the record and retries. Intact means:
+  version 7 to 16, `header_len` at least 109 and no longer than the
+  record, the rest a multiple of 10 bytes, and a CRC that verifies with
+  the header's last four bytes taken as `crc32`. Anything else is treated
+  as corruption and answered 422, which the board quarantines: otherwise
+  one flipped bit in a version byte would block the upload queue for ever.
+  A server older than this rule answers 422 to every unknown version.
 - For that check to work, a future format must keep the eight-byte
   prelude, `crc32` as the last four bytes of the header, and a body after
   the header that is a multiple of 10 bytes.
 - All eight flag bits are taken. A new flag is a layout change.
 - A new field or flag must read as "unknown" on records written before it
-  existed: gate it on the format or detector version in the decoder.
-- A flag added without a format change needs the server deployed first as
-  well, or the bit is dropped silently.
+  existed: gate it on the format or detector version, in the decoder or at
+  ingest.
 - The pulse tail holds at most 256 offsets on both sides
   (`PRE_PULSES_MAX` in the firmware, `PrePulsesMax` on the server); a
   longer tail would be refused.
 
 ## Known limits
 
-- **The server does not check `record_type`.** A value other than 1 or 2
-  passes the decoder and fails at storage with a 500, which the board
-  retries for ever. No firmware writes one.
+- **The decoder does not check `record_type`.** A value other than 1 or 2
+  is refused at storage with a 500, which the board retries for ever, and
+  since the board never skips a record it blocks every record behind it.
+  No firmware writes one.
 - The serial `dump` command prints v6 records only. An older file on the
   board is intact and uploads; `dump` refuses it instead of misreading it.
 - Nothing in a record says its flow count is bad. The dropped-edge and
@@ -547,5 +597,5 @@ Known limits:
 - The over-pressure valve setting changes what the flow numbers mean and
   no field records it ([flowmeter](flowmeter-j4.md)).
 - File names sort correctly only up to `seq` 9999 within one boot.
-- The v1 decoder is covered by test fixtures only; no v1 record has been
-  through the deployed server.
+- The v1 path of the current decoder is exercised by test fixtures only.
+  The real v1 records were ingested by the server that predates it.

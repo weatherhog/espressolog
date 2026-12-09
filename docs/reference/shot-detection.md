@@ -3,7 +3,7 @@
 How the logger board turns a stream of scale readings into shot records,
 how the server finds each shot's dose, and what the stored numbers mean.
 The code is `firmware/src/detector.{h,cpp}` (detector `0a.9`, firmware
-0.17.0) and `server/internal/store/` (`ingest.go`, `dose.go`). Where the
+0.17.0 onward) and `server/internal/store/` (`ingest.go`, `dose.go`). Where the
 pieces sit in the system is in [architecture](architecture.md); the bytes of a record and
 the machine-sourced fields are in [record format](record-format.md).
 

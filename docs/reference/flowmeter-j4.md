@@ -228,7 +228,7 @@ Source: `firmware/src/machine_io.{h,cpp}`, `firmware/src/main.cpp`,
   while the cause of the rejected edges is unknown.
 - **`flow on` / `flow off`** enable and disable counting; the setting is
   stored and survives a reboot. `flow on` resets the glitch and drop
-  counters and the recent-pulse log but **not** `pulses=`, so read the count
+  counters, the edge-level counts and the recent-pulse log but **not** `pulses=`, so read the count
   before and after a run and subtract. Both are refused during a shot.
 - **`flow filter <µs>`** changes the filter width for a bench run (0 to
   100000; 0 disables filtering). It is refused during a shot and is not
@@ -574,7 +574,8 @@ confirmed pour, to the millisecond: 16 290 pulses over 101 records.
     which by itself would explain why a flush counts about twice the
     datasheet (2 × 2382 is 4764).
 
-  A capture of the waveform on `#` separates them
+  The firmware's edge-level counts ([further runs](#further-runs)) or a
+  capture of the waveform on `#` separate them
   ([incident 1](#incident-1-2026-10-03-logic-analyser-on-j4) is what a
   careless one costs). Until then do not correct a count for either.
 - **The counts are not one per two pump strokes** (calculated). The pump
@@ -843,12 +844,33 @@ None of these decides the question alone.
 - **More flushes with pre-infusion off**, each a minute after the run
   before it, so that the whole-flush total is clean. So far there is one
   (shot 300). Use a short press: a held lever reprograms that direction.
-- **The pin level at each counted edge.** The interrupt fires on falling
-  edges only (`firmware/src/main.cpp`), but a slow rising edge with noise
-  on it also produces falling edges. A build that stores the level a few
-  tens of microseconds after each counted edge would show whether every
-  other count is taken on the way up. It needs no new connection to the
-  machine. Not built.
+- **The pin level at and between counted edges** (firmware 0.17.1,
+  `EdgeLevels` in `firmware/src/machine_io.h`). The interrupt fires on
+  falling edges only, but a slow or noisy rising edge also produces
+  falling edges. `status` prints:
+
+  ```
+  # flow edges: at edge low=… high=… | low share per interval: 0-10%=… 10-40%=… 40-60%=… 60-90%=… 90-100%=… unusable=…
+  ```
+
+  Type `flow on` (it clears this line, not `pulses=`), run one flush, then
+  `status`. For each interval between two counted pulses the loop's
+  samples, taken 3 ms or more after the first pulse, give the share of the
+  interval the pin was low; the line counts intervals by that share.
+  `unusable` had under 3 samples or a stalled loop.
+
+  - **Both edges counted:** the first and the last bin are both large and
+    about equal, and the middle holds about the share of doubled
+    intervals, one in eight.
+  - **One count per sensor period:** the intervals gather in one bin, the
+    one for the signal's duty: the middle near 50 %, an end bin when the
+    low or the high phase is short (a weak mark does that to every other
+    interval). At most one end bin is large, never both alike.
+
+  `at edge` is the level the interrupt read just after each counted edge,
+  and is a hint only: a large share reading high points to both edges
+  counted; a share near zero rules nothing out. Nothing of this is stored
+  with a shot, and it needs no new connection to the machine. Not yet run.
 - **Filter-width runs** (`flow filter 2000` against `10000`, one flush each
   with weight and duration, at least two runs per width). If 2 ms and 10 ms
   agree, ringing between 2 and 10 ms after an edge is not being counted

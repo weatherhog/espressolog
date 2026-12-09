@@ -98,6 +98,7 @@ void runSelfTest(Stream& out, uint32_t pulses, uint32_t hz) {
   // Its synthetic pulses are not a pump run: a shot's idle time must not be
   // measured from them.
   pulse_log.clear(millis());
+  edge_levels.reset();   // the test polls once per pulse: its intervals say nothing
   out.printf("# selftest: expected %lu, counted %lu (%+ld), glitches %lu, ring drops %lu\n",
              (unsigned long)pulses, (unsigned long)counted,
              (long)counted - (long)pulses, (unsigned long)glitch, (unsigned long)dropped);
@@ -165,6 +166,12 @@ void printMachine(Stream& out) {
                (unsigned long)flow_dropped, (unsigned long)flow.minPeriodUs());
     if (!flow_ever) out.println("NEVER (nothing has pulsed since boot)");
     else out.printf("%lu ms ago\n", (unsigned long)(millis() - flow_last_ms));
+    out.printf("# flow edges: at edge low=%lu high=%lu | low share per interval:"
+               " 0-10%%=%lu 10-40%%=%lu 40-60%%=%lu 60-90%%=%lu 90-100%%=%lu unusable=%lu\n",
+               (unsigned long)edge_levels.edgeLow(), (unsigned long)edge_levels.edgeHigh(),
+               (unsigned long)edge_levels.bin(0), (unsigned long)edge_levels.bin(1),
+               (unsigned long)edge_levels.bin(2), (unsigned long)edge_levels.bin(3),
+               (unsigned long)edge_levels.bin(4), (unsigned long)edge_levels.unusable());
     if (flow.glitches() > flow.total() / 4 && flow.glitches() > 20)
       out.println("# flow: WARNING — glitches are a large fraction of counts."
                   " The filter rate-limits noise, it does not reject it:"

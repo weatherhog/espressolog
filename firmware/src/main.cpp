@@ -11,7 +11,7 @@
 // command reads the 1Cup photoMOS 1 Q on (GPIO1 or GPIO11): `drive status`
 // prints the pin. Earlier builds read GPIO1; 0.15.2 and 0.16.1 onward read
 // GPIO11.
-const char* FIRMWARE_VERSION = "0.17.0";
+const char* FIRMWARE_VERSION = "0.17.1";
 const char* DETECTOR_VERSION = "0a.9";
 
 ScaleManager scales;
@@ -305,6 +305,8 @@ uint32_t flow_last_ms = 0;
 // train each shot carries (spool v4, machine_context.h capturePrePulses()).
 // ~2 KB.
 PulseLog pulse_log;
+// Which edges the counts are taken on: a diagnostic, printed by `status`.
+EdgeLevels edge_levels;
 // The last flow_dropped value pollFlow() saw, to notice the ISR losing
 // pulses. File scope so flowSetEnabled() can zero it with flow_dropped.
 static uint32_t flow_dropped_seen = 0;
@@ -322,6 +324,7 @@ bool     flow_ever = false;
 // is carrying something that is not flow. That is a bench-test result,
 // which is why it is counted rather than smoothed.
 static constexpr uint16_t FLOW_RING = 64;
+// Entries are flowStamp(): the micros() time with the pin level in bit 0.
 static volatile uint32_t flow_ring[FLOW_RING];
 static volatile uint16_t flow_head = 0, flow_tail = 0;
 volatile uint32_t flow_dropped = 0;
@@ -333,7 +336,7 @@ static void IRAM_ATTR flowIsr() {
   uint16_t h = flow_head;
   uint16_t nxt = (uint16_t)((h + 1) % FLOW_RING);
   if (nxt == flow_tail) { flow_dropped++; return; }
-  flow_ring[h] = micros();
+  flow_ring[h] = flowStamp(micros(), gpio_get_level((gpio_num_t)FLOW_PIN));
   flow_head = nxt;
 }
 
@@ -359,6 +362,7 @@ void flowSetEnabled(bool on) {
     // "NEVER" again — the one message that identifies a dead, freshly-refitted
     // J4. flow_dropped is cleared for the same reason.
     flow.resetDiagnostics();
+    edge_levels.reset();
     pulse_log.clear(millis());   // pulses before a re-enable describe another tap state
     flow_dropped = 0;
     flow_dropped_seen = 0;   // or a later drop count matching the old one goes unseen
@@ -421,9 +425,11 @@ void pollFlow() {
     pulse_log.markGap(millis());
   }
   while (flow_tail != flow_head) {
-    uint32_t t_us = flow_ring[flow_tail];
+    uint32_t raw = flow_ring[flow_tail];
+    uint32_t t_us = flowStampUs(raw);
     flow_tail = (uint16_t)((flow_tail + 1) % FLOW_RING);
     if (flow.feedEdge(t_us)) {
+      edge_levels.onCounted(t_us, flowStampLevel(raw));
       flow_last_ms = millis();
       flow_ever = true;
       // The edge's own time on the millis() base the press and t=0 use:
@@ -432,6 +438,11 @@ void pollFlow() {
       pulse_log.push(flow_last_ms - (uint32_t)(micros() - t_us) / 1000);
     }
   }
+  // The level between pulses. Read after the drain, and thrown away if an
+  // edge arrived meanwhile: the sample would be filed under the wrong pulse.
+  uint32_t now_us = micros();
+  bool level = gpio_get_level((gpio_num_t)FLOW_PIN);
+  if (flow_tail == flow_head) edge_levels.onSample(now_us, level);
 }
 
 // The switch lines are POLLED, not interrupt-driven. A press is tens to

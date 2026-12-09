@@ -89,6 +89,92 @@ private:
   bool     have_last = false;
 };
 
+// A diagnostic for one open question (docs/reference/flowmeter-j4.md, "The
+// time between pulses"): are the counted pulses one per sensor period, or
+// does the tap count both edges of each period? The interrupt fires on
+// falling edges only, but a slow or noisy rising edge produces falling
+// edges too.
+//
+// Two measures, neither stored with a shot:
+//
+//  - the pin level the ISR read just after each counted edge. A true
+//    falling edge reads low, but so can a dip on the way up, so this is a
+//    hint and nothing more.
+//  - for each interval between two counted pulses, the share of loop()'s
+//    samples that read low, in five bins. One count per sensor period puts
+//    every interval in the bin of the signal's duty. Both edges counted
+//    puts them alternately in the first and the last bin.
+//
+// Samples closer than SETTLE_US to the pulse before them are left out, to
+// stay clear of the burst of rejected edges around an edge. An interval
+// with fewer than MIN_SAMPLES, or with a gap over MAX_GAP_US between
+// samples (a stalled loop saw only part of it), is counted as unusable.
+class EdgeLevels {
+public:
+  static constexpr uint32_t SETTLE_US       = 3000;
+  static constexpr uint32_t MAX_GAP_US      = 12000;
+  static constexpr uint32_t MAX_INTERVAL_US = 200000;
+  static constexpr uint16_t MIN_SAMPLES     = 3;
+  // Bins of the low share: up to 10 %, to 40 %, to 60 %, to 90 %, above.
+  // The end bins take an interval that is all one level; with under ten
+  // samples, as at a flush, that means every sample.
+  static constexpr uint8_t  BINS = 5;
+
+  // A counted pulse: closes the interval before it and opens the next.
+  void onCounted(uint32_t t_us, bool level_at_edge) {
+    if (level_at_edge) edge_high++; else edge_low++;
+    if (open) {
+      if ((uint32_t)(t_us - seen_us) > MAX_GAP_US) gappy = true;
+      classify();
+    }
+    open = true;
+    gappy = false;
+    last_us = t_us;
+    seen_us = t_us + SETTLE_US;
+    n_low = n_high = 0;
+  }
+
+  // The pin level read by loop() at t_us.
+  void onSample(uint32_t t_us, bool level) {
+    if (!open) return;
+    uint32_t age = t_us - last_us;
+    if (age < SETTLE_US) return;
+    // No pulse for this long is a pause, not an interval between pulses.
+    if (age > MAX_INTERVAL_US) { open = false; return; }
+    if ((uint32_t)(t_us - seen_us) > MAX_GAP_US) gappy = true;
+    seen_us = t_us;
+    if (level) n_high++; else n_low++;
+  }
+
+  void reset() { *this = EdgeLevels(); }
+
+  uint32_t edgeLow()  const { return edge_low; }
+  uint32_t edgeHigh() const { return edge_high; }
+  uint32_t bin(uint8_t i) const { return bins[i]; }
+  uint32_t unusable() const { return iv_unusable; }
+
+private:
+  void classify() {
+    uint32_t n = n_low + n_high;
+    if (gappy || n < MIN_SAMPLES) { iv_unusable++; return; }
+    uint32_t l = n_low * 10;
+    bins[l <= n ? 0 : l < n * 4 ? 1 : l <= n * 6 ? 2 : l < n * 9 ? 3 : 4]++;
+  }
+
+  bool     open = false, gappy = false;
+  uint32_t last_us = 0, seen_us = 0;
+  uint32_t n_low = 0, n_high = 0;
+  uint32_t edge_low = 0, edge_high = 0;
+  uint32_t bins[BINS] = {};
+  uint32_t iv_unusable = 0;
+};
+
+// The flow ring's entries: the micros() stamp with the pin level in bit 0.
+// That costs the stamp 1 us of resolution, against a 2000 us filter.
+inline uint32_t flowStamp(uint32_t us, bool level) { return (us & ~1u) | (level ? 1u : 0u); }
+inline uint32_t flowStampUs(uint32_t raw)    { return raw & ~1u; }
+inline bool     flowStampLevel(uint32_t raw) { return raw & 1u; }
+
 // ---------------------------------------------------------------------------
 // Lever switches, all four direction lines.
 //

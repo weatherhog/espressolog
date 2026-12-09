@@ -446,6 +446,101 @@ int main() {
     printf("13. a full event queue counts what it drops OK\n");
   }
 
+  // ------------------------------------------------------------ EdgeLevels
+  // Feeds `n` intervals of `period` us from t0, sampled every 5 ms from
+  // 4 ms; `low_us(k)` is how long interval k stays low after its pulse.
+  auto run = [](EdgeLevels& e, uint32_t t0, uint32_t n, uint32_t period, auto low_us) {
+    for (uint32_t k = 0; k < n; k++) {
+      uint32_t t = t0 + k * period;
+      e.onCounted(t, false);
+      for (uint32_t s = 4000; s < period; s += 5000) e.onSample(t + s, s >= low_us(k));
+    }
+  };
+  // 14. One count per sensor period, 50 % duty: every interval lands in the
+  //     middle bin. Started just below the micros() wrap, so the intervals
+  //     cross it.
+  {
+    EdgeLevels e;
+    run(e, 0xFFFFFFFFu - 500000u, 100, 38000, [](uint32_t) { return 19000u; });
+    assert(e.edgeLow() == 100 && e.edgeHigh() == 0);
+    assert(e.bin(2) == 99 && e.unusable() == 0);
+    assert(e.bin(0) + e.bin(1) + e.bin(3) + e.bin(4) == 0);
+    printf("14. one count per period at 50 %% duty fills the middle bin, across the wrap OK\n");
+  }
+  // 15. Both edges counted: intervals alternate all low, all high. A sample
+  //     inside the settle time with the wrong level changes nothing.
+  {
+    EdgeLevels e;
+    for (uint32_t k = 0; k < 100; k++) {
+      uint32_t t0 = k * 38000;
+      bool rising = k & 1;
+      e.onCounted(t0, rising);
+      e.onSample(t0 + 1000, !rising);                      // inside the burst
+      for (uint32_t s = 4000; s < 38000; s += 5000) e.onSample(t0 + s, rising);
+    }
+    assert(e.edgeLow() == 50 && e.edgeHigh() == 50);
+    assert(e.bin(4) == 50 && e.bin(0) == 49);
+    assert(e.bin(1) + e.bin(2) + e.bin(3) == 0);
+    printf("15. both edges counted fills the two end bins alike OK\n");
+  }
+  // 16. One count per period with a short low phase (a weak mark, or a duty
+  //     far from 50 %) fills ONE end bin, never both: that is what tells it
+  //     from 15. A doubled interval under both-edges counting spans a whole
+  //     period and lands in the middle.
+  {
+    EdgeLevels e;
+    run(e, 0, 100, 38000, [](uint32_t) { return 2000u; });
+    assert(e.bin(0) == 99 && e.bin(4) == 0);
+    EdgeLevels d;
+    run(d, 0, 2, 75000, [](uint32_t) { return 37500u; });
+    d.onCounted(150000, false);
+    assert(d.bin(2) == 2);
+    printf("16. a short low phase fills one end bin; a doubled interval the middle OK\n");
+  }
+  // 17. The bin edges: 1 low in 10 is still the first bin, 2 in 10 the
+  //     second; 9 in 10 the last, 8 in 10 the fourth; 2 samples are too few
+  //     and 3 are enough.
+  {
+    auto one = [](int low, int high) {
+      EdgeLevels e;
+      e.onCounted(0, false);
+      uint32_t t = 4000;
+      for (int i = 0; i < low; i++)  { e.onSample(t, false); t += 3000; }
+      for (int i = 0; i < high; i++) { e.onSample(t, true);  t += 3000; }
+      e.onCounted(t, false);
+      return e;
+    };
+    assert(one(1, 9).bin(0) == 1 && one(2, 8).bin(1) == 1);
+    assert(one(9, 1).bin(4) == 1 && one(8, 2).bin(3) == 1);
+    assert(one(1, 1).unusable() == 1 && one(2, 1).unusable() == 0);
+    printf("17. bin edges and the sample minimum OK\n");
+  }
+  // 18. A stalled loop that saw only part of an interval makes it unusable,
+  //     not one-sided; a pause closes the interval unclassified; after a
+  //     reset a sample and an edge classify nothing.
+  {
+    EdgeLevels e;
+    e.onCounted(0, false);
+    for (uint32_t s = 4000; s < 19000; s += 5000) e.onSample(s, false);   // then the loop stalls
+    e.onCounted(38000, false);
+    assert(e.unusable() == 1 && e.bin(4) == 0);
+    e.onSample(38000 + 300000, true);                      // a pause
+    e.onCounted(400000, false);
+    assert(e.unusable() == 1);
+    e.reset();
+    e.onSample(410000, true);
+    e.onCounted(420000, false);
+    assert(e.edgeLow() == 1 && e.unusable() == 0 && e.bin(0) == 0);
+    printf("18. a partly seen interval, a pause and reset OK\n");
+  }
+  // 19. The ring stamp keeps the time to 2 us and the level, across the wrap.
+  {
+    assert(flowStampUs(flowStamp(1001, true)) == 1000 && flowStampLevel(flowStamp(1001, true)));
+    assert(flowStampUs(flowStamp(1000, false)) == 1000 && !flowStampLevel(flowStamp(1000, false)));
+    assert((uint32_t)(flowStampUs(flowStamp(5, true)) - flowStampUs(flowStamp(0xFFFFFFFFu, false))) == 6);
+    printf("19. the ring stamp packs time and level OK\n");
+  }
+
   printf("\nall machine io tests passed\n");
   return 0;
 }

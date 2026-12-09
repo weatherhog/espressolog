@@ -322,8 +322,7 @@ def collect():
                     errors_at_parse.append(
                         f"{path}:{i + 1} fact:{m.group(1)} has a malformed window "
                         f"suffix {suffix!r}. It must be `@` followed by digits, "
-                        f"e.g. `@1`. A malformed suffix used to drop the marker "
-                        f"silently."
+                        "e.g. `@1`."
                     )
                     suffix = None
                 span = int(suffix[1:]) if suffix else CONTEXT_LINES

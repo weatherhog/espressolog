@@ -6,6 +6,13 @@ First shot of a session runs slower -- is it real, and how big?
     python3 session_warmup.py --api http://espressolog.lan:8080   # live server, read-only
     python3 session_warmup.py --api ... --split 2026-09-30        # before / from a date
 
+--bean, --dial, --epoch and --detectors choose other shots than the ones the
+findings below are about; on the made-up shots of `make sample`
+(docs/build/software.md):
+
+    python3 session_warmup.py --db ../server/sample.db --bean "Sample Espresso" \
+        --dial 7.6 --detectors 0a.9
+
 Stdlib only. Reads the same rows either way: the SQLite file through v_shot,
 or GET /api/v1/shots (capped at 1000 rows by the server).
 
@@ -140,6 +147,7 @@ its samples) -- far below the effect measured here.
 import argparse
 import datetime as dt
 import json
+import pathlib
 import random
 import sqlite3
 import statistics as st
@@ -205,7 +213,9 @@ FIELDS = ["id", "started_at", "excluded", "bean_name", "grind_dial",
 
 
 def load_db(path):
-    conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    # A URI built from the path, so that a '?' or '#' in a file name is part
+    # of the name and cannot switch the read-only mode off.
+    conn = sqlite3.connect(pathlib.Path(path).resolve().as_uri() + "?mode=ro", uri=True)
     conn.row_factory = sqlite3.Row
     have = {r[1] for r in conn.execute("PRAGMA table_info(v_shot)")}
     # A database older than a column (disturbed: migration 013) reads NULL.
@@ -308,6 +318,8 @@ def variance_share(sess):
     m1, m2 = st.mean(first), st.mean(later)
     within = st.pvariance([x - m1 for x in first] + [x - m2 for x in later])
     total = st.pvariance(allv)
+    if total == 0:   # every shot the same flow: nothing to apportion
+        return None
     return total ** 0.5, within ** 0.5, 1 - within / total
 
 
@@ -346,13 +358,24 @@ def table(sess):
 
 
 def main():
+    global DETECTORS
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[1])
     ap.add_argument("--db", default=DB)
     ap.add_argument("--api", help="server base URL; read-only GET, overrides --db")
     ap.add_argument("--gap-min", type=int, default=GAP_MIN)
+    ap.add_argument("--bean", default=STRATUM["bean_name"])
+    ap.add_argument("--dial", type=float, default=STRATUM["grind_dial"])
+    ap.add_argument("--epoch", type=int, default=STRATUM["grind_epoch_id"])
+    ap.add_argument("--detectors", default=",".join(sorted(DETECTORS)), metavar="V,V",
+                    help="detector versions to pool (default: %(default)s); "
+                         "read the comment at DETECTORS before adding one")
     ap.add_argument("--split", metavar="YYYY-MM-DD",
                     help="also report sessions starting before and from this date (UTC)")
     args = ap.parse_args()
+    STRATUM.update(bean_name=args.bean, grind_dial=args.dial, grind_epoch_id=args.epoch)
+    DETECTORS = {v.strip() for v in args.detectors.split(",") if v.strip()}
+    if not DETECTORS:
+        ap.error("--detectors names no detector version")
     rows = load_api(args.api) if args.api else load_db(args.db)
 
     allsess = sessions(rows, args.gap_min)

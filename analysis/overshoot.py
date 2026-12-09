@@ -4,6 +4,13 @@ Overshoot after the pump stops — the calibration number stop-at-weight needs.
 
     cd analysis && python3 overshoot.py
 
+That measures the shots the findings below are about. --bean, --dial,
+--epoch, --detector and --skip choose others, and --db another file; on the
+made-up shots of `make sample` (docs/build/software.md):
+
+    python3 overshoot.py --db ../server/sample.db --bean "Sample Espresso" \
+        --dial 7.6 --detector 0a.9 --skip ""
+
 settle_offset_g matters more than it looks: today you stop the shot by
 hand when the scale reads target, so the overshoot distribution IS the
 calibration data stop-at-weight needs. This is that measurement
@@ -53,6 +60,8 @@ TWO EXCLUSIONS, both earned rather than assumed
   decline from t=24 s that never reaches the 5 g lift threshold. A cup
   being picked up slowly, caught mid-lift by the settle window.
 """
+import argparse
+import pathlib
 import sqlite3
 import statistics as st
 
@@ -71,13 +80,32 @@ def settled_full_window(stop_ms, last_t_ms):
 DISTURBED = [37]          # knocked cup, see docstring
 SPLIT_SHOT = [25, 26]     # one pull the detector split in two
 
-CLEAN = f"""
+# One bean, one dial in one grind epoch (a dial reading means nothing across
+# epochs: invariant 5), one detector version: the stratum the findings in
+# the docstring are for. The ids to skip belong to that database.
+BEAN, DIAL, EPOCH, DETECTOR = "Moonwalker", 7.9, 1, "0a.6"
+
+CLEAN = """
   SELECT id, stop_ms, settle_offset_g FROM v_shot
    WHERE yield_final_g >= 15 AND COALESCE(excluded, 0) = 0
-     AND bean_name = 'Moonwalker' AND grind_dial = 7.9
-     AND detector_version = '0a.6'
-     AND id NOT IN ({','.join(str(i) for i in SPLIT_SHOT + DISTURBED)})
+     AND bean_name = ? AND grind_dial = ? AND grind_epoch_id = ?
+     AND detector_version = ?
 """
+# Detectors from 0a.7 flag a shot on which something landed on the scale,
+# which is the very window measured here. 0a.6 has no such flag, hence the
+# hand-picked shot 37. A database older than the column has no such shots.
+NOT_DISTURBED = " AND COALESCE(disturbed, 0) = 0"
+
+
+def open_ro(path):
+    """Read-only, and an error instead of a new empty file for a wrong path.
+    As a URI built from the path, so that a '?' or '#' in a file name is
+    part of the name."""
+    return sqlite3.connect(pathlib.Path(path).resolve().as_uri() + "?mode=ro", uri=True)
+
+
+def id_list(text):
+    return [int(x) for x in text.split(",") if x.strip()]
 
 
 def curve(conn, shot_id):
@@ -98,8 +126,22 @@ def spread(xs):
 
 
 def main():
-    conn = sqlite3.connect(DB)
-    rows = list(conn.execute(CLEAN))
+    ap = argparse.ArgumentParser(description=__doc__.strip().split("\n")[0])
+    ap.add_argument("--db", default=DB)
+    ap.add_argument("--bean", default=BEAN)
+    ap.add_argument("--dial", type=float, default=DIAL)
+    ap.add_argument("--epoch", type=int, default=EPOCH, help="grind epoch id")
+    ap.add_argument("--detector", default=DETECTOR)
+    ap.add_argument("--skip", type=id_list, metavar="ID,ID",
+                    default=",".join(str(i) for i in SPLIT_SHOT + DISTURBED),
+                    help="shot ids to leave out (default: %(default)s, which belong to "
+                         "the database the findings are from); \"\" for none")
+    args = ap.parse_args()
+    conn = open_ro(args.db)
+    have = {r[1] for r in conn.execute("PRAGMA table_info(v_shot)")}
+    query = CLEAN + (NOT_DISTURBED if "disturbed" in have else "")
+    rows = [r for r in conn.execute(query, (args.bean, args.dial, args.epoch, args.detector))
+            if r[0] not in args.skip]
     acc = {w: [] for w in WINDOWS_MS}
     lifted = 0
 
@@ -117,7 +159,11 @@ def main():
                 acc[w].append(v - base)
 
     n = len(acc[WINDOWS_MS[-1]])
+    print(f"{args.bean}, dial {args.dial} in epoch {args.epoch}, detector {args.detector}")
     print(f"shots considered {len(rows)}   lift-terminated (excluded) {lifted}   measured {n}\n")
+    if n < 2:
+        print("Fewer than two shots that settled fully: nothing to measure.")
+        return
     print(f"{'window':>8} | {'median':>7} | {'MAD':>6} | {'robust sd':>9} | {'mean':>7} | {'sd':>6}")
     print("-" * 60)
     best = None

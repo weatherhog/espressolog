@@ -280,8 +280,8 @@ func TestRecipeCarryHonoursAConfirmationOnTheEditShot(t *testing.T) {
 // 'carried' rows at ingest) makes it
 // pass, at which point delete the Skip.
 func TestRecipeCarryKnownGapOnReversedArrival(t *testing.T) {
-	t.Skip("known gap: the carry is stamped at ingest and cannot be retroactively " +
-		"unwritten without a provenance column — see defaultRecipe")
+	t.Skip("known gap: the carry is stamped at ingest and nothing re-evaluates it " +
+		"when an earlier edit arrives later — see defaultRecipe")
 
 	st := openTestStore(t)
 	base := time.Date(2026, 10, 2, 8, 0, 0, 0, time.UTC)

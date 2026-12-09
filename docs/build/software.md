@@ -119,7 +119,7 @@ your own.
 ## Analysis
 
 ```bash
-pip install pandas numpy matplotlib jupyterlab
+pip install -r analysis/requirements.txt
 cd analysis && jupyter lab noise-floor.ipynb
 ```
 
@@ -133,8 +133,21 @@ creates an empty one and the first query fails with
 computes nothing.
 
 `overshoot.py` and `session_warmup.py` need only the standard library. They
-read the same file; `session_warmup.py` can read a running server instead
-(`--api`).
+read the same file, or another with `--db`; `session_warmup.py` can read a
+running server instead (`--api`).
+
+All three look at one bean, one grind setting and one detector version at a
+time, and default to the ones their findings were measured on. Options
+choose others (`BEAN`, `DIAL` and `DETECTOR` in the notebook's first cell),
+which is how they run on the made-up shots of `make sample`:
+
+```bash
+cd analysis
+python3 overshoot.py --db ../server/sample.db --bean "Sample Espresso" --dial 7.6 --detector 0a.9 --skip ""
+python3 session_warmup.py --db ../server/sample.db --bean "Sample Espresso" --dial 7.6 --detectors 0a.9
+```
+
+What comes out describes the generator, not a machine.
 
 ## What CI checks
 

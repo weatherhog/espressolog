@@ -6,6 +6,13 @@ First shot of a session runs slower -- is it real, and how big?
     python3 session_warmup.py --api http://espressolog.lan:8080   # live server, read-only
     python3 session_warmup.py --api ... --split 2026-09-30        # before / from a date
 
+--bean, --dial, --epoch and --detectors choose other shots than the ones the
+findings below are about; on the made-up shots of `make sample`
+(docs/build/software.md):
+
+    python3 session_warmup.py --db ../server/sample.db --bean "Sample Espresso" \
+        --dial 7.6 --detectors 0a.9
+
 Stdlib only. Reads the same rows either way: the SQLite file through v_shot,
 or GET /api/v1/shots (capped at 1000 rows by the server).
 
@@ -346,13 +353,22 @@ def table(sess):
 
 
 def main():
+    global DETECTORS
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[1])
     ap.add_argument("--db", default=DB)
     ap.add_argument("--api", help="server base URL; read-only GET, overrides --db")
     ap.add_argument("--gap-min", type=int, default=GAP_MIN)
+    ap.add_argument("--bean", default=STRATUM["bean_name"])
+    ap.add_argument("--dial", type=float, default=STRATUM["grind_dial"])
+    ap.add_argument("--epoch", type=int, default=STRATUM["grind_epoch_id"])
+    ap.add_argument("--detectors", default=",".join(sorted(DETECTORS)), metavar="V,V",
+                    help="detector versions to pool (default: %(default)s); "
+                         "read the comment at DETECTORS before adding one")
     ap.add_argument("--split", metavar="YYYY-MM-DD",
                     help="also report sessions starting before and from this date (UTC)")
     args = ap.parse_args()
+    STRATUM.update(bean_name=args.bean, grind_dial=args.dial, grind_epoch_id=args.epoch)
+    DETECTORS = {v.strip() for v in args.detectors.split(",") if v.strip()}
     rows = load_api(args.api) if args.api else load_db(args.db)
 
     allsess = sessions(rows, args.gap_min)

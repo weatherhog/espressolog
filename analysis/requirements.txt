@@ -1,0 +1,5 @@
+# For noise-floor.ipynb. overshoot.py and session_warmup.py need only the
+# standard library.
+pandas
+matplotlib
+jupyterlab

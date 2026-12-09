@@ -8,11 +8,16 @@ logger taps the signal conductor and counts pulses.
 stored raw per sample and uploaded with the shot.
 
 **What is unresolved:** what the counts mean. In circuit, the tap counts
-about 2.5 times the datasheet's pulses per litre on a free flush, and a shot counts about
-5 times what the datasheet predicts for an *assumed* inlet volume. Pump
-electrical noise is ruled out as the cause. Two readings remain and the
-measurement that separates them has not been taken. **Until it has, a pulse
-count is not a volume.** Read [What the counts are](#what-the-counts-are)
+about 2.5 to 2.7 times the datasheet's pulses per litre on a free flush on
+the bench rig and at most 1.9 times on the perfboard, and a shot counts
+about 5 times what the datasheet predicts for an *assumed* inlet volume.
+Pump electrical noise is ruled out as the cause. Over the stored shots the
+count follows how long the pump ran and not how much water reached the cup
+(calculated). That rules out a constant over-count. It fits the
+over-pressure valve recirculating during a shot, and it fits a meter that
+over-counts whenever the pump runs; the run that would separate the two has
+not been made. **A pulse count is not a volume, and during a shot it is not
+the water in the cup.** Read [What the counts are](#what-the-counts-are)
 before using `inlet_pulses` for anything.
 
 Grades used below: **measured** (an instrument reading, with its date),
@@ -356,8 +361,9 @@ runs differ by about 10 %, so a smaller effect cannot be seen in single runs.
 
 ### On the perfboard
 
-Counts with the tap live in the machine. **These are not comparable with
-the bench totals above, or with each other**: they count different windows.
+Counts with the tap live in the machine. **These first three are not
+comparable with the bench totals above, or with each other**: they count
+different windows.
 
 - 2026-11-13, 1Cup flush: 257 pulses (serial count, whole run).
 - 2026-11-14, two 2Cup shots stopped by hand: 288 and 371 pulses, 7.46 and
@@ -370,16 +376,101 @@ the bench totals above, or with each other**: they count different windows.
   trickle to 6.3 s, nothing until 8.2 s, then the pump again; first drip at
   9.86 s.
 
+### Stored shots, 2026-11-16 to 2026-12-09
+
+Calculated from the stored records, read from the database on 2026-12-09:
+every 2Cup shot that is not excluded or disturbed, yields at least 15 g
+and whose pulses before the pour are complete (`pre_pulse_complete`; a ring
+overflow during the pour is not flagged). **63 shots**, ids 183 to 293,
+firmware 0.12.0 to 0.17.0, the perfboard throughout, one bean and one grind
+epoch. "Total pulses" is `pre_pulse_total` plus the last sample's
+`inlet_pulses`. Two measures of how long the pump ran: `machine_timer_s`,
+the machine's own timer, which includes the pre-infusion pause; and
+`pump_to_stop_s`, from the lever press to the detector's stop, which also
+includes the drip after the pump stops (2.1 s on average, up to 8.1 s). The
+valve setting over these weeks is not recorded, like everywhere else.
+
+| | mean | sd | range |
+|---|---|---|---|
+| total pulses | 535 | 61 | 421 to 720 |
+| `pump_to_stop_s` | 36.1 s | 4.9 s | 26.3 to 47.1 s |
+| yield | 37.6 g | 2.6 g | 19.5 to 43.0 g |
+| pulses per second of `machine_timer_s` | 15.7 | 0.8 (4.9 %) | |
+| pulses per second of `pump_to_stop_s` | 14.9 | 1.0 (6.9 %) | 11.9 to 17.3 |
+| pulses per gram of yield | 14.4 | 2.4 (17 %) | 11.1 to 27.3 |
+
+| correlation of total pulses with | r |
+|---|---|
+| `machine_timer_s` | +0.92 |
+| `pump_to_stop_s` | +0.84 |
+| yield | −0.10 |
+
+The yield hardly varies (the operator stops near a target), so the −0.10
+says little by itself: its 95 % interval is −0.34 to +0.15, and shot 186
+(19.5 g) is most of the spread in pulses per gram. What discriminates is
+that at near-constant yield the count rises with pump time. A fit of both
+gives an intercept of 30, 10.9 pulses per second of `pump_to_stop_s` and
+2.9 ± 1.6 per gram of yield, residual 32 pulses; pump time alone leaves 33.
+
+Within the pour, between 20 % and 80 % of the final yield:
+
+| | mean | sd | range |
+|---|---|---|---|
+| pulse rate | 15.7 Hz | 0.9 Hz | 14.0 to 18.2 Hz |
+| flow into the cup | 1.89 g/s | 0.27 g/s | 0.99 to 2.64 g/s |
+
+Across the shots the two correlate at +0.40, with a slope of 1.3 Hz per
+g/s. A count proportional to the water in the cup would give about 8.3 Hz
+per g/s (15.7 / 1.89). Within a shot the pulse rate moves little while the
+cup flow more than doubles: over the first 4 s after counting starts the
+mean is 14.7 Hz at 0.86 g/s, and over the 4 s that end 1 s before the pump
+stops (by the machine's timer) 16.2 Hz (sd 1.1) at 2.19 g/s.
+
+The rate is not steady over the weeks: 14.8 Hz on the 18 shots of firmware
+0.12.0 (16 to 21 November) and 16.2 to 16.3 Hz on the 32 shots of 0.16.1
+and 0.17.0 (from 27 November), at nearly the same cup flow (1.80 against
+1.9 g/s). The counting code did not change in between; the grind setting
+did, and the valve may have. The cause is not known.
+
+### A flush on the yield scale, 2026-12-09
+
+Shot 291: a 1Cup run with the portafilter fitted and no coffee in it, the
+water caught on the yield scale and stored as a shot.
+
+- **226 pulses for 49.4 g** (measured): 4575 pulses per litre of what
+  reached the scale, 1.92 times the datasheet (calculated, taking a gram
+  as a millilitre). Water that stayed in the group or left through the
+  3-way valve is not in the 49.4 g, so per litre of inlet the figure is at
+  most that.
+- The pump ran twice, with the pre-infusion pause between: about 127 pulses
+  in about 5 s, then 99 in about 4.3 s. **About 23 to 26 pulses per second
+  whenever the pump ran, and none in the pause**, while water went on
+  reaching the scale through the pause at about 2 g/s.
+- 5.3 g per second of pump running, three times a shot's cup flow.
+- The 1Cup flush of 2026-11-13 counted 257 for the same stored cycle:
+  single flushes on this board differ by about 12 %.
+- The record carries a dose of 18.0 g and a ratio. That is a weighing the
+  server attributed to it; there was no coffee.
+
+One run. It is 23 to 30 % below the two October flushes (5915 and 6508 per
+litre). Those were taken on the bench rig and with no portafilter, so they
+are a different series and a slightly different measurement: an empty
+basket is a small restriction. A shot's whole-run rate fell by a similar
+factor between the two boards: 22.2 Hz over bench shot 2's sampled window
+against 15.7 Hz per second of `machine_timer_s` now. Whether that is the
+board, the valve or the machine's settings is not known.
+
 ---
 
 ## What the counts are
 
 ### The size of the excess
 
-- **Free flush: 2.48 to 2.73 times the datasheet** (5915 and 6508 against
-  2382). Measured against collected water, with no portafilter, no pressure
-  and nothing relieving. Whatever else is true, **the tap over-counts on a
-  free flush**.
+- **Free flush: 2.48 to 2.73 times the datasheet on the bench rig** (5915
+  and 6508 against 2382), measured against collected water, with no
+  portafilter, no pressure and nothing relieving; **at most 1.92 times on
+  the perfboard** (4575, one run through an empty portafilter). Whatever
+  else is true, **the tap over-counts on a free flush**.
 - **Shot: about 5 times, and that figure is not measured.** A shot's inlet
   volume is not its yield: the water splits between the cup, the wet puck
   and the 3-way valve's dump. Assuming 60 % of the inlet reaches the cup,
@@ -432,8 +523,42 @@ inlet, of which the 37.9 g yield is 29.5 %. So one constant factor, with the
 valve never opening, fits shot 2 exactly, provided about 30 % of the inlet
 reaches the cup instead of the assumed 60 %.
 
-**The two differ in one number: the share of the inlet that reaches the
-cup.** That number has not been measured. Experiment 1 below measures it.
+**The two differ in the share of the inlet that reaches the cup**, and so
+in whether the pulse rate follows the cup flow. The share has not been
+measured (experiment 1 below measures it); the rate against the cup flow
+has.
+
+**The stored shots rule out (b) (calculated).** Once the puck is wet and
+the valve is shut, what enters is what reaches the cup, so under (b) the
+pulse rate has to follow the cup flow. It does not
+([Stored shots](#stored-shots-2026-11-16-to-2026-12-09)): the cup flow
+more than doubles within a shot and ranges from 0.99 to 2.64 g/s between
+shots, and the pulse rate stays near 16 Hz, rising 1.3 Hz per g/s where a
+constant factor needs about 8.3.
+
+**They do not single out (a) (inferred).** Two readings fit a rate that
+depends on the pump running and little on the cup flow, and the stored
+shots do not separate them:
+
+- **(a)**: a pump held at the valve's pressure moves about the same amount
+  whatever the puck lets through, and the rest goes round.
+- **(c) An over-count tied to the pump running**, not to the volume: the
+  flutter or cavitation below, or the pump's pulsation moving water back
+  and forth through the turbine, which the sensor cannot tell from forward
+  flow. Unlike (a) it would also explain the flush, where nothing relieves.
+  The run without water does not exclude it, because no water moved.
+
+What else the stored shots are not:
+
+- They are not a measurement of the valve. No gauge reading goes with any
+  of them. Experiment 2 is the direct test, and it separates (a) from (c).
+- Early in the pour the puck may still be taking up water, so the
+  within-shot comparison is weaker than it looks. The comparison between
+  shots, mid-pour, does not have that problem.
+- They do not give a recirculated share. If (a) holds, then at the flush's
+  4575 pulses per litre 15.7 Hz is 3.4 ml/s through the meter against
+  1.89 g/s into the cup; at 5915 to 6508 it is 2.4 to 2.7 ml/s. Which
+  figure applies to a shot is not known.
 
 Reading (a) does not explain the free-flush over-count, where nothing
 relieves. If (a) holds for shots, something else still over-counts on a
@@ -458,10 +583,11 @@ Also unexplained: the rejected edges (128 per second with water against 5
 without) and the 629 ring overflows on shot 2.
 
 **What the shot data does not show:** that counts scale with the water in
-the cup. Shot 1 gave 752 counts for 36.5 g and shot 2 gave 736 for 37.9 g.
-For shots the data supports "water moving or not", nothing finer. (The two
-flushes do scale with volume, but if they ran at the same flow rate they
-scale with time just as well.)
+the cup. On the bench, shot 1 gave 752 counts for 36.5 g and shot 2 gave
+736 for 37.9 g; over the 63 stored shots the count rises with pump time at
+near-constant yield, and the yield adds nothing measurable to it. **Do not use `inlet_pulses` as a measure of what
+went through the puck.** (The two October flushes do scale with volume, but
+if they ran at the same flow rate they scale with time just as well.)
 
 ### The over-pressure valve
 
@@ -492,8 +618,15 @@ scale with time just as well.)
 
 ## Experiments that would settle it
 
-In this order. Both need the J4 tap live. Other documents in this repo call
-them 0d-i and 0d-ii.
+Both need the J4 tap live. Other documents in this repo call them 0d-i and
+0d-ii. **Do the second first**: the stored shots already suggest what
+weighing the split was meant to find out, that a shot's count is not set
+by the water that goes through the puck (inferred), and the valve run
+separates the two readings that remain. Before either, three or four more
+flushes onto the yield scale, of different lengths, show whether 4575 per
+litre repeats; they cost nothing and are stored like shots. Exclude each
+in the web app afterwards, with a reason, so that no analysis takes it for
+a shot.
 
 ### 1. Weigh the split (0d-i)
 
@@ -506,9 +639,10 @@ count for the whole cycle: the serial `pulses=` read before the lever press
 and after the dump, or `pre_pulse_total` plus the last `inlet_pulses` of
 the stored shot if `pre_pulse_complete` is 1.
 
-That gives counts per litre of measured inlet, which can be compared with
-the free-flush 5915 to 6508. Near that range supports (b); far above it
-supports (a).
+That gives counts per litre of measured inlet, to compare with the flushes
+taken on the same board (4575 on the perfboard, one run; 5915 to 6508 were
+the bench rig). Far above the flush figure means the meter turned for more
+than entered the group: (a) or (c).
 
 ### 2. Raise the over-pressure valve and pull one shot (0d-ii)
 
@@ -526,11 +660,13 @@ higher limit raises brew pressure, which moves flow and contact time.
   setting puts cracking at 11.2 to 12.7 bar, so the valve may have been
   partly open. Lower the setting or coarsen the grind and repeat.
 
-Compare in the same units. Counts per litre of *yield* (shot 2: 761 /
-0.0379 L = 20,079) is a different quantity from the flushes' counts per
-litre of collected water. With experiment 1 done, compare counts per litre
-of measured inlet. Without it, compare this shot's counts per gram of yield
-with a normal shot's, same grind, same session.
+**What to compare: the pulse rate against the cup flow between 20 % and
+80 % of the yield**, with the stored shots as the baseline (16.2 Hz, sd
+about 1, on the current firmware; pull a normal shot in the same session
+as well). With the valve shut, (a) predicts a rate that falls and follows
+the cup flow; (c) predicts it stays near 16 Hz. Counts per gram of yield
+is no use here: it follows pump time, and a higher limit changes the pump
+time.
 
 Record counts, yield, duration and the gauge reading. The shot is a
 throwaway.
@@ -544,17 +680,16 @@ None of these decides the question alone.
   about 428 counts over 19.3 s. Under about 50 confirms that counts follow
   water; over about 300 reopens coupling; in between needs thought. These
   thresholds are judgement, not derived.
-- **One shot and one free flush with durations recorded**, counts read
-  before and after. The existing data has a single rate point for shots and
-  none for flushes.
+- **More free flushes with durations recorded.** Stored as shots they
+  carry their own timing. So far there is one (shot 291).
 - **Filter-width runs** (`flow filter 2000` against `10000`, one flush each
   with weight and duration, at least two runs per width). If 2 ms and 10 ms
   agree, ringing between 2 and 10 ms after an edge is not being counted
   (anything faster is already rejected). A plateau does not prove the
   counts are water: any periodic source slower than every width tried looks
   the same. Do not go as far as 20 ms: if the flush counts are real pulses,
-  a flush at about 8 ml/s (a guess; no flush rate is measured) is already
-  near 50 Hz and 20 ms would reject them.
+  a flush already runs at 23 to 26 Hz (shot 291), a period of about 40 ms,
+  and 20 ms leaves too little margin.
 - **The waveform on `#`**, with a logic analyser through 8.2 kΩ, ground to
   `T`, one channel. Irregular widths or a duty cycle far from 50 % point to
   flutter. It is last on this list on purpose: the logger's own tap is
@@ -562,7 +697,7 @@ None of these decides the question alone.
   is what incident 1 was; build it, record it and watch for `E01` on first
   contact.
 
-**Calibration against weighed water waits for experiment 1 (0d-i).** A K-factor
+**Calibration against weighed water waits for experiment 2 (0d-ii).** A K-factor
 fitted to counts whose meaning is unknown would not transfer from a flush
 to a shot.
 
@@ -669,7 +804,11 @@ Do not fit it without a before-and-after count on the same rig.
 
 ## Open questions
 
-- What the counts are: reading (a), reading (b), or something else.
+- What the counts are in a shot: recirculation (a) or an over-count tied
+  to the pump running (c). A constant over-count (b) is ruled out.
+- Why a flush over-counts, and why the flush on the perfboard came out a
+  quarter below the two on the bench rig.
+- Why the in-shot pulse rate rose from 14.8 to 16.2 Hz in late November.
 - The share of the inlet that reaches the cup (experiment 1).
 - Whether a normal shot opens the over-pressure valve; the valve's cracking
   pressure.

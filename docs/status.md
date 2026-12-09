@@ -82,7 +82,7 @@ their own list (open questions, known limits or not known).
 
 | Question | What would settle it | Where |
 |---|---|---|
-| **What the flowmeter counts are.** They are about 2.5 times the datasheet figure on a free flush and, on an assumed inlet volume, about 5 times on a shot | weigh where the water goes on one shot (yield, puck, drain); then one shot with the over-pressure valve raised | [flowmeter](reference/flowmeter-j4.md#experiments-that-would-settle-it) |
+| **What the flowmeter counts are.** On a free flush they are 2.5 to 2.7 times the datasheet figure on the bench rig and at most 1.9 times on the perfboard. Over 63 stored shots the count follows pump time and not yield (calculated), which fits the over-pressure valve recirculating or a meter that over-counts whenever the pump runs (inferred, not separated) | a few flushes onto the yield scale; then one shot with the over-pressure valve raised, watching the gauge | [flowmeter](reference/flowmeter-j4.md#experiments-that-would-settle-it) |
 | **What the stored boiler temperature means.** At ` 95` the displayed temperature cannot be told from the setpoint, and during steam, just after it, or after a setpoint change the stored value is unreliable | a capture with the boiler pulled off setpoint and left to recover | [display bus](reference/display-bus.md#what-the-stored-boiler-temperature-means) |
 | **Whether the machine doses by time, by flow count, or both** | no experiment designed yet | [lever switches](reference/switches-j2.md#open-questions) |
 | **A brew guard that covers a hot-water draw and cannot fail to arm.** Today the firmware can write to flash during one | the time after which the machine stops a draw by itself, then a design | [lever switches](reference/switches-j2.md#the-brew-guard) |
@@ -123,8 +123,8 @@ until the PCB has passed its bench test.
 drop the gate, the gate's timing, the readback resistor value
 ([`drive-bench.md`](build/drive-bench.md), [drive](reference/drive.md#open-questions)).
 
-**3. The flowmeter experiments**, weighing first. Until then no calibration
-is worth fitting.
+**3. The flowmeter experiments**, the valve run first. Until then no
+calibration is worth fitting.
 
 **4. Stop at a target weight**, by pressing the lever a second time. This
 is the first thing that would actuate, and it is a separate decision that

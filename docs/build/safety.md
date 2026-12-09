@@ -70,7 +70,7 @@ no shunt, no analyser channel. On the PCB it crosses the board like `+`.
 ## The levers
 
 - **A lever line held high for about 2 s reprograms the machine**: the
-  stored shot time becomes the hold time. A short press starts or stops the
+  run made during the hold becomes the stored program. A short press starts or stops the
   pump. There is no way to stop the machine by opening a lever line
   ([lever switches](../reference/switches-j2.md#how-the-machine-reacts)).
 - So anything that connects J2's position 1 (+5 V) to one of the four

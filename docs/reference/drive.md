@@ -326,7 +326,7 @@ jumpers are fitted:
 
 - **A relay output fails short.** The usual way a MOSFET fails. With both
   relays of a pair shorted, the line is held: the pump does not stop and
-  the stored time is reprogrammed within 2 s. There is no way to stop the
+  that direction is reprogrammed within 2 s. There is no way to stop the
   machine by opening the lever line.
 - **A one-shot `Q` stuck high** inside the chip. An AND gate after each
   `Q` was considered and declined: it moves the same failure to another

@@ -18,7 +18,9 @@ public:
   // Sized from the 2Cup factory default of 60 s plus margin: a guess, not a
   // measurement. The stored brew durations are user-set (on the machine
   // this project was built on about 10.5 s for 1Cup and 45 s for 2Cup, set
-  // by the operator) and stay inside it. A hot-water draw does not: it is
+  // by the operator) and stay inside it in free flow. A cycle against a
+  // choked puck or a blind basket can outlast it (81 s seen, timed by
+  // eye), and a hot-water draw does: it is
   // reported to run for "a couple of minutes"
   // (docs/reference/switches-j2.md, "The brew guard").
   //

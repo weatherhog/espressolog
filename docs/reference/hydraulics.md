@@ -31,7 +31,8 @@ tank ── T ── flowmeter ── pump
   [`flowmeter-j4.md`](flowmeter-j4.md).
 - The over-pressure valve is `I.2821`. Its relief leg returns to the T
   upstream of the flowmeter, so water it relieves passes the meter again.
-  It is adjustable, and measured at 11 bar at full flow (2026-10-19); the
+  It is adjustable, and read at 11 bar at full flow on 2026-10-19 and a
+  little over 10 bar on 2026-12-09; the
   details and what follows from them are in
   [`flowmeter-j4.md`](flowmeter-j4.md#the-over-pressure-valve).
 - The pump is a vibratory pump on 50 Hz mains (observed).

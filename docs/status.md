@@ -72,7 +72,7 @@ its record is at the tag `archive/pre-cleanup`.
 - **Weight overshoot after the stop**: +0.20 g, σ 0.071 g at 2 s. Stopping
   at a target weight is a threshold problem and looks feasible.
 - **Any lever press longer than about 140 ms latches**, and a hold of
-  about 2 s reprograms the stored duration. The threshold is somewhere
+  about 2 s reprograms that direction. The threshold is somewhere
   below 140 ms; the shortest press that latches is not measured.
 
 ## Open questions
@@ -82,9 +82,9 @@ their own list (open questions, known limits or not known).
 
 | Question | What would settle it | Where |
 |---|---|---|
-| **What the flowmeter counts are.** On a free flush they are 2.5 to 2.7 times the datasheet figure on the bench rig and at most 1.9 times on the perfboard. Over 63 stored shots the count follows pump time and not yield (calculated), which fits the over-pressure valve recirculating or a meter that over-counts whenever the pump runs (inferred, not separated) | a few flushes onto the yield scale; then one shot with the over-pressure valve raised, watching the gauge | [flowmeter](reference/flowmeter-j4.md#experiments-that-would-settle-it) |
+| **What the flowmeter counts are.** A free flush counts about twice the datasheet figure, and the pulse times suggest the tap may count each sensor period twice (inferred). A shot at 9 bar counts more per gram than a shot at 6 bar or a flush, which favours the over-pressure valve recirculating (inferred) | one shot with the over-pressure valve raised, watching the gauge | [flowmeter](reference/flowmeter-j4.md#experiments-that-would-settle-it) |
 | **What the stored boiler temperature means.** At ` 95` the displayed temperature cannot be told from the setpoint, and during steam, just after it, or after a setpoint change the stored value is unreliable | a capture with the boiler pulled off setpoint and left to recover | [display bus](reference/display-bus.md#what-the-stored-boiler-temperature-means) |
-| **Whether the machine doses by time, by flow count, or both** | no experiment designed yet | [lever switches](reference/switches-j2.md#open-questions) |
+| **What ends a programmed cycle.** One blind-basket run timed by eye favours a count of flowmeter pulses over a time (inferred) | the same program run in free flow and against the blind basket with the serial console logged | [lever switches](reference/switches-j2.md#what-ends-a-cycle) |
 | **A brew guard that covers a hot-water draw and cannot fail to arm.** Today the firmware can write to flash during one | the time after which the machine stops a draw by itself, then a design | [lever switches](reference/switches-j2.md#the-brew-guard) |
 | **The display bus's pull-up value and drive type**, which every J5 figure rests on | one resistance reading, machine unplugged | [taps and dividers](reference/taps-and-dividers.md#two-measurements-worth-taking) |
 | **What `Disp-P4` is** | a meter check with the display board out | [display bus](reference/display-bus.md#what-disp-p4-is) |

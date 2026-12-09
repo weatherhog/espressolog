@@ -449,6 +449,15 @@ the suites; `detector_test` and `pump_run_test` cover the endings above and
 replay three real curves (two in `shot_curves.h`, one inline in
 `detector_test.cpp`).
 
+`detector_trace_test` is a different kind of test. It runs the detector
+over 4000 made-up scale traces (cups, pours of every rate, lifts, bumps,
+objects, gaps, a pump timer that agrees with the curve or not) and reduces
+everything the detector did to one number, which must equal the one in
+`detector_trace.golden`. It says nothing about what is right, only that
+nothing changed, which is what a rewrite of the detector's code has to
+show. When it fails on purpose the change needs a new detector version;
+then `./detector_trace_test --write-golden`.
+
 `replay` reads `t_ms,weight_mg` lines and prints the records the detector
 makes of them. It calls `tick()` as the firmware would, skips dose-scale
 lines, and does not simulate the pump hold. Input can come from the serial

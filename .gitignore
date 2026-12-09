@@ -59,6 +59,7 @@ firmware/test/host/pulse_log_test
 firmware/test/host/drive_bench_test
 firmware/test/host/pump_run_test
 firmware/test/host/spool_test
+firmware/test/host/detector_trace_test
 # macOS debug bundles from `make test SAN=1`
 firmware/test/host/*.dSYM/
 firmware/test/host/.flags

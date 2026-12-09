@@ -450,242 +450,255 @@ bool ShotDetector::feed(uint32_t t, int32_t w, uint32_t inlet_pulses_total) {
   if (w - prev_w > PLACEMENT_STEP_MG || prev_w - w > PLACEMENT_STEP_MG) last_step_at = t;
 
   switch (st) {
-    case ShotState::IDLE: {
-      // A pour can begin straight from IDLE: if the cup went down and the
-      // switch was hit before a second of stillness, the shot is still
-      // detected, with the pre-rise weight as its baseline.
-      if (tryPourOnset(t, w, prev_w, false)) break;
+    case ShotState::IDLE:     return feedIdle(t, w, prev_w);
+    case ShotState::ARMED:    return feedArmed(t, w, prev_w);
+    case ShotState::POURING:  return feedPouring(t, w, prev_w);
+    case ShotState::SETTLING: return feedSettling(t, w, prev_w);
+  }
+  return false;
+}
 
-      // ARMED: stable at ANY value for 1 s. The mean over that second
-      // becomes the baseline the curve is measured against; a tare is just
-      // a baseline the scale applied for you.
-      bool spans = false, flat = true;
-      int64_t sum = 0;
-      uint32_t n = 0;
-      for (size_t i = 0; i < ring_count; i++) {
-        const RingEntry& e = ring[(ring_head + RING_N - 1 - i) % RING_N];
-        if (t - e.t >= ARM_HOLD_MS) { spans = true; break; }
-        if (e.w > w + ARM_BAND_MG || e.w < w - ARM_BAND_MG) { flat = false; break; }
-        sum += e.w;
-        n++;
-      }
-      if (spans && flat && n > 0) {
-        baseline = (int32_t)(sum / n);
-        st = ShotState::ARMED;
-      }
-      break;
+// IDLE: nothing armed. Waits for a second of stillness, or a pour that
+// starts without one.
+bool ShotDetector::feedIdle(uint32_t t, int32_t w, int32_t prev_w) {
+  // A pour can begin straight from IDLE: if the cup went down and the
+  // switch was hit before a second of stillness, the shot is still
+  // detected, with the pre-rise weight as its baseline.
+  if (tryPourOnset(t, w, prev_w, false)) return false;
+
+  // ARMED: stable at ANY value for 1 s. The mean over that second
+  // becomes the baseline the curve is measured against; a tare is just
+  // a baseline the scale applied for you.
+  bool spans = false, flat = true;
+  int64_t sum = 0;
+  uint32_t n = 0;
+  for (size_t i = 0; i < ring_count; i++) {
+    const RingEntry& e = ring[(ring_head + RING_N - 1 - i) % RING_N];
+    if (t - e.t >= ARM_HOLD_MS) { spans = true; break; }
+    if (e.w > w + ARM_BAND_MG || e.w < w - ARM_BAND_MG) { flat = false; break; }
+    sum += e.w;
+    n++;
+  }
+  if (spans && flat && n > 0) {
+    baseline = (int32_t)(sum / n);
+    st = ShotState::ARMED;
+  }
+  return false;
+}
+
+// ARMED: still at a baseline. Waits for the pour, and follows the baseline
+// if what is on the scale changes.
+bool ShotDetector::feedArmed(uint32_t t, int32_t w, int32_t prev_w) {
+  // A step in either direction within one sample is a cup being moved,
+  // not espresso — go IDLE and re-arm on the new stable value ~1 s
+  // later (that re-arm IS the un-tared cup-swap workflow working).
+  if (w - prev_w > PLACEMENT_STEP_MG || prev_w - w > PLACEMENT_STEP_MG) {
+    st = ShotState::IDLE;
+    pour_cand_since = 0;
+    parked_since = 0;
+    return false;
+  }
+  if (tryPourOnset(t, w, prev_w, true)) { parked_since = 0; return false; }
+  if (flow_now > POUR_FLOW_MGPS) { parked_since = 0; return false; }  // candidate building
+
+  // A slow positive creep is first drips — stay armed on the same
+  // baseline. A mass sitting flat AWAY from the baseline is the new
+  // reality (drift, gentle re-place): adopt it as the baseline.
+  int32_t dev = w - baseline;
+  if ((dev > ARM_BAND_MG || dev < -ARM_BAND_MG)
+      && flow_now < PARKED_FLOW_MGPS && flow_now > -PARKED_FLOW_MGPS) {
+    if (parked_since == 0) parked_since = t;
+    if (t - parked_since >= PARKED_HOLD_MS) {
+      baseline = w;
+      parked_since = 0;
     }
+  } else {
+    parked_since = 0;
+  }
+  return false;
+}
 
-    case ShotState::ARMED: {
-      // A step in either direction within one sample is a cup being moved,
-      // not espresso — go IDLE and re-arm on the new stable value ~1 s
-      // later (that re-arm IS the un-tared cup-swap workflow working).
-      if (w - prev_w > PLACEMENT_STEP_MG || prev_w - w > PLACEMENT_STEP_MG) {
-        st = ShotState::IDLE;
-        pour_cand_since = 0;
-        parked_since = 0;
-        break;
-      }
-      if (tryPourOnset(t, w, prev_w, true)) { parked_since = 0; break; }
-      if (flow_now > POUR_FLOW_MGPS) { parked_since = 0; break; }  // candidate building
+// POURING: a shot is being recorded. Ends it on a flat stop, a lift, an
+// abort or the time limit, unless the pump hold says it is still running.
+bool ShotDetector::feedPouring(uint32_t t, int32_t w, int32_t prev_w) {
+  // A single-sample step while almost nothing is out yet is the user
+  // taring (or nudging) the cup during pre-infusion — the real workflow:
+  // cup preheated with water, emptied and set down as the machine is
+  // already running, tared as the first drips fall. Not a lift: shift
+  // the baseline by the step so the curve stays continuous. (A genuine
+  // early abort still ends via the flat-abort rule.)
+  if (running_max < REJECT_MIN_MG
+      && (w - prev_w > PLACEMENT_STEP_MG || prev_w - w > PLACEMENT_STEP_MG)) {
+    baseline += (w - prev_w);
+  }
+  int32_t rel = w - baseline;
+  appendSample(t, rel);
+  // During the pour a jump onto the scale is only FLAGGED. The true
+  // weight is moving, so taking the object out reliably needs more than
+  // the curve gives: an offset carried under a pour was tried, grew
+  // with a wobbling hand and ended shots early. The yield is computed
+  // by the ordinary rules, so the object can be in it; the flag tells
+  // the reader.
+  if (jumpsOntoScale(t, w, prev_w, rel)) res.disturbed = true;
+  if (rel > running_max) running_max = rel;
+  if (flow_now > res.peak_flow_mgps) res.peak_flow_mgps = flow_now;
+  // The pump that was running at onset still is, so the shot may not
+  // end yet (detector.h, PumpRun). Once the hold lets go it stays
+  // gone: a later run (a flush) or a pump that resumes cannot bring it
+  // back. A placement-like rise drops it too (a cup set down).
+  if (pump_at_onset) {
+    const int32_t moved = (int32_t)(pump.start_ms - held_start_ms);
+    if (moved > (int32_t)PUMP_NEW_RUN_MS || moved < -(int32_t)PUMP_NEW_RUN_MS
+        || !pumpOnAt(t) || t - t0 >= MAX_SHOT_MS || risesLikeAPlacement())
+      pump_at_onset = false;
+  }
+  const bool hold = pump_at_onset;
 
-      // A slow positive creep is first drips — stay armed on the same
-      // baseline. A mass sitting flat AWAY from the baseline is the new
-      // reality (drift, gentle re-place): adopt it as the baseline.
-      int32_t dev = w - baseline;
-      if ((dev > ARM_BAND_MG || dev < -ARM_BAND_MG)
-          && flow_now < PARKED_FLOW_MGPS && flow_now > -PARKED_FLOW_MGPS) {
-        if (parked_since == 0) parked_since = t;
-        if (t - parked_since >= PARKED_HOLD_MS) {
-          baseline = w;
-          parked_since = 0;
-        }
-      } else {
-        parked_since = 0;
-      }
-      break;
-    }
-
-    case ShotState::POURING: {
-      // A single-sample step while almost nothing is out yet is the user
-      // taring (or nudging) the cup during pre-infusion — the real workflow:
-      // cup preheated with water, emptied and set down as the machine is
-      // already running, tared as the first drips fall. Not a lift: shift
-      // the baseline by the step so the curve stays continuous. (A genuine
-      // early abort still ends via the flat-abort rule.)
-      if (running_max < REJECT_MIN_MG
-          && (w - prev_w > PLACEMENT_STEP_MG || prev_w - w > PLACEMENT_STEP_MG)) {
-        baseline += (w - prev_w);
-      }
-      int32_t rel = w - baseline;
-      appendSample(t, rel);
-      // During the pour a jump onto the scale is only FLAGGED. The true
-      // weight is moving, so taking the object out reliably needs more than
-      // the curve gives: an offset carried under a pour was tried, grew
-      // with a wobbling hand and ended shots early. The yield is computed
-      // by the ordinary rules, so the object can be in it; the flag tells
-      // the reader.
-      if (jumpsOntoScale(t, w, prev_w, rel)) res.disturbed = true;
-      if (rel > running_max) running_max = rel;
-      if (flow_now > res.peak_flow_mgps) res.peak_flow_mgps = flow_now;
-      // The pump that was running at onset still is, so the shot may not
-      // end yet (detector.h, PumpRun). Once the hold lets go it stays
-      // gone: a later run (a flush) or a pump that resumes cannot bring it
-      // back. A placement-like rise drops it too (a cup set down).
-      if (pump_at_onset) {
-        const int32_t moved = (int32_t)(pump.start_ms - held_start_ms);
-        if (moved > (int32_t)PUMP_NEW_RUN_MS || moved < -(int32_t)PUMP_NEW_RUN_MS
-            || !pumpOnAt(t) || t - t0 >= MAX_SHOT_MS || risesLikeAPlacement())
-          pump_at_onset = false;
-      }
-      const bool hold = pump_at_onset;
-
-      if (running_max - rel > LIFT_DROP_MG) {
-        // Dropped well below the peak. A brief dip is a bump; a sustained
-        // one for LIFT_HOLD_MS is the cup being taken, so finalize the shot
-        // at the peak (lifting after a pour is normal, not a fault).
-        // Under the pump hold a drop is held only while the cup is plainly
-        // still on, at least half the peak; taken off, swapped or tared, it
-        // ends by the ordinary rule. A held drop starts no lift: the lift
-        // hold counts from when the pump hold lets go, so a lift then is
-        // trimmed back no further than that and what poured under the hold
-        // stays in the record. Trimming to where a held drop began would
-        // throw it away.
-        const bool hold_lift = hold && (int64_t)rel * 2 >= (int64_t)running_max;
-        if (hold_lift) {
-          lift_since = 0;
-          if (held_drop_since == 0) held_drop_since = t;
-          else if (t - held_drop_since >= LIFT_HOLD_MS && pumpCountingAt(t))
-            res.disturbed = true;   // a lift prevented
-        } else {
-          held_drop_since = 0;   // a held drop that resumes later starts afresh
-          if (lift_since == 0) {
-            lift_since = t;
-            lift_buf = buf_count > 0 ? buf_count - 1 : 0;  // exclude the dropping sample
-          }
-          if (t - lift_since >= LIFT_HOLD_MS) {
-            buf_count = lift_buf;   // trim the descending lift transition
-            return finalizeLifted();
-          }
-        }
-      } else {
-        lift_since = 0;
-        held_drop_since = 0;
-        uint32_t t_then; int32_t w_then;
-        if (running_max >= REJECT_MIN_MG) {
-          // Stop: weight flat (|Δ| < 0.3 g) over the last 2 s, once the shot
-          // has substance. Jitter-proof where "flow < 0.1 g/s" is not.
-          if (ringAt(t - STOP_WINDOW_MS, t_then, w_then) && t - t_then >= STOP_WINDOW_MS) {
-            int32_t delta = w - w_then;
-            if (delta < STOP_DELTA_MG && delta > -STOP_DELTA_MG && hold) {
-              // No flat stop while held. One prevented while the timer
-              // visibly counts marks the shot disturbed.
-              if (pumpCountingAt(t)) res.disturbed = true;
-            } else if (delta < STOP_DELTA_MG && delta > -STOP_DELTA_MG) {
-              // The plateau began at t_then; that's the stop.
-              enterSettling(t, w_then - baseline, t_then, false);
-            }
-          }
-        } else if (ringAt(t - ABORT_FLAT_MS, t_then, w_then) && t - t_then >= ABORT_FLAT_MS) {
-          // Never reached 5 g and flat for a long while: a false trigger.
-          int32_t delta = w - w_then;
-          if (delta < STOP_DELTA_MG && delta > -STOP_DELTA_MG && hold) {
-            // No abort while held. One prevented while the timer visibly
-            // counts marks the shot disturbed.
-            if (pumpCountingAt(t)) res.disturbed = true;
-          } else if (delta < STOP_DELTA_MG && delta > -STOP_DELTA_MG) {
-            res.yield_final_mg = running_max;
-            res.fault = false;
-            res.valid = false;
-            res.sample_count = buf_count;
-            res.samples = buf;
-            resetToIdle();
-            return true;
-          }
-        }
-      }
-      if (st == ShotState::POURING && t - t0 >= MAX_SHOT_MS && lift_since == 0) {
-        // Not an espresso anymore; stop before uint16 t_ms can wrap. NOT
-        // while a drop is pending: the forced stop would take its weight
-        // mid-dip (a stored yield_at_stop of -180 g) and leave the dip in
-        // the curve. The hold resolves within LIFT_HOLD_MS (a lift
-        // finalizes as one, a bump lets the forced stop through on the
-        // next sample), well before t_ms can wrap.
-        enterSettling(t, rel, t, true);
-      }
-      break;
-    }
-
-    case ShotState::SETTLING: {
-      int32_t rel = w - baseline;
-      if (res.truncated) {
-        // Forced stop at MAX_SHOT_MS: the pour may still be running, so the
-        // peak is not the true weight. Flag only, as during the pour.
-        if (jumpsOntoScale(t, w, prev_w, rel)) res.disturbed = true;
-        if (rel > running_max) running_max = rel;   // late drips
-      } else {
-        // The stop is confirmed (2 s flat), so the true weight is the peak
-        // plus drips, and drips creep up in tenths of a gram. The peak
-        // follows a reading only when it is LESS than DRIP_STEP_MG ABOVE THE
-        // PEAK. It is judged against the peak, not the previous reading, so
-        // something whose first reading lands 0.5 g or more above the peak
-        // never joins it however still it sits; a per-step rule would let
-        // any flat sample after an object or a grip take it in. Something
-        // creeping on in steps under 0.5 g IS followed, like drips
-        // (detector.h, known limits). Anything that ends up more than
-        // PLACEMENT_STEP_MG above the peak is an object, however many samples
-        // it took to land (4 g + 4 g would pass a one-sample rule). That
-        // FREEZES THE PEAK FOR THE REST OF SETTLING: nothing after it,
-        // wobble, press and release or a remainder, can raise it, and a
-        // lift or the end of settling reads it. It is never cleared, on
-        // purpose: unfreezing near the peak would let a pressing hand pass
-        // for drips. The cost is the drips after the landing, a few tenths
-        // of a gram. Shot 205: +0.6, +7.8, +3.2 g, then the lift. No rate
-        // test here: nothing is pouring.
-        if (!disturbing && rel - running_max > PLACEMENT_STEP_MG) {
-          disturbing = true;
-          res.disturbed = true;
-          landed_now = true;
-        }
-        if (!disturbing && rel > running_max && rel - running_max < DRIP_STEP_MG)
-          running_max = rel;
-      }
-      // The pour already ended (stop confirmed). A drop well below the peak
-      // that holds LIFT_HOLD_MS is the cup being taken: finish at the peak,
-      // keeping the stop. A shorter dip (a bump, the single 0 g sample a
-      // cup-scale reconnect injects) is not a lift, and settling never ends
-      // on a dropped reading: it waits for the weight to come back (then
-      // finishShot() reads it) or for the hold.
-      if (running_max - rel > LIFT_DROP_MG) {
-        if (lift_since == 0) {
-          lift_since = t;
-          // This sample is not appended yet -- unless it shares the previous
-          // slot's millisecond, when appendSample() will merge it into that
-          // slot, which must then go too.
-          lift_buf = buf_count;
-          if (buf_count > 0 && buf[buf_count - 1].t_ms == (uint16_t)(t - t0)) lift_buf--;
-        }
-        if (t - lift_since >= LIFT_HOLD_MS) {
-          buf_count = lift_buf;            // trim the dip off the record
-          return finishLiftedSettling();
-        }
-        appendSample(t, rel);
-        break;
-      }
+  if (running_max - rel > LIFT_DROP_MG) {
+    // Dropped well below the peak. A brief dip is a bump; a sustained
+    // one for LIFT_HOLD_MS is the cup being taken, so finalize the shot
+    // at the peak (lifting after a pour is normal, not a fault).
+    // Under the pump hold a drop is held only while the cup is plainly
+    // still on, at least half the peak; taken off, swapped or tared, it
+    // ends by the ordinary rule. A held drop starts no lift: the lift
+    // hold counts from when the pump hold lets go, so a lift then is
+    // trimmed back no further than that and what poured under the hold
+    // stays in the record. Trimming to where a held drop began would
+    // throw it away.
+    const bool hold_lift = hold && (int64_t)rel * 2 >= (int64_t)running_max;
+    if (hold_lift) {
       lift_since = 0;
-      appendSample(t, rel);
-      if (landed_now) {
-        // The placement scan stops before the sample where it landed. Taken
-        // AFTER appendSample(), which merges a same-millisecond sample into
-        // the previous slot: set before it, a burst would put the landing
-        // inside the scan and exclude the shot.
-        landed_now = false;
-        scan_cut = true;
-        placement_scan_end = buf_count > 0 ? buf_count - 1 : 0;
+      if (held_drop_since == 0) held_drop_since = t;
+      else if (t - held_drop_since >= LIFT_HOLD_MS && pumpCountingAt(t))
+        res.disturbed = true;   // a lift prevented
+    } else {
+      held_drop_since = 0;   // a held drop that resumes later starts afresh
+      if (lift_since == 0) {
+        lift_since = t;
+        lift_buf = buf_count > 0 ? buf_count - 1 : 0;  // exclude the dropping sample
       }
-      if ((int32_t)(t - settle_until) >= 0) return finishShot();
-      break;
+      if (t - lift_since >= LIFT_HOLD_MS) {
+        buf_count = lift_buf;   // trim the descending lift transition
+        return finalizeLifted();
+      }
+    }
+  } else {
+    lift_since = 0;
+    held_drop_since = 0;
+    uint32_t t_then; int32_t w_then;
+    if (running_max >= REJECT_MIN_MG) {
+      // Stop: weight flat (|Δ| < 0.3 g) over the last 2 s, once the shot
+      // has substance. Jitter-proof where "flow < 0.1 g/s" is not.
+      if (ringAt(t - STOP_WINDOW_MS, t_then, w_then) && t - t_then >= STOP_WINDOW_MS) {
+        int32_t delta = w - w_then;
+        if (delta < STOP_DELTA_MG && delta > -STOP_DELTA_MG && hold) {
+          // No flat stop while held. One prevented while the timer
+          // visibly counts marks the shot disturbed.
+          if (pumpCountingAt(t)) res.disturbed = true;
+        } else if (delta < STOP_DELTA_MG && delta > -STOP_DELTA_MG) {
+          // The plateau began at t_then; that's the stop.
+          enterSettling(t, w_then - baseline, t_then, false);
+        }
+      }
+    } else if (ringAt(t - ABORT_FLAT_MS, t_then, w_then) && t - t_then >= ABORT_FLAT_MS) {
+      // Never reached 5 g and flat for a long while: a false trigger.
+      int32_t delta = w - w_then;
+      if (delta < STOP_DELTA_MG && delta > -STOP_DELTA_MG && hold) {
+        // No abort while held. One prevented while the timer visibly
+        // counts marks the shot disturbed.
+        if (pumpCountingAt(t)) res.disturbed = true;
+      } else if (delta < STOP_DELTA_MG && delta > -STOP_DELTA_MG) {
+        res.yield_final_mg = running_max;
+        res.fault = false;
+        res.valid = false;
+        res.sample_count = buf_count;
+        res.samples = buf;
+        resetToIdle();
+        return true;
+      }
     }
   }
+  if (st == ShotState::POURING && t - t0 >= MAX_SHOT_MS && lift_since == 0) {
+    // Not an espresso anymore; stop before uint16 t_ms can wrap. NOT
+    // while a drop is pending: the forced stop would take its weight
+    // mid-dip (a stored yield_at_stop of -180 g) and leave the dip in
+    // the curve. The hold resolves within LIFT_HOLD_MS (a lift
+    // finalizes as one, a bump lets the forced stop through on the
+    // next sample), well before t_ms can wrap.
+    enterSettling(t, rel, t, true);
+  }
+  return false;
+}
+
+// SETTLING: the stop is known. Follows the drips until the settle time is
+// up or the cup is taken.
+bool ShotDetector::feedSettling(uint32_t t, int32_t w, int32_t prev_w) {
+  int32_t rel = w - baseline;
+  if (res.truncated) {
+    // Forced stop at MAX_SHOT_MS: the pour may still be running, so the
+    // peak is not the true weight. Flag only, as during the pour.
+    if (jumpsOntoScale(t, w, prev_w, rel)) res.disturbed = true;
+    if (rel > running_max) running_max = rel;   // late drips
+  } else {
+    // The stop is confirmed (2 s flat), so the true weight is the peak
+    // plus drips, and drips creep up in tenths of a gram. The peak
+    // follows a reading only when it is LESS than DRIP_STEP_MG ABOVE THE
+    // PEAK. It is judged against the peak, not the previous reading, so
+    // something whose first reading lands 0.5 g or more above the peak
+    // never joins it however still it sits; a per-step rule would let
+    // any flat sample after an object or a grip take it in. Something
+    // creeping on in steps under 0.5 g IS followed, like drips
+    // (detector.h, known limits). Anything that ends up more than
+    // PLACEMENT_STEP_MG above the peak is an object, however many samples
+    // it took to land (4 g + 4 g would pass a one-sample rule). That
+    // FREEZES THE PEAK FOR THE REST OF SETTLING: nothing after it,
+    // wobble, press and release or a remainder, can raise it, and a
+    // lift or the end of settling reads it. It is never cleared, on
+    // purpose: unfreezing near the peak would let a pressing hand pass
+    // for drips. The cost is the drips after the landing, a few tenths
+    // of a gram. Shot 205: +0.6, +7.8, +3.2 g, then the lift. No rate
+    // test here: nothing is pouring.
+    if (!disturbing && rel - running_max > PLACEMENT_STEP_MG) {
+      disturbing = true;
+      res.disturbed = true;
+      landed_now = true;
+    }
+    if (!disturbing && rel > running_max && rel - running_max < DRIP_STEP_MG)
+      running_max = rel;
+  }
+  // The pour already ended (stop confirmed). A drop well below the peak
+  // that holds LIFT_HOLD_MS is the cup being taken: finish at the peak,
+  // keeping the stop. A shorter dip (a bump, the single 0 g sample a
+  // cup-scale reconnect injects) is not a lift, and settling never ends
+  // on a dropped reading: it waits for the weight to come back (then
+  // finishShot() reads it) or for the hold.
+  if (running_max - rel > LIFT_DROP_MG) {
+    if (lift_since == 0) {
+      lift_since = t;
+      // This sample is not appended yet -- unless it shares the previous
+      // slot's millisecond, when appendSample() will merge it into that
+      // slot, which must then go too.
+      lift_buf = buf_count;
+      if (buf_count > 0 && buf[buf_count - 1].t_ms == (uint16_t)(t - t0)) lift_buf--;
+    }
+    if (t - lift_since >= LIFT_HOLD_MS) {
+      buf_count = lift_buf;            // trim the dip off the record
+      return finishLiftedSettling();
+    }
+    appendSample(t, rel);
+    return false;
+  }
+  lift_since = 0;
+  appendSample(t, rel);
+  if (landed_now) {
+    // The placement scan stops before the sample where it landed. Taken
+    // AFTER appendSample(), which merges a same-millisecond sample into
+    // the previous slot: set before it, a burst would put the landing
+    // inside the scan and exclude the shot.
+    landed_now = false;
+    scan_cut = true;
+    placement_scan_end = buf_count > 0 ? buf_count - 1 : 0;
+  }
+  if ((int32_t)(t - settle_until) >= 0) return finishShot();
   return false;
 }

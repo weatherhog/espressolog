@@ -397,7 +397,7 @@ flashing firmware that changes the record format.**
 | `internal/api` | HTTP routes |
 | `internal/live` | WebSocket hub and the live journal |
 | `internal/record` | decodes the on-flash record |
-| `internal/store` | SQLite: migrations, ingest, attribution, reads and writes |
+| `internal/store` | SQLite: migrations, ingest, recipe and dose attribution, edits and reads; one file per job, listed in the package comment in `store.go` |
 | `internal/ambient` | room readings from Home Assistant |
 | `internal/web` | the embedded web UI |
 

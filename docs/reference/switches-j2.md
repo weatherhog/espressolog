@@ -203,7 +203,8 @@ so the same care applies to the board's J2 headers.
 
 ## How the firmware reads the levers
 
-Source: `firmware/src/machine_io.{h,cpp}`, `firmware/src/main.cpp`.
+Source: `firmware/src/machine_io.{h,cpp}`, `firmware/src/main.cpp`,
+`firmware/src/cli.cpp`, `firmware/src/selftest.cpp`.
 
 - **The lines are polled** from `loop()`, nominally every 5 ms. They are not
   interrupt inputs: a press lasts tens to hundreds of milliseconds, and a

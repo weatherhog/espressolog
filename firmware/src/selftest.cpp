@@ -109,23 +109,6 @@ void runSelfTest(Stream& out, uint32_t pulses, uint32_t hz) {
     out.println("# selftest: FAIL — see the deltas above; do NOT trust a shot's pulse count yet");
 }
 
-// Every machine-facing sense pin, once: `pins` prints them, makeTapPinsReadable
-// configures them, and the `drive` refusal watches them. A new tap pin goes
-// here and nowhere else, so it cannot be printed but missed by the refusal.
-// `group` is the connector, which is where `pins` puts its " | " separators.
-constexpr TapPin TAP_PINS[TAP_PIN_COUNT] = {
-  { "flow",  FLOW_PIN,         false, '4' },
-  { "1cup",  SW_PINS[0],       false, '2' },
-  { "2cup",  SW_PINS[1],       false, '2' },
-  { "steam", SW_PINS[2],       false, '2' },
-  { "water", SW_PINS[3],       false, '2' },
-  { "clk",   DISPLAY_CLK_PIN,  true,  '5' },
-  { "data",  DISPLAY_DATA_PIN, true,  '5' },
-};
-// app.h gives the table its size for the other files. Too many entries
-// do not compile; this catches too few, which would be silent zeros.
-static_assert(TAP_PINS[TAP_PIN_COUNT - 1].pin == DISPLAY_DATA_PIN, "TAP_PIN_COUNT in app.h does not match TAP_PINS");
-
 // Every sense pin INPUT, so gpio_get_level() reads the pad: `pins` and the
 // `drive` refusals both need it.
 void makeTapPinsReadable() {

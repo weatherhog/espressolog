@@ -278,8 +278,6 @@ void printDisplay(Stream& out) {
 // resistors are ~45 kR — they would sit across the shunt leg and collapse the
 // level. The display bus carries the same warning for the same arithmetic.
 // FLOW_PIN (GPIO6: J4 `#`, via 100K + 220K) is in app.h.
-// Order matches SwitchBank::Line, NOT J2's connector order (J2 runs
-// +5V, Steam, 2Cup, 1Cup, Water — note 2Cup sits BEFORE 1Cup).
 // SW_PINS is in app.h.
 
 PulseCounter flow;
@@ -356,7 +354,7 @@ void flowSetEnabled(bool on) {
     flow_head = flow_tail = 0;
     // Same rationale as switches.reset(): the taps go in one at a time, and
     // counts racked up by an earlier `flow on` against a floating pin describe
-    // a tap that is no longer there. Without this the glitch warning below
+    // a tap that is no longer there. Without this the glitch warning in `status`
     // latches on for ~16 shots, and `flow_ever` never lets status print
     // "NEVER" again — the one message that identifies a dead, freshly-refitted
     // J4. flow_dropped is cleared for the same reason.
@@ -370,7 +368,8 @@ void flowSetEnabled(bool on) {
   flow_on = on;
 }
 
-uint32_t sw_last_poll = 0, sw_max_gap = 0;
+static uint32_t sw_last_poll = 0;
+uint32_t sw_max_gap = 0;
 // A command that deliberately blocks loop() for seconds (selftest, drive)
 // calls this when it ends, so the block is not recorded as a `worst poll
 // gap` -- the number that diagnoses dropped presses and J5 frame drops.
@@ -528,7 +527,7 @@ static void pollSwitches() {
     // detector will not know for several seconds — see machineBusy().
     // Backdate to the press, not the release: the pump started then.
     // Ignore synthetic events — a line already high at the first poll was
-    // never witnessed going high, and this file refuses to treat that as
+    // never witnessed going high, and the firmware refuses to treat that as
     // evidence everywhere else (it forces `reprogram` false and prints
     // `high?` rather than `PRESSED`). A floating line settling must not arm
     // a 75 s upload block.

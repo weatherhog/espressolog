@@ -56,6 +56,9 @@ static void printShotSummary(const ShotResult& r) {
 // logged once, not every loop() pass. A held shot is lost if the board
 // loses power before it is written; `reboot` writes them first and refuses
 // while any is still held, unless forced.
+static constexpr uint32_t HOLD_MAX_MS       = 5UL * 60 * 1000;
+static constexpr uint32_t HOLD_MAX_ARMED_MS = 30UL * 60 * 1000;
+static constexpr uint32_t HOLD_RETRY_MS     = 30UL * 1000;
 HeldShot held_shots[HOLD_SLOTS];
 
 // True only when the record reached the spool.

@@ -102,7 +102,7 @@ private:
 // is the machine changing its own configuration, so it is logged loudly.
 class SwitchBank {
 public:
-  // The order of the GPIOs in main.cpp, not of the J2 connector, which runs
+  // The order of the GPIOs in SW_PINS (app.h), not of the J2 connector, which runs
   // +5 V, Steam, 2Cup, 1Cup, Water (measured).
   enum Line : uint8_t { ONE_CUP = 0, TWO_CUP, STEAM, HOT_WATER, N_LINES };
 

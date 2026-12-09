@@ -106,10 +106,10 @@ All in `firmware/src/`.
 | File | Job |
 |---|---|
 | `main.cpp` | the sketch's state, the taps and their two interrupt handlers, `setup()`, `loop()` |
-| `app.h` | what the five sketch files share: the sense pins, the state, the functions one calls in another |
+| `app.h` | what the five sketch files share: the sense pins and their table, the state, the functions one calls in another |
 | `shot_writer.cpp` | a finished shot becomes a record; held shots |
 | `cli.cpp` | the serial commands |
-| `selftest.cpp` | `selftest`, `pins`, `machine` |
+| `selftest.cpp` | `selftest` and GPIO8, `pins`, the flowmeter and switch lines of `status` |
 | `drive_cmd.cpp` | the bench `drive` command and the drive pins |
 | `scale.{h,cpp}` | BLE connection to both scales, reconnect, the connect task |
 | `detector.{h,cpp}` | shot detector and weighing detector |

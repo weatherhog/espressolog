@@ -213,6 +213,7 @@ rejected-edge counts across the two.
 ## How the firmware counts
 
 Source: `firmware/src/machine_io.{h,cpp}`, `firmware/src/main.cpp`,
+`firmware/src/cli.cpp`, `firmware/src/selftest.cpp`,
 `firmware/src/pulse_log.h`.
 
 - **GPIO6, falling-edge interrupt.** The interrupt stamps the edge into a

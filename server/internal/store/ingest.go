@@ -8,6 +8,9 @@ import (
 	"espressolog/internal/record"
 )
 
+// Ingest: one uploaded record becomes rows. The shot's context and recipe
+// come from recipe.go, its dose from dose.go.
+
 // IngestResult reports what an upload became.
 type IngestResult struct {
 	Duplicate  bool
@@ -118,33 +121,6 @@ func ensureScale(tx *sql.Tx, mac string) (any, error) {
 		return nil, err
 	}
 	return id, nil
-}
-
-// defaultContext resolves the machine, grinder and its most recent grind
-// epoch (seeded by migration 003) so ingested shots reference them from the
-// start. Any of these may be nil on an unseeded database — that degrades the
-// row, never fails the ingest.
-// startedAt bounds the epoch for the same reason it bounds the recipe: a
-// replayed shot must be filed under the epoch in force when it was PULLED.
-// Without it a shot recovered after a burr change lands in the epoch created
-// after it happened — wrong under invariant 5, since v_dialin groups on
-// grind_epoch_id, and it then sends defaultRecipe hunting the wrong epoch for
-// a dial. No query on the ingest path asks "as of now".
-func defaultContext(tx *sql.Tx, startedAt time.Time) (machineID, grinderID, epochID any) {
-	at := startedAt.UTC().Format(time.RFC3339)
-	var id int64
-	if tx.QueryRow(`SELECT id FROM equipment WHERE kind='machine' ORDER BY id LIMIT 1`).Scan(&id) == nil {
-		machineID = id
-	}
-	if tx.QueryRow(`SELECT id FROM equipment WHERE kind='grinder' ORDER BY id LIMIT 1`).Scan(&id) == nil {
-		grinderID = id
-		if tx.QueryRow(`SELECT id FROM grind_epoch
-		                 WHERE grinder_id=? AND started_at <= ?
-		                 ORDER BY started_at DESC, id DESC LIMIT 1`, id, at).Scan(&id) == nil {
-			epochID = id
-		}
-	}
-	return
 }
 
 func insertShot(tx *sql.Tx, rec *record.Record, scaleID any, startedAt time.Time, now string) (int64, bool, error) {
@@ -282,8 +258,8 @@ func insertShot(tx *sql.Tx, rec *record.Record, scaleID any, startedAt time.Time
 		// .UTC() to match every READ site. Equivalent today only because
 		// Ingest hands this an already-UTC time; the moment anything passes a
 		// zoned one, stored strings gain "+02:00" and MAX(started_at) — which
-		// the parameter-edit guard above depends on — stops being
-		// chronological.
+		// the parameter-edit guard in defaultRecipe (recipe.go) depends on —
+		// stops being chronological.
 		startedAt.UTC().Format(time.RFC3339), h.TzOffsetMin, scaleID,
 		machineID, grinderID, epochID,
 		beanID, beanSource, grindDial, brewTemp, preinfusion,
@@ -417,4 +393,18 @@ func sourceIf(v any, src string) any {
 		return nil
 	}
 	return src
+}
+
+func nullID(id int64) any {
+	if id == 0 {
+		return nil
+	}
+	return id
+}
+
+func boolToInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }

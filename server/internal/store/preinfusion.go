@@ -122,7 +122,7 @@ func preinfusionSetting(runS float64) (float64, bool) {
 
 // measuredPreinfusion measures the pre-infusion run from a shot record's own
 // pre-drip pulses, for a lever-A shot only (a hot-water draw has no
-// pre-infusion). See preinfusion.go.
+// pre-infusion). measurePreinfusion above has the thresholds.
 func measuredPreinfusion(rec *record.Record) (float64, bool) {
 	line, lead, ok := rec.Header.PumpStart()
 	if !ok || (line != record.Pump1Cup && line != record.Pump2Cup) {

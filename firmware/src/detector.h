@@ -99,9 +99,9 @@ struct ShotResult {
   //   the sub-5 g flat abort (feed()'s POURING case): assigns nothing.
   //     It returns true with stop_ms, yield_at_stop_mg and
   //     settle_offset_mg left at their res = {} zeros. The record is
-  //     spooled and ingested like any other and the server (ingest.go) marks it
-  //     excluded = 1, 'reject: under 5 g'. That flag is broader than this
-  //     path, and v_shot does not filter on it.
+  //     spooled and ingested like any other and the server (ingest.go)
+  //     marks it excluded = 1, 'reject: under 5 g'. That flag is broader
+  //     than this path, and v_shot does not filter on it.
   //
   // NOTHING IN THIS STRUCT FLAGS A LIFT, and a lift is not rare:
   // valid/fault/truncated all read as a normal stop, and a lift while

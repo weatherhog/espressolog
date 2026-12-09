@@ -1,5 +1,16 @@
-// Package store owns the SQLite file: migrations, ingest writes, and the
-// read queries the API serves. modernc.org/sqlite keeps the binary CGO-free.
+// Package store owns the SQLite file. modernc.org/sqlite keeps the binary
+// CGO-free. One file per job:
+//
+//	store.go        opening the database, ErrNotFound
+//	migrate.go      applying server/migrations
+//	ingest.go       an uploaded record becomes rows
+//	recipe.go       the machine, grinder, bean, grind, temperature and
+//	                pre-infusion a shot is taken to have been pulled on
+//	dose.go         which weighing is a shot's dose; fragments
+//	preinfusion.go  the pre-infusion run measured from the pulse train
+//	edit.go         what the app may change
+//	query.go        what the API reads
+//	ambient.go      the ambient worker's queue
 package store
 
 import (
@@ -40,33 +51,12 @@ func Open(path string, migrations embed.FS) (*Store, error) {
 
 func (s *Store) Close() error { return s.db.Close() }
 
-func nullID(id int64) any {
-	if id == 0 {
-		return nil
-	}
-	return id
-}
-
 // ErrNotFound lets a handler distinguish "that row does not exist" from a
 // database failure, so a broken DB cannot masquerade as a 404.
 var ErrNotFound = errors.New("no such row")
-
-func nullFloat(v *float64) any {
-	if v == nil {
-		return nil
-	}
-	return *v
-}
 
 // Healthy pings the database.
 func (s *Store) Healthy() error {
 	var one int
 	return s.db.QueryRow("SELECT 1").Scan(&one)
-}
-
-func boolToInt(b bool) int {
-	if b {
-		return 1
-	}
-	return 0
 }

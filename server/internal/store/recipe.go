@@ -5,6 +5,33 @@ import (
 	"time"
 )
 
+// defaultContext resolves the machine, grinder and its most recent grind
+// epoch (seeded by migration 003) so ingested shots reference them from the
+// start. Any of these may be nil on an unseeded database — that degrades the
+// row, never fails the ingest.
+// startedAt bounds the epoch for the same reason it bounds the recipe: a
+// replayed shot must be filed under the epoch in force when it was PULLED.
+// Without it a shot recovered after a burr change lands in the epoch created
+// after it happened — wrong under invariant 5, since v_dialin groups on
+// grind_epoch_id, and it then sends defaultRecipe hunting the wrong epoch for
+// a dial. No query on the ingest path asks "as of now".
+func defaultContext(tx *sql.Tx, startedAt time.Time) (machineID, grinderID, epochID any) {
+	at := startedAt.UTC().Format(time.RFC3339)
+	var id int64
+	if tx.QueryRow(`SELECT id FROM equipment WHERE kind='machine' ORDER BY id LIMIT 1`).Scan(&id) == nil {
+		machineID = id
+	}
+	if tx.QueryRow(`SELECT id FROM equipment WHERE kind='grinder' ORDER BY id LIMIT 1`).Scan(&id) == nil {
+		grinderID = id
+		if tx.QueryRow(`SELECT id FROM grind_epoch
+		                 WHERE grinder_id=? AND started_at <= ?
+		                 ORDER BY started_at DESC, id DESC LIMIT 1`, id, at).Scan(&id) == nil {
+			epochID = id
+		}
+	}
+	return
+}
+
 // The recipe a shot was pulled on, inferred rather than asked for — the same
 // bargain as dose attribution. Both values are defaults a human can correct,
 // never a claim that a human confirmed them; bean_source records which.

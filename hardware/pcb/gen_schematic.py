@@ -7,7 +7,7 @@ not the drawing, the thing to review against the docs:
 
   - sense side:  docs/reference/taps-and-dividers.md
   - drive side:  docs/reference/drive.md
-  - pins:        docs/reference/board.md / firmware/src/main.cpp
+  - pins:        docs/reference/board.md / firmware/src/app.h, drive_cmd.cpp
 
 Run:  python3 gen_schematic.py          (writes the .kicad_sch and the lib)
       python3 gen_schematic.py --check  (also ERC + netlist round-trip)
@@ -211,7 +211,7 @@ part("JP4", "Jumper2", "selftest GPIO8-GPIO6 - NEVER fitted in service",
 # first devices, U2 the two second ones. A package-level fault (an unseated
 # GND pin, latch-up) then closes at most one device per chain, which is what
 # the series pair is for. Net names and GPIOs follow the chain, not the
-# package, so DRIVE_CH[] in main.cpp does not depend on which chip a TRIG / Q
+# package, so DRIVE_CH[] in drive_cmd.cpp does not depend on which chip a TRIG / Q
 # net lands on.
 def drive221(ref, ch1, ch2):
     part(ref, "74HC221", "CD74HC221E", FP_DIP16, {

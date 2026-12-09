@@ -2,7 +2,8 @@
 
 Which devkit the logger runs on, what every header position is, which
 GPIO does what, and which pins must be left alone. The pin constants are
-in `firmware/src/main.cpp`; the PCB that carries the devkit is described
+in `firmware/src/app.h` (sense), `drive_cmd.cpp` (drive) and
+`selftest.cpp` (GPIO8); the PCB that carries the devkit is described
 in [`hardware/pcb/README.md`](../../hardware/pcb/README.md), and building
 it in [the build guide](../build/hardware.md). Flash, PSRAM
 and the partition table are in [architecture](architecture.md), "Board

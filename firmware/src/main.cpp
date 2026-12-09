@@ -3,23 +3,7 @@
 // machine is read, never driven (CLAUDE.md, invariant 1); the bench
 // commands `selftest` and `drive` are described where they are defined.
 
-#include <Arduino.h>
-#include <LittleFS.h>
-#include <Preferences.h>
-#include "scale.h"
-#include "detector.h"
-#include "spool.h"
-#include "net.h"
-#include "display.h"
-#include "live_display.h"
-#include "machine_io.h"
-#include "brew_guard.h"
-#include "display_watch.h"
-#include "pump_run.h"
-#include "drive_bench.h"
-#include <soc/gpio_reg.h>
-#include <esp_timer.h>
-#include <driver/gpio.h>
+#include "app.h"
 
 // The PWA trusts machine timers from 0.16.1 up (web/src/shotTime.js), so a
 // version at or above that must carry the timer fix. For builds reporting
@@ -30,14 +14,14 @@
 const char* FIRMWARE_VERSION = "0.17.0";
 const char* DETECTOR_VERSION = "0a.9";
 
-static ScaleManager scales;
-static ShotDetector detector;
+ScaleManager scales;
+ShotDetector detector;
 static WeighingDetector weighing[2];   // per role: yield, dose
-static Spool spool;
-static Net net;
+Spool spool;
+Net net;
 static QueueHandle_t sample_queue;
-static bool raw_stream = true;
-static bool spool_ok = false;
+bool raw_stream = true;
+bool spool_ok = false;
 
 // Weighings can complete on the dose scale while the yield scale is
 // mid-pour; finished events wait here and reach flash only when no shot is
@@ -72,11 +56,10 @@ static size_t pending_w_n = 0;
 // enable an internal pull-down: 45K in parallel with the shunt drops the
 // open-drain case to 2.41 V and the pin stops reading high.
 // docs/reference/taps-and-dividers.md has the arithmetic and how to meter it.
-static constexpr uint8_t DISPLAY_CLK_PIN  = 4;
-static constexpr uint8_t DISPLAY_DATA_PIN = 5;
+// DISPLAY_CLK_PIN (GPIO4) and DISPLAY_DATA_PIN (GPIO5) are in app.h.
 
 static DisplayBus display_bus;
-static bool display_on = false;
+bool display_on = false;
 
 // Same producer/consumer split as the BLE path: the ISR does nothing but
 // stamp and enqueue, loop() is the single consumer. A plain ring rather than
@@ -107,7 +90,7 @@ static void IRAM_ATTR dbusIsr() {
 // machine_context.h so it can be host-tested: a previous shot's timer
 // leaking into the next, or setpoint_touched staying true for the whole
 // boot, are bugs a suite that cannot reach this code does not catch.
-static MachineContextTracker machine_ctx;
+MachineContextTracker machine_ctx;
 
 // Idempotent, like flowSetEnabled and switchesSetEnabled. `display on` while
 // already on zeroes the frame and drop counters, which is the only way to get
@@ -123,7 +106,7 @@ static DisplayWatch dwatch;            // v6: the first-activity judgement (disp
 static uint32_t ctx_last_poll_ms = 0; // when machineContextPoll last ran
 static uint32_t ctx_last_poll_us = 0; // the same instant in micros() (for PumpRun)
 
-static void displaySetEnabled(bool on) {
+void displaySetEnabled(bool on) {
   const bool was_on = display_on;
   if (display_on) detachInterrupt(digitalPinToInterrupt(DISPLAY_CLK_PIN));
   if (on) {
@@ -224,7 +207,7 @@ static void liveDisplay(uint32_t now_ms) {
   }
 }
 
-static void printDisplay(Stream& out) {
+void printDisplay(Stream& out) {
   if (!display_on) {
     out.println("# display bus off — 'display on' once the J5 tap is wired");
     return;
@@ -294,14 +277,14 @@ static void printDisplay(Stream& out) {
 // resistor dividers in the hundreds of kilohms, and the ESP32's internal
 // resistors are ~45 kR — they would sit across the shunt leg and collapse the
 // level. The display bus carries the same warning for the same arithmetic.
-static constexpr uint8_t FLOW_PIN = 6;                      // J4 `#`, via 100K + 220K
+// FLOW_PIN (GPIO6: J4 `#`, via 100K + 220K) is in app.h.
 // Order matches SwitchBank::Line, NOT J2's connector order (J2 runs
 // +5V, Steam, 2Cup, 1Cup, Water — note 2Cup sits BEFORE 1Cup).
-static constexpr uint8_t SW_PINS[SwitchBank::N_LINES] = { 7, 15, 16, 17 };
+// SW_PINS is in app.h.
 
-static PulseCounter flow;
-static SwitchBank   switches;
-static bool flow_on = false, switches_on = false;
+PulseCounter flow;
+SwitchBank   switches;
+bool flow_on = false, switches_on = false;
 
 // Whether the flow tap was live FOR THIS SHOT, latched when the pour starts.
 // Sampling flow_on at shot close instead gets it wrong in both directions:
@@ -313,21 +296,21 @@ static bool flow_on = false, switches_on = false;
 // in fact change mid-shot. That refusal is what keeps it from changing; the clear
 // there is belt-and-braces for a future caller that does not go through
 // the CLI.
-static bool flow_tap_shot = false;
+bool flow_tap_shot = false;
 
 // Staleness on millis(), not micros(). PulseCounter::sinceLastUs is exact but
 // wraps at ~71 min, so an overnight idle on a dead tap would report a few
 // minutes and read as healthy. millis() wraps at ~49.7 days, which covers
 // every span this diagnostic is asked about.
-static uint32_t flow_last_ms = 0;
+uint32_t flow_last_ms = 0;
 // Every counted pulse's millis() time, for the press-to-confirmation pulse
 // train each shot carries (spool v4, machine_context.h capturePrePulses()).
 // ~2 KB.
-static PulseLog pulse_log;
+PulseLog pulse_log;
 // The last flow_dropped value pollFlow() saw, to notice the ISR losing
 // pulses. File scope so flowSetEnabled() can zero it with flow_dropped.
 static uint32_t flow_dropped_seen = 0;
-static bool     flow_ever = false;
+bool     flow_ever = false;
 
 // Same producer/consumer split as the display bus: the ISR stamps and
 // enqueues, loop() is the only consumer, and the glitch filter runs in the
@@ -343,7 +326,7 @@ static bool     flow_ever = false;
 static constexpr uint16_t FLOW_RING = 64;
 static volatile uint32_t flow_ring[FLOW_RING];
 static volatile uint16_t flow_head = 0, flow_tail = 0;
-static volatile uint32_t flow_dropped = 0;
+volatile uint32_t flow_dropped = 0;
 
 // The Digmesa is an NPN open collector: pulled high by the machine's own
 // 10.04K pull-up (4.69 V measured), it pulses low, so the falling edge is
@@ -366,7 +349,7 @@ static void IRAM_ATTR flowIsr() {
 // flow_head/flow_tail while the ISR can still fire is a race that would drop
 // or duplicate an edge, and re-running this on a live tap is a reachable
 // case.
-static void flowSetEnabled(bool on) {
+void flowSetEnabled(bool on) {
   if (flow_on) detachInterrupt(digitalPinToInterrupt(FLOW_PIN));
   if (on) {
     pinMode(FLOW_PIN, INPUT);
@@ -387,15 +370,15 @@ static void flowSetEnabled(bool on) {
   flow_on = on;
 }
 
-static uint32_t sw_last_poll = 0, sw_max_gap = 0;
+uint32_t sw_last_poll = 0, sw_max_gap = 0;
 // A command that deliberately blocks loop() for seconds (selftest, drive)
 // calls this when it ends, so the block is not recorded as a `worst poll
 // gap` -- the number that diagnoses dropped presses and J5 frame drops.
-static void noteLoopBlocked() { sw_last_poll = 0; }
+void noteLoopBlocked() { sw_last_poll = 0; }
 
 // Every character an ASCII digit (true for ""). The cast keeps a pasted
 // non-ASCII byte out of isdigit()'s undefined range.
-static bool isAllDigits(const String& v) {
+bool isAllDigits(const String& v) {
   for (unsigned i = 0; i < v.length(); i++)
     if (!isdigit((unsigned char)v[i])) return false;
   return true;
@@ -404,7 +387,7 @@ static bool isAllDigits(const String& v) {
 // Idempotent for the same reason as flowSetEnabled above: re-running
 // `switches on` is how state adopted from a floating line gets dropped, and
 // an early return when already on would make that a no-op.
-static void switchesSetEnabled(bool on) {
+void switchesSetEnabled(bool on) {
   if (on) {
     for (uint8_t i = 0; i < SwitchBank::N_LINES; i++) pinMode(SW_PINS[i], INPUT);
     // The taps go in one at a time, so an earlier `switches on` against an
@@ -429,7 +412,7 @@ static void switchesSetEnabled(bool on) {
 // shares one flow.total() snapshot, so a stall still yields a plateau and
 // then a jump. Running first only puts that discontinuity before the
 // backlog instead of after it.
-static void pollFlow() {
+void pollFlow() {
   if (!flow_on) return;
   // The ISR's ring overflowed since the last drain: pulses were lost before
   // they could reach the log, so a pre-drip window open now is incomplete.
@@ -560,986 +543,6 @@ static void pollSwitches() {
       machine_ctx.onPumpPress(pumpLineForSwitch(e.line), e.pressed_at_ms, idle_ms);
     }
     reportSwitch(e);
-  }
-}
-
-// ----------------------------------------------------------- bench self-test
-// The loopback jig. Host tests prove the glitch filter and the debouncer; what
-// they cannot prove is that the ISR, the ring and a real 5 ms loop keep up
-// with a pulse train — there is no independent count to check against during
-// a real shot, so a quiet undercount would look exactly like a slow pour.
-// Here the expected count is known exactly.
-//
-// GPIO8 is deliberately NOT one of the seven tap pins, and is the only pin
-// this firmware drives that can reach a machine line (through the jumper
-// the operator fits for this test). The other outputs: updateLed() drives
-// the onboard RGB LED on GPIO48, which reaches nothing outside the DevKit,
-// and the bench `drive` command drives the drive block's inputs, whose
-// outputs cannot reach the machine while their jumpers stay open
-// (invariant 1). GPIO8 is returned to INPUT the moment the run ends.
-static constexpr uint8_t SELFTEST_PIN = 8;
-
-static void runSelfTest(Stream& out, uint32_t pulses, uint32_t hz) {
-  if (!flow_on) { out.println("# selftest: run 'flow on' first"); return; }
-  // REFUSE UNLESS IDLE. This injects pulses straight into the count the
-  // detector is folding into live samples, AND busy-waits for seconds. The
-  // 64-deep sample queue holds ~3.2 s at 2x10 Hz and xQueueSend drops
-  // silently, so a blocked loop() puts a hole in the curve: invariant 2's
-  // harm reached without a flash write. ARMED is refused too, and is the
-  // worst state to allow: it is cup-on-scale, about to pull. A pour started
-  // during the run would arrive as a stale burst across a multi-second
-  // hole, and the detector would either miss the onset or confirm it from a
-  // backlog with a fabricated flow rate (invariant 6).
-  if (detector.state() != ShotState::IDLE) {
-    out.println("# selftest: REFUSED — the scale is armed or a shot is running."
-                " Take the cup off the scale first.");
-    return;
-  }
-  if (pulses < 1 || pulses > 5000) pulses = 500;
-  // Cap the blocking time rather than silently substituting a rate.
-  // Replacing any hz below 20 with the default 100 before this check would
-  // quietly turn `selftest 500 1` (an easy argument-order
-  // slip) into a 5 s run at 100 Hz, and `selftest 100 5` (5 Hz, the
-  // realistic espresso rate and the most useful bench case) into something
-  // else. Refusing and saying why is better than running a different test
-  // than the one asked for.
-  if (hz < 1 || hz > 400) hz = 100;
-  if (pulses / hz > 30) {
-    out.printf("# selftest: REFUSED — %lu pulses at %lu Hz blocks loop() for ~%lu s (max 30)."
-               " Try fewer pulses or a higher rate.\n",
-               (unsigned long)pulses, (unsigned long)hz, (unsigned long)(pulses / hz));
-    return;
-  }
-
-  out.println("# ***********************************************************");
-  out.printf("# * SELFTEST DRIVES GPIO%u AS AN OUTPUT.\n", SELFTEST_PIN);
-  out.println("# * UNPLUG THE J4 LEAD FIRST. Hard invariant 1 says phase 0");
-  out.println("# * never actuates anything, and this is the one command that");
-  out.println("# * can break it. Bench only: jumper GPIO8 to GPIO6, nothing");
-  out.println("# * else connected. BLE stalls for the duration.");
-  out.println("# ***********************************************************");
-  out.printf("# driving %lu pulses at %lu Hz (%lu ms)…\n",
-             (unsigned long)pulses, (unsigned long)hz,
-             (unsigned long)(pulses * 1000UL / hz));
-
-  uint32_t c0 = flow.total(), g0 = flow.glitches(), d0 = flow_dropped;
-  uint32_t half = 500000UL / hz;
-  pinMode(SELFTEST_PIN, OUTPUT);
-  digitalWrite(SELFTEST_PIN, HIGH);     // the line idles high, like the sensor
-  delay(5);
-  for (uint32_t i = 0; i < pulses; i++) {
-    digitalWrite(SELFTEST_PIN, LOW);
-    delayMicroseconds(half);
-    digitalWrite(SELFTEST_PIN, HIGH);
-    delayMicroseconds(half);
-    pollFlow();                         // drain as loop() would, not in a lump
-  }
-  // NO mid-run abort here, deliberately. Re-checking detector.state() inside
-  // this loop could never fire: detector.feed() is reached only from the
-  // sample drain in loop(), which is exactly what this busy-wait is
-  // blocking, so the state is frozen for the duration. scales.tick() only
-  // enqueues. A guard that cannot reach its own condition is worse than no
-  // guard, because it reads as coverage.
-  //
-  // What actually bounds the risk is the IDLE-only entry check plus the 30 s
-  // cap: a shot cannot begin without weight on the scale, and weight on the
-  // scale means not IDLE. The residual case — cup placed AND pour started
-  // entirely within the run — is left open and is the reason this stays a
-  // deliberate bench command rather than anything automatic.
-  // Settle and drain while GPIO8 still HOLDS the line high. Releasing it first
-  // leaves GPIO6 floating against the jumper, and a floating CMOS input can
-  // oscillate — adding counts to the very delta this test is about to judge,
-  // and failing a run that passed.
-  delay(20);
-  pollFlow();
-  uint32_t counted = flow.total() - c0;
-  uint32_t glitch  = flow.glitches() - g0;
-  uint32_t dropped = flow_dropped - d0;
-  pinMode(SELFTEST_PIN, INPUT);         // high-impedance again, measurement taken
-  noteLoopBlocked();                    // this block was not a loop() stall
-  // Its synthetic pulses are not a pump run: a shot's idle time must not be
-  // measured from them.
-  pulse_log.clear(millis());
-  out.printf("# selftest: expected %lu, counted %lu (%+ld), glitches %lu, ring drops %lu\n",
-             (unsigned long)pulses, (unsigned long)counted,
-             (long)counted - (long)pulses, (unsigned long)glitch, (unsigned long)dropped);
-  if (counted == pulses && glitch == 0 && dropped == 0)
-    out.println("# selftest: PASS — every edge counted exactly once");
-  else if (counted == 0)
-    out.println("# selftest: FAIL — nothing counted. Is GPIO8 jumpered to GPIO6?");
-  else
-    out.println("# selftest: FAIL — see the deltas above; do NOT trust a shot's pulse count yet");
-}
-
-// Every machine-facing sense pin, once: `pins` prints them, makeTapPinsReadable
-// configures them, and the `drive` refusal watches them. A new tap pin goes
-// here and nowhere else, so it cannot be printed but missed by the refusal.
-// `group` is the connector, which is where `pins` puts its " | " separators.
-struct TapPin { const char* name; uint8_t pin; bool display; char group; };
-static const TapPin TAP_PINS[] = {
-  { "flow",  FLOW_PIN,         false, '4' },
-  { "1cup",  SW_PINS[0],       false, '2' },
-  { "2cup",  SW_PINS[1],       false, '2' },
-  { "steam", SW_PINS[2],       false, '2' },
-  { "water", SW_PINS[3],       false, '2' },
-  { "clk",   DISPLAY_CLK_PIN,  true,  '5' },
-  { "data",  DISPLAY_DATA_PIN, true,  '5' },
-};
-
-// Every sense pin INPUT, so gpio_get_level() reads the pad: `pins` and the
-// `drive` refusals both need it.
-static void makeTapPinsReadable() {
-  // The display pins too, but ONLY when the bus is off: they are configured
-  // by displaySetEnabled otherwise, and there is no reason to touch a pad with
-  // a live interrupt on it. Without this, `pins` would print clk=0 data=0
-  // whenever the display tap is off: an ESP32-S3 pad comes out of reset with
-  // its input buffer disabled, so gpio_get_level() reads 0 regardless of pin
-  // voltage. Both J5 lines idle HIGH on the machine's pull-ups (4.7 K on
-  // the schematic, not measured), so that output would read as a dead tap
-  // on a working harness.
-  for (const TapPin& t : TAP_PINS)
-    if (!t.display || !display_on) pinMode(t.pin, INPUT);
-  delayMicroseconds(100);   // a pad just switched to INPUT settles on its divider
-}
-
-static void printPinLevels(Stream& out) {
-  out.print("# pins:");
-  for (size_t i = 0; i < sizeof(TAP_PINS) / sizeof(TAP_PINS[0]); i++) {
-    const TapPin& t = TAP_PINS[i];
-    bool new_group = i > 0 && t.group != TAP_PINS[i - 1].group;
-    out.printf("%s%s/GPIO%u=%d", new_group ? " | " : " ", t.name, t.pin,
-               gpio_get_level((gpio_num_t)t.pin));
-  }
-  out.print("\n");   // LF, as `pins` always ended this line
-}
-
-// Raw levels of every machine input. The bench tool for a divider: touch the
-// line, watch the number. Also the first thing to run at the machine, before
-// anything is counted, because it answers "is this tap on the net I think it
-// is" without needing the machine to do anything.
-static void printPins(Stream& out) {
-  // Make sure every line is readable even when its tap is still off — `pins`
-  // is most useful BEFORE `flow on`/`switches on`, while a divider is being
-  // checked with a jumper. INPUT is high-impedance, so this stays inside
-  // invariant 1; it is also the state these pins should be in regardless.
-  makeTapPinsReadable();
-  printPinLevels(out);
-  // `#` does not reliably idle high: the open collector parks on or off with
-  // the turbine (docs/reference/flowmeter-j4.md), so either level is normal
-  // at rest.
-  out.println("# expected at rest, on the machine: flow=0 or 1 (it parks either way),"
-              " all four switches=0 (idle low, a press reads 1), clk=1 data=1"
-              " (either can read 0 mid-frame while the bus runs)");
-}
-
-static void printMachine(Stream& out) {
-  if (!flow_on) {
-    out.println("# flow: off — 'flow on' once the J4 tap is wired."
-                " READ docs/reference/flowmeter-j4.md FIRST: two J4 taps have faulted the machine (E01).");
-  } else {
-    out.printf("# flow: pulses=%lu glitches=%lu dropped=%lu filter=%luus last=",
-               (unsigned long)flow.total(), (unsigned long)flow.glitches(),
-               (unsigned long)flow_dropped, (unsigned long)flow.minPeriodUs());
-    if (!flow_ever) out.println("NEVER (nothing has pulsed since boot)");
-    else out.printf("%lu ms ago\n", (unsigned long)(millis() - flow_last_ms));
-    if (flow.glitches() > flow.total() / 4 && flow.glitches() > 20)
-      out.println("# flow: WARNING — glitches are a large fraction of counts."
-                  " The filter rate-limits noise, it does not reject it:"
-                  " the counted figure is suspect too.");
-  }
-  if (!switches_on) {
-    out.println("# switches: off — 'switches on' once the J2 tap is wired");
-  } else {
-    uint32_t now = millis();
-    out.print("# switches:");
-    for (uint8_t i = 0; i < SwitchBank::N_LINES; i++) {
-      bool syn = switches.pressedSynthetic(i);
-      out.printf(" %s=%s", SwitchBank::lineName(i),
-                 switches.pressed(i) ? (syn ? "high?" : "PRESSED") : "idle");
-      uint32_t held = switches.heldMs(i, now);
-      // >=, matching the event path in machine_io.cpp, so a line held at
-      // exactly 2000 ms does not disagree with itself. Suppressed on an
-      // unwitnessed press for the same reason the event path suppresses the
-      // REPROGRAM alarm: "(3600s!)" on a line that merely read high at boot
-      // sends the operator hunting a stuck lever. `high?` says what was
-      // actually observed.
-      if (!syn && held >= SwitchBank::REPROGRAM_MS)
-        out.printf("(%lus!)", (unsigned long)(held / 1000));
-    }
-    out.printf(" | worst poll gap=%lu ms, events dropped=%lu\n",
-               (unsigned long)sw_max_gap, (unsigned long)switches.dropped());
-  }
-}
-
-static const char* stateName(ShotState s) {
-  switch (s) {
-    case ShotState::IDLE:     return "IDLE";
-    case ShotState::ARMED:    return "ARMED";
-    case ShotState::POURING:  return "POURING";
-    case ShotState::SETTLING: return "SETTLING";
-  }
-  return "?";
-}
-
-static void printShotSummary(const ShotResult& r) {
-  if (r.placement)
-    Serial.println("# NOT A SHOT: rose >20 g above its earlier peak within 1 s — a cup set down. Recorded, flagged, excluded.");
-  if (r.disturbed)
-    Serial.println("# DISTURBED: something landed on the scale (>5 g above the peak) -- kept out of the yield if it landed while settling, only flagged mid-pour or after a forced stop -- or (0a.9) the curve went flat or sank while the pump ran and the shot was held open. Check the yield and the flow. Recorded.");
-  Serial.println("# ---- shot complete ----");
-  Serial.printf("# valid=%d fault=%d truncated=%d detector=%s fw=%s\n",
-                r.valid, r.fault, r.truncated, DETECTOR_VERSION, FIRMWARE_VERSION);
-  Serial.printf("# stop_ms=%lu yield_at_stop_mg=%ld yield_final_mg=%ld settle_offset_mg=%ld\n",
-                (unsigned long)r.stop_ms, (long)r.yield_at_stop_mg,
-                (long)r.yield_final_mg, (long)r.settle_offset_mg);
-  Serial.printf("# peak_flow_mgps=%ld mean_flow_mgps=%ld flow_win=%lu..%lu ms samples=%u\n",
-                (long)r.peak_flow_mgps, (long)r.mean_flow_mgps,
-                (unsigned long)r.flow_win_start_ms, (unsigned long)r.flow_win_end_ms,
-                r.sample_count);
-}
-
-// A FINISHED SHOT IS HELD, THEN WRITTEN BY serviceHeldShots(), IN THE SAME
-// loop() ITERATION WHEN THE MACHINE IS QUIET. Writing LittleFS at every
-// completion (the end of settling, a lift, the forced stop at 60 s, a quiet
-// scale) would put a flash write under a running pump whenever a flush
-// starts inside the 5 s settle window or a lever-B draw runs past a forced
-// stop (invariant 2). Completions happen inside the sample drain, BEFORE
-// this iteration's machine polls, so deciding there would read last
-// iteration's switches. serviceHeldShots() runs after the polls, with
-// `quiet`, the test weighings use: no shot in progress and the brew guard
-// idle. Quiet: written in that same iteration, so a shot is in RAM only
-// for the rest of one loop() pass. Busy: held until the first quiet pass,
-// oldest first.
-//
-// A held shot is copied out (samples into PSRAM, since the detector's
-// buffer is the next shot's) with the machine context and tap state as
-// they stood at completion. HOLD_SLOTS of them, so a second shot finishing
-// while the pump still runs is held too. Escape hatches, all choosing
-// invariant 6 over invariant 2: past HOLD_MAX_MS a held shot is written
-// whatever the guard says with the detector IDLE, and past
-// HOLD_MAX_ARMED_MS with it ARMED too. ARMED with a busy guard may be a
-// running pump (pre-infusion, a flush), but a cup left on the scale keeps
-// the detector ARMED most of the day, so IDLE alone would let a guard
-// stuck busy hold a shot until the power goes; no pump run lasts 30 min.
-// With every slot full the oldest is written at once. A slot is freed only
-// when its write succeeded; a failed one is retried every HOLD_RETRY_MS,
-// logged once, not every loop() pass. A held shot is lost if the board
-// loses power before it is written; `reboot` writes them first and refuses
-// while any is still held, unless forced.
-static constexpr uint32_t HOLD_MAX_MS       = 5UL * 60 * 1000;
-static constexpr uint32_t HOLD_MAX_ARMED_MS = 30UL * 60 * 1000;
-static constexpr uint32_t HOLD_RETRY_MS     = 30UL * 1000;
-static constexpr int HOLD_SLOTS = 2;
-struct HeldShot {
-  sample_t*      samples = nullptr;   // MAX_SAMPLES, PSRAM (setup())
-  bool           used = false;
-  uint32_t       at = 0;
-  ShotResult     r;
-  MachineContext mc;
-  bool           flow_tap = false;
-  String         mac;
-  uint32_t       retry_at = 0;        // after a failed write: not before this
-  bool           failing = false;     // a write failed; logged once
-};
-static HeldShot held_shots[HOLD_SLOTS];
-
-// True only when the record reached the spool.
-static bool writeShotRecord(const ShotResult& r, const MachineContext& mc,
-                            bool flow_tap, const String& mac) {
-  if (!spool_ok) {
-    Serial.println("# spool unavailable — record NOT persisted");
-    return false;
-  }
-  String path = spool.writeShot(r, mac, mc, flow_tap);
-  if (!path.length()) {
-    Serial.println("# spool write FAILED — record NOT persisted");
-    return false;
-  }
-  Serial.printf("# spooled %s%s\n", path.c_str(), r.valid ? "" : " (reject)");
-  return true;
-}
-
-// Frees the slot only on success: a failed write keeps the shot in RAM, and
-// the slot is not tried again for HOLD_RETRY_MS (force: try now, e.g.
-// `reboot`).
-static bool writeHeld(HeldShot& h, const char* why, bool force = false) {
-  if (!h.used) return true;
-  uint32_t now = millis();
-  if (h.failing && !force && (int32_t)(now - h.retry_at) < 0) return false;
-  if (!h.failing)
-    Serial.printf("# writing a held shot (%s, held %lu ms)\n", why,
-                  (unsigned long)(now - h.at));
-  if (!spool_ok || !writeShotRecord(h.r, h.mc, h.flow_tap, h.mac)) {
-    if (!h.failing)
-      Serial.printf("# held shot NOT written (%s) -- kept in RAM, retrying every %lu s\n",
-                    spool_ok ? "spool write failed" : "spool unavailable",
-                    (unsigned long)(HOLD_RETRY_MS / 1000));
-    h.failing = true;
-    h.retry_at = now + HOLD_RETRY_MS;
-    return false;
-  }
-  if (h.failing) Serial.println("# held shot written after earlier failures");
-  h.used = false;
-  h.failing = false;
-  return true;
-}
-
-// Oldest first, so the spool keeps the order the shots were pulled in.
-static HeldShot* oldestHeld() {
-  HeldShot* o = nullptr;
-  for (HeldShot& h : held_shots)
-    if (h.used && (!o || (int32_t)(h.at - o->at) < 0)) o = &h;
-  return o;
-}
-
-// Returns how many are still held (a failure stops it: order is kept).
-static int writeAllHeld(const char* why) {
-  while (HeldShot* h = oldestHeld())
-    if (!writeHeld(*h, why, true)) break;
-  int n = 0;
-  for (HeldShot& h : held_shots) if (h.used) n++;
-  return n;
-}
-
-// From loop(), after the machine polls, once `quiet` is known.
-static void serviceHeldShots(bool quiet) {
-  ShotState st = detector.state();
-  while (HeldShot* h = oldestHeld()) {
-    uint32_t age = millis() - h->at;
-    bool ok;
-    if (quiet) ok = writeHeld(*h, "machine quiet");
-    else if ((st == ShotState::IDLE && age >= HOLD_MAX_MS)
-             || (st == ShotState::ARMED && age >= HOLD_MAX_ARMED_MS))
-      ok = writeHeld(*h, "held too long, writing regardless");
-    else break;
-    if (!ok) break;
-  }
-}
-
-static void handleShotComplete(const ShotResult& r) {
-  printShotSummary(r);
-  // Everything the detector finishes is spooled, including rejects (<5 g),
-  // flagged so the server excludes them. Without that, a missed shot that
-  // may have been a reject leaves no trace and cannot be diagnosed; a few
-  // bytes of flash per false trigger buys that visibility.
-  //
-  // Pour start already picked the press; this only fills it in if the
-  // press was confirmed after the POURING transition. Done now, not at the
-  // write: the next pour resets the context.
-  machine_ctx.resolvePumpIfUnknown(r.started_at_ms);
-  if (flow_tap_shot && !machine_ctx.prePulsesCaptured())
-    machine_ctx.capturePrePulses(pulse_log, r.started_at_ms);
-  if (machine_ctx.context().setpoint_dc != INT16_MIN)
-    Serial.printf("# setpoint %d C (last dialled on the display)\n",
-                  machine_ctx.context().setpoint_dc / 10);
-  else if (machine_ctx.context().setpoint_pending)
-    Serial.println("# setpoint edit not confirmed before this pour — recorded as unknown; no brew temperature carried onto or across this shot");
-  else
-    Serial.println("# setpoint not known (no confirmed edit seen, or the display was not decoding) — the server may carry an earlier one");
-
-  // No PSRAM: nowhere to hold it, so write now, at completion, even with
-  // the pump running. Without PSRAM there is no invariant-2 hold.
-  if (!held_shots[0].samples) {
-    writeShotRecord(r, machine_ctx.context(), flow_tap_shot, scales.slotMac(ScaleRole::YIELD));
-    Serial.println("# ---- end shot ----");
-    return;
-  }
-  HeldShot* slot = nullptr;
-  for (HeldShot& h : held_shots) if (!h.used) { slot = &h; break; }
-  if (!slot) {                        // every slot full: the oldest goes now
-    HeldShot* o = oldestHeld();
-    if (writeHeld(*o, "every hold slot full", true)) {
-      slot = o;
-    } else {
-      // The spool is down and RAM is full: this shot cannot be kept either.
-      Serial.println("# every hold slot full and the spool will not take one — this shot is NOT persisted");
-      Serial.println("# ---- end shot ----");
-      return;
-    }
-  }
-  uint16_t n = r.sample_count <= ShotDetector::MAX_SAMPLES ? r.sample_count
-                                                          : (uint16_t)ShotDetector::MAX_SAMPLES;
-  memcpy(slot->samples, r.samples, (size_t)n * sizeof(sample_t));
-  slot->r = r;
-  slot->r.samples = slot->samples;
-  slot->r.sample_count = n;
-  slot->mc = machine_ctx.context();
-  slot->flow_tap = flow_tap_shot;
-  slot->mac = scales.slotMac(ScaleRole::YIELD);
-  slot->at = millis();
-  slot->failing = false;
-  slot->retry_at = 0;
-  slot->used = true;
-  Serial.println("# shot held -- written once the machine is quiet (this pass, if it is)");
-  Serial.println("# ---- end shot ----");
-}
-
-// Synthetic record straight into the spool — lets the spool/CLI/upload path
-// be exercised without brewing. Clearly marked via detector fields being
-// plausible-but-fake: dump it, then rm it.
-static void spoolFakeShot(Stream& out) {
-  static sample_t fake[220];
-  for (int i = 0; i < 220; i++) {
-    uint16_t t = i * 100;
-    int32_t w = (i < 40) ? i * 25 : 1000 + (i - 40) * 200;   // slow start, then 2 g/s
-    fake[i] = { t, w, 0, INT16_MIN };
-  }
-  ShotResult r = {};
-  r.valid = true;
-  r.started_at_ms = millis();
-  r.stop_ms = 20000;
-  r.yield_at_stop_mg = fake[219].weight_mg;
-  r.yield_final_mg = fake[219].weight_mg;
-  r.peak_flow_mgps = 2000;
-  r.mean_flow_mgps = 1900;
-  r.flow_win_start_ms = 3000;
-  r.flow_win_end_ms = 18000;
-  r.sample_count = 220;
-  r.samples = fake;
-  String path = spool.writeShot(r, scales.slotMac(ScaleRole::YIELD));
-  out.printf("# fake shot: %s\n", path.length() ? path.c_str() : "WRITE FAILED");
-}
-
-// ---- drive side, BENCH ONLY (docs/build/drive-bench.md) --------------------------
-// The 74HC221 drive block's pins, fixed by the drive layout
-// (docs/reference/board.md, the GPIO map; docs/reference/drive.md;
-// on the PCB hardware/pcb/gen_schematic.py, the devkit maps A and K).
-// Channel n's trigger fires U1/U2 and its Q comes back through 1 K.
-struct DriveChan { const char* name; uint8_t trig; uint8_t q; };
-static constexpr DriveChan DRIVE_CH[4] = {
-  // Chip and pins as on the PCB, where the '221s are crossed (U1 drives
-  // photoMOS 1 of each chain, U2 photoMOS 2).
-  { "1Cup photoMOS 1", 42, 11 },    // U1 ch1: pin 1 A̅, pin 13 Q. Not GPIO1,
-                                     // which is ADC1 and reads the J3 NTC
-  { "1Cup photoMOS 2", 41, 2  },    // U2 ch1: pin 1 A̅, pin 13 Q
-  { "2Cup photoMOS 1", 40, 47 },    // U1 ch2: pin 9 A̅, pin 5 Q
-  { "2Cup photoMOS 2", 39, 21 },    // U2 ch2: pin 9 A̅, pin 5 Q
-};
-static constexpr uint8_t GATE_EN_PIN   = 38;   // U3 R̅, 10 K pull-down
-static constexpr uint8_t GATE_TRIG_PIN = 10;   // U3 A̅, 10 K pull-up
-static constexpr uint8_t GATE_Q_PIN    = 9;    // U3 Q (the tied R̅ net), via 1 K
-// The run's hard cap: past this GPIO38 drops whatever Q is doing. Above
-// the gate's 500 ms worst-corner cap, so a held gate shows as HELD rather
-// than being cut at its own nominal end; far under the ~2 s reprogram
-// threshold — which only matters with a drive-leg jumper fitted, which
-// this tool is never run with.
-static constexpr int64_t DRIVE_CAP_US = 1000000;
-
-// Every drive pin an INPUT, GPIO38's latch written LOW first so a later
-// pinMode(OUTPUT) cannot drive it HIGH from a latch a CPU reset left at 1
-// (docs/reference/drive.md, "Firmware rules"). The external
-// pulls hold the levels: A̅ high, R̅ low. Called at boot and after every run.
-//
-// The five Q readbacks get the internal pull-down (~45 K, against a '221's
-// push-pull output through 1 K, so it never shifts a level): a readback
-// whose chip or 1 K is out -- U3 on the Phase-0 board, any chip not yet in
-// its socket -- reads LOW instead of floating, so a missing chip shows as
-// NO PULSE rather than as noise, and no build needs a special case.
-//
-// `no_pd_pin` (the `nopd` option) is the one readback left without it, so a
-// sweep's every release keeps the same condition. That pin floats when its
-// chip or 1 K is out, and then can trip the idle check at random instead of
-// showing NO PULSE.
-static void driveRelease(int no_pd_pin = -1) {
-  digitalWrite(GATE_EN_PIN, LOW);
-  pinMode(GATE_EN_PIN, INPUT);
-  pinMode(GATE_TRIG_PIN, INPUT);
-  pinMode(GATE_Q_PIN, INPUT_PULLDOWN);
-  for (const DriveChan& c : DRIVE_CH) {
-    pinMode(c.trig, INPUT);
-    pinMode(c.q, c.q == no_pd_pin ? INPUT : INPUT_PULLDOWN);
-  }
-}
-
-// One falling edge on a trigger: latch HIGH before OUTPUT, so the pin never
-// drives A̅ low by accident (pinMode sets the mode, not the level), then a
-// few µs low, then back to INPUT on its pull-up.
-static void drivePulseLow(uint8_t pin) {
-  digitalWrite(pin, HIGH);
-  pinMode(pin, OUTPUT);
-  digitalWrite(pin, LOW);
-  delayMicroseconds(5);
-  digitalWrite(pin, HIGH);
-  pinMode(pin, INPUT);
-}
-
-static inline bool fastRead(uint8_t pin) {
-  return pin < 32 ? (REG_READ(GPIO_IN_REG) >> pin) & 1
-                  : (REG_READ(GPIO_IN1_REG) >> (pin - 32)) & 1;
-}
-
-// Sample the five Q readbacks continuously from t0 until the watched trace
-// falls, or the cap. `stop_on` is the trace whose fall ends the run, plus
-// RETRIGGER_TAIL_US to catch a second pulse; -1 = the gate.
-//
-// The loop is a busy-wait in loopTask, which blocks loop(), so no spool
-// write or upload runs during it. What can still stall it: on this core,
-// the flow and display ISRs (which is why a sweep refuses with either tap
-// on), the USB-serial interrupt, the FreeRTOS tick, and the higher-priority
-// arduino_events task (a Wi-Fi reconnect runs it); from the other core, a
-// flash write (NimBLE or Wi-Fi writing NVS disables the cache on both). An
-// edge seen late reads as a pulse a little long or short; an outlier run is
-// repeated, not believed, and a sweep that ran across a Wi-Fi reconnect is
-// run again.
-// A stall that hits every run alike is not an outlier and this cannot see
-// it -- hardware edge capture would; that is `drivetest`'s problem
-// (docs/build/drive-bench.md).
-static constexpr int64_t RETRIGGER_TAIL_US = 20000;
-static bool driveSample(int64_t t0, QTrace q[4], QTrace& gate, int stop_on) {
-  int64_t ended_at = -1;
-  for (;;) {
-    int64_t t = esp_timer_get_time() - t0;
-    for (int i = 0; i < 4; i++) q[i].feed(fastRead(DRIVE_CH[i].q), t);
-    gate.feed(fastRead(GATE_Q_PIN), t);   // pulled down: LOW with U3 out
-    const QTrace& s = stop_on < 0 ? gate : q[stop_on];
-    if (ended_at < 0 && s.fell()) ended_at = t;
-    if (ended_at >= 0 && t - ended_at > RETRIGGER_TAIL_US) return false;
-    if (t > DRIVE_CAP_US) return s.level;      // still high at the cap: held
-    if (!s.rose() && t > 5000) return false;   // never started
-  }
-}
-
-static void printTrace(Stream& out, const char* name, const QTrace& q) {
-  if (!q.rose()) { out.printf("#   %-16s no pulse\n", name); return; }
-  if (!q.fell()) { out.printf("#   %-16s rose +%.3f ms, still HIGH\n", name, q.rise_us / 1000.0); return; }
-  out.printf("#   %-16s %.3f ms (rise +%.3f ms, %u edges)\n", name,
-             q.width_us() / 1000.0, q.rise_us / 1000.0, (unsigned)q.edges);
-}
-
-// `drive status` | `drive gate [n]` | `drive fire <1-4> [n] [nopd]` | `drive direct <1-4> [n] [nopd]`
-static void runDrive(Stream& out, const String& arg) {
-  String a = arg; a.trim();
-  int sp = a.indexOf(' ');
-  String sub = sp < 0 ? a : a.substring(0, sp);
-  String rest = sp < 0 ? "" : a.substring(sp + 1);
-  rest.trim();
-
-  if (sub == "" || sub == "status") {
-    out.printf("# drive pins (nothing driven): GPIO38 en=%d  gate A̅=%d Q=%d\n",
-               digitalRead(GATE_EN_PIN), digitalRead(GATE_TRIG_PIN), digitalRead(GATE_Q_PIN));
-    for (int i = 0; i < 4; i++)
-      out.printf("#   ch%d %-16s A̅(GPIO%u)=%d  Q(GPIO%u)=%d\n", i + 1, DRIVE_CH[i].name,
-                 DRIVE_CH[i].trig, digitalRead(DRIVE_CH[i].trig), DRIVE_CH[i].q, digitalRead(DRIVE_CH[i].q));
-    out.println("# idle is: en 0, every A̅ 1, every Q 0 (Q pins pulled down: a missing chip reads 0)");
-    return;
-  }
-
-  bool gate_only = sub == "gate", fire = sub == "fire", direct = sub == "direct";
-  if (!gate_only && !fire && !direct) {
-    out.println("# drive status | drive gate [n] | drive fire <1-4> [n] [nopd] | drive direct <1-4> [n] [nopd]");
-    return;
-  }
-  // Arguments as whole words, in any order after the channel: a number is
-  // the run count, `nopd` (fire/direct only) drops the internal pull-down on
-  // the fired channel's readback for docs/build/drive-bench.md step 4 -- against a
-  // 10 K readback the ~45 K pull-down leaves a HIGH at ~2.7 V, 0.2 V over
-  // VIH. Anything else is refused by name, so `3nopd` cannot run silently
-  // with the pull-down still on.
-  int ch = -1, n = 1;
-  bool nopd = false, have_ch = gate_only, have_n = false;
-  while (rest.length()) {
-    int sp2 = rest.indexOf(' ');
-    String tok = sp2 < 0 ? rest : rest.substring(0, sp2);
-    rest = sp2 < 0 ? "" : rest.substring(sp2 + 1);
-    rest.trim();
-    bool numeric = tok.length() > 0 && isAllDigits(tok);
-    if (tok == "nopd") {
-      if (gate_only) { out.println("# drive: `nopd` is for fire/direct"); return; }
-      nopd = true;
-    } else if (numeric && !have_ch) {
-      ch = tok.toInt() - 1; have_ch = true;
-    } else if (numeric && !have_n) {
-      n = tok.toInt(); have_n = true;
-    } else {
-      out.printf("# drive: REFUSED — what is `%s`? (drive %s%s)\n", tok.c_str(),
-                 sub.c_str(), gate_only ? " [n]" : " <1-4> [n] [nopd]");
-      return;
-    }
-  }
-  if (!gate_only && (ch < 0 || ch > 3)) { out.println("# drive: channel 1-4"); return; }
-  // Refused, not clamped: 50 runs already block loop() for ~75 s, and the
-  // detector is checked once, before the first run.
-  if (n < 1 || n > 50) { out.println("# drive: REFUSED — run count 1-50"); return; }
-
-  // BENCH ONLY. Invariant 1 is held by the open drive-leg jumpers, which
-  // firmware cannot see; these refusals keep the tool off a live machine
-  // anyway, so it is never the reason a jumper mistake becomes a press.
-  if (detector.state() != ShotState::IDLE) {
-    out.println("# drive: REFUSED — the scale is armed or a shot is running");
-    return;
-  }
-  // Both taps off: their ISRs would stall the sampler, and with the display
-  // ISR off the J5 pads can be read here as `pins` reads them.
-  if (display_on || flow_on) {
-    out.println("# drive: REFUSED — `display off` and `flow off` first (docs/build/drive-bench.md)");
-    return;
-  }
-  // On the machine? J5's clock and data idle HIGH on the machine's 4.7 K
-  // pull-ups whenever J5 is plugged and the machine is on, and read LOW
-  // through the board's own 16.4 K shunts unplugged; J4's `#` reads HIGH
-  // plugged with the turbine parked open, LOW through its 220 K shunt
-  // unplugged. A live bus pulls both J5 lines LOW for part of every 41 ms
-  // frame, so one read is not enough: watch for 50 ms, refuse on any HIGH.
-  // J2 is in the set for a held lever only -- it carries no ground, so with
-  // J4 and J5 unplugged its lines read LOW whether or not it is plugged.
-  // None of this sees a harness plugged into a machine that is OFF.
-  makeTapPinsReadable();
-  {
-    int64_t w0 = esp_timer_get_time();
-    while (esp_timer_get_time() - w0 < 50000)
-      for (const TapPin& t : TAP_PINS)
-        if (gpio_get_level((gpio_num_t)t.pin)) {
-          out.printf("# drive: REFUSED — %s/GPIO%u read HIGH, so a harness is on a powered"
-                     " machine. Bench only: J2, J4 and J5 unplugged (docs/build/drive-bench.md).\n",
-                     t.name, t.pin);
-          out.println("# off the machine every one of these reads 0; a J5 line can read 0"
-                      " mid-frame, so a 0 below does not clear it:");
-          printPinLevels(out);
-          noteLoopBlocked();
-          return;
-        }
-  }
-
-  out.println("# ***********************************************************");
-  out.println("# * DRIVE BENCH: fires 74HC221 channels one at a time.");
-  out.println("# * Off the machine only, drive-leg jumpers (a1)(a2) OPEN.");
-  out.println("# * loop() blocks up to ~1.5 s per run; scales and uploads stall.");
-  out.println("# ***********************************************************");
-
-  const int no_pd_pin = nopd ? DRIVE_CH[ch].q : -1;   // the same in every release of the sweep
-  WidthStats ws;
-  uint16_t bad = 0;
-  int done = 0;
-  bool aborted = false;
-  for (int run = 0; run < n; run++) {
-    driveRelease(no_pd_pin);
-    delayMicroseconds(100);   // let the pulls settle the just-released pins
-    // Every A̅ an armed R̅ rise could fire must read HIGH, and every Q LOW,
-    // first (docs/reference/drive.md: never let R̅ rise without reading them).
-    bool idle = digitalRead(GATE_TRIG_PIN) == HIGH && digitalRead(GATE_EN_PIN) == LOW
-             && digitalRead(GATE_Q_PIN) == LOW;
-    for (const DriveChan& c : DRIVE_CH)
-      idle = idle && digitalRead(c.trig) == HIGH && digitalRead(c.q) == LOW;
-    if (!idle) {
-      out.println("# drive: ABORTED — not idle (an A̅ low, a Q high, or the arm net high). See `drive status`.");
-      aborted = true;
-      break;
-    }
-    QTrace q[4], gate;
-    bool held;
-    int64_t t0;
-    // Arm: GPIO38 high. With the gate fitted that only enables it (its A̅ is
-    // high, so the R̅ rise is inert); in the no-gate rework (`direct`) it
-    // drives the tied R̅ net and arms the four drive channels.
-    digitalWrite(GATE_EN_PIN, HIGH);
-    pinMode(GATE_EN_PIN, OUTPUT);
-    delayMicroseconds(50);
-    if (gate_only) {
-      t0 = esp_timer_get_time();
-      drivePulseLow(GATE_TRIG_PIN);
-      held = driveSample(t0, q, gate, -1);
-    } else {
-      if (fire) {
-        drivePulseLow(GATE_TRIG_PIN);
-        int64_t g0 = esp_timer_get_time();
-        while (!digitalRead(GATE_Q_PIN) && esp_timer_get_time() - g0 < 1000) {}
-        if (!digitalRead(GATE_Q_PIN)) {
-          driveRelease(no_pd_pin);
-          out.println("# drive: ABORTED — the gate did not fire (U3 or its 1 K out? `direct` is the no-gate build)");
-          aborted = true;
-          break;
-        }
-        // The gate is already high when the drive fires; its trace starts at
-        // the drive trigger, so its "width" here is not the gate's width.
-        gate.feed(true, 0);
-      }
-      t0 = esp_timer_get_time();
-      drivePulseLow(DRIVE_CH[ch].trig);
-      held = driveSample(t0, q, gate, ch);
-    }
-    driveRelease(no_pd_pin);   // disarm unconditionally: ends any pulse still running
-
-    const QTrace& fired = gate_only ? gate : q[ch];
-    const QTrace* others[4];
-    uint8_t no = 0;
-    for (int i = 0; i < 4; i++) if (i != ch) others[no++] = &q[i];
-    BenchVerdict v = judge(fired, (fire ? &gate : nullptr), others, no, held);
-    out.printf("# run %d/%d: %s\n", run + 1, n, verdictName(v));
-    if (gate_only) printTrace(out, "gate", gate);
-    else {
-      printTrace(out, DRIVE_CH[ch].name, q[ch]);
-      if (fire) printTrace(out, "gate, from trig", gate);
-    }
-    for (int i = 0; i < 4; i++)
-      if ((gate_only || i != ch) && q[i].edges) printTrace(out, DRIVE_CH[i].name, q[i]);
-    if (v == BenchVerdict::OK) { ws.add(fired.width_us()); }
-    else bad++;
-    done++;
-    delay(500);   // a gap between runs; the '221s are non-retriggerable anyway
-  }
-  driveRelease();
-  // Printed on an abort too: the runs already finished are still data, but
-  // the line says the sweep did not complete.
-  const char* ab = aborted ? "ABORTED " : "";
-  if (ws.n)
-    out.printf("# %s%s: %d of %d runs, n=%u ok  min %.3f  mean %.3f  max %.3f ms  (%u bad)\n",
-               ab, gate_only ? "gate" : DRIVE_CH[ch].name, done, n, (unsigned)ws.n,
-               ws.min_us / 1000.0, ws.mean_us() / 1000.0, ws.max_us / 1000.0, (unsigned)bad);
-  else
-    out.printf("# %s%d of %d runs, no good runs (%u bad)\n", ab, done, n, (unsigned)bad);
-  // The sweep needed `display off` and `flow off`, and both are SAVED. A board
-  // back on the machine with them off logs no flow, boiler temperature or
-  // setpoint -- and with the display off the brew guard loses its TIMER
-  // branch, so a 1Cup/2Cup shot whose press the poller missed is unguarded
-  // and flash can be written mid-shot (invariant 2).
-  out.println("# REMINDER: `display on` and `flow on` before this board goes back on the"
-              " machine. Display off also weakens the brew guard: a missed 1Cup/2Cup press"
-              " goes unguarded (invariant 2).");
-  noteLoopBlocked();
-}
-
-static void handleCommand(String line, Stream& out) {
-  line.trim();
-  if (line.isEmpty()) return;
-  int sp = line.indexOf(' ');
-  String cmd = sp < 0 ? line : line.substring(0, sp);
-  String arg = sp < 0 ? "" : line.substring(sp + 1);
-
-  if (cmd == "help" || cmd == "h") {
-    out.println("# status|s  tare|t  raw|r  verbose|v  display [on|off]  flow [on|off|filter <us>]  switches [on|off]  pins  selftest [n] [hz]  drive [status|gate|fire|direct]  ls  dump <file>  rm <file>  format  fake  net  scales  assign <yield|dose> <mac|last>  set <ssid|pass|endpoint> <val>  reboot [force]");
-  } else if (cmd == "status" || cmd == "s") {
-    out.printf("# yield: state=%d mac=%s | dose: state=%d mac=%s\n",
-               (int)scales.slotState(ScaleRole::YIELD), scales.slotMac(ScaleRole::YIELD).c_str(),
-               (int)scales.slotState(ScaleRole::DOSE),
-               scales.slotMac(ScaleRole::DOSE).isEmpty() ? "(unbound)" : scales.slotMac(ScaleRole::DOSE).c_str());
-    out.printf("# detector=%s flow=%ld mg/s | spool=%u pending | heap=%lu\n",
-               stateName(detector.state()), (long)detector.flowNowMgps(),
-               (unsigned)spool.pendingCount(), (unsigned long)ESP.getFreeHeap());
-    if (display_on) printDisplay(out);
-    printMachine(out);
-  } else if (cmd == "display") {
-    if (arg == "on" || arg == "off") {
-      bool on = (arg == "on");
-      // Same guard as flow/switches. `display on` detaches the ISR, zeroes
-      // the ring, discards the in-flight frame via beginCapture() and zeroes
-      // the counters, on top of the NVS write. And the procedure for the
-      // dropped-edge experiment is "`display on` to zero the counters, then
-      // one flush", which is exactly what an operator types around a brew.
-      ShotState st_now = detector.state();
-      if (st_now == ShotState::POURING || st_now == ShotState::SETTLING) {
-        out.println("# refused — a shot is in progress"
-                    " (this would drop the in-flight frame and stall on flash)");
-        printDisplay(out);
-        return;
-      }
-      Preferences p;
-      p.begin("espl", false);
-      p.putBool("display", on);
-      p.end();
-      displaySetEnabled(on);
-    }
-    printDisplay(out);
-  } else if (cmd == "flow" || cmd == "switches") {
-    // Persisted in NVS exactly like `display`: the taps go in one at a time,
-    // and a reboot must not silently re-enable an input whose wire is out.
-    bool is_flow = (cmd == "flow");
-    bool is_filter = is_flow && arg.startsWith("filter");
-    // A bare `flow filter` is a QUERY and must not be refused: it writes
-    // nothing and changes no counting basis, and with the tap off
-    // printMachine does not show the width, so the query is the only way to
-    // read it.
-    bool is_filter_set = is_filter && arg.substring(6).length() > 0;
-    bool mutating = is_filter_set || arg == "on" || arg == "off";
-
-    // ONE GUARD FOR EVERY MUTATING FORM, including `filter`: inlet_pulses is
-    // a delta on flow.total(), so changing the window mid-pour changes the
-    // counting basis inside one record, and nothing in the record says which
-    // width produced it (SPOOL_FLAG_FLOW_TAP only says the tap was live;
-    // firmware_version is the same either way).
-    //
-    // The rule is general but the enforcement is not: `set`, `rm`, `fake` and
-    // `dump` all touch flash with no such check.
-    if (mutating) {
-      ShotState st_now = detector.state();
-      if (st_now == ShotState::POURING || st_now == ShotState::SETTLING) {
-        // Two reasons, the same as for the flow/switches guard: an NVS
-        // write is tens of ms of flash, which invariant 2 forbids during a
-        // shot; and changing the tap or the filter width mid-pour changes the
-        // counting basis inside a single record, which nothing in that record
-        // would say.
-        out.println("# refused — a shot is in progress"
-                    " (flash write, and a mid-shot change to the counting basis)");
-        printMachine(out);
-        return;
-      }
-    }
-
-    if (is_filter) {
-      String v = arg.substring(6); v.trim();
-      if (!v.length()) {
-        out.printf("# flow filter = %lu us (usage: flow filter <microseconds>)\n",
-                   (unsigned long)flow.minPeriodUs());
-      } else {
-        // Digits only. String::toInt() is atol-shaped and yields 0 for
-        // non-numeric text, so `flow filter abc` would pass the range check
-        // and set 0, the one value that disables filtering entirely and makes
-        // the next flush read as raw edge counts.
-        bool numeric = isAllDigits(v);
-        uint32_t us = numeric ? (uint32_t)v.toInt() : 0;
-        if (!numeric) {
-          out.printf("# refused — '%s' is not a number\n", v.c_str());
-        } else if (us > 100000) {
-          out.println("# refused — a filter above 100 ms would reject real flow");
-        } else {
-          flow.setMinPeriodUs(us);
-          out.printf("# flow filter = %lu us%s\n", (unsigned long)us,
-                     us == 0 ? "  *** OFF — EVERY EDGE COUNTS, including hash ***" : "");
-          out.println("# NOT persisted; a reboot restores 2000 us.");
-          // `flow on` resets only `rejected`/`dropped`. `counted` is never
-          // reset by design (the detector takes a difference across it), and
-          // `counted` is what prints as pulses= and is the ONLY number the
-          // counts-per-gram comparison uses. So this hint must not say that
-          // `flow on` zeroes the counters: the operator would read a
-          // cumulative figure as a per-run one.
-          out.println("# To compare runs: note pulses= BEFORE and AFTER each"
-                      " run and subtract. 'flow on' does NOT zero pulses=.");
-        }
-      }
-      printMachine(out);
-      return;
-    }
-
-    if (arg == "on" || arg == "off") {
-      bool on = (arg == "on");
-      Preferences p;
-      p.begin("espl", false);
-      p.putBool(is_flow ? "flow" : "switches", on);
-      p.end();
-      if (is_flow) { flowSetEnabled(on); flow_tap_shot = false; }
-      else switchesSetEnabled(on);
-    }
-    printMachine(out);
-  } else if (cmd == "pins") {
-    printPins(out);
-  } else if (cmd == "drive") {
-    runDrive(out, arg);
-  } else if (cmd == "selftest") {
-    int sp2 = arg.indexOf(' ');
-    uint32_t n  = arg.isEmpty() ? 500 : (uint32_t)(sp2 < 0 ? arg : arg.substring(0, sp2)).toInt();
-    uint32_t hz = sp2 < 0 ? 100 : (uint32_t)arg.substring(sp2 + 1).toInt();
-    runSelfTest(out, n, hz);
-  } else if (cmd == "tare" || cmd == "t") {
-    out.printf("# tare: %s\n", scales.tare(ScaleRole::YIELD) ? "sent" : "not connected");
-  } else if (cmd == "raw" || cmd == "r") {
-    raw_stream = !raw_stream;
-    out.printf("# raw stream %s\n", raw_stream ? "on" : "off");
-  } else if (cmd == "verbose" || cmd == "v") {
-    static bool verbose = false;
-    verbose = !verbose;
-    scales.setVerbose(verbose);
-    out.printf("# verbose %s\n", verbose ? "on" : "off");
-  } else if (cmd == "ls") {
-    spool.list(out);
-  } else if (cmd == "dump") {
-    spool.dump(arg, out);
-  } else if (cmd == "rm") {
-    out.printf("# rm %s: %s\n", arg.c_str(), spool.remove(arg) ? "ok" : "failed");
-  } else if (cmd == "format") {
-    // Formatting is a deliberate act: LittleFS.begin() must never do it by
-    // itself on a mount failure, which would destroy every unsent shot.
-    // Needed once on a blank partition; never otherwise.
-    if (detector.state() != ShotState::IDLE) {
-      // ARMED is the ordinary resting state with a cup on the scale (it is
-      // "stable at ANY value", see armed_test), so say which it is rather
-      // than claiming a shot is running when one usually is not.
-      out.printf("# format: REFUSED — detector is %s. Take the cup off the"
-                 " scale (or wait for the shot to finish) and retry.\n",
-                 stateName(detector.state()));
-    } else if (arg != "yes") {
-      // Count the quarantined records too. pendingCount() deliberately skips
-      // /spool/bad, and this prompt, the one thing between the operator and
-      // an irreversible erase, must not undercount exactly the records that
-      // are already in trouble and that format also destroys.
-      out.printf("# format: ERASES EVERYTHING on the spool: %u pending record(s)"
-                 " and %u quarantined. There is no undo. Type 'format yes'.\n",
-                 (unsigned)(spool_ok ? spool.pendingCount() : 0),
-                 (unsigned)(spool_ok ? spool.quarantinedCount() : 0));
-    } else {
-      out.println("# format: erasing…");
-      bool ok = LittleFS.format();
-      // Re-probe UNCONDITIONALLY. Short-circuiting on `ok` would leave a
-      // format that failed before unmounting (wrong partition label, busy)
-      // with a perfectly healthy filesystem and spool_ok stuck false, and
-      // the device would silently stop persisting every shot until reboot:
-      // invariant 6 broken by the error path of the command that exists to
-      // protect it.
-      spool_ok = LittleFS.begin(false, "/littlefs", 10, "littlefs") && spool.begin();
-      out.printf("# format: %s, spool %s\n", ok ? "done" : "FAILED",
-                 spool_ok ? "ready" : "UNAVAILABLE");
-      // spool.begin() redraws boot_id and resets seq, so the server's
-      // (device, boot_id, seq) idempotency key changes here. Harmless after
-      // an erase, worth knowing.
-
-    }
-  } else if (cmd == "fake") {
-    spoolFakeShot(out);
-  } else if (cmd == "net") {
-    net.status(out);
-  } else if (cmd == "scales") {
-    scales.listDiscovered(out);
-  } else if (cmd == "assign") {
-    int sp2 = arg.indexOf(' ');
-    String which = sp2 < 0 ? arg : arg.substring(0, sp2);
-    String mac = sp2 < 0 ? "" : arg.substring(sp2 + 1);
-    if ((which != "yield" && which != "dose") || mac.isEmpty()) {
-      out.println("# usage: assign <yield|dose> <mac|last>");
-    } else {
-      scales.assign(which == "yield" ? ScaleRole::YIELD : ScaleRole::DOSE, mac, out);
-    }
-  } else if (cmd == "set") {
-    int sp2 = arg.indexOf(' ');
-    String key = sp2 < 0 ? arg : arg.substring(0, sp2);
-    String val = sp2 < 0 ? "" : arg.substring(sp2 + 1);
-    const char* nvs_key = key == "ssid" ? "wifi_ssid"
-                        : key == "pass" ? "wifi_pass"
-                        : key == "endpoint" ? "endpoint" : nullptr;
-    if (!nvs_key || val.isEmpty()) {
-      out.println("# usage: set <ssid|pass|endpoint> <value>");
-    } else {
-      Preferences p;
-      p.begin("espl", false);
-      p.putString(nvs_key, val);
-      p.end();
-      out.printf("# %s saved to NVS — 'reboot' to apply\n", nvs_key);
-    }
-  } else if (cmd == "reboot") {
-    int still = writeAllHeld("reboot");
-    if (still > 0 && arg != "force") {
-      out.printf("# %d shot(s) held in RAM could not be written -- a reboot loses them."
-                 " Fix the spool, or 'reboot force' to lose them.\n", still);
-      return;
-    }
-    out.println("# rebooting");
-    out.flush();
-    ESP.restart();
-  } else {
-    out.printf("# unknown command: %s ('help' lists them)\n", cmd.c_str());
-  }
-}
-
-// The CLI answers on both ports: USB CDC (Serial, also the data stream) and
-// the UART bridge (Serial0, also the debug log) — whichever the cable is in.
-static void pollSerial(Stream& in) {
-  static String lines[2];
-  String& line = lines[&in == (Stream*)&Serial ? 0 : 1];
-  while (in.available()) {
-    char c = in.read();
-    if (c == '\n' || c == '\r') {
-      if (line.length()) handleCommand(line, in);
-      line = "";
-    } else if (line.length() < 96) {
-      line += c;
-    }
   }
 }
 

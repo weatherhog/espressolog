@@ -3,7 +3,7 @@
 
 // Bench timing of the drive side's 74HC221 channels through their Q
 // readbacks (docs/build/drive-bench.md). Pure logic, host-tested
-// (test/host/drive_bench_test.cpp); main.cpp's `drive` command owns the
+// (test/host/drive_bench_test.cpp); drive_cmd.cpp's `drive` command owns the
 // pins and feeds this with sampled levels.
 //
 // This is a bench tool, not the on-machine self-test (`drivetest`). It times

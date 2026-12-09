@@ -1,0 +1,300 @@
+// The bench `drive` command.
+#include "app.h"
+
+// ---- drive side, BENCH ONLY (docs/build/drive-bench.md) --------------------------
+// The 74HC221 drive block's pins, fixed by the drive layout
+// (docs/reference/board.md, the GPIO map; docs/reference/drive.md;
+// on the PCB hardware/pcb/gen_schematic.py, the devkit maps A and K).
+// Channel n's trigger fires U1/U2 and its Q comes back through 1 K.
+struct DriveChan { const char* name; uint8_t trig; uint8_t q; };
+static constexpr DriveChan DRIVE_CH[4] = {
+  // Chip and pins as on the PCB, where the '221s are crossed (U1 drives
+  // photoMOS 1 of each chain, U2 photoMOS 2).
+  { "1Cup photoMOS 1", 42, 11 },    // U1 ch1: pin 1 A̅, pin 13 Q. Not GPIO1,
+                                     // which is ADC1 and reads the J3 NTC
+  { "1Cup photoMOS 2", 41, 2  },    // U2 ch1: pin 1 A̅, pin 13 Q
+  { "2Cup photoMOS 1", 40, 47 },    // U1 ch2: pin 9 A̅, pin 5 Q
+  { "2Cup photoMOS 2", 39, 21 },    // U2 ch2: pin 9 A̅, pin 5 Q
+};
+static constexpr uint8_t GATE_EN_PIN   = 38;   // U3 R̅, 10 K pull-down
+static constexpr uint8_t GATE_TRIG_PIN = 10;   // U3 A̅, 10 K pull-up
+static constexpr uint8_t GATE_Q_PIN    = 9;    // U3 Q (the tied R̅ net), via 1 K
+// The run's hard cap: past this GPIO38 drops whatever Q is doing. Above
+// the gate's 500 ms worst-corner cap, so a held gate shows as HELD rather
+// than being cut at its own nominal end; far under the ~2 s reprogram
+// threshold — which only matters with a drive-leg jumper fitted, which
+// this tool is never run with.
+static constexpr int64_t DRIVE_CAP_US = 1000000;
+
+// Every drive pin an INPUT, GPIO38's latch written LOW first so a later
+// pinMode(OUTPUT) cannot drive it HIGH from a latch a CPU reset left at 1
+// (docs/reference/drive.md, "Firmware rules"). The external
+// pulls hold the levels: A̅ high, R̅ low. Called at boot and after every run.
+//
+// The five Q readbacks get the internal pull-down (~45 K, against a '221's
+// push-pull output through 1 K, so it never shifts a level): a readback
+// whose chip or 1 K is out -- U3 on the Phase-0 board, any chip not yet in
+// its socket -- reads LOW instead of floating, so a missing chip shows as
+// NO PULSE rather than as noise, and no build needs a special case.
+//
+// `no_pd_pin` (the `nopd` option) is the one readback left without it, so a
+// sweep's every release keeps the same condition. That pin floats when its
+// chip or 1 K is out, and then can trip the idle check at random instead of
+// showing NO PULSE.
+void driveRelease(int no_pd_pin) {
+  digitalWrite(GATE_EN_PIN, LOW);
+  pinMode(GATE_EN_PIN, INPUT);
+  pinMode(GATE_TRIG_PIN, INPUT);
+  pinMode(GATE_Q_PIN, INPUT_PULLDOWN);
+  for (const DriveChan& c : DRIVE_CH) {
+    pinMode(c.trig, INPUT);
+    pinMode(c.q, c.q == no_pd_pin ? INPUT : INPUT_PULLDOWN);
+  }
+}
+
+// One falling edge on a trigger: latch HIGH before OUTPUT, so the pin never
+// drives A̅ low by accident (pinMode sets the mode, not the level), then a
+// few µs low, then back to INPUT on its pull-up.
+static void drivePulseLow(uint8_t pin) {
+  digitalWrite(pin, HIGH);
+  pinMode(pin, OUTPUT);
+  digitalWrite(pin, LOW);
+  delayMicroseconds(5);
+  digitalWrite(pin, HIGH);
+  pinMode(pin, INPUT);
+}
+
+static inline bool fastRead(uint8_t pin) {
+  return pin < 32 ? (REG_READ(GPIO_IN_REG) >> pin) & 1
+                  : (REG_READ(GPIO_IN1_REG) >> (pin - 32)) & 1;
+}
+
+// Sample the five Q readbacks continuously from t0 until the watched trace
+// falls, or the cap. `stop_on` is the trace whose fall ends the run, plus
+// RETRIGGER_TAIL_US to catch a second pulse; -1 = the gate.
+//
+// The loop is a busy-wait in loopTask, which blocks loop(), so no spool
+// write or upload runs during it. What can still stall it: on this core,
+// the flow and display ISRs (which is why a sweep refuses with either tap
+// on), the USB-serial interrupt, the FreeRTOS tick, and the higher-priority
+// arduino_events task (a Wi-Fi reconnect runs it); from the other core, a
+// flash write (NimBLE or Wi-Fi writing NVS disables the cache on both). An
+// edge seen late reads as a pulse a little long or short; an outlier run is
+// repeated, not believed, and a sweep that ran across a Wi-Fi reconnect is
+// run again.
+// A stall that hits every run alike is not an outlier and this cannot see
+// it -- hardware edge capture would; that is `drivetest`'s problem
+// (docs/build/drive-bench.md).
+static constexpr int64_t RETRIGGER_TAIL_US = 20000;
+static bool driveSample(int64_t t0, QTrace q[4], QTrace& gate, int stop_on) {
+  int64_t ended_at = -1;
+  for (;;) {
+    int64_t t = esp_timer_get_time() - t0;
+    for (int i = 0; i < 4; i++) q[i].feed(fastRead(DRIVE_CH[i].q), t);
+    gate.feed(fastRead(GATE_Q_PIN), t);   // pulled down: LOW with U3 out
+    const QTrace& s = stop_on < 0 ? gate : q[stop_on];
+    if (ended_at < 0 && s.fell()) ended_at = t;
+    if (ended_at >= 0 && t - ended_at > RETRIGGER_TAIL_US) return false;
+    if (t > DRIVE_CAP_US) return s.level;      // still high at the cap: held
+    if (!s.rose() && t > 5000) return false;   // never started
+  }
+}
+
+static void printTrace(Stream& out, const char* name, const QTrace& q) {
+  if (!q.rose()) { out.printf("#   %-16s no pulse\n", name); return; }
+  if (!q.fell()) { out.printf("#   %-16s rose +%.3f ms, still HIGH\n", name, q.rise_us / 1000.0); return; }
+  out.printf("#   %-16s %.3f ms (rise +%.3f ms, %u edges)\n", name,
+             q.width_us() / 1000.0, q.rise_us / 1000.0, (unsigned)q.edges);
+}
+
+// `drive status` | `drive gate [n]` | `drive fire <1-4> [n] [nopd]` | `drive direct <1-4> [n] [nopd]`
+void runDrive(Stream& out, const String& arg) {
+  String a = arg; a.trim();
+  int sp = a.indexOf(' ');
+  String sub = sp < 0 ? a : a.substring(0, sp);
+  String rest = sp < 0 ? "" : a.substring(sp + 1);
+  rest.trim();
+
+  if (sub == "" || sub == "status") {
+    out.printf("# drive pins (nothing driven): GPIO38 en=%d  gate A̅=%d Q=%d\n",
+               digitalRead(GATE_EN_PIN), digitalRead(GATE_TRIG_PIN), digitalRead(GATE_Q_PIN));
+    for (int i = 0; i < 4; i++)
+      out.printf("#   ch%d %-16s A̅(GPIO%u)=%d  Q(GPIO%u)=%d\n", i + 1, DRIVE_CH[i].name,
+                 DRIVE_CH[i].trig, digitalRead(DRIVE_CH[i].trig), DRIVE_CH[i].q, digitalRead(DRIVE_CH[i].q));
+    out.println("# idle is: en 0, every A̅ 1, every Q 0 (Q pins pulled down: a missing chip reads 0)");
+    return;
+  }
+
+  bool gate_only = sub == "gate", fire = sub == "fire", direct = sub == "direct";
+  if (!gate_only && !fire && !direct) {
+    out.println("# drive status | drive gate [n] | drive fire <1-4> [n] [nopd] | drive direct <1-4> [n] [nopd]");
+    return;
+  }
+  // Arguments as whole words, in any order after the channel: a number is
+  // the run count, `nopd` (fire/direct only) drops the internal pull-down on
+  // the fired channel's readback for docs/build/drive-bench.md step 4 -- against a
+  // 10 K readback the ~45 K pull-down leaves a HIGH at ~2.7 V, 0.2 V over
+  // VIH. Anything else is refused by name, so `3nopd` cannot run silently
+  // with the pull-down still on.
+  int ch = -1, n = 1;
+  bool nopd = false, have_ch = gate_only, have_n = false;
+  while (rest.length()) {
+    int sp2 = rest.indexOf(' ');
+    String tok = sp2 < 0 ? rest : rest.substring(0, sp2);
+    rest = sp2 < 0 ? "" : rest.substring(sp2 + 1);
+    rest.trim();
+    bool numeric = tok.length() > 0 && isAllDigits(tok);
+    if (tok == "nopd") {
+      if (gate_only) { out.println("# drive: `nopd` is for fire/direct"); return; }
+      nopd = true;
+    } else if (numeric && !have_ch) {
+      ch = tok.toInt() - 1; have_ch = true;
+    } else if (numeric && !have_n) {
+      n = tok.toInt(); have_n = true;
+    } else {
+      out.printf("# drive: REFUSED — what is `%s`? (drive %s%s)\n", tok.c_str(),
+                 sub.c_str(), gate_only ? " [n]" : " <1-4> [n] [nopd]");
+      return;
+    }
+  }
+  if (!gate_only && (ch < 0 || ch > 3)) { out.println("# drive: channel 1-4"); return; }
+  // Refused, not clamped: 50 runs already block loop() for ~75 s, and the
+  // detector is checked once, before the first run.
+  if (n < 1 || n > 50) { out.println("# drive: REFUSED — run count 1-50"); return; }
+
+  // BENCH ONLY. Invariant 1 is held by the open drive-leg jumpers, which
+  // firmware cannot see; these refusals keep the tool off a live machine
+  // anyway, so it is never the reason a jumper mistake becomes a press.
+  if (detector.state() != ShotState::IDLE) {
+    out.println("# drive: REFUSED — the scale is armed or a shot is running");
+    return;
+  }
+  // Both taps off: their ISRs would stall the sampler, and with the display
+  // ISR off the J5 pads can be read here as `pins` reads them.
+  if (display_on || flow_on) {
+    out.println("# drive: REFUSED — `display off` and `flow off` first (docs/build/drive-bench.md)");
+    return;
+  }
+  // On the machine? J5's clock and data idle HIGH on the machine's 4.7 K
+  // pull-ups whenever J5 is plugged and the machine is on, and read LOW
+  // through the board's own 16.4 K shunts unplugged; J4's `#` reads HIGH
+  // plugged with the turbine parked open, LOW through its 220 K shunt
+  // unplugged. A live bus pulls both J5 lines LOW for part of every 41 ms
+  // frame, so one read is not enough: watch for 50 ms, refuse on any HIGH.
+  // J2 is in the set for a held lever only -- it carries no ground, so with
+  // J4 and J5 unplugged its lines read LOW whether or not it is plugged.
+  // None of this sees a harness plugged into a machine that is OFF.
+  makeTapPinsReadable();
+  {
+    int64_t w0 = esp_timer_get_time();
+    while (esp_timer_get_time() - w0 < 50000)
+      for (const TapPin& t : TAP_PINS)
+        if (gpio_get_level((gpio_num_t)t.pin)) {
+          out.printf("# drive: REFUSED — %s/GPIO%u read HIGH, so a harness is on a powered"
+                     " machine. Bench only: J2, J4 and J5 unplugged (docs/build/drive-bench.md).\n",
+                     t.name, t.pin);
+          out.println("# off the machine every one of these reads 0; a J5 line can read 0"
+                      " mid-frame, so a 0 below does not clear it:");
+          printPinLevels(out);
+          noteLoopBlocked();
+          return;
+        }
+  }
+
+  out.println("# ***********************************************************");
+  out.println("# * DRIVE BENCH: fires 74HC221 channels one at a time.");
+  out.println("# * Off the machine only, drive-leg jumpers (a1)(a2) OPEN.");
+  out.println("# * loop() blocks up to ~1.5 s per run; scales and uploads stall.");
+  out.println("# ***********************************************************");
+
+  const int no_pd_pin = nopd ? DRIVE_CH[ch].q : -1;   // the same in every release of the sweep
+  WidthStats ws;
+  uint16_t bad = 0;
+  int done = 0;
+  bool aborted = false;
+  for (int run = 0; run < n; run++) {
+    driveRelease(no_pd_pin);
+    delayMicroseconds(100);   // let the pulls settle the just-released pins
+    // Every A̅ an armed R̅ rise could fire must read HIGH, and every Q LOW,
+    // first (docs/reference/drive.md: never let R̅ rise without reading them).
+    bool idle = digitalRead(GATE_TRIG_PIN) == HIGH && digitalRead(GATE_EN_PIN) == LOW
+             && digitalRead(GATE_Q_PIN) == LOW;
+    for (const DriveChan& c : DRIVE_CH)
+      idle = idle && digitalRead(c.trig) == HIGH && digitalRead(c.q) == LOW;
+    if (!idle) {
+      out.println("# drive: ABORTED — not idle (an A̅ low, a Q high, or the arm net high). See `drive status`.");
+      aborted = true;
+      break;
+    }
+    QTrace q[4], gate;
+    bool held;
+    int64_t t0;
+    // Arm: GPIO38 high. With the gate fitted that only enables it (its A̅ is
+    // high, so the R̅ rise is inert); in the no-gate rework (`direct`) it
+    // drives the tied R̅ net and arms the four drive channels.
+    digitalWrite(GATE_EN_PIN, HIGH);
+    pinMode(GATE_EN_PIN, OUTPUT);
+    delayMicroseconds(50);
+    if (gate_only) {
+      t0 = esp_timer_get_time();
+      drivePulseLow(GATE_TRIG_PIN);
+      held = driveSample(t0, q, gate, -1);
+    } else {
+      if (fire) {
+        drivePulseLow(GATE_TRIG_PIN);
+        int64_t g0 = esp_timer_get_time();
+        while (!digitalRead(GATE_Q_PIN) && esp_timer_get_time() - g0 < 1000) {}
+        if (!digitalRead(GATE_Q_PIN)) {
+          driveRelease(no_pd_pin);
+          out.println("# drive: ABORTED — the gate did not fire (U3 or its 1 K out? `direct` is the no-gate build)");
+          aborted = true;
+          break;
+        }
+        // The gate is already high when the drive fires; its trace starts at
+        // the drive trigger, so its "width" here is not the gate's width.
+        gate.feed(true, 0);
+      }
+      t0 = esp_timer_get_time();
+      drivePulseLow(DRIVE_CH[ch].trig);
+      held = driveSample(t0, q, gate, ch);
+    }
+    driveRelease(no_pd_pin);   // disarm unconditionally: ends any pulse still running
+
+    const QTrace& fired = gate_only ? gate : q[ch];
+    const QTrace* others[4];
+    uint8_t no = 0;
+    for (int i = 0; i < 4; i++) if (i != ch) others[no++] = &q[i];
+    BenchVerdict v = judge(fired, (fire ? &gate : nullptr), others, no, held);
+    out.printf("# run %d/%d: %s\n", run + 1, n, verdictName(v));
+    if (gate_only) printTrace(out, "gate", gate);
+    else {
+      printTrace(out, DRIVE_CH[ch].name, q[ch]);
+      if (fire) printTrace(out, "gate, from trig", gate);
+    }
+    for (int i = 0; i < 4; i++)
+      if ((gate_only || i != ch) && q[i].edges) printTrace(out, DRIVE_CH[i].name, q[i]);
+    if (v == BenchVerdict::OK) { ws.add(fired.width_us()); }
+    else bad++;
+    done++;
+    delay(500);   // a gap between runs; the '221s are non-retriggerable anyway
+  }
+  driveRelease();
+  // Printed on an abort too: the runs already finished are still data, but
+  // the line says the sweep did not complete.
+  const char* ab = aborted ? "ABORTED " : "";
+  if (ws.n)
+    out.printf("# %s%s: %d of %d runs, n=%u ok  min %.3f  mean %.3f  max %.3f ms  (%u bad)\n",
+               ab, gate_only ? "gate" : DRIVE_CH[ch].name, done, n, (unsigned)ws.n,
+               ws.min_us / 1000.0, ws.mean_us() / 1000.0, ws.max_us / 1000.0, (unsigned)bad);
+  else
+    out.printf("# %s%d of %d runs, no good runs (%u bad)\n", ab, done, n, (unsigned)bad);
+  // The sweep needed `display off` and `flow off`, and both are SAVED. A board
+  // back on the machine with them off logs no flow, boiler temperature or
+  // setpoint -- and with the display off the brew guard loses its TIMER
+  // branch, so a 1Cup/2Cup shot whose press the poller missed is unguarded
+  // and flash can be written mid-shot (invariant 2).
+  out.println("# REMINDER: `display on` and `flow on` before this board goes back on the"
+              " machine. Display off also weakens the brew guard: a missed 1Cup/2Cup press"
+              " goes unguarded (invariant 2).");
+  noteLoopBlocked();
+}

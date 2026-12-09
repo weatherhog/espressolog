@@ -29,7 +29,7 @@ matches the design**: that needs a review against
 [`docs/reference/board.md`](../../docs/reference/board.md),
 [`docs/reference/taps-and-dividers.md`](../../docs/reference/taps-and-dividers.md),
 [`docs/reference/drive.md`](../../docs/reference/drive.md) and
-`firmware/src/main.cpp`.
+`firmware/src/app.h` and `firmware/src/drive_cmd.cpp`.
 
 Needs KiCad 10. Outputs go to `build/`, which is not committed.
 

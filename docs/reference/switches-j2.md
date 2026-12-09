@@ -186,7 +186,7 @@ ground, with the junction on a GPIO**:
   the source for the drive stage and ends at open jumpers there. On the
   PCB the lever harness plugs into the board, so position 1 also passes
   through it to the machine.
-- The pins are named in `firmware/src/main.cpp` (`SW_PINS`). The firmware's
+- The pins are named in `firmware/src/app.h` (`SW_PINS`). The firmware's
   line order is 1Cup, 2Cup, steam, hot water, which is not J2's order.
 
 ### The +5 V conductor in the cable

@@ -75,6 +75,7 @@ extern uint32_t flow_last_ms;
 extern PulseLog pulse_log;
 extern bool flow_ever;
 extern volatile uint32_t flow_dropped;
+extern EdgeLevels edge_levels;
 extern uint32_t sw_max_gap;
 
 void displaySetEnabled(bool on);

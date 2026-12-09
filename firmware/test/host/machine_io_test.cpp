@@ -446,6 +446,51 @@ int main() {
     printf("13. a full event queue counts what it drops OK\n");
   }
 
+  // ------------------------------------------------------------ EdgeLevels
+  // 14. One count per sensor period, 50 % duty, 38 ms: every interval is low
+  //     then high, sampled every 5 ms.
+  {
+    EdgeLevels e;
+    for (uint32_t k = 0; k < 100; k++) {
+      uint32_t t0 = k * 38000;
+      e.onCounted(t0, false);
+      for (uint32_t s = 1000; s < 38000; s += 5000) e.onSample(t0 + s, s >= 19000);
+    }
+    assert(e.edgeLow() == 100 && e.edgeHigh() == 0);
+    assert(e.mixed() == 99 && e.allLow() == 0 && e.allHigh() == 0);
+    printf("14. one count per period reads as mixed intervals OK\n");
+  }
+  // 15. Both edges counted: intervals alternate all low, all high. A sample
+  //     inside the settle time with the wrong level changes nothing.
+  {
+    EdgeLevels e;
+    for (uint32_t k = 0; k < 100; k++) {
+      uint32_t t0 = k * 38000;
+      bool rising = k & 1;
+      e.onCounted(t0, rising);
+      e.onSample(t0 + 1000, !rising);                      // inside the burst
+      for (uint32_t s = 4000; s < 38000; s += 5000) e.onSample(t0 + s, rising);
+    }
+    assert(e.edgeLow() == 50 && e.edgeHigh() == 50);
+    assert(e.allLow() == 50 && e.allHigh() == 49 && e.mixed() == 0);
+    printf("15. both edges counted reads as alternating intervals OK\n");
+  }
+  // 16. A stalled loop leaves too few samples; a pause closes the interval
+  //     without classifying it; reset clears everything.
+  {
+    EdgeLevels e;
+    e.onCounted(0, false);
+    e.onSample(10000, false);
+    e.onCounted(38000, false);                             // 1 sample: too few
+    assert(e.tooFew() == 1);
+    e.onSample(38000 + 300000, true);                      // a pause
+    e.onCounted(400000, false);
+    assert(e.tooFew() == 1 && e.mixed() + e.allLow() + e.allHigh() == 0);
+    e.reset();
+    assert(e.edgeLow() == 0 && e.tooFew() == 0);
+    printf("16. too few samples, a pause and reset OK\n");
+  }
+
   printf("\nall machine io tests passed\n");
   return 0;
 }

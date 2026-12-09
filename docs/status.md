@@ -26,7 +26,7 @@ In daily use on one machine:
 | Flowmeter pulses | counted and stored | the counting path counts a known pulse train exactly (`selftest`); a real count can miss pulses when the buffer overflows, unflagged, or include edges that are not flow; **what it measures is unresolved**, below |
 | Room temperature and humidity from Home Assistant | in use | Go tests |
 
-The firmware is 0.17.0.
+The firmware is 0.17.1.
 
 **The hardware it runs on is a hand-wired prototype**, on the machine since
 2026-11-13. It carries the sense circuit only. This repository does not describe it;

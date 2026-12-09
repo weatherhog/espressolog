@@ -89,6 +89,77 @@ private:
   bool     have_last = false;
 };
 
+// A diagnostic for one open question (docs/reference/flowmeter-j4.md, "The
+// time between pulses"): are the counted pulses one per sensor period, or
+// does the tap count both edges of each period? The interrupt fires on
+// falling edges only, but a slow or noisy rising edge produces falling
+// edges too.
+//
+// Two measures, neither stored with a shot:
+//
+//  - the pin level the ISR read just after each counted edge. A true
+//    falling edge reads low. A count taken on the way up may read either,
+//    so this one is suggestive, not decisive.
+//  - the pin level between counted pulses, sampled by loop(). If every
+//    count is a true falling edge, each interval is low and then high
+//    ("mixed"). If every other count is taken on the rising edge, intervals
+//    alternate between all low and all high.
+//
+// Samples closer than SETTLE_US to the pulse before them are left out, to
+// stay clear of the burst of rejected edges around an edge. An interval
+// needs MIN_SAMPLES to be classified; 90 % one level counts as that level.
+class EdgeLevels {
+public:
+  static constexpr uint32_t SETTLE_US   = 3000;
+  static constexpr uint16_t MIN_SAMPLES = 3;
+
+  // A counted pulse: closes the interval before it and opens the next.
+  void onCounted(uint32_t t_us, bool level_at_edge) {
+    if (level_at_edge) edge_high++; else edge_low++;
+    if (open) classify();
+    open = true;
+    last_us = t_us;
+    n_low = n_high = 0;
+  }
+
+  // The pin level read by loop() at t_us.
+  void onSample(uint32_t t_us, bool level) {
+    if (!open) return;
+    uint32_t age = t_us - last_us;
+    if (age < SETTLE_US) return;
+    // No pulse for this long is a pause, not an interval between pulses.
+    if (age > MAX_INTERVAL_US) { open = false; return; }
+    if (level) { if (n_high < UINT16_MAX) n_high++; }
+    else       { if (n_low  < UINT16_MAX) n_low++; }
+  }
+
+  void reset() { *this = EdgeLevels(); }
+
+  uint32_t edgeLow()  const { return edge_low; }
+  uint32_t edgeHigh() const { return edge_high; }
+  uint32_t allLow()   const { return iv_low; }
+  uint32_t allHigh()  const { return iv_high; }
+  uint32_t mixed()    const { return iv_mixed; }
+  uint32_t tooFew()   const { return iv_few; }
+
+private:
+  static constexpr uint32_t MAX_INTERVAL_US = 200000;
+
+  void classify() {
+    uint32_t n = (uint32_t)n_low + n_high;
+    if (n < MIN_SAMPLES)        iv_few++;
+    else if (n_low * 10 >= n * 9)  iv_low++;
+    else if (n_high * 10 >= n * 9) iv_high++;
+    else                        iv_mixed++;
+  }
+
+  bool     open = false;
+  uint32_t last_us = 0;
+  uint16_t n_low = 0, n_high = 0;
+  uint32_t edge_low = 0, edge_high = 0;
+  uint32_t iv_low = 0, iv_high = 0, iv_mixed = 0, iv_few = 0;
+};
+
 // ---------------------------------------------------------------------------
 // Lever switches, all four direction lines.
 //

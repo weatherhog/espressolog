@@ -165,6 +165,10 @@ void printMachine(Stream& out) {
                (unsigned long)flow_dropped, (unsigned long)flow.minPeriodUs());
     if (!flow_ever) out.println("NEVER (nothing has pulsed since boot)");
     else out.printf("%lu ms ago\n", (unsigned long)(millis() - flow_last_ms));
+    out.printf("# flow edges: at edge low=%lu high=%lu | between pulses all-low=%lu all-high=%lu mixed=%lu too-few=%lu\n",
+               (unsigned long)edge_levels.edgeLow(), (unsigned long)edge_levels.edgeHigh(),
+               (unsigned long)edge_levels.allLow(), (unsigned long)edge_levels.allHigh(),
+               (unsigned long)edge_levels.mixed(), (unsigned long)edge_levels.tooFew());
     if (flow.glitches() > flow.total() / 4 && flow.glitches() > 20)
       out.println("# flow: WARNING — glitches are a large fraction of counts."
                   " The filter rate-limits noise, it does not reject it:"

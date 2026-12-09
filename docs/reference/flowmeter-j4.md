@@ -843,12 +843,24 @@ None of these decides the question alone.
 - **More flushes with pre-infusion off**, each a minute after the run
   before it, so that the whole-flush total is clean. So far there is one
   (shot 300). Use a short press: a held lever reprograms that direction.
-- **The pin level at each counted edge.** The interrupt fires on falling
-  edges only (`firmware/src/main.cpp`), but a slow rising edge with noise
-  on it also produces falling edges. A build that stores the level a few
-  tens of microseconds after each counted edge would show whether every
-  other count is taken on the way up. It needs no new connection to the
-  machine. Not built.
+- **The pin level at and between counted edges** (firmware 0.17.1,
+  `EdgeLevels` in `firmware/src/machine_io.h`). The interrupt fires on
+  falling edges only, but a slow or noisy rising edge also produces
+  falling edges. `status` prints, since the last `flow on` or boot:
+
+  ```
+  # flow edges: at edge low=… high=… | between pulses all-low=… all-high=… mixed=… too-few=…
+  ```
+
+  Run one flush and read it. One count per sensor period gives intervals
+  that are low and then high: nearly all `mixed`. Both edges counted gives
+  intervals that alternate: `all-low` about equal to `all-high`, few
+  `mixed`. `at edge` is the level the interrupt read just after each
+  counted edge; a true falling edge reads low, and a share near half
+  reading high points the same way as alternating intervals. The loop
+  samples about every 5 ms, so a rate much above a flush's leaves mostly
+  `too-few`. Nothing of this is stored with a shot, and it needs no new
+  connection to the machine. Not yet run.
 - **Filter-width runs** (`flow filter 2000` against `10000`, one flush each
   with weight and duration, at least two runs per width). If 2 ms and 10 ms
   agree, ringing between 2 and 10 ms after an edge is not being counted

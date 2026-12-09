@@ -220,7 +220,7 @@ jobs:
           cache-dependency-path: firmware/requirements.txt
       # The espressif32 toolchain is ~1 GB; without this cache every run
       # re-downloads it. Cache storage is free for public repos.
-      - uses: actions/cache@v5
+      - uses: actions/cache@v6
         with:
           path: |
             ~/.platformio/.cache

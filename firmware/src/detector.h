@@ -414,13 +414,13 @@ private:
   int32_t computeFlow(uint32_t t, int32_t w) const;
   // Newest ring sample at or before target_t (oldest if none is that old).
   bool ringAt(uint32_t target_t, uint32_t& t_out, int32_t& w_out) const;
-  // Shared ARMED/IDLE pour-onset logic. Returns true when a pour began.
   // feed() does what every sample needs and then hands it to the state it
   // is in. Each returns what feed() returns: true when a shot just ended.
   bool feedIdle(uint32_t t, int32_t w, int32_t prev_w);
   bool feedArmed(uint32_t t, int32_t w, int32_t prev_w);
   bool feedPouring(uint32_t t, int32_t w, int32_t prev_w);
   bool feedSettling(uint32_t t, int32_t w, int32_t prev_w);
+  // Shared ARMED/IDLE pour-onset logic. Returns true when a pour began.
   bool tryPourOnset(uint32_t t, int32_t w, int32_t prev_w, bool armed);
   void appendSample(uint32_t t, int32_t w);
   void beginPour(uint32_t crossing_t);

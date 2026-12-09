@@ -518,8 +518,9 @@ bool ShotDetector::feedArmed(uint32_t t, int32_t w, int32_t prev_w) {
   return false;
 }
 
-// POURING: a shot is being recorded. Ends it on a flat stop, a lift, an
-// abort or the time limit, unless the pump hold says it is still running.
+// POURING: a shot is being recorded. A flat stop or the time limit moves
+// it to SETTLING; a lift or a flat abort under 5 g ends it here. The pump
+// hold keeps off the stop, the abort and a lift, not the time limit.
 bool ShotDetector::feedPouring(uint32_t t, int32_t w, int32_t prev_w) {
   // A single-sample step while almost nothing is out yet is the user
   // taring (or nudging) the cup during pre-infusion — the real workflow:

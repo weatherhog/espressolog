@@ -240,6 +240,18 @@ func TestHeaderLengths(t *testing.T) {
 	}
 }
 
+// A version in one table and not the other would decode to a nil function
+// call or be turned down as unknown.
+func TestEveryVersionHasALengthAndADecoder(t *testing.T) {
+	for v := uint8(0); v <= maxPlausibleFormat; v++ {
+		_, length := headerLens[v]
+		_, decoder := headerDecoders[v]
+		if known := v >= 1 && v <= FormatVersion; length != known || decoder != known {
+			t.Errorf("version %d: header length %v, decoder %v, want both %v", v, length, decoder, known)
+		}
+	}
+}
+
 func TestDecodeV2MachineFields(t *testing.T) {
 	r, err := Decode(buildV2(t, nil))
 	if err != nil {

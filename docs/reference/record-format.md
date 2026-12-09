@@ -18,6 +18,15 @@ decoder fails a test. After a deliberate change to what a v6 record holds:
 then update `TestDecodeHostWrittenShot` and `TestDecodeHostWrittenWeighing`.
 A new format version gets a pair of its own; the v6 pair stays.
 
+In the decoder each version has its header length in `headerLens` and its
+own function in `headerDecoders`; a new version adds one of each.
+`TestDecodeIsUnchanged` compares what `Decode` returns, for every version
+and every way a record is turned down, with
+`testdata/decode-golden.txt`. It fails on any change to the decoder's
+results; after a deliberate one, regenerate the file with
+`go test ./internal/record -run TestDecodeIsUnchanged -update` and read its
+diff.
+
 How a record gets from the board to the database (the hold, the spool, the
 upload and what each HTTP answer does) is in
 [architecture](architecture.md), "From shot to database". How the detector

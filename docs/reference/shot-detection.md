@@ -3,7 +3,7 @@
 How the logger board turns a stream of scale readings into shot records,
 how the server finds each shot's dose, and what the stored numbers mean.
 The code is `firmware/src/detector.{h,cpp}` (detector `0a.9`, firmware
-0.17.0) and `server/internal/store/store.go`. Where the pieces sit in the
+0.17.0) and `server/internal/store/` (`ingest.go`, `dose.go`, `recipe.go`). Where the pieces sit in the
 system is in [architecture](architecture.md); the bytes of a record and
 the machine-sourced fields are in [record format](record-format.md).
 
@@ -405,7 +405,7 @@ Conditions and gaps:
 - A shot that uploads before its fragment is not repaired.
 - A weighing that arrives after its fragment is not moved on.
 
-`reclaimDoseFromFragment()` in `store.go` has the details.
+`reclaimDoseFromFragment()` in `dose.go` has the details.
 
 ## Detector versions
 

@@ -1,6 +1,11 @@
 package store
 
-import "math"
+import (
+	"database/sql"
+	"math"
+
+	"espressolog/internal/record"
+)
 
 // Pre-infusion measured from the flowmeter pulse train between the lever
 // press and pour confirmation (shot_pre_pulse, spool v4+).
@@ -113,4 +118,100 @@ func preinfusionSetting(runS float64) (float64, bool) {
 		return 0, false
 	}
 	return pr, true
+}
+
+// measuredPreinfusion measures the pre-infusion run from a shot record's own
+// pre-drip pulses, for a lever-A shot only (a hot-water draw has no
+// pre-infusion). See preinfusion.go.
+func measuredPreinfusion(rec *record.Record) (float64, bool) {
+	line, lead, ok := rec.Header.PumpStart()
+	if !ok || (line != record.Pump1Cup && line != record.Pump2Cup) {
+		return 0, false
+	}
+	ms, total, complete, ok := rec.PrePulses()
+	if !ok {
+		return 0, false
+	}
+	return measurePreinfusion(ms, total, complete, int64(lead))
+}
+
+// backfillPreinfusion (re-)measures pre-infusion for every lever-A shot
+// with a pulse train, at every Open: preinfusion_run_s always, so a change
+// to the thresholds re-measures the archive, and preinfusion_s where it is
+// the server's to set — empty with no source (0.11.0's v4 shots, ingested
+// before 012), 'carried', or 'flow' itself. NEVER 'user' (typed, or
+// deliberately cleared) and never a pre-012 value with no source, which a
+// human may have typed. A 'flow' row the new thresholds cannot measure loses
+// its value, and so does a 'flow' or 'carried' row whose measured run maps
+// to no Pr the machine offers. Returns how many rows changed; a no-op once settled.
+func (s *Store) backfillPreinfusion() (int, error) {
+	rows, err := s.db.Query(`
+		SELECT id, pre_pulse_total, pre_pulse_complete, first_drip_ms,
+		       preinfusion_s, preinfusion_source, preinfusion_run_s FROM shot
+		WHERE pre_pulse_total IS NOT NULL AND pump_line IN (1, 2)
+		  AND first_drip_ms IS NOT NULL`)
+	if err != nil {
+		return 0, err
+	}
+	type cand struct {
+		id, total, drip int64
+		complete        bool
+		pre, run        sql.NullFloat64
+		src             sql.NullString
+	}
+	var cands []cand
+	for rows.Next() {
+		var c cand
+		var complete sql.NullInt64
+		if err := rows.Scan(&c.id, &c.total, &complete, &c.drip, &c.pre, &c.src, &c.run); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		c.complete = complete.Valid && complete.Int64 == 1
+		cands = append(cands, c)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, c := range cands {
+		var ms []uint16
+		pr, err := s.db.Query(`SELECT ms_after_press FROM shot_pre_pulse WHERE shot_id = ? ORDER BY n`, c.id)
+		if err != nil {
+			return n, err
+		}
+		for pr.Next() {
+			var v int64
+			if err := pr.Scan(&v); err != nil {
+				pr.Close()
+				return n, err
+			}
+			ms = append(ms, uint16(v))
+		}
+		pr.Close()
+		run, measured := measurePreinfusion(ms, int(c.total), c.complete, c.drip)
+		newRun := sql.NullFloat64{Float64: run, Valid: measured}
+		newPre, newSrc := c.pre, c.src
+		ours := c.src.String == "flow" || c.src.String == "carried" || (!c.src.Valid && !c.pre.Valid)
+		if ours {
+			if setting, ok := preinfusionSetting(run); measured && ok {
+				newPre = sql.NullFloat64{Float64: setting, Valid: true}
+				newSrc = sql.NullString{String: "flow", Valid: true}
+			} else if c.src.String == "flow" || measured {
+				// A 'flow' value the thresholds no longer support, or a
+				// measured run no Pr matches beside a carried setting.
+				newPre, newSrc = sql.NullFloat64{}, sql.NullString{}
+			}
+		}
+		if newRun == c.run && newPre == c.pre && newSrc == c.src {
+			continue
+		}
+		if _, err := s.db.Exec(`UPDATE shot SET preinfusion_run_s = ?, preinfusion_s = ?, preinfusion_source = ? WHERE id = ?`,
+			newRun, newPre, newSrc, c.id); err != nil {
+			return n, err
+		}
+		n++
+	}
+	return n, nil
 }

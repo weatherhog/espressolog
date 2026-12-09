@@ -5,7 +5,7 @@ and what the server makes of every field. The same bytes are the file on
 the board's flash and the body of the upload. The code is
 `firmware/src/spool.h` (the header struct), `firmware/src/detector.h`
 (`sample_t`), `server/internal/record/record.go` (the decoder) and
-`server/internal/store/store.go` (record to database). The current format
+`server/internal/store/ingest.go` (record to database). The current format
 is **v6**, written by firmware 0.15.0 and later.
 
 Two v6 records, a shot and a weighing that between them set every header

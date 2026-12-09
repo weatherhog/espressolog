@@ -397,7 +397,7 @@ flashing firmware that changes the record format.**
 | `internal/api` | HTTP routes |
 | `internal/live` | WebSocket hub and the live journal |
 | `internal/record` | decodes the on-flash record |
-| `internal/store` | SQLite: migrations, ingest, attribution, reads and writes |
+| `internal/store` | SQLite, one file per job: `migrate.go`, `ingest.go` (a record becomes rows), `recipe.go` (bean, grind and temperature carried onto a shot), `dose.go` (which weighing is a shot's dose; fragments), `preinfusion.go`, `edit.go` (what the app may change), `query.go` (reads) |
 | `internal/ambient` | room readings from Home Assistant |
 | `internal/web` | the embedded web UI |
 

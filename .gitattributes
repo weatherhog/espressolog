@@ -1,0 +1,2 @@
+# Compared byte for byte by a test.
+server/internal/record/testdata/*.txt text eol=lf

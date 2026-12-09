@@ -18,15 +18,6 @@ decoder fails a test. After a deliberate change to what a v6 record holds:
 then update `TestDecodeHostWrittenShot` and `TestDecodeHostWrittenWeighing`.
 A new format version gets a pair of its own; the v6 pair stays.
 
-In the decoder each version has its header length in `headerLens` and its
-own function in `headerDecoders`; a new version adds one of each.
-`TestDecodeIsUnchanged` compares what `Decode` returns, for every version
-and every way a record is turned down, with
-`testdata/decode-golden.txt`. It fails on any change to the decoder's
-results; after a deliberate one, regenerate the file with
-`go test ./internal/record -run TestDecodeIsUnchanged -update` and read its
-diff.
-
 How a record gets from the board to the database (the hold, the spool, the
 upload and what each HTTP answer does) is in
 [architecture](architecture.md), "From shot to database". How the detector
@@ -584,6 +575,18 @@ Known limits:
 
 - A layout change needs a new `format_version`, a decoder for it in
   `server/internal/record`, and every older version still decoding.
+- In `record.go` that is, in this order: copy today's `Header` to a
+  struct for the current version and map from it in that version's decode
+  function, as the older versions do; then change `Header`, and add the
+  new version's header length and decode function to `formats`. Skip the
+  first step and the current version's records still decode without an
+  error, with their last header fields taken from their samples.
+- `TestDecodeIsUnchanged` compares what `Decode` returns, for every
+  version and for each way of turning a record down that it lists, with
+  `testdata/decode-golden.txt`. After a deliberate change, regenerate the
+  file from `server/` with
+  `go test ./internal/record -run TestDecodeIsUnchanged -update` and read
+  its diff: a new version should add lines and change none.
 - **Deploy the server before flashing firmware that writes a new format.**
   A server that does not know the version answers 503 if the record looks
   intact, and the board keeps the record and retries. Intact means:

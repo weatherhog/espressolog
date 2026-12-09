@@ -49,7 +49,7 @@ func newerLooksIntact(raw []byte) bool {
 const (
 	Magic = 0x4C505345 // 'ESPL'
 	// FormatVersion is what the firmware writes TODAY. Decode accepts every
-	// version in headerLens, because v1 records exist both spooled on
+	// version in formats, because v1 records exist both spooled on
 	// devices and as fixtures, and a format bump must never strand a shot
 	// (invariant 6).
 	FormatVersion = 6
@@ -137,8 +137,26 @@ const (
 	TempNone = -32768
 )
 
-// headerLens maps a format version to its on-wire header size.
-var headerLens = map[uint8]int{1: headerLenV1, 2: headerLenV2, 3: headerLenV3, 4: headerLenV4, 5: headerLenV5, 6: headerLenV6}
+// format is what Decode needs to know about one format version.
+type format struct {
+	headerLen int // on the wire
+	// decode reads the version's header from the start of raw, which the
+	// caller has checked is at least headerLen long, and returns it as the
+	// current Header. A field the version did not have yet gets the value
+	// the firmware writes when it has nothing to report, so nothing
+	// downstream needs to know which version it is reading.
+	decode func(raw []byte) (Header, error)
+}
+
+// formats has every format version Decode accepts.
+var formats = map[uint8]format{
+	1: {headerLenV1, decodeHeaderV1},
+	2: {headerLenV2, decodeHeaderV2},
+	3: {headerLenV3, decodeHeaderV3},
+	4: {headerLenV4, decodeHeaderV4},
+	5: {headerLenV5, decodeHeaderV5},
+	6: {headerLenV6, decodeHeaderV6},
+}
 
 // headerV1 is the v1 layout, kept verbatim so old records still decode.
 // v2 inserted two fields in the middle, so the two cannot share a struct.
@@ -577,7 +595,8 @@ func Decode(raw []byte) (*Record, error) {
 		return nil, fmt.Errorf("bad magic %08x", magic)
 	}
 	version := raw[4]
-	hLen, ok := headerLens[version]
+	f, ok := formats[version]
+	hLen := f.headerLen
 	if !ok {
 		if version > FormatVersion && version <= maxPlausibleFormat && newerLooksIntact(raw) {
 			return nil, fmt.Errorf("%w: version %d", ErrNewerFormat, version)
@@ -588,7 +607,7 @@ func Decode(raw []byte) (*Record, error) {
 		return nil, fmt.Errorf("record too short for v%d: %d bytes", version, len(raw))
 	}
 
-	h, err := headerDecoders[version](raw)
+	h, err := f.decode(raw)
 	if err != nil {
 		return nil, fmt.Errorf("header v%d: %w", version, err)
 	}
@@ -631,23 +650,9 @@ func Decode(raw []byte) (*Record, error) {
 // with the crc field, the last four bytes of the header in every version,
 // taken as zero.
 func recordCRC(raw []byte, hLen int) uint32 {
-	c := make([]byte, len(raw))
-	copy(c, raw)
-	for i := hLen - 4; i < hLen; i++ {
-		c[i] = 0
-	}
-	return crc32.ChecksumIEEE(c)
-}
-
-// headerDecoders has one entry per format version in headerLens. Each reads
-// that version's header from the start of raw, which the caller has checked
-// is long enough, and returns it as the current Header. A field the version
-// did not have yet gets the value the firmware writes when it has nothing
-// to report, so nothing downstream needs to know which version it is
-// reading.
-var headerDecoders = map[uint8]func(raw []byte) (Header, error){
-	1: decodeHeaderV1, 2: decodeHeaderV2, 3: decodeHeaderV3,
-	4: decodeHeaderV4, 5: decodeHeaderV5, 6: decodeHeaderV6,
+	c := crc32.Update(0, crc32.IEEETable, raw[:hLen-4])
+	c = crc32.Update(c, crc32.IEEETable, []byte{0, 0, 0, 0})
+	return crc32.Update(c, crc32.IEEETable, raw[hLen:])
 }
 
 // readHeader reads one fixed-layout header struct from the start of raw.
@@ -796,6 +801,10 @@ func decodeHeaderV5(raw []byte) (Header, error) {
 	}, nil
 }
 
+// Header is the v6 layout, so v6 is read straight into it. Before a v7
+// changes Header, copy today's Header to a headerV6 and map from it here,
+// as the older versions do: read into a longer Header, a v6 record would
+// take its last fields from its samples without an error.
 func decodeHeaderV6(raw []byte) (Header, error) {
 	return readHeader[Header](raw)
 }

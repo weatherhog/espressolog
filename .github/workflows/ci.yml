@@ -114,7 +114,7 @@ jobs:
     name: server (go test)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/setup-go@v6
@@ -153,7 +153,7 @@ jobs:
     name: server (govulncheck)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       # The newest Go, not the go.mod version the server job uses:
@@ -172,7 +172,7 @@ jobs:
     name: secrets (gitleaks)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           # The whole history: a secret removed in a later commit is still
           # public.
@@ -190,7 +190,7 @@ jobs:
     name: firmware (host tests)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       # Most of the firmware's logic has no Arduino dependency and compiles
@@ -210,7 +210,7 @@ jobs:
     # sit on a runner for the default six hours.
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/setup-python@v6
@@ -241,7 +241,7 @@ jobs:
     name: facts (cross-file agreement)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       # No setup-python step: the script is stdlib-only and the hosted
@@ -254,7 +254,7 @@ jobs:
     name: tools (python tests + lint)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       # The tests are stdlib unittest, so no setup-python.
@@ -267,7 +267,7 @@ jobs:
     name: web (lint + test + build)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/setup-node@v5

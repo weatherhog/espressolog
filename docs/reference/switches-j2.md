@@ -122,11 +122,17 @@ Observed behaviour, not a specification.
 - **A short press starts the stored program for that direction, or stops
   one that is running.** The machine latches: the line is high only while
   the lever is held, so the line level never means "a shot is running".
-- **A hold of about 2 s or more reprograms that direction**: the stored
-  time becomes the hold time.
+- **A hold of about 2 s or more reprograms that direction**: the run
+  made during the hold becomes the stored program. What is stored is very
+  likely the flowmeter count of that run, not its length (inferred,
+  [below](#how-the-machine-reacts)).
 - **The stored times are settings, not constants.** Factory defaults are
   15 s (1Cup) and 60 s (2Cup). On the machine this project was built on
-  they are about 10.5 s and 45 s. Never treat a captured duration as a
+  they were about 10.5 s and 45 s in November. The 1Cup time was no
+  longer 10.5 s by 2026-12-09 (below), and since a flush that day it is
+  about 12.6 s (the lever was held for 12 594 ms, on purpose). On this
+  machine 1Cup is used only for backflush cleaning, so every 1Cup run in
+  daily use is a run against the blind basket; shots are 2Cup. Never treat a captured duration as a
   property of the model.
 - **There is no way to stop the machine by opening a lever line.** Stopping
   is another press. No fail-safe-open design exists on this path.
@@ -154,6 +160,51 @@ overran to 13.6 s and faulted with `E01`
 machine uses the flow count during a cycle and not only a stored time. The
 reasoning in this document treats the stored value as a time. Nothing
 reconciles the two.
+
+On 2026-12-09, before the 1Cup time was reprogrammed, 1Cup cycles ran to
+10.6, 12, 15 and 20.2 s on the machine's timer as free flushes and to
+27.6 s against the blind basket. The last was stopped by hand; how the
+others ended was not noted, and the record does not say (`stopped_by` is
+empty on every shot). So the stored 1Cup time was longer than 10.5 s by
+then, or a stored time is not what ends a cycle; these runs do not say
+which.
+
+After the 1Cup program was set that day by a hold of 12.6 s, in free
+flow with pre-infusion off (331 pulses on this tap, 63.8 g), two 1Cup runs
+with pre-infusion on were left alone, and both stopped by themselves (the
+operator's account):
+
+| Run | Ended at | A stored time predicts | A stored pulse count predicts |
+|---|---|---|---|
+| free flush (shot 302) | 17.3 s on the machine's timer; "about 20 s" by eye | 17.3 s: 12.5 s of pump and a 4.8 s pause | about 18 s; the run counted 375 |
+| blind basket | "25 seconds" by eye; no record | 17.3 s | 20.7 s for 331 counts, 23.7 s for 375 |
+
+The predictions for the blind basket come from that morning's logged
+blind 1Cup run, where the count passed 331 at 20.7 s on the timer and 375
+at 23.7 s.
+
+**The blind-basket run rules out a stored time** (inferred: one run, timed
+by eye, and the eye read 20 s where the timer showed 17.3). Against
+pressure the pump moves less water, and the cycle ran longer by about the
+amount a fixed count needs. In free flow the two predictions lie a second
+apart, which is why the flush alone looked like a time. A 2Cup run
+against the blind basket, left alone the same day, stopped at 81 s by eye,
+with the 2Cup program recorded as about 45 s: at the blind run's 15 pulses
+a second that is roughly 1000 to 1150 counts, which is what 41 to 47 s of
+free flow gives (calculated from an eye timing; how the 45 s was
+programmed is not recorded). So **a cycle ends
+on a count of flowmeter pulses, and a hold stores the count it saw, not
+its length** (inferred). The machine's count need not equal this tap's,
+which misses about one in nine
+([flowmeter](flowmeter-j4.md#the-time-between-pulses)).
+
+This fits the rest: the 11.7 s flush of 2026-11-13, the cycle that overran
+and faulted when the flowmeter signal was shorted, and the 1Cup runs of
+that morning that reached 27.6 s without ending under the older, larger
+program. It also means **a program set with one basket does not give the
+same time with another**, and a shot's programmed end moves with the
+grind. A repeat of the blind run with the logger on would give the count
+at the stop.
 
 ---
 

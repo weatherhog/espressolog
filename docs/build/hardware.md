@@ -51,7 +51,7 @@ the taps branch off the OUT pins. What follows from that:
 - **The machine's levers, display and flowmeter run through this board.**
   Without the board, the machine runs only with its original plugs back on
   its own headers. Putting them back restores the machine's own wiring. It
-  does not undo a reprogrammed shot time.
+  does not undo a reprogrammed lever.
 - **The taps load the machine even when the ESP32 has no power**, and they
   cannot be unplugged separately. With the devkit in its sockets but
   unpowered, its input protection diodes clamp the tap nodes, and the

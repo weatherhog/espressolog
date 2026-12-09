@@ -13,7 +13,8 @@ drip.
 **What to know before anything else:**
 
 - **Holding a lever line high for about 2 s reprograms the machine.** The
-  stored brew time for that direction is overwritten with the hold time.
+  stored program for that direction is overwritten by the run made
+  during the hold.
   Anything that can hold a line can do this silently.
 - **J2 position 1 is +5 V.** It shares the plug with the four lever lines,
   2.5 mm from the nearest. A bridge from it to a line is a lever press.
@@ -123,17 +124,11 @@ Observed behaviour, not a specification.
   one that is running.** The machine latches: the line is high only while
   the lever is held, so the line level never means "a shot is running".
 - **A hold of about 2 s or more reprograms that direction**: the run
-  made during the hold becomes the stored program. What is stored is very
-  likely the flowmeter count of that run, not its length (inferred,
-  [below](#how-the-machine-reacts)).
-- **The stored times are settings, not constants.** Factory defaults are
-  15 s (1Cup) and 60 s (2Cup). On the machine this project was built on
-  they were about 10.5 s and 45 s in November. The 1Cup time was no
-  longer 10.5 s by 2026-12-09 (below), and since a flush that day it is
-  about 12.6 s (the lever was held for 12 594 ms, on purpose). On this
-  machine 1Cup is used only for backflush cleaning, so every 1Cup run in
-  daily use is a run against the blind basket; shots are 2Cup. Never treat a captured duration as a
-  property of the model.
+  made during the hold becomes the stored program
+  ([what ends a cycle](#what-ends-a-cycle)).
+- **The stored programs are settings, not constants.** Factory defaults
+  are given as 15 s (1Cup) and 60 s (2Cup). Never treat a captured
+  duration as a property of the model, or of the machine on another day.
 - **There is no way to stop the machine by opening a lever line.** Stopping
   is another press. No fail-safe-open design exists on this path.
 - **Lever B latches too** (observed 2026-10-19). A short press up starts
@@ -153,58 +148,79 @@ Observed behaviour, not a specification.
   redundant for detecting steam; it is fitted because all four functions
   were wanted.
 
-**Unreconciled:** on 2026-11-13 a 1Cup flush ended at 11.7 s, not the
-stored 10.5 s, and a flush during which the flowmeter signal was shorted
-overran to 13.6 s and faulted with `E01`
-([`flowmeter-j4.md`](flowmeter-j4.md#e01-incidents)). That suggests the
-machine uses the flow count during a cycle and not only a stored time. The
-reasoning in this document treats the stored value as a time. Nothing
-reconciles the two.
+### What ends a cycle
 
-On 2026-12-09, before the 1Cup time was reprogrammed, 1Cup cycles ran to
-10.6, 12, 15 and 20.2 s on the machine's timer as free flushes and to
-27.6 s against the blind basket. The last was stopped by hand; how the
-others ended was not noted, and the record does not say (`stopped_by` is
-empty on every shot). So the stored 1Cup time was longer than 10.5 s by
-then, or a stored time is not what ends a cycle; these runs do not say
-which.
+**Very likely a count of flowmeter pulses, not a time** (inferred). A hold
+then stores the count of the run it made, not its length, and a program
+runs longer the more the puck or basket holds back.
 
-After the 1Cup program was set that day by a hold of 12.6 s, in free
-flow with pre-infusion off (331 pulses on this tap, 63.8 g), two 1Cup runs
-with pre-infusion on were left alone, and both stopped by themselves (the
-operator's account):
+The programs on the machine this project was built on:
 
-| Run | Ended at | A stored time predicts | A stored pulse count predicts |
-|---|---|---|---|
-| free flush (shot 302) | 17.3 s on the machine's timer; "about 20 s" by eye | 17.3 s: 12.5 s of pump and a 4.8 s pause | about 18 s; the run counted 375 |
-| blind basket | "25 seconds" by eye; no record | 17.3 s | 20.7 s for 331 counts, 23.7 s for 375 |
+| Direction | Program |
+|---|---|
+| 1Cup | set on 2026-12-09 by a hold of 12.6 s in free flow with pre-infusion off: 331 counts on this tap, 63.8 g |
+| 2Cup | about 45 s of free flow when last recorded (November 2026); not re-read since |
 
-The predictions for the blind basket come from that morning's logged
-blind 1Cup run, where the count passed 331 at 20.7 s on the timer and 375
-at 23.7 s.
+On that machine 1Cup cycles in daily use run against the blind basket.
 
-**The blind-basket run rules out a stored time** (inferred: one run, timed
-by eye, and the eye read 20 s where the timer showed 17.3). Against
-pressure the pump moves less water, and the cycle ran longer by about the
-amount a fixed count needs. In free flow the two predictions lie a second
-apart, which is why the flush alone looked like a time. A 2Cup run
-against the blind basket, left alone the same day, stopped at 81 s by eye,
-with the 2Cup program recorded as about 45 s: at the blind run's 15 pulses
-a second that is roughly 1000 to 1150 counts, which is what 41 to 47 s of
-free flow gives (calculated from an eye timing; how the 45 s was
-programmed is not recorded). So **a cycle ends
-on a count of flowmeter pulses, and a hold stores the count it saw, not
-its length** (inferred). The machine's count need not equal this tap's,
-which misses about one in nine
-([flowmeter](flowmeter-j4.md#the-time-between-pulses)).
+What bears on it, all with the 1Cup program above unless noted, each run
+left alone and ending by itself by the operator's account:
 
-This fits the rest: the 11.7 s flush of 2026-11-13, the cycle that overran
-and faulted when the flowmeter signal was shorted, and the 1Cup runs of
-that morning that reached 27.6 s without ending under the older, larger
-program. It also means **a program set with one basket does not give the
-same time with another**, and a shot's programmed end moves with the
-grind. A repeat of the blind run with the logger on would give the count
-at the stop.
+| Run | Ended at | Count on this tap |
+|---|---|---|
+| free flush, pre-infusion on (shot 302) | 17.3 s on the machine's timer; "about 20 s" by eye | about 363 at the stop, 375 with the run-down |
+| 1Cup against the blind basket | "25 seconds" by eye; not logged | not logged |
+| 2Cup against the blind basket (2Cup program) | 81 s by eye; not logged | not logged |
+
+- **The free flush overran both readings by about 15 %** (calculated). The
+  pre-infusion pause is about 3 s (2.8 s in that run, a median of 3.1 s
+  over 91 records). A stored time then predicts 12.5 s of pump and the
+  pause, about 15.5 s; a stored count predicts about 16 s, where the run
+  passed 331. It ran to 17.3 s. Why is not known, and by itself this run
+  separates nothing.
+- **The blind 1Cup run favours a count** (inferred from one run timed by
+  eye, with the free flush as the yardstick). A time ends it where it
+  ended the flush, at 17.3 s. A count ends it where a logged blind run
+  that morning passed the flush's 375 counts, at 23.7 s on the timer. The
+  eye read 20 s where the timer showed 17.3, so "25 seconds" is about
+  22 s.
+- **The blind 2Cup run fits a count but does not test it** (calculated
+  from an eye timing). At the blind run's 15 pulses a second after the
+  first pump run, 81 s is about 1230 counts, or about 1070 if the eye ran
+  long as it did on the flush. In free flow that is 46 to 53 s on the
+  timer. The 2Cup program on the day is not known.
+- **Earlier signs** point the same way: a 1Cup flush on 2026-11-13 ended at
+  11.7 s when the program was taken to be 10.5 s, and a flush during which
+  the flowmeter signal was shorted overran to 13.6 s and faulted with
+  `E01` ([`flowmeter-j4.md`](flowmeter-j4.md#e01-incidents)).
+
+**What does not fit, or is not known:**
+
+- Two runs of one program do not give one count on this tap: the hold
+  counted 331 and the flush it programmed about 363. So either the
+  machine's count differs from the tap's from run to run, or the program
+  is not a plain count.
+- 1Cup free flushes on 2026-12-09 before the program was set ran to 10.6,
+  12, 15 and 20.2 s on the timer, with about 199, 226, 309 and 434 counts
+  (shots 295, 291, 297, 298). How each ended was not noted, and the
+  record does not say (`stopped_by` is empty on every shot). If they ended
+  by themselves they fit neither a time nor a count.
+- A flush five minutes after shot 302 ran 20.2 s with about 432 counts
+  (shot 305) and ended by itself, by the operator's account. Which lever
+  started it is not recorded. If it was 1Cup, the same program gave 17.3 s
+  and 375 counts once and 20.2 s and 432 the next time, in free flow both
+  times, which fits neither a time nor a plain count.
+- A logged 1Cup run against the blind basket that morning was stopped by
+  hand at 27.6 s and 439 counts, so it says nothing about the program then
+  in force.
+
+**The test that decides it:** the same program run twice with the serial
+console logged, once in free flow and once against the blind basket, each
+left alone. A count ends both at about the same count; a time ends both at
+about the same timer value.
+
+The rest of this document still says "stored time" where it describes what
+a hold overwrites; read that as the stored program.
 
 ---
 
@@ -245,7 +261,7 @@ ground, with the junction on a GPIO**:
 Position 1 travels in the cable to the logger with the four lines. No
 jumper on the logger board protects against a fault in that cable: a
 whisker, a chafed wire or a solder bridge from position 1 to a line starts
-a cycle, and reprograms the stored time if it lasts 2 s. The protection is
+a cycle, and reprograms that direction if it lasts 2 s. The protection is
 physical: keep position 1 apart from the lines in the cable and at both
 connectors. On the PCB the machine's J2 harness passes through the board,
 so the same care applies to the board's J2 headers.
@@ -370,6 +386,11 @@ draw.
 **Known gaps, all for hot water unless the display is missing too, none
 fixed:**
 
+- **A brew against a restriction can outlast 75 s.** If a cycle ends on
+  a count ([what ends a cycle](#what-ends-a-cycle), inferred), its length
+  grows with what holds the water back: a 2Cup run against the blind
+  basket went on for about 81 s. With a usable display the machine's timer
+  covers a brew; without one the guard drops while the pump runs.
 - **75 s is shorter than a hot-water draw left to run**, which goes on for
   "a couple of minutes". After 75 s the guard reports the pump as stopped
   while it runs.
@@ -470,8 +491,8 @@ part that comes from the levers.
 - How long a hot-water or steam draw runs before the machine stops it.
 - A brew guard that covers a hot-water draw, and one that cannot fail to
   arm.
-- Whether the machine doses by time, by flow count, or both (the 11.7 s
-  flush).
+- Whether a cycle ends on a count, and whether the machine's count is the
+  tap's ([what ends a cycle](#what-ends-a-cycle)).
 - The machine board's pull-down on the lever lines.
 - Why the worst poll gap was 10 ms in one session and 42 to 75 ms in later
   ones.

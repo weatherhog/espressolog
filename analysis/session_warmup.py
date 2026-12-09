@@ -147,6 +147,7 @@ its samples) -- far below the effect measured here.
 import argparse
 import datetime as dt
 import json
+import pathlib
 import random
 import sqlite3
 import statistics as st
@@ -212,7 +213,9 @@ FIELDS = ["id", "started_at", "excluded", "bean_name", "grind_dial",
 
 
 def load_db(path):
-    conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    # A URI built from the path, so that a '?' or '#' in a file name is part
+    # of the name and cannot switch the read-only mode off.
+    conn = sqlite3.connect(pathlib.Path(path).resolve().as_uri() + "?mode=ro", uri=True)
     conn.row_factory = sqlite3.Row
     have = {r[1] for r in conn.execute("PRAGMA table_info(v_shot)")}
     # A database older than a column (disturbed: migration 013) reads NULL.
@@ -315,6 +318,8 @@ def variance_share(sess):
     m1, m2 = st.mean(first), st.mean(later)
     within = st.pvariance([x - m1 for x in first] + [x - m2 for x in later])
     total = st.pvariance(allv)
+    if total == 0:   # every shot the same flow: nothing to apportion
+        return None
     return total ** 0.5, within ** 0.5, 1 - within / total
 
 
@@ -369,6 +374,8 @@ def main():
     args = ap.parse_args()
     STRATUM.update(bean_name=args.bean, grind_dial=args.dial, grind_epoch_id=args.epoch)
     DETECTORS = {v.strip() for v in args.detectors.split(",") if v.strip()}
+    if not DETECTORS:
+        ap.error("--detectors names no detector version")
     rows = load_api(args.api) if args.api else load_db(args.db)
 
     allsess = sessions(rows, args.gap_min)

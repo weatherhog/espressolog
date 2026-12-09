@@ -15,7 +15,7 @@ and read [safety](safety.md) before anything touches the machine.
 | web | Node and npm | 22 (what CI uses) |
 | firmware, build | PlatformIO | `pip install -r firmware/requirements.txt` (the version CI uses) |
 | firmware, host tests | a C++17 compiler | clang++ or g++ |
-| analysis | Python 3 with `pandas numpy matplotlib jupyterlab` | no requirements file yet |
+| analysis | Python 3; for the notebook pandas, matplotlib and JupyterLab | `pip install -r analysis/requirements.txt` |
 
 ## Server and web app
 
@@ -118,9 +118,11 @@ your own.
 
 ## Analysis
 
+From the repository root:
+
 ```bash
 pip install -r analysis/requirements.txt
-cd analysis && jupyter lab noise-floor.ipynb
+(cd analysis && jupyter lab noise-floor.ipynb)
 ```
 
 The notebook reads `analysis/espressolog.db`, which is gitignored and not
@@ -136,10 +138,11 @@ computes nothing.
 read the same file, or another with `--db`; `session_warmup.py` can read a
 running server instead (`--api`).
 
-All three look at one bean, one grind setting and one detector version at a
-time, and default to the ones their findings were measured on. Options
-choose others (`BEAN`, `DIAL` and `DETECTOR` in the notebook's first cell),
-which is how they run on the made-up shots of `make sample`:
+All three look at one bean and one grind setting in one grind epoch at a
+time, on one detector version (`session_warmup.py` pools the versions named
+in `--detectors`), and default to the shots of the database their findings
+came from. Options choose others, which is how the two scripts run on the
+made-up shots of `make sample`:
 
 ```bash
 cd analysis
@@ -147,7 +150,10 @@ python3 overshoot.py --db ../server/sample.db --bean "Sample Espresso" --dial 7.
 python3 session_warmup.py --db ../server/sample.db --bean "Sample Espresso" --dial 7.6 --detectors 0a.9
 ```
 
-What comes out describes the generator, not a machine.
+What comes out describes the generator, not a machine. In the notebook the
+same choice is `BEAN`, `DIAL`, `EPOCH` and `DETECTOR` in the first code cell
+and `DROP_IDS` in the next; its text and its section on bean age are about
+the measured shots.
 
 ## What CI checks
 

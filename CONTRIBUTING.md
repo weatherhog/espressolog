@@ -25,9 +25,10 @@ tests under AddressSanitizer and UndefinedBehaviorSanitizer.
 CI runs all of these on every pull request, and three more that need a tool
 you may not have: staticcheck
 (`go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...` in `server/`),
-govulncheck and gitleaks. The scripts in `analysis/` and `hardware/` have no
-tests; ruff only checks them for defects. Say in the pull request how you ran
-them.
+govulncheck and gitleaks. The two scripts in `analysis/` are run by
+`tools/tests/test_analysis.py`. The notebook and the scripts in `hardware/`
+have no tests; ruff only checks them for defects. Say in the pull request
+how you ran them.
 
 ## Rules that are not negotiable
 

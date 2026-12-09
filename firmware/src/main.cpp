@@ -324,6 +324,7 @@ bool     flow_ever = false;
 // is carrying something that is not flow. That is a bench-test result,
 // which is why it is counted rather than smoothed.
 static constexpr uint16_t FLOW_RING = 64;
+// Entries are flowStamp(): the micros() time with the pin level in bit 0.
 static volatile uint32_t flow_ring[FLOW_RING];
 static volatile uint16_t flow_head = 0, flow_tail = 0;
 volatile uint32_t flow_dropped = 0;
@@ -335,9 +336,7 @@ static void IRAM_ATTR flowIsr() {
   uint16_t h = flow_head;
   uint16_t nxt = (uint16_t)((h + 1) % FLOW_RING);
   if (nxt == flow_tail) { flow_dropped++; return; }
-  // Bit 0 carries the pin level read here, for EdgeLevels (a diagnostic).
-  // It costs the stamp 1 us of resolution, against a 2000 us filter.
-  flow_ring[h] = (micros() & ~1u) | (uint32_t)(gpio_get_level((gpio_num_t)FLOW_PIN) & 1);
+  flow_ring[h] = flowStamp(micros(), gpio_get_level((gpio_num_t)FLOW_PIN));
   flow_head = nxt;
 }
 
@@ -427,10 +426,10 @@ void pollFlow() {
   }
   while (flow_tail != flow_head) {
     uint32_t raw = flow_ring[flow_tail];
-    uint32_t t_us = raw & ~1u;
+    uint32_t t_us = flowStampUs(raw);
     flow_tail = (uint16_t)((flow_tail + 1) % FLOW_RING);
     if (flow.feedEdge(t_us)) {
-      edge_levels.onCounted(t_us, raw & 1);
+      edge_levels.onCounted(t_us, flowStampLevel(raw));
       flow_last_ms = millis();
       flow_ever = true;
       // The edge's own time on the millis() base the press and t=0 use:

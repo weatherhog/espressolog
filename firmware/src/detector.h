@@ -96,7 +96,7 @@ struct ShotResult {
   //     same LIFT_HOLD_MS hold as during the pour. settle_offset_mg is the
   //     drips before the lift (0 after a forced stop); detector.cpp says
   //     why it is not a lower bound on a full settle.
-  //   the sub-5 g flat abort (feed()'s POURING case): assigns nothing.
+  //   the sub-5 g flat abort (feedPouring()): assigns nothing.
   //     It returns true with stop_ms, yield_at_stop_mg and
   //     settle_offset_mg left at their res = {} zeros. The record is
   //     spooled and ingested like any other and the server (ingest.go)
@@ -414,6 +414,12 @@ private:
   int32_t computeFlow(uint32_t t, int32_t w) const;
   // Newest ring sample at or before target_t (oldest if none is that old).
   bool ringAt(uint32_t target_t, uint32_t& t_out, int32_t& w_out) const;
+  // feed() does what every sample needs and then hands it to the state it
+  // is in. Each returns what feed() returns: true when a shot just ended.
+  bool feedIdle(uint32_t t, int32_t w, int32_t prev_w);
+  bool feedArmed(uint32_t t, int32_t w, int32_t prev_w);
+  bool feedPouring(uint32_t t, int32_t w, int32_t prev_w);
+  bool feedSettling(uint32_t t, int32_t w, int32_t prev_w);
   // Shared ARMED/IDLE pour-onset logic. Returns true when a pour began.
   bool tryPourOnset(uint32_t t, int32_t w, int32_t prev_w, bool armed);
   void appendSample(uint32_t t, int32_t w);

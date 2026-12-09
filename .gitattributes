@@ -1,2 +1,3 @@
 # Compared byte for byte by a test.
 server/internal/record/testdata/*.txt text eol=lf
+firmware/test/host/detector_trace.golden text eol=lf

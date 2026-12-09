@@ -1,0 +1,1816 @@
+== v1, 3 samples (and 7 pulse offsets from v4)
+Magic 1280332613
+FormatVersion 1
+RecordType 1
+HeaderLen 109
+BootID 1363821372
+Seq 1835425624
+StartedAtUnixMs 11934142709616507764
+StartedAtMillis 3250238380
+TzOffsetMin -12344
+TimeValid 214
+ScaleRole 221
+ScaleMac [228 235 242 249 0 7]
+Flags 14
+DetectorVersion [21 28 35 42 49 56 63 70]
+FirmwareVersion [77 84 91 98 105 112 119 126 133 140 147 154 161 168 175 182]
+StopMs 3536569533
+YieldAtStopMg -286793511
+YieldFinalMg 168033525
+SettleOffsetMg 639571985
+PeakFlowMgps 1111176237
+MeanFlowMgps 1582780489
+FlowWinStartMs 2054384741
+FlowWinEndMs 2525988993
+BoilerTempStartDc -32768
+MachineTimerDl 0
+PumpLine 0
+PumpLeadMs 4294967295
+PrePulseTotal 65535
+PrePulseFlags 0
+PrePulseCount 0
+SetpointDc -32768
+MachineOnMs 4294967295
+MachineOnFlags 0
+PumpIdleMs 4294967295
+GramsMg -1297374051
+StableMs 3469197497
+SampleCount 3
+Crc32 928841489
+Samples nil=false len=3
+  {TMs:1791 WeightMg:572199949 InletPulses:12329 TempDc:15927}
+  {TMs:19525 WeightMg:1751210579 InletPulses:30319 TempDc:-31619}
+  {TMs:37515 WeightMg:-1364746087 InletPulses:48309 TempDc:-13629}
+PrePulseMs nil=true len=0
+== v1, no samples, no pulse offsets
+Magic 1280332613
+FormatVersion 1
+RecordType 1
+HeaderLen 109
+BootID 1363821372
+Seq 1835425624
+StartedAtUnixMs 11934142709616507764
+StartedAtMillis 3250238380
+TzOffsetMin -12344
+TimeValid 214
+ScaleRole 221
+ScaleMac [228 235 242 249 0 7]
+Flags 14
+DetectorVersion [21 28 35 42 49 56 63 70]
+FirmwareVersion [77 84 91 98 105 112 119 126 133 140 147 154 161 168 175 182]
+StopMs 3536569533
+YieldAtStopMg -286793511
+YieldFinalMg 168033525
+SettleOffsetMg 639571985
+PeakFlowMgps 1111176237
+MeanFlowMgps 1582780489
+FlowWinStartMs 2054384741
+FlowWinEndMs 2525988993
+BoilerTempStartDc -32768
+MachineTimerDl 0
+PumpLine 0
+PumpLeadMs 4294967295
+PrePulseTotal 65535
+PrePulseFlags 0
+PrePulseCount 0
+SetpointDc -32768
+MachineOnMs 4294967295
+MachineOnFlags 0
+PumpIdleMs 4294967295
+GramsMg -1297374051
+StableMs 3469197497
+SampleCount 0
+Crc32 2015587487
+Samples nil=false len=0
+PrePulseMs nil=true len=0
+== v1, a weighing
+Magic 1280332613
+FormatVersion 1
+RecordType 2
+HeaderLen 109
+BootID 1363821372
+Seq 1835425624
+StartedAtUnixMs 11934142709616507764
+StartedAtMillis 3250238380
+TzOffsetMin -12344
+TimeValid 214
+ScaleRole 221
+ScaleMac [228 235 242 249 0 7]
+Flags 14
+DetectorVersion [21 28 35 42 49 56 63 70]
+FirmwareVersion [77 84 91 98 105 112 119 126 133 140 147 154 161 168 175 182]
+StopMs 3536569533
+YieldAtStopMg -286793511
+YieldFinalMg 168033525
+SettleOffsetMg 639571985
+PeakFlowMgps 1111176237
+MeanFlowMgps 1582780489
+FlowWinStartMs 2054384741
+FlowWinEndMs 2525988993
+BoilerTempStartDc -32768
+MachineTimerDl 0
+PumpLine 0
+PumpLeadMs 4294967295
+PrePulseTotal 65535
+PrePulseFlags 0
+PrePulseCount 0
+SetpointDc -32768
+MachineOnMs 4294967295
+MachineOnFlags 0
+PumpIdleMs 4294967295
+GramsMg -1297374051
+StableMs 3469197497
+SampleCount 1
+Crc32 227339111
+Samples nil=false len=1
+  {TMs:1791 WeightMg:572199949 InletPulses:12329 TempDc:15927}
+PrePulseMs nil=true len=0
+== v1 cut inside the header
+error: record too short for v1: 108 bytes (newer format: false)
+== v1 one byte short
+error: length mismatch: 138 bytes for 3 samples and 0 pulse offsets (want 139) (newer format: false)
+== v1 ten trailing bytes
+error: length mismatch: 149 bytes for 3 samples and 0 pulse offsets (want 139) (newer format: false)
+== v1 last byte flipped
+error: crc mismatch: got 1a5e109c want 375cff11 (newer format: false)
+== v1 header_len wrong
+error: unexpected header length 110 for v1 (newer format: false)
+== v1 header_len wrong and one byte short
+error: unexpected header length 110 for v1 (newer format: false)
+== v2, 3 samples (and 7 pulse offsets from v4)
+Magic 1280332613
+FormatVersion 2
+RecordType 1
+HeaderLen 113
+BootID 1380664381
+Seq 1852268633
+StartedAtUnixMs 12006482882454584437
+StartedAtMillis 3267081389
+TzOffsetMin -12087
+TimeValid 215
+ScaleRole 222
+ScaleMac [229 236 243 250 1 8]
+Flags 15
+DetectorVersion [22 29 36 43 50 57 64 71]
+FirmwareVersion [78 85 92 99 106 113 120 127 134 141 148 155 162 169 176 183]
+StopMs 3553412542
+YieldAtStopMg -269950502
+YieldFinalMg 184876534
+SettleOffsetMg 656414994
+PeakFlowMgps 1128019246
+MeanFlowMgps 1599623498
+FlowWinStartMs 2071227750
+FlowWinEndMs 2542832002
+BoilerTempStartDc -23138
+MachineTimerDl 45996
+PumpLine 0
+PumpLeadMs 4294967295
+PrePulseTotal 65535
+PrePulseFlags 0
+PrePulseCount 0
+SetpointDc -32768
+MachineOnMs 4294967295
+MachineOnFlags 0
+PumpIdleMs 4294967295
+GramsMg -808926790
+StableMs 3957644758
+SampleCount 3
+Crc32 3048851686
+Samples nil=false len=3
+  {TMs:8988 WeightMg:1060647210 InletPulses:19782 TempDc:23380}
+  {TMs:26978 WeightMg:-2055309456 InletPulses:37772 TempDc:-24166}
+  {TMs:44968 WeightMg:-876298826 InletPulses:55762 TempDc:-6176}
+PrePulseMs nil=true len=0
+== v2, no samples, no pulse offsets
+Magic 1280332613
+FormatVersion 2
+RecordType 1
+HeaderLen 113
+BootID 1380664381
+Seq 1852268633
+StartedAtUnixMs 12006482882454584437
+StartedAtMillis 3267081389
+TzOffsetMin -12087
+TimeValid 215
+ScaleRole 222
+ScaleMac [229 236 243 250 1 8]
+Flags 15
+DetectorVersion [22 29 36 43 50 57 64 71]
+FirmwareVersion [78 85 92 99 106 113 120 127 134 141 148 155 162 169 176 183]
+StopMs 3553412542
+YieldAtStopMg -269950502
+YieldFinalMg 184876534
+SettleOffsetMg 656414994
+PeakFlowMgps 1128019246
+MeanFlowMgps 1599623498
+FlowWinStartMs 2071227750
+FlowWinEndMs 2542832002
+BoilerTempStartDc -23138
+MachineTimerDl 45996
+PumpLine 0
+PumpLeadMs 4294967295
+PrePulseTotal 65535
+PrePulseFlags 0
+PrePulseCount 0
+SetpointDc -32768
+MachineOnMs 4294967295
+MachineOnFlags 0
+PumpIdleMs 4294967295
+GramsMg -808926790
+StableMs 3957644758
+SampleCount 0
+Crc32 556980748
+Samples nil=false len=0
+PrePulseMs nil=true len=0
+== v2, a weighing
+Magic 1280332613
+FormatVersion 2
+RecordType 2
+HeaderLen 113
+BootID 1380664381
+Seq 1852268633
+StartedAtUnixMs 12006482882454584437
+StartedAtMillis 3267081389
+TzOffsetMin -12087
+TimeValid 215
+ScaleRole 222
+ScaleMac [229 236 243 250 1 8]
+Flags 15
+DetectorVersion [22 29 36 43 50 57 64 71]
+FirmwareVersion [78 85 92 99 106 113 120 127 134 141 148 155 162 169 176 183]
+StopMs 3553412542
+YieldAtStopMg -269950502
+YieldFinalMg 184876534
+SettleOffsetMg 656414994
+PeakFlowMgps 1128019246
+MeanFlowMgps 1599623498
+FlowWinStartMs 2071227750
+FlowWinEndMs 2542832002
+BoilerTempStartDc -23138
+MachineTimerDl 45996
+PumpLine 0
+PumpLeadMs 4294967295
+PrePulseTotal 65535
+PrePulseFlags 0
+PrePulseCount 0
+SetpointDc -32768
+MachineOnMs 4294967295
+MachineOnFlags 0
+PumpIdleMs 4294967295
+GramsMg -808926790
+StableMs 3957644758
+SampleCount 1
+Crc32 3775519844
+Samples nil=false len=1
+  {TMs:8988 WeightMg:1060647210 InletPulses:19782 TempDc:23380}
+PrePulseMs nil=true len=0
+== v2 cut inside the header
+error: record too short for v2: 112 bytes (newer format: false)
+== v2 one byte short
+error: length mismatch: 142 bytes for 3 samples and 0 pulse offsets (want 143) (newer format: false)
+== v2 ten trailing bytes
+error: length mismatch: 153 bytes for 3 samples and 0 pulse offsets (want 143) (newer format: false)
+== v2 last byte flipped
+error: crc mismatch: got 98bb276b want b5b9c8e6 (newer format: false)
+== v2 header_len wrong
+error: unexpected header length 114 for v2 (newer format: false)
+== v2 header_len wrong and one byte short
+error: unexpected header length 114 for v2 (newer format: false)
+== v3, 3 samples (and 7 pulse offsets from v4)
+Magic 1280332613
+FormatVersion 3
+RecordType 1
+HeaderLen 118
+BootID 1397507390
+Seq 1869111642
+StartedAtUnixMs 12078823055292661110
+StartedAtMillis 3283924398
+TzOffsetMin -11830
+TimeValid 216
+ScaleRole 223
+ScaleMac [230 237 244 251 2 9]
+Flags 16
+DetectorVersion [23 30 37 44 51 58 65 72]
+FirmwareVersion [79 86 93 100 107 114 121 128 135 142 149 156 163 170 177 184]
+StopMs 3570255551
+YieldAtStopMg -253107493
+YieldFinalMg 201719543
+SettleOffsetMg 673258003
+PeakFlowMgps 1144862255
+MeanFlowMgps 1616466507
+FlowWinStartMs 2088070759
+FlowWinEndMs 2559675011
+BoilerTempStartDc -22881
+MachineTimerDl 46253
+PumpLine 187
+PumpLeadMs 3620784578
+PrePulseTotal 65535
+PrePulseFlags 0
+PrePulseCount 0
+SetpointDc -32768
+MachineOnMs 4294967295
+MachineOnFlags 0
+PumpIdleMs 4294967295
+GramsMg -202578466
+StableMs 252183034
+SampleCount 3
+Crc32 3192444596
+Samples nil=false len=3
+  {TMs:18240 WeightMg:1666995534 InletPulses:29034 TempDc:32632}
+  {TMs:36230 WeightMg:-1448961132 InletPulses:47024 TempDc:-14914}
+  {TMs:54220 WeightMg:-269950502 InletPulses:65014 TempDc:2820}
+PrePulseMs nil=true len=0
+== v3, no samples, no pulse offsets
+Magic 1280332613
+FormatVersion 3
+RecordType 1
+HeaderLen 118
+BootID 1397507390
+Seq 1869111642
+StartedAtUnixMs 12078823055292661110
+StartedAtMillis 3283924398
+TzOffsetMin -11830
+TimeValid 216
+ScaleRole 223
+ScaleMac [230 237 244 251 2 9]
+Flags 16
+DetectorVersion [23 30 37 44 51 58 65 72]
+FirmwareVersion [79 86 93 100 107 114 121 128 135 142 149 156 163 170 177 184]
+StopMs 3570255551
+YieldAtStopMg -253107493
+YieldFinalMg 201719543
+SettleOffsetMg 673258003
+PeakFlowMgps 1144862255
+MeanFlowMgps 1616466507
+FlowWinStartMs 2088070759
+FlowWinEndMs 2559675011
+BoilerTempStartDc -22881
+MachineTimerDl 46253
+PumpLine 187
+PumpLeadMs 3620784578
+PrePulseTotal 65535
+PrePulseFlags 0
+PrePulseCount 0
+SetpointDc -32768
+MachineOnMs 4294967295
+MachineOnFlags 0
+PumpIdleMs 4294967295
+GramsMg -202578466
+StableMs 252183034
+SampleCount 0
+Crc32 1546409983
+Samples nil=false len=0
+PrePulseMs nil=true len=0
+== v3, a weighing
+Magic 1280332613
+FormatVersion 3
+RecordType 2
+HeaderLen 118
+BootID 1397507390
+Seq 1869111642
+StartedAtUnixMs 12078823055292661110
+StartedAtMillis 3283924398
+TzOffsetMin -11830
+TimeValid 216
+ScaleRole 223
+ScaleMac [230 237 244 251 2 9]
+Flags 16
+DetectorVersion [23 30 37 44 51 58 65 72]
+FirmwareVersion [79 86 93 100 107 114 121 128 135 142 149 156 163 170 177 184]
+StopMs 3570255551
+YieldAtStopMg -253107493
+YieldFinalMg 201719543
+SettleOffsetMg 673258003
+PeakFlowMgps 1144862255
+MeanFlowMgps 1616466507
+FlowWinStartMs 2088070759
+FlowWinEndMs 2559675011
+BoilerTempStartDc -22881
+MachineTimerDl 46253
+PumpLine 187
+PumpLeadMs 3620784578
+PrePulseTotal 65535
+PrePulseFlags 0
+PrePulseCount 0
+SetpointDc -32768
+MachineOnMs 4294967295
+MachineOnFlags 0
+PumpIdleMs 4294967295
+GramsMg -202578466
+StableMs 252183034
+SampleCount 1
+Crc32 413847729
+Samples nil=false len=1
+  {TMs:18240 WeightMg:1666995534 InletPulses:29034 TempDc:32632}
+PrePulseMs nil=true len=0
+== v3 cut inside the header
+error: record too short for v3: 117 bytes (newer format: false)
+== v3 one byte short
+error: length mismatch: 147 bytes for 3 samples and 0 pulse offsets (want 148) (newer format: false)
+== v3 ten trailing bytes
+error: length mismatch: 158 bytes for 3 samples and 0 pulse offsets (want 148) (newer format: false)
+== v3 last byte flipped
+error: crc mismatch: got 934a3939 want be48d6b4 (newer format: false)
+== v3 header_len wrong
+error: unexpected header length 119 for v3 (newer format: false)
+== v3 header_len wrong and one byte short
+error: unexpected header length 119 for v3 (newer format: false)
+== v4, 3 samples (and 7 pulse offsets from v4)
+Magic 1280332613
+FormatVersion 4
+RecordType 1
+HeaderLen 123
+BootID 1414350399
+Seq 1885954651
+StartedAtUnixMs 12151163228130737783
+StartedAtMillis 3300767407
+TzOffsetMin -11573
+TimeValid 217
+ScaleRole 224
+ScaleMac [231 238 245 252 3 10]
+Flags 17
+DetectorVersion [24 31 38 45 52 59 66 73]
+FirmwareVersion [80 87 94 101 108 115 122 129 136 143 150 157 164 171 178 185]
+StopMs 3587098560
+YieldAtStopMg -236264484
+YieldFinalMg 218562552
+SettleOffsetMg 690101012
+PeakFlowMgps 1161705264
+MeanFlowMgps 1633309516
+FlowWinStartMs 2104913768
+FlowWinEndMs 2576518020
+BoilerTempStartDc -22624
+MachineTimerDl 46510
+PumpLine 188
+PumpLeadMs 3637627587
+PrePulseTotal 59103
+PrePulseFlags 237
+PrePulseCount 7
+SetpointDc -32768
+MachineOnMs 4294967295
+MachineOnFlags 0
+PumpIdleMs 4294967295
+GramsMg 386926850
+StableMs 858531102
+SampleCount 3
+Crc32 2195681876
+Samples nil=false len=3
+  {TMs:27492 WeightMg:-2021623438 InletPulses:38286 TempDc:-23652}
+  {TMs:45482 WeightMg:-842612808 InletPulses:56276 TempDc:-5662}
+  {TMs:63472 WeightMg:319555070 InletPulses:8474 TempDc:12072}
+PrePulseMs nil=false len=7
+  [15670 19268 22866 26464 30062 33660 37258]
+== v4, no samples, no pulse offsets
+Magic 1280332613
+FormatVersion 4
+RecordType 1
+HeaderLen 123
+BootID 1414350399
+Seq 1885954651
+StartedAtUnixMs 12151163228130737783
+StartedAtMillis 3300767407
+TzOffsetMin -11573
+TimeValid 217
+ScaleRole 224
+ScaleMac [231 238 245 252 3 10]
+Flags 17
+DetectorVersion [24 31 38 45 52 59 66 73]
+FirmwareVersion [80 87 94 101 108 115 122 129 136 143 150 157 164 171 178 185]
+StopMs 3587098560
+YieldAtStopMg -236264484
+YieldFinalMg 218562552
+SettleOffsetMg 690101012
+PeakFlowMgps 1161705264
+MeanFlowMgps 1633309516
+FlowWinStartMs 2104913768
+FlowWinEndMs 2576518020
+BoilerTempStartDc -22624
+MachineTimerDl 46510
+PumpLine 188
+PumpLeadMs 3637627587
+PrePulseTotal 59103
+PrePulseFlags 237
+PrePulseCount 0
+SetpointDc -32768
+MachineOnMs 4294967295
+MachineOnFlags 0
+PumpIdleMs 4294967295
+GramsMg 386926850
+StableMs 858531102
+SampleCount 0
+Crc32 1042576496
+Samples nil=false len=0
+PrePulseMs nil=true len=0
+== v4, a weighing
+Magic 1280332613
+FormatVersion 4
+RecordType 2
+HeaderLen 123
+BootID 1414350399
+Seq 1885954651
+StartedAtUnixMs 12151163228130737783
+StartedAtMillis 3300767407
+TzOffsetMin -11573
+TimeValid 217
+ScaleRole 224
+ScaleMac [231 238 245 252 3 10]
+Flags 17
+DetectorVersion [24 31 38 45 52 59 66 73]
+FirmwareVersion [80 87 94 101 108 115 122 129 136 143 150 157 164 171 178 185]
+StopMs 3587098560
+YieldAtStopMg -236264484
+YieldFinalMg 218562552
+SettleOffsetMg 690101012
+PeakFlowMgps 1161705264
+MeanFlowMgps 1633309516
+FlowWinStartMs 2104913768
+FlowWinEndMs 2576518020
+BoilerTempStartDc -22624
+MachineTimerDl 46510
+PumpLine 188
+PumpLeadMs 3637627587
+PrePulseTotal 59103
+PrePulseFlags 237
+PrePulseCount 0
+SetpointDc -32768
+MachineOnMs 4294967295
+MachineOnFlags 0
+PumpIdleMs 4294967295
+GramsMg 386926850
+StableMs 858531102
+SampleCount 1
+Crc32 792203067
+Samples nil=false len=1
+  {TMs:27492 WeightMg:-2021623438 InletPulses:38286 TempDc:-23652}
+PrePulseMs nil=true len=0
+== v4 cut inside the header
+error: record too short for v4: 122 bytes (newer format: false)
+== v4 one byte short
+error: length mismatch: 172 bytes for 3 samples and 7 pulse offsets (want 173) (newer format: false)
+== v4 ten trailing bytes
+error: length mismatch: 183 bytes for 3 samples and 7 pulse offsets (want 173) (newer format: false)
+== v4 last byte flipped
+error: crc mismatch: got afdd9dd9 want 82df7254 (newer format: false)
+== v4 header_len wrong
+error: unexpected header length 124 for v4 (newer format: false)
+== v4 header_len wrong and one byte short
+error: unexpected header length 124 for v4 (newer format: false)
+== v4, 5 pulse offsets (a full group)
+Magic 1280332613
+FormatVersion 4
+RecordType 1
+HeaderLen 123
+BootID 1414350399
+Seq 1885954651
+StartedAtUnixMs 12151163228130737783
+StartedAtMillis 3300767407
+TzOffsetMin -11573
+TimeValid 217
+ScaleRole 224
+ScaleMac [231 238 245 252 3 10]
+Flags 17
+DetectorVersion [24 31 38 45 52 59 66 73]
+FirmwareVersion [80 87 94 101 108 115 122 129 136 143 150 157 164 171 178 185]
+StopMs 3587098560
+YieldAtStopMg -236264484
+YieldFinalMg 218562552
+SettleOffsetMg 690101012
+PeakFlowMgps 1161705264
+MeanFlowMgps 1633309516
+FlowWinStartMs 2104913768
+FlowWinEndMs 2576518020
+BoilerTempStartDc -22624
+MachineTimerDl 46510
+PumpLine 188
+PumpLeadMs 3637627587
+PrePulseTotal 59103
+PrePulseFlags 237
+PrePulseCount 5
+SetpointDc -32768
+MachineOnMs 4294967295
+MachineOnFlags 0
+PumpIdleMs 4294967295
+GramsMg 386926850
+StableMs 858531102
+SampleCount 2
+Crc32 3657300727
+Samples nil=false len=2
+  {TMs:27492 WeightMg:-2021623438 InletPulses:38286 TempDc:-23652}
+  {TMs:45482 WeightMg:-842612808 InletPulses:56276 TempDc:-5662}
+PrePulseMs nil=false len=5
+  [63472 1534 4876 8474 12072]
+== v4, 256 pulse offsets
+Magic 1280332613
+FormatVersion 4
+RecordType 1
+HeaderLen 123
+BootID 1414350399
+Seq 1885954651
+StartedAtUnixMs 12151163228130737783
+StartedAtMillis 3300767407
+TzOffsetMin -11573
+TimeValid 217
+ScaleRole 224
+ScaleMac [231 238 245 252 3 10]
+Flags 17
+DetectorVersion [24 31 38 45 52 59 66 73]
+FirmwareVersion [80 87 94 101 108 115 122 129 136 143 150 157 164 171 178 185]
+StopMs 3587098560
+YieldAtStopMg -236264484
+YieldFinalMg 218562552
+SettleOffsetMg 690101012
+PeakFlowMgps 1161705264
+MeanFlowMgps 1633309516
+FlowWinStartMs 2104913768
+FlowWinEndMs 2576518020
+BoilerTempStartDc -22624
+MachineTimerDl 46510
+PumpLine 188
+PumpLeadMs 3637627587
+PrePulseTotal 59103
+PrePulseFlags 237
+PrePulseCount 256
+SetpointDc -32768
+MachineOnMs 4294967295
+MachineOnFlags 0
+PumpIdleMs 4294967295
+GramsMg 386926850
+StableMs 858531102
+SampleCount 1
+Crc32 2712976685
+Samples nil=false len=1
+  {TMs:27492 WeightMg:-2021623438 InletPulses:38286 TempDc:-23652}
+PrePulseMs nil=false len=256
+  [45482 49080 52678 56276 59874 63472 1534 4876 8474 12072 15670 19268 22866 26464 30062 33660]
+  [37258 40856 44454 48052 51650 55248 58846 62444 506 3848 7446 11044 14642 18240 21838 25436]
+  [29034 32632 36230 39828 43426 47024 50622 54220 57818 61416 65014 2820 6418 10016 13614 17212]
+  [20810 24408 28006 31604 35202 38800 42398 45996 49594 53192 56790 60388 63986 1792 5390 8988]
+  [12586 16184 19782 23380 26978 30576 34174 37772 41370 44968 48566 52164 55762 59360 62958 1020]
+  [4362 7960 11558 15156 18754 22352 25950 29548 33146 36744 40342 43940 47538 51136 54734 58332]
+  [61930 65528 3334 6932 10530 14128 17726 21324 24922 28520 32118 35716 39314 42912 46510 50108]
+  [53706 57304 60902 64500 2306 5904 9502 13100 16698 20296 23894 27492 31090 34688 38286 41884]
+  [45482 49080 52678 56276 59874 63472 1534 4876 8474 12072 15670 19268 22866 26464 30062 33660]
+  [37258 40856 44454 48052 51650 55248 58846 62444 506 3848 7446 11044 14642 18240 21838 25436]
+  [29034 32632 36230 39828 43426 47024 50622 54220 57818 61416 65014 2820 6418 10016 13614 17212]
+  [20810 24408 28006 31604 35202 38800 42398 45996 49594 53192 56790 60388 63986 1792 5390 8988]
+  [12586 16184 19782 23380 26978 30576 34174 37772 41370 44968 48566 52164 55762 59360 62958 1020]
+  [4362 7960 11558 15156 18754 22352 25950 29548 33146 36744 40342 43940 47538 51136 54734 58332]
+  [61930 65528 3334 6932 10530 14128 17726 21324 24922 28520 32118 35716 39314 42912 46510 50108]
+  [53706 57304 60902 64500 2306 5904 9502 13100 16698 20296 23894 27492 31090 34688 38286 41884]
+== v4, 257 pulse offsets
+error: pre_pulse_count 300 exceeds 256 (newer format: false)
+== v4, 300 pulse offsets in a record sized for 256
+error: pre_pulse_count 300 exceeds 256 (newer format: false)
+== v5, 3 samples (and 7 pulse offsets from v4)
+Magic 1280332613
+FormatVersion 5
+RecordType 1
+HeaderLen 125
+BootID 1431193408
+Seq 1902797660
+StartedAtUnixMs 12223503400968814456
+StartedAtMillis 3317610416
+TzOffsetMin -11316
+TimeValid 218
+ScaleRole 225
+ScaleMac [232 239 246 253 4 11]
+Flags 18
+DetectorVersion [25 32 39 46 53 60 67 74]
+FirmwareVersion [81 88 95 102 109 116 123 130 137 144 151 158 165 172 179 186]
+StopMs 3603941569
+YieldAtStopMg -219421475
+YieldFinalMg 235340025
+SettleOffsetMg 706944021
+PeakFlowMgps 1178548273
+MeanFlowMgps 1650152525
+FlowWinStartMs 2121756777
+FlowWinEndMs 2593361029
+BoilerTempStartDc -22367
+MachineTimerDl 46767
+PumpLine 189
+PumpLeadMs 3654470596
+PrePulseTotal 59360
+PrePulseFlags 238
+PrePulseCount 7
+SetpointDc 2563
+MachineOnMs 4294967295
+MachineOnFlags 0
+PumpIdleMs 4294967295
+GramsMg 639571985
+StableMs 1111176237
+SampleCount 3
+Crc32 1841998914
+Samples nil=false len=3
+  {TMs:31347 WeightMg:-1768978303 InletPulses:42141 TempDc:-19797}
+  {TMs:49337 WeightMg:-589967673 InletPulses:60131 TempDc:-1807}
+  {TMs:1791 WeightMg:572199949 InletPulses:12329 TempDc:15927}
+PrePulseMs nil=false len=7
+  [19525 23123 26721 30319 33917 37515 41113]
+== v5, no samples, no pulse offsets
+Magic 1280332613
+FormatVersion 5
+RecordType 1
+HeaderLen 125
+BootID 1431193408
+Seq 1902797660
+StartedAtUnixMs 12223503400968814456
+StartedAtMillis 3317610416
+TzOffsetMin -11316
+TimeValid 218
+ScaleRole 225
+ScaleMac [232 239 246 253 4 11]
+Flags 18
+DetectorVersion [25 32 39 46 53 60 67 74]
+FirmwareVersion [81 88 95 102 109 116 123 130 137 144 151 158 165 172 179 186]
+StopMs 3603941569
+YieldAtStopMg -219421475
+YieldFinalMg 235340025
+SettleOffsetMg 706944021
+PeakFlowMgps 1178548273
+MeanFlowMgps 1650152525
+FlowWinStartMs 2121756777
+FlowWinEndMs 2593361029
+BoilerTempStartDc -22367
+MachineTimerDl 46767
+PumpLine 189
+PumpLeadMs 3654470596
+PrePulseTotal 59360
+PrePulseFlags 238
+PrePulseCount 0
+SetpointDc 2563
+MachineOnMs 4294967295
+MachineOnFlags 0
+PumpIdleMs 4294967295
+GramsMg 639571985
+StableMs 1111176237
+SampleCount 0
+Crc32 2696406322
+Samples nil=false len=0
+PrePulseMs nil=true len=0
+== v5, a weighing
+Magic 1280332613
+FormatVersion 5
+RecordType 2
+HeaderLen 125
+BootID 1431193408
+Seq 1902797660
+StartedAtUnixMs 12223503400968814456
+StartedAtMillis 3317610416
+TzOffsetMin -11316
+TimeValid 218
+ScaleRole 225
+ScaleMac [232 239 246 253 4 11]
+Flags 18
+DetectorVersion [25 32 39 46 53 60 67 74]
+FirmwareVersion [81 88 95 102 109 116 123 130 137 144 151 158 165 172 179 186]
+StopMs 3603941569
+YieldAtStopMg -219421475
+YieldFinalMg 235340025
+SettleOffsetMg 706944021
+PeakFlowMgps 1178548273
+MeanFlowMgps 1650152525
+FlowWinStartMs 2121756777
+FlowWinEndMs 2593361029
+BoilerTempStartDc -22367
+MachineTimerDl 46767
+PumpLine 189
+PumpLeadMs 3654470596
+PrePulseTotal 59360
+PrePulseFlags 238
+PrePulseCount 0
+SetpointDc 2563
+MachineOnMs 4294967295
+MachineOnFlags 0
+PumpIdleMs 4294967295
+GramsMg 639571985
+StableMs 1111176237
+SampleCount 1
+Crc32 2498087561
+Samples nil=false len=1
+  {TMs:31347 WeightMg:-1768978303 InletPulses:42141 TempDc:-19797}
+PrePulseMs nil=true len=0
+== v5 cut inside the header
+error: record too short for v5: 124 bytes (newer format: false)
+== v5 one byte short
+error: length mismatch: 174 bytes for 3 samples and 7 pulse offsets (want 175) (newer format: false)
+== v5 ten trailing bytes
+error: length mismatch: 185 bytes for 3 samples and 7 pulse offsets (want 175) (newer format: false)
+== v5 last byte flipped
+error: crc mismatch: got 40c843cf want 6dcaac42 (newer format: false)
+== v5 header_len wrong
+error: unexpected header length 126 for v5 (newer format: false)
+== v5 header_len wrong and one byte short
+error: unexpected header length 126 for v5 (newer format: false)
+== v5, 5 pulse offsets (a full group)
+Magic 1280332613
+FormatVersion 5
+RecordType 1
+HeaderLen 125
+BootID 1431193408
+Seq 1902797660
+StartedAtUnixMs 12223503400968814456
+StartedAtMillis 3317610416
+TzOffsetMin -11316
+TimeValid 218
+ScaleRole 225
+ScaleMac [232 239 246 253 4 11]
+Flags 18
+DetectorVersion [25 32 39 46 53 60 67 74]
+FirmwareVersion [81 88 95 102 109 116 123 130 137 144 151 158 165 172 179 186]
+StopMs 3603941569
+YieldAtStopMg -219421475
+YieldFinalMg 235340025
+SettleOffsetMg 706944021
+PeakFlowMgps 1178548273
+MeanFlowMgps 1650152525
+FlowWinStartMs 2121756777
+FlowWinEndMs 2593361029
+BoilerTempStartDc -22367
+MachineTimerDl 46767
+PumpLine 189
+PumpLeadMs 3654470596
+PrePulseTotal 59360
+PrePulseFlags 238
+PrePulseCount 5
+SetpointDc 2563
+MachineOnMs 4294967295
+MachineOnFlags 0
+PumpIdleMs 4294967295
+GramsMg 639571985
+StableMs 1111176237
+SampleCount 2
+Crc32 536870513
+Samples nil=false len=2
+  {TMs:31347 WeightMg:-1768978303 InletPulses:42141 TempDc:-19797}
+  {TMs:49337 WeightMg:-589967673 InletPulses:60131 TempDc:-1807}
+PrePulseMs nil=false len=5
+  [1791 5133 8731 12329 15927]
+== v5, 256 pulse offsets
+Magic 1280332613
+FormatVersion 5
+RecordType 1
+HeaderLen 125
+BootID 1431193408
+Seq 1902797660
+StartedAtUnixMs 12223503400968814456
+StartedAtMillis 3317610416
+TzOffsetMin -11316
+TimeValid 218
+ScaleRole 225
+ScaleMac [232 239 246 253 4 11]
+Flags 18
+DetectorVersion [25 32 39 46 53 60 67 74]
+FirmwareVersion [81 88 95 102 109 116 123 130 137 144 151 158 165 172 179 186]
+StopMs 3603941569
+YieldAtStopMg -219421475
+YieldFinalMg 235340025
+SettleOffsetMg 706944021
+PeakFlowMgps 1178548273
+MeanFlowMgps 1650152525
+FlowWinStartMs 2121756777
+FlowWinEndMs 2593361029
+BoilerTempStartDc -22367
+MachineTimerDl 46767
+PumpLine 189
+PumpLeadMs 3654470596
+PrePulseTotal 59360
+PrePulseFlags 238
+PrePulseCount 256
+SetpointDc 2563
+MachineOnMs 4294967295
+MachineOnFlags 0
+PumpIdleMs 4294967295
+GramsMg 639571985
+StableMs 1111176237
+SampleCount 1
+Crc32 3335770340
+Samples nil=false len=1
+  {TMs:31347 WeightMg:-1768978303 InletPulses:42141 TempDc:-19797}
+PrePulseMs nil=false len=256
+  [49337 52935 56533 60131 63729 1791 5133 8731 12329 15927 19525 23123 26721 30319 33917 37515]
+  [41113 44711 48309 51907 55505 59103 62701 763 4105 7703 11301 14899 18497 22095 25693 29291]
+  [32889 36487 40085 43683 47281 50879 54477 58075 61673 65271 3077 6675 10273 13871 17469 21067]
+  [24665 28263 31861 35459 39057 42655 46253 49851 53449 57047 60645 64243 2049 5647 9245 12843]
+  [16441 20039 23637 27235 30833 34431 38029 41627 45225 48823 52421 56019 59617 63215 1277 4619]
+  [8217 11815 15413 19011 22609 26207 29805 33403 37001 40599 44197 47795 51393 54991 58589 62187]
+  [249 3591 7189 10787 14385 17983 21581 25179 28777 32375 35973 39571 43169 46767 50365 53963]
+  [57561 61159 64757 2563 6161 9759 13357 16955 20553 24151 27749 31347 34945 38543 42141 45739]
+  [49337 52935 56533 60131 63729 1791 5133 8731 12329 15927 19525 23123 26721 30319 33917 37515]
+  [41113 44711 48309 51907 55505 59103 62701 763 4105 7703 11301 14899 18497 22095 25693 29291]
+  [32889 36487 40085 43683 47281 50879 54477 58075 61673 65271 3077 6675 10273 13871 17469 21067]
+  [24665 28263 31861 35459 39057 42655 46253 49851 53449 57047 60645 64243 2049 5647 9245 12843]
+  [16441 20039 23637 27235 30833 34431 38029 41627 45225 48823 52421 56019 59617 63215 1277 4619]
+  [8217 11815 15413 19011 22609 26207 29805 33403 37001 40599 44197 47795 51393 54991 58589 62187]
+  [249 3591 7189 10787 14385 17983 21581 25179 28777 32375 35973 39571 43169 46767 50365 53963]
+  [57561 61159 64757 2563 6161 9759 13357 16955 20553 24151 27749 31347 34945 38543 42141 45739]
+== v5, 257 pulse offsets
+error: pre_pulse_count 300 exceeds 256 (newer format: false)
+== v5, 300 pulse offsets in a record sized for 256
+error: pre_pulse_count 300 exceeds 256 (newer format: false)
+== v6, 3 samples (and 7 pulse offsets from v4)
+Magic 1280332613
+FormatVersion 6
+RecordType 1
+HeaderLen 134
+BootID 1448036417
+Seq 1919640669
+StartedAtUnixMs 12295843573806891129
+StartedAtMillis 3334453425
+TzOffsetMin -11059
+TimeValid 219
+ScaleRole 226
+ScaleMac [233 240 247 254 5 12]
+Flags 19
+DetectorVersion [26 33 40 47 54 61 68 75]
+FirmwareVersion [82 89 96 103 110 117 124 131 138 145 152 159 166 173 180 187]
+StopMs 3620784578
+YieldAtStopMg -202578466
+YieldFinalMg 252183034
+SettleOffsetMg 723787030
+PeakFlowMgps 1195391282
+MeanFlowMgps 1666995534
+FlowWinStartMs 2138599786
+FlowWinEndMs 2610204038
+BoilerTempStartDc -22110
+MachineTimerDl 47024
+PumpLine 190
+PumpLeadMs 3671313605
+PrePulseTotal 59617
+PrePulseFlags 239
+PrePulseCount 7
+SetpointDc 2820
+MachineOnMs 656414994
+MachineOnFlags 46
+PumpIdleMs 1245920309
+GramsMg 1717524561
+StableMs 2189128813
+SampleCount 3
+Crc32 4211845173
+Samples nil=false len=3
+  {TMs:47795 WeightMg:-691025727 InletPulses:58589 TempDc:-3349}
+  {TMs:249 WeightMg:471141895 InletPulses:10787 TempDc:14385}
+  {TMs:17983 WeightMg:1650152525 InletPulses:28777 TempDc:32375}
+PrePulseMs nil=false len=7
+  [35973 39571 43169 46767 50365 53963 57561]
+== v6, no samples, no pulse offsets
+Magic 1280332613
+FormatVersion 6
+RecordType 1
+HeaderLen 134
+BootID 1448036417
+Seq 1919640669
+StartedAtUnixMs 12295843573806891129
+StartedAtMillis 3334453425
+TzOffsetMin -11059
+TimeValid 219
+ScaleRole 226
+ScaleMac [233 240 247 254 5 12]
+Flags 19
+DetectorVersion [26 33 40 47 54 61 68 75]
+FirmwareVersion [82 89 96 103 110 117 124 131 138 145 152 159 166 173 180 187]
+StopMs 3620784578
+YieldAtStopMg -202578466
+YieldFinalMg 252183034
+SettleOffsetMg 723787030
+PeakFlowMgps 1195391282
+MeanFlowMgps 1666995534
+FlowWinStartMs 2138599786
+FlowWinEndMs 2610204038
+BoilerTempStartDc -22110
+MachineTimerDl 47024
+PumpLine 190
+PumpLeadMs 3671313605
+PrePulseTotal 59617
+PrePulseFlags 239
+PrePulseCount 0
+SetpointDc 2820
+MachineOnMs 656414994
+MachineOnFlags 46
+PumpIdleMs 1245920309
+GramsMg 1717524561
+StableMs 2189128813
+SampleCount 0
+Crc32 3592900086
+Samples nil=false len=0
+PrePulseMs nil=true len=0
+== v6, a weighing
+Magic 1280332613
+FormatVersion 6
+RecordType 2
+HeaderLen 134
+BootID 1448036417
+Seq 1919640669
+StartedAtUnixMs 12295843573806891129
+StartedAtMillis 3334453425
+TzOffsetMin -11059
+TimeValid 219
+ScaleRole 226
+ScaleMac [233 240 247 254 5 12]
+Flags 19
+DetectorVersion [26 33 40 47 54 61 68 75]
+FirmwareVersion [82 89 96 103 110 117 124 131 138 145 152 159 166 173 180 187]
+StopMs 3620784578
+YieldAtStopMg -202578466
+YieldFinalMg 252183034
+SettleOffsetMg 723787030
+PeakFlowMgps 1195391282
+MeanFlowMgps 1666995534
+FlowWinStartMs 2138599786
+FlowWinEndMs 2610204038
+BoilerTempStartDc -22110
+MachineTimerDl 47024
+PumpLine 190
+PumpLeadMs 3671313605
+PrePulseTotal 59617
+PrePulseFlags 239
+PrePulseCount 0
+SetpointDc 2820
+MachineOnMs 656414994
+MachineOnFlags 46
+PumpIdleMs 1245920309
+GramsMg 1717524561
+StableMs 2189128813
+SampleCount 1
+Crc32 3380576429
+Samples nil=false len=1
+  {TMs:47795 WeightMg:-691025727 InletPulses:58589 TempDc:-3349}
+PrePulseMs nil=true len=0
+== v6 cut inside the header
+error: record too short for v6: 133 bytes (newer format: false)
+== v6 one byte short
+error: length mismatch: 183 bytes for 3 samples and 7 pulse offsets (want 184) (newer format: false)
+== v6 ten trailing bytes
+error: length mismatch: 194 bytes for 3 samples and 7 pulse offsets (want 184) (newer format: false)
+== v6 last byte flipped
+error: crc mismatch: got d60947b8 want fb0ba835 (newer format: false)
+== v6 header_len wrong
+error: unexpected header length 135 for v6 (newer format: false)
+== v6 header_len wrong and one byte short
+error: unexpected header length 135 for v6 (newer format: false)
+== v6, 5 pulse offsets (a full group)
+Magic 1280332613
+FormatVersion 6
+RecordType 1
+HeaderLen 134
+BootID 1448036417
+Seq 1919640669
+StartedAtUnixMs 12295843573806891129
+StartedAtMillis 3334453425
+TzOffsetMin -11059
+TimeValid 219
+ScaleRole 226
+ScaleMac [233 240 247 254 5 12]
+Flags 19
+DetectorVersion [26 33 40 47 54 61 68 75]
+FirmwareVersion [82 89 96 103 110 117 124 131 138 145 152 159 166 173 180 187]
+StopMs 3620784578
+YieldAtStopMg -202578466
+YieldFinalMg 252183034
+SettleOffsetMg 723787030
+PeakFlowMgps 1195391282
+MeanFlowMgps 1666995534
+FlowWinStartMs 2138599786
+FlowWinEndMs 2610204038
+BoilerTempStartDc -22110
+MachineTimerDl 47024
+PumpLine 190
+PumpLeadMs 3671313605
+PrePulseTotal 59617
+PrePulseFlags 239
+PrePulseCount 5
+SetpointDc 2820
+MachineOnMs 656414994
+MachineOnFlags 46
+PumpIdleMs 1245920309
+GramsMg 1717524561
+StableMs 2189128813
+SampleCount 2
+Crc32 4194029469
+Samples nil=false len=2
+  {TMs:47795 WeightMg:-691025727 InletPulses:58589 TempDc:-3349}
+  {TMs:249 WeightMg:471141895 InletPulses:10787 TempDc:14385}
+PrePulseMs nil=false len=5
+  [17983 21581 25179 28777 32375]
+== v6, 256 pulse offsets
+Magic 1280332613
+FormatVersion 6
+RecordType 1
+HeaderLen 134
+BootID 1448036417
+Seq 1919640669
+StartedAtUnixMs 12295843573806891129
+StartedAtMillis 3334453425
+TzOffsetMin -11059
+TimeValid 219
+ScaleRole 226
+ScaleMac [233 240 247 254 5 12]
+Flags 19
+DetectorVersion [26 33 40 47 54 61 68 75]
+FirmwareVersion [82 89 96 103 110 117 124 131 138 145 152 159 166 173 180 187]
+StopMs 3620784578
+YieldAtStopMg -202578466
+YieldFinalMg 252183034
+SettleOffsetMg 723787030
+PeakFlowMgps 1195391282
+MeanFlowMgps 1666995534
+FlowWinStartMs 2138599786
+FlowWinEndMs 2610204038
+BoilerTempStartDc -22110
+MachineTimerDl 47024
+PumpLine 190
+PumpLeadMs 3671313605
+PrePulseTotal 59617
+PrePulseFlags 239
+PrePulseCount 256
+SetpointDc 2820
+MachineOnMs 656414994
+MachineOnFlags 46
+PumpIdleMs 1245920309
+GramsMg 1717524561
+StableMs 2189128813
+SampleCount 1
+Crc32 1382438648
+Samples nil=false len=1
+  {TMs:47795 WeightMg:-691025727 InletPulses:58589 TempDc:-3349}
+PrePulseMs nil=false len=256
+  [249 3591 7189 10787 14385 17983 21581 25179 28777 32375 35973 39571 43169 46767 50365 53963]
+  [57561 61159 64757 2563 6161 9759 13357 16955 20553 24151 27749 31347 34945 38543 42141 45739]
+  [49337 52935 56533 60131 63729 1791 5133 8731 12329 15927 19525 23123 26721 30319 33917 37515]
+  [41113 44711 48309 51907 55505 59103 62701 763 4105 7703 11301 14899 18497 22095 25693 29291]
+  [32889 36487 40085 43683 47281 50879 54477 58075 61673 65271 3077 6675 10273 13871 17469 21067]
+  [24665 28263 31861 35459 39057 42655 46253 49851 53449 57047 60645 64243 2049 5647 9245 12843]
+  [16441 20039 23637 27235 30833 34431 38029 41627 45225 48823 52421 56019 59617 63215 1277 4619]
+  [8217 11815 15413 19011 22609 26207 29805 33403 37001 40599 44197 47795 51393 54991 58589 62187]
+  [249 3591 7189 10787 14385 17983 21581 25179 28777 32375 35973 39571 43169 46767 50365 53963]
+  [57561 61159 64757 2563 6161 9759 13357 16955 20553 24151 27749 31347 34945 38543 42141 45739]
+  [49337 52935 56533 60131 63729 1791 5133 8731 12329 15927 19525 23123 26721 30319 33917 37515]
+  [41113 44711 48309 51907 55505 59103 62701 763 4105 7703 11301 14899 18497 22095 25693 29291]
+  [32889 36487 40085 43683 47281 50879 54477 58075 61673 65271 3077 6675 10273 13871 17469 21067]
+  [24665 28263 31861 35459 39057 42655 46253 49851 53449 57047 60645 64243 2049 5647 9245 12843]
+  [16441 20039 23637 27235 30833 34431 38029 41627 45225 48823 52421 56019 59617 63215 1277 4619]
+  [8217 11815 15413 19011 22609 26207 29805 33403 37001 40599 44197 47795 51393 54991 58589 62187]
+== v6, 257 pulse offsets
+error: pre_pulse_count 300 exceeds 256 (newer format: false)
+== v6, 300 pulse offsets in a record sized for 256
+error: pre_pulse_count 300 exceeds 256 (newer format: false)
+== empty
+error: record too short: 0 bytes (newer format: false)
+== five bytes
+error: record too short: 5 bytes (newer format: false)
+== six bytes
+error: record too short for v1: 6 bytes (newer format: false)
+== bad magic
+error: bad magic 4c505344 (newer format: false)
+== version 0, intact
+error: unsupported format version 0 (newer format: false)
+== version 0, corrupt
+error: unsupported format version 0 (newer format: false)
+== version 0, seven bytes
+error: unsupported format version 0 (newer format: false)
+== version 7, intact
+error: record format newer than this server: version 7 (newer format: true)
+== version 7, corrupt
+error: unsupported format version 7 (newer format: false)
+== version 7, seven bytes
+error: unsupported format version 7 (newer format: false)
+== version 16, intact
+error: record format newer than this server: version 16 (newer format: true)
+== version 16, corrupt
+error: unsupported format version 16 (newer format: false)
+== version 16, seven bytes
+error: unsupported format version 16 (newer format: false)
+== version 17, intact
+error: unsupported format version 17 (newer format: false)
+== version 17, corrupt
+error: unsupported format version 17 (newer format: false)
+== version 17, seven bytes
+error: unsupported format version 17 (newer format: false)
+== version 200, intact
+error: unsupported format version 200 (newer format: false)
+== version 200, corrupt
+error: unsupported format version 200 (newer format: false)
+== version 200, seven bytes
+error: unsupported format version 200 (newer format: false)
+== newer version, longer header, intact
+error: record format newer than this server: version 7 (newer format: true)
+== newer version, header_len below any format's
+error: unsupported format version 7 (newer format: false)
+== newer version, not a whole number of samples
+error: unsupported format version 7 (newer format: false)
+== newer version, header_len beyond the record
+error: unsupported format version 7 (newer format: false)
+== newer version, crc wrong
+error: unsupported format version 7 (newer format: false)
+== shot-fw040-timevalid.bin
+Magic 1280332613
+FormatVersion 1
+RecordType 1
+HeaderLen 109
+BootID 2798891107
+Seq 0
+StartedAtUnixMs 1787853850354
+StartedAtMillis 14365
+TzOffsetMin 120
+TimeValid 1
+ScaleRole 0
+ScaleMac [170 187 204 221 238 1]
+Flags 0
+DetectorVersion [48 97 46 49 0 0 0 0]
+FirmwareVersion [48 46 52 46 48 45 115 116 97 103 101 52 0 0 0 0]
+StopMs 20000
+YieldAtStopMg 36800
+YieldFinalMg 36800
+SettleOffsetMg 0
+PeakFlowMgps 2000
+MeanFlowMgps 1900
+FlowWinStartMs 3000
+FlowWinEndMs 18000
+BoilerTempStartDc -32768
+MachineTimerDl 0
+PumpLine 0
+PumpLeadMs 4294967295
+PrePulseTotal 65535
+PrePulseFlags 0
+PrePulseCount 0
+SetpointDc -32768
+MachineOnMs 4294967295
+MachineOnFlags 0
+PumpIdleMs 4294967295
+GramsMg 0
+StableMs 0
+SampleCount 220
+Crc32 914286384
+Samples nil=false len=220
+  {TMs:0 WeightMg:0 InletPulses:0 TempDc:-32768}
+  {TMs:100 WeightMg:25 InletPulses:0 TempDc:-32768}
+  {TMs:200 WeightMg:50 InletPulses:0 TempDc:-32768}
+  {TMs:300 WeightMg:75 InletPulses:0 TempDc:-32768}
+  {TMs:400 WeightMg:100 InletPulses:0 TempDc:-32768}
+  {TMs:500 WeightMg:125 InletPulses:0 TempDc:-32768}
+  {TMs:600 WeightMg:150 InletPulses:0 TempDc:-32768}
+  {TMs:700 WeightMg:175 InletPulses:0 TempDc:-32768}
+  {TMs:800 WeightMg:200 InletPulses:0 TempDc:-32768}
+  {TMs:900 WeightMg:225 InletPulses:0 TempDc:-32768}
+  {TMs:1000 WeightMg:250 InletPulses:0 TempDc:-32768}
+  {TMs:1100 WeightMg:275 InletPulses:0 TempDc:-32768}
+  {TMs:1200 WeightMg:300 InletPulses:0 TempDc:-32768}
+  {TMs:1300 WeightMg:325 InletPulses:0 TempDc:-32768}
+  {TMs:1400 WeightMg:350 InletPulses:0 TempDc:-32768}
+  {TMs:1500 WeightMg:375 InletPulses:0 TempDc:-32768}
+  {TMs:1600 WeightMg:400 InletPulses:0 TempDc:-32768}
+  {TMs:1700 WeightMg:425 InletPulses:0 TempDc:-32768}
+  {TMs:1800 WeightMg:450 InletPulses:0 TempDc:-32768}
+  {TMs:1900 WeightMg:475 InletPulses:0 TempDc:-32768}
+  {TMs:2000 WeightMg:500 InletPulses:0 TempDc:-32768}
+  {TMs:2100 WeightMg:525 InletPulses:0 TempDc:-32768}
+  {TMs:2200 WeightMg:550 InletPulses:0 TempDc:-32768}
+  {TMs:2300 WeightMg:575 InletPulses:0 TempDc:-32768}
+  {TMs:2400 WeightMg:600 InletPulses:0 TempDc:-32768}
+  {TMs:2500 WeightMg:625 InletPulses:0 TempDc:-32768}
+  {TMs:2600 WeightMg:650 InletPulses:0 TempDc:-32768}
+  {TMs:2700 WeightMg:675 InletPulses:0 TempDc:-32768}
+  {TMs:2800 WeightMg:700 InletPulses:0 TempDc:-32768}
+  {TMs:2900 WeightMg:725 InletPulses:0 TempDc:-32768}
+  {TMs:3000 WeightMg:750 InletPulses:0 TempDc:-32768}
+  {TMs:3100 WeightMg:775 InletPulses:0 TempDc:-32768}
+  {TMs:3200 WeightMg:800 InletPulses:0 TempDc:-32768}
+  {TMs:3300 WeightMg:825 InletPulses:0 TempDc:-32768}
+  {TMs:3400 WeightMg:850 InletPulses:0 TempDc:-32768}
+  {TMs:3500 WeightMg:875 InletPulses:0 TempDc:-32768}
+  {TMs:3600 WeightMg:900 InletPulses:0 TempDc:-32768}
+  {TMs:3700 WeightMg:925 InletPulses:0 TempDc:-32768}
+  {TMs:3800 WeightMg:950 InletPulses:0 TempDc:-32768}
+  {TMs:3900 WeightMg:975 InletPulses:0 TempDc:-32768}
+  {TMs:4000 WeightMg:1000 InletPulses:0 TempDc:-32768}
+  {TMs:4100 WeightMg:1200 InletPulses:0 TempDc:-32768}
+  {TMs:4200 WeightMg:1400 InletPulses:0 TempDc:-32768}
+  {TMs:4300 WeightMg:1600 InletPulses:0 TempDc:-32768}
+  {TMs:4400 WeightMg:1800 InletPulses:0 TempDc:-32768}
+  {TMs:4500 WeightMg:2000 InletPulses:0 TempDc:-32768}
+  {TMs:4600 WeightMg:2200 InletPulses:0 TempDc:-32768}
+  {TMs:4700 WeightMg:2400 InletPulses:0 TempDc:-32768}
+  {TMs:4800 WeightMg:2600 InletPulses:0 TempDc:-32768}
+  {TMs:4900 WeightMg:2800 InletPulses:0 TempDc:-32768}
+  {TMs:5000 WeightMg:3000 InletPulses:0 TempDc:-32768}
+  {TMs:5100 WeightMg:3200 InletPulses:0 TempDc:-32768}
+  {TMs:5200 WeightMg:3400 InletPulses:0 TempDc:-32768}
+  {TMs:5300 WeightMg:3600 InletPulses:0 TempDc:-32768}
+  {TMs:5400 WeightMg:3800 InletPulses:0 TempDc:-32768}
+  {TMs:5500 WeightMg:4000 InletPulses:0 TempDc:-32768}
+  {TMs:5600 WeightMg:4200 InletPulses:0 TempDc:-32768}
+  {TMs:5700 WeightMg:4400 InletPulses:0 TempDc:-32768}
+  {TMs:5800 WeightMg:4600 InletPulses:0 TempDc:-32768}
+  {TMs:5900 WeightMg:4800 InletPulses:0 TempDc:-32768}
+  {TMs:6000 WeightMg:5000 InletPulses:0 TempDc:-32768}
+  {TMs:6100 WeightMg:5200 InletPulses:0 TempDc:-32768}
+  {TMs:6200 WeightMg:5400 InletPulses:0 TempDc:-32768}
+  {TMs:6300 WeightMg:5600 InletPulses:0 TempDc:-32768}
+  {TMs:6400 WeightMg:5800 InletPulses:0 TempDc:-32768}
+  {TMs:6500 WeightMg:6000 InletPulses:0 TempDc:-32768}
+  {TMs:6600 WeightMg:6200 InletPulses:0 TempDc:-32768}
+  {TMs:6700 WeightMg:6400 InletPulses:0 TempDc:-32768}
+  {TMs:6800 WeightMg:6600 InletPulses:0 TempDc:-32768}
+  {TMs:6900 WeightMg:6800 InletPulses:0 TempDc:-32768}
+  {TMs:7000 WeightMg:7000 InletPulses:0 TempDc:-32768}
+  {TMs:7100 WeightMg:7200 InletPulses:0 TempDc:-32768}
+  {TMs:7200 WeightMg:7400 InletPulses:0 TempDc:-32768}
+  {TMs:7300 WeightMg:7600 InletPulses:0 TempDc:-32768}
+  {TMs:7400 WeightMg:7800 InletPulses:0 TempDc:-32768}
+  {TMs:7500 WeightMg:8000 InletPulses:0 TempDc:-32768}
+  {TMs:7600 WeightMg:8200 InletPulses:0 TempDc:-32768}
+  {TMs:7700 WeightMg:8400 InletPulses:0 TempDc:-32768}
+  {TMs:7800 WeightMg:8600 InletPulses:0 TempDc:-32768}
+  {TMs:7900 WeightMg:8800 InletPulses:0 TempDc:-32768}
+  {TMs:8000 WeightMg:9000 InletPulses:0 TempDc:-32768}
+  {TMs:8100 WeightMg:9200 InletPulses:0 TempDc:-32768}
+  {TMs:8200 WeightMg:9400 InletPulses:0 TempDc:-32768}
+  {TMs:8300 WeightMg:9600 InletPulses:0 TempDc:-32768}
+  {TMs:8400 WeightMg:9800 InletPulses:0 TempDc:-32768}
+  {TMs:8500 WeightMg:10000 InletPulses:0 TempDc:-32768}
+  {TMs:8600 WeightMg:10200 InletPulses:0 TempDc:-32768}
+  {TMs:8700 WeightMg:10400 InletPulses:0 TempDc:-32768}
+  {TMs:8800 WeightMg:10600 InletPulses:0 TempDc:-32768}
+  {TMs:8900 WeightMg:10800 InletPulses:0 TempDc:-32768}
+  {TMs:9000 WeightMg:11000 InletPulses:0 TempDc:-32768}
+  {TMs:9100 WeightMg:11200 InletPulses:0 TempDc:-32768}
+  {TMs:9200 WeightMg:11400 InletPulses:0 TempDc:-32768}
+  {TMs:9300 WeightMg:11600 InletPulses:0 TempDc:-32768}
+  {TMs:9400 WeightMg:11800 InletPulses:0 TempDc:-32768}
+  {TMs:9500 WeightMg:12000 InletPulses:0 TempDc:-32768}
+  {TMs:9600 WeightMg:12200 InletPulses:0 TempDc:-32768}
+  {TMs:9700 WeightMg:12400 InletPulses:0 TempDc:-32768}
+  {TMs:9800 WeightMg:12600 InletPulses:0 TempDc:-32768}
+  {TMs:9900 WeightMg:12800 InletPulses:0 TempDc:-32768}
+  {TMs:10000 WeightMg:13000 InletPulses:0 TempDc:-32768}
+  {TMs:10100 WeightMg:13200 InletPulses:0 TempDc:-32768}
+  {TMs:10200 WeightMg:13400 InletPulses:0 TempDc:-32768}
+  {TMs:10300 WeightMg:13600 InletPulses:0 TempDc:-32768}
+  {TMs:10400 WeightMg:13800 InletPulses:0 TempDc:-32768}
+  {TMs:10500 WeightMg:14000 InletPulses:0 TempDc:-32768}
+  {TMs:10600 WeightMg:14200 InletPulses:0 TempDc:-32768}
+  {TMs:10700 WeightMg:14400 InletPulses:0 TempDc:-32768}
+  {TMs:10800 WeightMg:14600 InletPulses:0 TempDc:-32768}
+  {TMs:10900 WeightMg:14800 InletPulses:0 TempDc:-32768}
+  {TMs:11000 WeightMg:15000 InletPulses:0 TempDc:-32768}
+  {TMs:11100 WeightMg:15200 InletPulses:0 TempDc:-32768}
+  {TMs:11200 WeightMg:15400 InletPulses:0 TempDc:-32768}
+  {TMs:11300 WeightMg:15600 InletPulses:0 TempDc:-32768}
+  {TMs:11400 WeightMg:15800 InletPulses:0 TempDc:-32768}
+  {TMs:11500 WeightMg:16000 InletPulses:0 TempDc:-32768}
+  {TMs:11600 WeightMg:16200 InletPulses:0 TempDc:-32768}
+  {TMs:11700 WeightMg:16400 InletPulses:0 TempDc:-32768}
+  {TMs:11800 WeightMg:16600 InletPulses:0 TempDc:-32768}
+  {TMs:11900 WeightMg:16800 InletPulses:0 TempDc:-32768}
+  {TMs:12000 WeightMg:17000 InletPulses:0 TempDc:-32768}
+  {TMs:12100 WeightMg:17200 InletPulses:0 TempDc:-32768}
+  {TMs:12200 WeightMg:17400 InletPulses:0 TempDc:-32768}
+  {TMs:12300 WeightMg:17600 InletPulses:0 TempDc:-32768}
+  {TMs:12400 WeightMg:17800 InletPulses:0 TempDc:-32768}
+  {TMs:12500 WeightMg:18000 InletPulses:0 TempDc:-32768}
+  {TMs:12600 WeightMg:18200 InletPulses:0 TempDc:-32768}
+  {TMs:12700 WeightMg:18400 InletPulses:0 TempDc:-32768}
+  {TMs:12800 WeightMg:18600 InletPulses:0 TempDc:-32768}
+  {TMs:12900 WeightMg:18800 InletPulses:0 TempDc:-32768}
+  {TMs:13000 WeightMg:19000 InletPulses:0 TempDc:-32768}
+  {TMs:13100 WeightMg:19200 InletPulses:0 TempDc:-32768}
+  {TMs:13200 WeightMg:19400 InletPulses:0 TempDc:-32768}
+  {TMs:13300 WeightMg:19600 InletPulses:0 TempDc:-32768}
+  {TMs:13400 WeightMg:19800 InletPulses:0 TempDc:-32768}
+  {TMs:13500 WeightMg:20000 InletPulses:0 TempDc:-32768}
+  {TMs:13600 WeightMg:20200 InletPulses:0 TempDc:-32768}
+  {TMs:13700 WeightMg:20400 InletPulses:0 TempDc:-32768}
+  {TMs:13800 WeightMg:20600 InletPulses:0 TempDc:-32768}
+  {TMs:13900 WeightMg:20800 InletPulses:0 TempDc:-32768}
+  {TMs:14000 WeightMg:21000 InletPulses:0 TempDc:-32768}
+  {TMs:14100 WeightMg:21200 InletPulses:0 TempDc:-32768}
+  {TMs:14200 WeightMg:21400 InletPulses:0 TempDc:-32768}
+  {TMs:14300 WeightMg:21600 InletPulses:0 TempDc:-32768}
+  {TMs:14400 WeightMg:21800 InletPulses:0 TempDc:-32768}
+  {TMs:14500 WeightMg:22000 InletPulses:0 TempDc:-32768}
+  {TMs:14600 WeightMg:22200 InletPulses:0 TempDc:-32768}
+  {TMs:14700 WeightMg:22400 InletPulses:0 TempDc:-32768}
+  {TMs:14800 WeightMg:22600 InletPulses:0 TempDc:-32768}
+  {TMs:14900 WeightMg:22800 InletPulses:0 TempDc:-32768}
+  {TMs:15000 WeightMg:23000 InletPulses:0 TempDc:-32768}
+  {TMs:15100 WeightMg:23200 InletPulses:0 TempDc:-32768}
+  {TMs:15200 WeightMg:23400 InletPulses:0 TempDc:-32768}
+  {TMs:15300 WeightMg:23600 InletPulses:0 TempDc:-32768}
+  {TMs:15400 WeightMg:23800 InletPulses:0 TempDc:-32768}
+  {TMs:15500 WeightMg:24000 InletPulses:0 TempDc:-32768}
+  {TMs:15600 WeightMg:24200 InletPulses:0 TempDc:-32768}
+  {TMs:15700 WeightMg:24400 InletPulses:0 TempDc:-32768}
+  {TMs:15800 WeightMg:24600 InletPulses:0 TempDc:-32768}
+  {TMs:15900 WeightMg:24800 InletPulses:0 TempDc:-32768}
+  {TMs:16000 WeightMg:25000 InletPulses:0 TempDc:-32768}
+  {TMs:16100 WeightMg:25200 InletPulses:0 TempDc:-32768}
+  {TMs:16200 WeightMg:25400 InletPulses:0 TempDc:-32768}
+  {TMs:16300 WeightMg:25600 InletPulses:0 TempDc:-32768}
+  {TMs:16400 WeightMg:25800 InletPulses:0 TempDc:-32768}
+  {TMs:16500 WeightMg:26000 InletPulses:0 TempDc:-32768}
+  {TMs:16600 WeightMg:26200 InletPulses:0 TempDc:-32768}
+  {TMs:16700 WeightMg:26400 InletPulses:0 TempDc:-32768}
+  {TMs:16800 WeightMg:26600 InletPulses:0 TempDc:-32768}
+  {TMs:16900 WeightMg:26800 InletPulses:0 TempDc:-32768}
+  {TMs:17000 WeightMg:27000 InletPulses:0 TempDc:-32768}
+  {TMs:17100 WeightMg:27200 InletPulses:0 TempDc:-32768}
+  {TMs:17200 WeightMg:27400 InletPulses:0 TempDc:-32768}
+  {TMs:17300 WeightMg:27600 InletPulses:0 TempDc:-32768}
+  {TMs:17400 WeightMg:27800 InletPulses:0 TempDc:-32768}
+  {TMs:17500 WeightMg:28000 InletPulses:0 TempDc:-32768}
+  {TMs:17600 WeightMg:28200 InletPulses:0 TempDc:-32768}
+  {TMs:17700 WeightMg:28400 InletPulses:0 TempDc:-32768}
+  {TMs:17800 WeightMg:28600 InletPulses:0 TempDc:-32768}
+  {TMs:17900 WeightMg:28800 InletPulses:0 TempDc:-32768}
+  {TMs:18000 WeightMg:29000 InletPulses:0 TempDc:-32768}
+  {TMs:18100 WeightMg:29200 InletPulses:0 TempDc:-32768}
+  {TMs:18200 WeightMg:29400 InletPulses:0 TempDc:-32768}
+  {TMs:18300 WeightMg:29600 InletPulses:0 TempDc:-32768}
+  {TMs:18400 WeightMg:29800 InletPulses:0 TempDc:-32768}
+  {TMs:18500 WeightMg:30000 InletPulses:0 TempDc:-32768}
+  {TMs:18600 WeightMg:30200 InletPulses:0 TempDc:-32768}
+  {TMs:18700 WeightMg:30400 InletPulses:0 TempDc:-32768}
+  {TMs:18800 WeightMg:30600 InletPulses:0 TempDc:-32768}
+  {TMs:18900 WeightMg:30800 InletPulses:0 TempDc:-32768}
+  {TMs:19000 WeightMg:31000 InletPulses:0 TempDc:-32768}
+  {TMs:19100 WeightMg:31200 InletPulses:0 TempDc:-32768}
+  {TMs:19200 WeightMg:31400 InletPulses:0 TempDc:-32768}
+  {TMs:19300 WeightMg:31600 InletPulses:0 TempDc:-32768}
+  {TMs:19400 WeightMg:31800 InletPulses:0 TempDc:-32768}
+  {TMs:19500 WeightMg:32000 InletPulses:0 TempDc:-32768}
+  {TMs:19600 WeightMg:32200 InletPulses:0 TempDc:-32768}
+  {TMs:19700 WeightMg:32400 InletPulses:0 TempDc:-32768}
+  {TMs:19800 WeightMg:32600 InletPulses:0 TempDc:-32768}
+  {TMs:19900 WeightMg:32800 InletPulses:0 TempDc:-32768}
+  {TMs:20000 WeightMg:33000 InletPulses:0 TempDc:-32768}
+  {TMs:20100 WeightMg:33200 InletPulses:0 TempDc:-32768}
+  {TMs:20200 WeightMg:33400 InletPulses:0 TempDc:-32768}
+  {TMs:20300 WeightMg:33600 InletPulses:0 TempDc:-32768}
+  {TMs:20400 WeightMg:33800 InletPulses:0 TempDc:-32768}
+  {TMs:20500 WeightMg:34000 InletPulses:0 TempDc:-32768}
+  {TMs:20600 WeightMg:34200 InletPulses:0 TempDc:-32768}
+  {TMs:20700 WeightMg:34400 InletPulses:0 TempDc:-32768}
+  {TMs:20800 WeightMg:34600 InletPulses:0 TempDc:-32768}
+  {TMs:20900 WeightMg:34800 InletPulses:0 TempDc:-32768}
+  {TMs:21000 WeightMg:35000 InletPulses:0 TempDc:-32768}
+  {TMs:21100 WeightMg:35200 InletPulses:0 TempDc:-32768}
+  {TMs:21200 WeightMg:35400 InletPulses:0 TempDc:-32768}
+  {TMs:21300 WeightMg:35600 InletPulses:0 TempDc:-32768}
+  {TMs:21400 WeightMg:35800 InletPulses:0 TempDc:-32768}
+  {TMs:21500 WeightMg:36000 InletPulses:0 TempDc:-32768}
+  {TMs:21600 WeightMg:36200 InletPulses:0 TempDc:-32768}
+  {TMs:21700 WeightMg:36400 InletPulses:0 TempDc:-32768}
+  {TMs:21800 WeightMg:36600 InletPulses:0 TempDc:-32768}
+  {TMs:21900 WeightMg:36800 InletPulses:0 TempDc:-32768}
+PrePulseMs nil=true len=0
+== shot-fw040-notime.bin
+Magic 1280332613
+FormatVersion 1
+RecordType 1
+HeaderLen 109
+BootID 2907254029
+Seq 0
+StartedAtUnixMs 0
+StartedAtMillis 2342
+TzOffsetMin 0
+TimeValid 0
+ScaleRole 0
+ScaleMac [170 187 204 221 238 1]
+Flags 0
+DetectorVersion [48 97 46 49 0 0 0 0]
+FirmwareVersion [48 46 52 46 48 45 115 116 97 103 101 52 0 0 0 0]
+StopMs 20000
+YieldAtStopMg 36800
+YieldFinalMg 36800
+SettleOffsetMg 0
+PeakFlowMgps 2000
+MeanFlowMgps 1900
+FlowWinStartMs 3000
+FlowWinEndMs 18000
+BoilerTempStartDc -32768
+MachineTimerDl 0
+PumpLine 0
+PumpLeadMs 4294967295
+PrePulseTotal 65535
+PrePulseFlags 0
+PrePulseCount 0
+SetpointDc -32768
+MachineOnMs 4294967295
+MachineOnFlags 0
+PumpIdleMs 4294967295
+GramsMg 0
+StableMs 0
+SampleCount 220
+Crc32 1328485088
+Samples nil=false len=220
+  {TMs:0 WeightMg:0 InletPulses:0 TempDc:-32768}
+  {TMs:100 WeightMg:25 InletPulses:0 TempDc:-32768}
+  {TMs:200 WeightMg:50 InletPulses:0 TempDc:-32768}
+  {TMs:300 WeightMg:75 InletPulses:0 TempDc:-32768}
+  {TMs:400 WeightMg:100 InletPulses:0 TempDc:-32768}
+  {TMs:500 WeightMg:125 InletPulses:0 TempDc:-32768}
+  {TMs:600 WeightMg:150 InletPulses:0 TempDc:-32768}
+  {TMs:700 WeightMg:175 InletPulses:0 TempDc:-32768}
+  {TMs:800 WeightMg:200 InletPulses:0 TempDc:-32768}
+  {TMs:900 WeightMg:225 InletPulses:0 TempDc:-32768}
+  {TMs:1000 WeightMg:250 InletPulses:0 TempDc:-32768}
+  {TMs:1100 WeightMg:275 InletPulses:0 TempDc:-32768}
+  {TMs:1200 WeightMg:300 InletPulses:0 TempDc:-32768}
+  {TMs:1300 WeightMg:325 InletPulses:0 TempDc:-32768}
+  {TMs:1400 WeightMg:350 InletPulses:0 TempDc:-32768}
+  {TMs:1500 WeightMg:375 InletPulses:0 TempDc:-32768}
+  {TMs:1600 WeightMg:400 InletPulses:0 TempDc:-32768}
+  {TMs:1700 WeightMg:425 InletPulses:0 TempDc:-32768}
+  {TMs:1800 WeightMg:450 InletPulses:0 TempDc:-32768}
+  {TMs:1900 WeightMg:475 InletPulses:0 TempDc:-32768}
+  {TMs:2000 WeightMg:500 InletPulses:0 TempDc:-32768}
+  {TMs:2100 WeightMg:525 InletPulses:0 TempDc:-32768}
+  {TMs:2200 WeightMg:550 InletPulses:0 TempDc:-32768}
+  {TMs:2300 WeightMg:575 InletPulses:0 TempDc:-32768}
+  {TMs:2400 WeightMg:600 InletPulses:0 TempDc:-32768}
+  {TMs:2500 WeightMg:625 InletPulses:0 TempDc:-32768}
+  {TMs:2600 WeightMg:650 InletPulses:0 TempDc:-32768}
+  {TMs:2700 WeightMg:675 InletPulses:0 TempDc:-32768}
+  {TMs:2800 WeightMg:700 InletPulses:0 TempDc:-32768}
+  {TMs:2900 WeightMg:725 InletPulses:0 TempDc:-32768}
+  {TMs:3000 WeightMg:750 InletPulses:0 TempDc:-32768}
+  {TMs:3100 WeightMg:775 InletPulses:0 TempDc:-32768}
+  {TMs:3200 WeightMg:800 InletPulses:0 TempDc:-32768}
+  {TMs:3300 WeightMg:825 InletPulses:0 TempDc:-32768}
+  {TMs:3400 WeightMg:850 InletPulses:0 TempDc:-32768}
+  {TMs:3500 WeightMg:875 InletPulses:0 TempDc:-32768}
+  {TMs:3600 WeightMg:900 InletPulses:0 TempDc:-32768}
+  {TMs:3700 WeightMg:925 InletPulses:0 TempDc:-32768}
+  {TMs:3800 WeightMg:950 InletPulses:0 TempDc:-32768}
+  {TMs:3900 WeightMg:975 InletPulses:0 TempDc:-32768}
+  {TMs:4000 WeightMg:1000 InletPulses:0 TempDc:-32768}
+  {TMs:4100 WeightMg:1200 InletPulses:0 TempDc:-32768}
+  {TMs:4200 WeightMg:1400 InletPulses:0 TempDc:-32768}
+  {TMs:4300 WeightMg:1600 InletPulses:0 TempDc:-32768}
+  {TMs:4400 WeightMg:1800 InletPulses:0 TempDc:-32768}
+  {TMs:4500 WeightMg:2000 InletPulses:0 TempDc:-32768}
+  {TMs:4600 WeightMg:2200 InletPulses:0 TempDc:-32768}
+  {TMs:4700 WeightMg:2400 InletPulses:0 TempDc:-32768}
+  {TMs:4800 WeightMg:2600 InletPulses:0 TempDc:-32768}
+  {TMs:4900 WeightMg:2800 InletPulses:0 TempDc:-32768}
+  {TMs:5000 WeightMg:3000 InletPulses:0 TempDc:-32768}
+  {TMs:5100 WeightMg:3200 InletPulses:0 TempDc:-32768}
+  {TMs:5200 WeightMg:3400 InletPulses:0 TempDc:-32768}
+  {TMs:5300 WeightMg:3600 InletPulses:0 TempDc:-32768}
+  {TMs:5400 WeightMg:3800 InletPulses:0 TempDc:-32768}
+  {TMs:5500 WeightMg:4000 InletPulses:0 TempDc:-32768}
+  {TMs:5600 WeightMg:4200 InletPulses:0 TempDc:-32768}
+  {TMs:5700 WeightMg:4400 InletPulses:0 TempDc:-32768}
+  {TMs:5800 WeightMg:4600 InletPulses:0 TempDc:-32768}
+  {TMs:5900 WeightMg:4800 InletPulses:0 TempDc:-32768}
+  {TMs:6000 WeightMg:5000 InletPulses:0 TempDc:-32768}
+  {TMs:6100 WeightMg:5200 InletPulses:0 TempDc:-32768}
+  {TMs:6200 WeightMg:5400 InletPulses:0 TempDc:-32768}
+  {TMs:6300 WeightMg:5600 InletPulses:0 TempDc:-32768}
+  {TMs:6400 WeightMg:5800 InletPulses:0 TempDc:-32768}
+  {TMs:6500 WeightMg:6000 InletPulses:0 TempDc:-32768}
+  {TMs:6600 WeightMg:6200 InletPulses:0 TempDc:-32768}
+  {TMs:6700 WeightMg:6400 InletPulses:0 TempDc:-32768}
+  {TMs:6800 WeightMg:6600 InletPulses:0 TempDc:-32768}
+  {TMs:6900 WeightMg:6800 InletPulses:0 TempDc:-32768}
+  {TMs:7000 WeightMg:7000 InletPulses:0 TempDc:-32768}
+  {TMs:7100 WeightMg:7200 InletPulses:0 TempDc:-32768}
+  {TMs:7200 WeightMg:7400 InletPulses:0 TempDc:-32768}
+  {TMs:7300 WeightMg:7600 InletPulses:0 TempDc:-32768}
+  {TMs:7400 WeightMg:7800 InletPulses:0 TempDc:-32768}
+  {TMs:7500 WeightMg:8000 InletPulses:0 TempDc:-32768}
+  {TMs:7600 WeightMg:8200 InletPulses:0 TempDc:-32768}
+  {TMs:7700 WeightMg:8400 InletPulses:0 TempDc:-32768}
+  {TMs:7800 WeightMg:8600 InletPulses:0 TempDc:-32768}
+  {TMs:7900 WeightMg:8800 InletPulses:0 TempDc:-32768}
+  {TMs:8000 WeightMg:9000 InletPulses:0 TempDc:-32768}
+  {TMs:8100 WeightMg:9200 InletPulses:0 TempDc:-32768}
+  {TMs:8200 WeightMg:9400 InletPulses:0 TempDc:-32768}
+  {TMs:8300 WeightMg:9600 InletPulses:0 TempDc:-32768}
+  {TMs:8400 WeightMg:9800 InletPulses:0 TempDc:-32768}
+  {TMs:8500 WeightMg:10000 InletPulses:0 TempDc:-32768}
+  {TMs:8600 WeightMg:10200 InletPulses:0 TempDc:-32768}
+  {TMs:8700 WeightMg:10400 InletPulses:0 TempDc:-32768}
+  {TMs:8800 WeightMg:10600 InletPulses:0 TempDc:-32768}
+  {TMs:8900 WeightMg:10800 InletPulses:0 TempDc:-32768}
+  {TMs:9000 WeightMg:11000 InletPulses:0 TempDc:-32768}
+  {TMs:9100 WeightMg:11200 InletPulses:0 TempDc:-32768}
+  {TMs:9200 WeightMg:11400 InletPulses:0 TempDc:-32768}
+  {TMs:9300 WeightMg:11600 InletPulses:0 TempDc:-32768}
+  {TMs:9400 WeightMg:11800 InletPulses:0 TempDc:-32768}
+  {TMs:9500 WeightMg:12000 InletPulses:0 TempDc:-32768}
+  {TMs:9600 WeightMg:12200 InletPulses:0 TempDc:-32768}
+  {TMs:9700 WeightMg:12400 InletPulses:0 TempDc:-32768}
+  {TMs:9800 WeightMg:12600 InletPulses:0 TempDc:-32768}
+  {TMs:9900 WeightMg:12800 InletPulses:0 TempDc:-32768}
+  {TMs:10000 WeightMg:13000 InletPulses:0 TempDc:-32768}
+  {TMs:10100 WeightMg:13200 InletPulses:0 TempDc:-32768}
+  {TMs:10200 WeightMg:13400 InletPulses:0 TempDc:-32768}
+  {TMs:10300 WeightMg:13600 InletPulses:0 TempDc:-32768}
+  {TMs:10400 WeightMg:13800 InletPulses:0 TempDc:-32768}
+  {TMs:10500 WeightMg:14000 InletPulses:0 TempDc:-32768}
+  {TMs:10600 WeightMg:14200 InletPulses:0 TempDc:-32768}
+  {TMs:10700 WeightMg:14400 InletPulses:0 TempDc:-32768}
+  {TMs:10800 WeightMg:14600 InletPulses:0 TempDc:-32768}
+  {TMs:10900 WeightMg:14800 InletPulses:0 TempDc:-32768}
+  {TMs:11000 WeightMg:15000 InletPulses:0 TempDc:-32768}
+  {TMs:11100 WeightMg:15200 InletPulses:0 TempDc:-32768}
+  {TMs:11200 WeightMg:15400 InletPulses:0 TempDc:-32768}
+  {TMs:11300 WeightMg:15600 InletPulses:0 TempDc:-32768}
+  {TMs:11400 WeightMg:15800 InletPulses:0 TempDc:-32768}
+  {TMs:11500 WeightMg:16000 InletPulses:0 TempDc:-32768}
+  {TMs:11600 WeightMg:16200 InletPulses:0 TempDc:-32768}
+  {TMs:11700 WeightMg:16400 InletPulses:0 TempDc:-32768}
+  {TMs:11800 WeightMg:16600 InletPulses:0 TempDc:-32768}
+  {TMs:11900 WeightMg:16800 InletPulses:0 TempDc:-32768}
+  {TMs:12000 WeightMg:17000 InletPulses:0 TempDc:-32768}
+  {TMs:12100 WeightMg:17200 InletPulses:0 TempDc:-32768}
+  {TMs:12200 WeightMg:17400 InletPulses:0 TempDc:-32768}
+  {TMs:12300 WeightMg:17600 InletPulses:0 TempDc:-32768}
+  {TMs:12400 WeightMg:17800 InletPulses:0 TempDc:-32768}
+  {TMs:12500 WeightMg:18000 InletPulses:0 TempDc:-32768}
+  {TMs:12600 WeightMg:18200 InletPulses:0 TempDc:-32768}
+  {TMs:12700 WeightMg:18400 InletPulses:0 TempDc:-32768}
+  {TMs:12800 WeightMg:18600 InletPulses:0 TempDc:-32768}
+  {TMs:12900 WeightMg:18800 InletPulses:0 TempDc:-32768}
+  {TMs:13000 WeightMg:19000 InletPulses:0 TempDc:-32768}
+  {TMs:13100 WeightMg:19200 InletPulses:0 TempDc:-32768}
+  {TMs:13200 WeightMg:19400 InletPulses:0 TempDc:-32768}
+  {TMs:13300 WeightMg:19600 InletPulses:0 TempDc:-32768}
+  {TMs:13400 WeightMg:19800 InletPulses:0 TempDc:-32768}
+  {TMs:13500 WeightMg:20000 InletPulses:0 TempDc:-32768}
+  {TMs:13600 WeightMg:20200 InletPulses:0 TempDc:-32768}
+  {TMs:13700 WeightMg:20400 InletPulses:0 TempDc:-32768}
+  {TMs:13800 WeightMg:20600 InletPulses:0 TempDc:-32768}
+  {TMs:13900 WeightMg:20800 InletPulses:0 TempDc:-32768}
+  {TMs:14000 WeightMg:21000 InletPulses:0 TempDc:-32768}
+  {TMs:14100 WeightMg:21200 InletPulses:0 TempDc:-32768}
+  {TMs:14200 WeightMg:21400 InletPulses:0 TempDc:-32768}
+  {TMs:14300 WeightMg:21600 InletPulses:0 TempDc:-32768}
+  {TMs:14400 WeightMg:21800 InletPulses:0 TempDc:-32768}
+  {TMs:14500 WeightMg:22000 InletPulses:0 TempDc:-32768}
+  {TMs:14600 WeightMg:22200 InletPulses:0 TempDc:-32768}
+  {TMs:14700 WeightMg:22400 InletPulses:0 TempDc:-32768}
+  {TMs:14800 WeightMg:22600 InletPulses:0 TempDc:-32768}
+  {TMs:14900 WeightMg:22800 InletPulses:0 TempDc:-32768}
+  {TMs:15000 WeightMg:23000 InletPulses:0 TempDc:-32768}
+  {TMs:15100 WeightMg:23200 InletPulses:0 TempDc:-32768}
+  {TMs:15200 WeightMg:23400 InletPulses:0 TempDc:-32768}
+  {TMs:15300 WeightMg:23600 InletPulses:0 TempDc:-32768}
+  {TMs:15400 WeightMg:23800 InletPulses:0 TempDc:-32768}
+  {TMs:15500 WeightMg:24000 InletPulses:0 TempDc:-32768}
+  {TMs:15600 WeightMg:24200 InletPulses:0 TempDc:-32768}
+  {TMs:15700 WeightMg:24400 InletPulses:0 TempDc:-32768}
+  {TMs:15800 WeightMg:24600 InletPulses:0 TempDc:-32768}
+  {TMs:15900 WeightMg:24800 InletPulses:0 TempDc:-32768}
+  {TMs:16000 WeightMg:25000 InletPulses:0 TempDc:-32768}
+  {TMs:16100 WeightMg:25200 InletPulses:0 TempDc:-32768}
+  {TMs:16200 WeightMg:25400 InletPulses:0 TempDc:-32768}
+  {TMs:16300 WeightMg:25600 InletPulses:0 TempDc:-32768}
+  {TMs:16400 WeightMg:25800 InletPulses:0 TempDc:-32768}
+  {TMs:16500 WeightMg:26000 InletPulses:0 TempDc:-32768}
+  {TMs:16600 WeightMg:26200 InletPulses:0 TempDc:-32768}
+  {TMs:16700 WeightMg:26400 InletPulses:0 TempDc:-32768}
+  {TMs:16800 WeightMg:26600 InletPulses:0 TempDc:-32768}
+  {TMs:16900 WeightMg:26800 InletPulses:0 TempDc:-32768}
+  {TMs:17000 WeightMg:27000 InletPulses:0 TempDc:-32768}
+  {TMs:17100 WeightMg:27200 InletPulses:0 TempDc:-32768}
+  {TMs:17200 WeightMg:27400 InletPulses:0 TempDc:-32768}
+  {TMs:17300 WeightMg:27600 InletPulses:0 TempDc:-32768}
+  {TMs:17400 WeightMg:27800 InletPulses:0 TempDc:-32768}
+  {TMs:17500 WeightMg:28000 InletPulses:0 TempDc:-32768}
+  {TMs:17600 WeightMg:28200 InletPulses:0 TempDc:-32768}
+  {TMs:17700 WeightMg:28400 InletPulses:0 TempDc:-32768}
+  {TMs:17800 WeightMg:28600 InletPulses:0 TempDc:-32768}
+  {TMs:17900 WeightMg:28800 InletPulses:0 TempDc:-32768}
+  {TMs:18000 WeightMg:29000 InletPulses:0 TempDc:-32768}
+  {TMs:18100 WeightMg:29200 InletPulses:0 TempDc:-32768}
+  {TMs:18200 WeightMg:29400 InletPulses:0 TempDc:-32768}
+  {TMs:18300 WeightMg:29600 InletPulses:0 TempDc:-32768}
+  {TMs:18400 WeightMg:29800 InletPulses:0 TempDc:-32768}
+  {TMs:18500 WeightMg:30000 InletPulses:0 TempDc:-32768}
+  {TMs:18600 WeightMg:30200 InletPulses:0 TempDc:-32768}
+  {TMs:18700 WeightMg:30400 InletPulses:0 TempDc:-32768}
+  {TMs:18800 WeightMg:30600 InletPulses:0 TempDc:-32768}
+  {TMs:18900 WeightMg:30800 InletPulses:0 TempDc:-32768}
+  {TMs:19000 WeightMg:31000 InletPulses:0 TempDc:-32768}
+  {TMs:19100 WeightMg:31200 InletPulses:0 TempDc:-32768}
+  {TMs:19200 WeightMg:31400 InletPulses:0 TempDc:-32768}
+  {TMs:19300 WeightMg:31600 InletPulses:0 TempDc:-32768}
+  {TMs:19400 WeightMg:31800 InletPulses:0 TempDc:-32768}
+  {TMs:19500 WeightMg:32000 InletPulses:0 TempDc:-32768}
+  {TMs:19600 WeightMg:32200 InletPulses:0 TempDc:-32768}
+  {TMs:19700 WeightMg:32400 InletPulses:0 TempDc:-32768}
+  {TMs:19800 WeightMg:32600 InletPulses:0 TempDc:-32768}
+  {TMs:19900 WeightMg:32800 InletPulses:0 TempDc:-32768}
+  {TMs:20000 WeightMg:33000 InletPulses:0 TempDc:-32768}
+  {TMs:20100 WeightMg:33200 InletPulses:0 TempDc:-32768}
+  {TMs:20200 WeightMg:33400 InletPulses:0 TempDc:-32768}
+  {TMs:20300 WeightMg:33600 InletPulses:0 TempDc:-32768}
+  {TMs:20400 WeightMg:33800 InletPulses:0 TempDc:-32768}
+  {TMs:20500 WeightMg:34000 InletPulses:0 TempDc:-32768}
+  {TMs:20600 WeightMg:34200 InletPulses:0 TempDc:-32768}
+  {TMs:20700 WeightMg:34400 InletPulses:0 TempDc:-32768}
+  {TMs:20800 WeightMg:34600 InletPulses:0 TempDc:-32768}
+  {TMs:20900 WeightMg:34800 InletPulses:0 TempDc:-32768}
+  {TMs:21000 WeightMg:35000 InletPulses:0 TempDc:-32768}
+  {TMs:21100 WeightMg:35200 InletPulses:0 TempDc:-32768}
+  {TMs:21200 WeightMg:35400 InletPulses:0 TempDc:-32768}
+  {TMs:21300 WeightMg:35600 InletPulses:0 TempDc:-32768}
+  {TMs:21400 WeightMg:35800 InletPulses:0 TempDc:-32768}
+  {TMs:21500 WeightMg:36000 InletPulses:0 TempDc:-32768}
+  {TMs:21600 WeightMg:36200 InletPulses:0 TempDc:-32768}
+  {TMs:21700 WeightMg:36400 InletPulses:0 TempDc:-32768}
+  {TMs:21800 WeightMg:36600 InletPulses:0 TempDc:-32768}
+  {TMs:21900 WeightMg:36800 InletPulses:0 TempDc:-32768}
+PrePulseMs nil=true len=0
+== shot-v6-host.bin
+Magic 1280332613
+FormatVersion 6
+RecordType 1
+HeaderLen 134
+BootID 195948557
+Seq 0
+StartedAtUnixMs 1796731170250
+StartedAtMillis 20000
+TzOffsetMin 60
+TimeValid 1
+ScaleRole 0
+ScaleMac [170 187 204 221 238 1]
+Flags 144
+DetectorVersion [48 97 46 57 0 0 0 0]
+FirmwareVersion [104 111 115 116 45 116 101 115 116 0 0 0 0 0 0 0]
+StopMs 27300
+YieldAtStopMg 35900
+YieldFinalMg 36800
+SettleOffsetMg 900
+PeakFlowMgps 2100
+MeanFlowMgps 1650
+FlowWinStartMs 6100
+FlowWinEndMs 24000
+BoilerTempStartDc 940
+MachineTimerDl 273
+PumpLine 2
+PumpLeadMs 7400
+PrePulseTotal 9
+PrePulseFlags 0
+PrePulseCount 7
+SetpointDc 950
+MachineOnMs 1800000
+MachineOnFlags 1
+PumpIdleMs 600000
+GramsMg 0
+StableMs 0
+SampleCount 8
+Crc32 50690111
+Samples nil=false len=8
+  {TMs:0 WeightMg:-200 InletPulses:0 TempDc:-32768}
+  {TMs:100 WeightMg:4300 InletPulses:3 TempDc:-32768}
+  {TMs:200 WeightMg:8800 InletPulses:6 TempDc:-32768}
+  {TMs:300 WeightMg:13300 InletPulses:9 TempDc:-32768}
+  {TMs:400 WeightMg:17800 InletPulses:12 TempDc:-32768}
+  {TMs:500 WeightMg:22300 InletPulses:15 TempDc:-32768}
+  {TMs:600 WeightMg:26800 InletPulses:18 TempDc:-32768}
+  {TMs:700 WeightMg:31300 InletPulses:21 TempDc:-32768}
+PrePulseMs nil=false len=7
+  [100 111 122 133 144 155 166]
+== weighing-v6-host.bin
+Magic 1280332613
+FormatVersion 6
+RecordType 2
+HeaderLen 134
+BootID 195948557
+Seq 1
+StartedAtUnixMs 1796731162250
+StartedAtMillis 12000
+TzOffsetMin 60
+TimeValid 1
+ScaleRole 1
+ScaleMac [170 187 204 221 238 2]
+Flags 0
+DetectorVersion [48 97 46 57 0 0 0 0]
+FirmwareVersion [104 111 115 116 45 116 101 115 116 0 0 0 0 0 0 0]
+StopMs 0
+YieldAtStopMg 0
+YieldFinalMg 0
+SettleOffsetMg 0
+PeakFlowMgps 0
+MeanFlowMgps 0
+FlowWinStartMs 0
+FlowWinEndMs 0
+BoilerTempStartDc 0
+MachineTimerDl 0
+PumpLine 0
+PumpLeadMs 4294967295
+PrePulseTotal 65535
+PrePulseFlags 0
+PrePulseCount 0
+SetpointDc -32768
+MachineOnMs 4294967295
+MachineOnFlags 0
+PumpIdleMs 4294967295
+GramsMg 18040
+StableMs 2600
+SampleCount 0
+Crc32 3236333430
+Samples nil=false len=0
+PrePulseMs nil=true len=0

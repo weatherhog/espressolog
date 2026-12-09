@@ -43,19 +43,13 @@ func newerLooksIntact(raw []byte) bool {
 	if hl < headerLenV1 || len(raw) < hl || (len(raw)-hl)%sampleLen != 0 {
 		return false
 	}
-	want := binary.LittleEndian.Uint32(raw[hl-4 : hl])
-	c := make([]byte, len(raw))
-	copy(c, raw)
-	for i := hl - 4; i < hl; i++ {
-		c[i] = 0
-	}
-	return crc32.ChecksumIEEE(c) == want
+	return recordCRC(raw, hl) == binary.LittleEndian.Uint32(raw[hl-4:hl])
 }
 
 const (
 	Magic = 0x4C505345 // 'ESPL'
 	// FormatVersion is what the firmware writes TODAY. Decode accepts every
-	// version in headerLens, because v1 records exist both spooled on
+	// version in formats, because v1 records exist both spooled on
 	// devices and as fixtures, and a format bump must never strand a shot
 	// (invariant 6).
 	FormatVersion = 6
@@ -143,8 +137,26 @@ const (
 	TempNone = -32768
 )
 
-// headerLens maps a format version to its on-wire header size.
-var headerLens = map[uint8]int{1: headerLenV1, 2: headerLenV2, 3: headerLenV3, 4: headerLenV4, 5: headerLenV5, 6: headerLenV6}
+// format is what Decode needs to know about one format version.
+type format struct {
+	headerLen int // on the wire
+	// decode reads the version's header from the start of raw, which the
+	// caller has checked is at least headerLen long, and returns it as the
+	// current Header. A field the version did not have yet gets the value
+	// the firmware writes when it has nothing to report, so nothing
+	// downstream needs to know which version it is reading.
+	decode func(raw []byte) (Header, error)
+}
+
+// formats has every format version Decode accepts.
+var formats = map[uint8]format{
+	1: {headerLenV1, decodeHeaderV1},
+	2: {headerLenV2, decodeHeaderV2},
+	3: {headerLenV3, decodeHeaderV3},
+	4: {headerLenV4, decodeHeaderV4},
+	5: {headerLenV5, decodeHeaderV5},
+	6: {headerLenV6, decodeHeaderV6},
+}
 
 // headerV1 is the v1 layout, kept verbatim so old records still decode.
 // v2 inserted two fields in the middle, so the two cannot share a struct.
@@ -573,8 +585,7 @@ func (h *Header) PumpStart() (line uint8, leadMs uint32, ok bool) {
 }
 
 // Decode parses and validates one complete record, in any format version
-// the firmware has ever written. The CRC is computed the way the firmware
-// does: header with the crc field zeroed, then the samples.
+// the firmware has ever written.
 func Decode(raw []byte) (*Record, error) {
 	if len(raw) < 6 {
 		return nil, fmt.Errorf("record too short: %d bytes", len(raw))
@@ -584,7 +595,8 @@ func Decode(raw []byte) (*Record, error) {
 		return nil, fmt.Errorf("bad magic %08x", magic)
 	}
 	version := raw[4]
-	hLen, ok := headerLens[version]
+	f, ok := formats[version]
+	hLen := f.headerLen
 	if !ok {
 		if version > FormatVersion && version <= maxPlausibleFormat && newerLooksIntact(raw) {
 			return nil, fmt.Errorf("%w: version %d", ErrNewerFormat, version)
@@ -595,145 +607,10 @@ func Decode(raw []byte) (*Record, error) {
 		return nil, fmt.Errorf("record too short for v%d: %d bytes", version, len(raw))
 	}
 
-	var h Header
-	switch version {
-	case 1:
-		var v1 headerV1
-		if err := binary.Read(bytes.NewReader(raw), binary.LittleEndian, &v1); err != nil {
-			return nil, fmt.Errorf("header v1: %w", err)
-		}
-		h = Header{
-			Magic: v1.Magic, FormatVersion: v1.FormatVersion, RecordType: v1.RecordType,
-			HeaderLen: v1.HeaderLen, BootID: v1.BootID, Seq: v1.Seq,
-			StartedAtUnixMs: v1.StartedAtUnixMs, StartedAtMillis: v1.StartedAtMillis,
-			TzOffsetMin: v1.TzOffsetMin, TimeValid: v1.TimeValid, ScaleRole: v1.ScaleRole,
-			ScaleMac: v1.ScaleMac, Flags: v1.Flags,
-			DetectorVersion: v1.DetectorVersion, FirmwareVersion: v1.FirmwareVersion,
-			StopMs: v1.StopMs, YieldAtStopMg: v1.YieldAtStopMg, YieldFinalMg: v1.YieldFinalMg,
-			SettleOffsetMg: v1.SettleOffsetMg, PeakFlowMgps: v1.PeakFlowMgps,
-			MeanFlowMgps: v1.MeanFlowMgps, FlowWinStartMs: v1.FlowWinStartMs,
-			FlowWinEndMs: v1.FlowWinEndMs,
-			// v1 predates the display bus. These are exactly what the
-			// firmware writes when it has nothing to report, so nothing
-			// downstream needs to know which version it is reading.
-			BoilerTempStartDc: TempNone,
-			MachineTimerDl:    0,
-			PumpLine:          PumpNone,
-			PumpLeadMs:        PumpLeadNone,
-			PrePulseTotal:     PrePulsesNone,
-			SetpointDc:        TempNone,
-			MachineOnMs:       MachineOnNone, PumpIdleMs: PumpIdleNone,
-			GramsMg: v1.GramsMg, StableMs: v1.StableMs,
-			SampleCount: v1.SampleCount, Crc32: v1.Crc32,
-		}
-	case 2:
-		var v2 headerV2
-		if err := binary.Read(bytes.NewReader(raw), binary.LittleEndian, &v2); err != nil {
-			return nil, fmt.Errorf("header v2: %w", err)
-		}
-		h = Header{
-			Magic: v2.Magic, FormatVersion: v2.FormatVersion, RecordType: v2.RecordType,
-			HeaderLen: v2.HeaderLen, BootID: v2.BootID, Seq: v2.Seq,
-			StartedAtUnixMs: v2.StartedAtUnixMs, StartedAtMillis: v2.StartedAtMillis,
-			TzOffsetMin: v2.TzOffsetMin, TimeValid: v2.TimeValid, ScaleRole: v2.ScaleRole,
-			ScaleMac: v2.ScaleMac, Flags: v2.Flags,
-			DetectorVersion: v2.DetectorVersion, FirmwareVersion: v2.FirmwareVersion,
-			StopMs: v2.StopMs, YieldAtStopMg: v2.YieldAtStopMg, YieldFinalMg: v2.YieldFinalMg,
-			SettleOffsetMg: v2.SettleOffsetMg, PeakFlowMgps: v2.PeakFlowMgps,
-			MeanFlowMgps: v2.MeanFlowMgps, FlowWinStartMs: v2.FlowWinStartMs,
-			FlowWinEndMs:      v2.FlowWinEndMs,
-			BoilerTempStartDc: v2.BoilerTempStartDc, MachineTimerDl: v2.MachineTimerDl,
-			// v2 predates v3's pump-start fields: "the machine did not say".
-			PumpLine:      PumpNone,
-			PumpLeadMs:    PumpLeadNone,
-			PrePulseTotal: PrePulsesNone,
-			SetpointDc:    TempNone,
-			MachineOnMs:   MachineOnNone, PumpIdleMs: PumpIdleNone,
-			GramsMg: v2.GramsMg, StableMs: v2.StableMs,
-			SampleCount: v2.SampleCount, Crc32: v2.Crc32,
-		}
-	case 3:
-		var v3 headerV3
-		if err := binary.Read(bytes.NewReader(raw), binary.LittleEndian, &v3); err != nil {
-			return nil, fmt.Errorf("header v3: %w", err)
-		}
-		h = Header{
-			Magic: v3.Magic, FormatVersion: v3.FormatVersion, RecordType: v3.RecordType,
-			HeaderLen: v3.HeaderLen, BootID: v3.BootID, Seq: v3.Seq,
-			StartedAtUnixMs: v3.StartedAtUnixMs, StartedAtMillis: v3.StartedAtMillis,
-			TzOffsetMin: v3.TzOffsetMin, TimeValid: v3.TimeValid, ScaleRole: v3.ScaleRole,
-			ScaleMac: v3.ScaleMac, Flags: v3.Flags,
-			DetectorVersion: v3.DetectorVersion, FirmwareVersion: v3.FirmwareVersion,
-			StopMs: v3.StopMs, YieldAtStopMg: v3.YieldAtStopMg, YieldFinalMg: v3.YieldFinalMg,
-			SettleOffsetMg: v3.SettleOffsetMg, PeakFlowMgps: v3.PeakFlowMgps,
-			MeanFlowMgps: v3.MeanFlowMgps, FlowWinStartMs: v3.FlowWinStartMs,
-			FlowWinEndMs:      v3.FlowWinEndMs,
-			BoilerTempStartDc: v3.BoilerTempStartDc, MachineTimerDl: v3.MachineTimerDl,
-			PumpLine: v3.PumpLine, PumpLeadMs: v3.PumpLeadMs,
-			// v3 predates the pre-drip pulse train: "not captured".
-			PrePulseTotal: PrePulsesNone,
-			SetpointDc:    TempNone,
-			MachineOnMs:   MachineOnNone, PumpIdleMs: PumpIdleNone,
-			GramsMg: v3.GramsMg, StableMs: v3.StableMs,
-			SampleCount: v3.SampleCount, Crc32: v3.Crc32,
-		}
-	case 4:
-		var v4 headerV4
-		if err := binary.Read(bytes.NewReader(raw), binary.LittleEndian, &v4); err != nil {
-			return nil, fmt.Errorf("header v4: %w", err)
-		}
-		h = Header{
-			Magic: v4.Magic, FormatVersion: v4.FormatVersion, RecordType: v4.RecordType,
-			HeaderLen: v4.HeaderLen, BootID: v4.BootID, Seq: v4.Seq,
-			StartedAtUnixMs: v4.StartedAtUnixMs, StartedAtMillis: v4.StartedAtMillis,
-			TzOffsetMin: v4.TzOffsetMin, TimeValid: v4.TimeValid, ScaleRole: v4.ScaleRole,
-			ScaleMac: v4.ScaleMac, Flags: v4.Flags,
-			DetectorVersion: v4.DetectorVersion, FirmwareVersion: v4.FirmwareVersion,
-			StopMs: v4.StopMs, YieldAtStopMg: v4.YieldAtStopMg, YieldFinalMg: v4.YieldFinalMg,
-			SettleOffsetMg: v4.SettleOffsetMg, PeakFlowMgps: v4.PeakFlowMgps,
-			MeanFlowMgps: v4.MeanFlowMgps, FlowWinStartMs: v4.FlowWinStartMs,
-			FlowWinEndMs:      v4.FlowWinEndMs,
-			BoilerTempStartDc: v4.BoilerTempStartDc, MachineTimerDl: v4.MachineTimerDl,
-			PumpLine: v4.PumpLine, PumpLeadMs: v4.PumpLeadMs,
-			PrePulseTotal: v4.PrePulseTotal, PrePulseFlags: v4.PrePulseFlags,
-			PrePulseCount: v4.PrePulseCount,
-			// v4 predates the display setpoint: "not seen".
-			SetpointDc:  TempNone,
-			MachineOnMs: MachineOnNone, PumpIdleMs: PumpIdleNone,
-			GramsMg: v4.GramsMg, StableMs: v4.StableMs,
-			SampleCount: v4.SampleCount, Crc32: v4.Crc32,
-		}
-	case 5:
-		var v5 headerV5
-		if err := binary.Read(bytes.NewReader(raw), binary.LittleEndian, &v5); err != nil {
-			return nil, fmt.Errorf("header v5: %w", err)
-		}
-		h = Header{
-			Magic: v5.Magic, FormatVersion: v5.FormatVersion, RecordType: v5.RecordType,
-			HeaderLen: v5.HeaderLen, BootID: v5.BootID, Seq: v5.Seq,
-			StartedAtUnixMs: v5.StartedAtUnixMs, StartedAtMillis: v5.StartedAtMillis,
-			TzOffsetMin: v5.TzOffsetMin, TimeValid: v5.TimeValid, ScaleRole: v5.ScaleRole,
-			ScaleMac: v5.ScaleMac, Flags: v5.Flags,
-			DetectorVersion: v5.DetectorVersion, FirmwareVersion: v5.FirmwareVersion,
-			StopMs: v5.StopMs, YieldAtStopMg: v5.YieldAtStopMg, YieldFinalMg: v5.YieldFinalMg,
-			SettleOffsetMg: v5.SettleOffsetMg, PeakFlowMgps: v5.PeakFlowMgps,
-			MeanFlowMgps: v5.MeanFlowMgps, FlowWinStartMs: v5.FlowWinStartMs,
-			FlowWinEndMs:      v5.FlowWinEndMs,
-			BoilerTempStartDc: v5.BoilerTempStartDc, MachineTimerDl: v5.MachineTimerDl,
-			PumpLine: v5.PumpLine, PumpLeadMs: v5.PumpLeadMs,
-			PrePulseTotal: v5.PrePulseTotal, PrePulseFlags: v5.PrePulseFlags,
-			PrePulseCount: v5.PrePulseCount, SetpointDc: v5.SetpointDc,
-			// v5 predates the warm-up fields: "not known".
-			MachineOnMs: MachineOnNone, PumpIdleMs: PumpIdleNone,
-			GramsMg: v5.GramsMg, StableMs: v5.StableMs,
-			SampleCount: v5.SampleCount, Crc32: v5.Crc32,
-		}
-	case 6:
-		if err := binary.Read(bytes.NewReader(raw), binary.LittleEndian, &h); err != nil {
-			return nil, fmt.Errorf("header v6: %w", err)
-		}
+	h, err := f.decode(raw)
+	if err != nil {
+		return nil, fmt.Errorf("header v%d: %w", version, err)
 	}
-
 	if int(h.HeaderLen) != hLen {
 		return nil, fmt.Errorf("unexpected header length %d for v%d", h.HeaderLen, version)
 	}
@@ -749,14 +626,7 @@ func Decode(raw []byte) (*Record, error) {
 		return nil, fmt.Errorf("length mismatch: %d bytes for %d samples and %d pulse offsets (want %d)",
 			len(raw), h.SampleCount, h.PrePulseCount, want)
 	}
-
-	crcInput := make([]byte, len(raw))
-	copy(crcInput, raw)
-	// crc32 is the last header field in every version: zero it in place.
-	for i := hLen - 4; i < hLen; i++ {
-		crcInput[i] = 0
-	}
-	if got := crc32.ChecksumIEEE(crcInput); got != h.Crc32 {
+	if got := recordCRC(raw, hLen); got != h.Crc32 {
 		return nil, fmt.Errorf("crc mismatch: got %08x want %08x", got, h.Crc32)
 	}
 
@@ -774,4 +644,167 @@ func Decode(raw []byte) (*Record, error) {
 		}
 	}
 	return r, nil
+}
+
+// recordCRC is the checksum the firmware computes: over the whole record,
+// with the crc field, the last four bytes of the header in every version,
+// taken as zero.
+func recordCRC(raw []byte, hLen int) uint32 {
+	c := crc32.Update(0, crc32.IEEETable, raw[:hLen-4])
+	c = crc32.Update(c, crc32.IEEETable, []byte{0, 0, 0, 0})
+	return crc32.Update(c, crc32.IEEETable, raw[hLen:])
+}
+
+// readHeader reads one fixed-layout header struct from the start of raw.
+func readHeader[T any](raw []byte) (T, error) {
+	var h T
+	err := binary.Read(bytes.NewReader(raw), binary.LittleEndian, &h)
+	return h, err
+}
+
+func decodeHeaderV1(raw []byte) (Header, error) {
+	v1, err := readHeader[headerV1](raw)
+	if err != nil {
+		return Header{}, err
+	}
+	return Header{
+		Magic: v1.Magic, FormatVersion: v1.FormatVersion, RecordType: v1.RecordType,
+		HeaderLen: v1.HeaderLen, BootID: v1.BootID, Seq: v1.Seq,
+		StartedAtUnixMs: v1.StartedAtUnixMs, StartedAtMillis: v1.StartedAtMillis,
+		TzOffsetMin: v1.TzOffsetMin, TimeValid: v1.TimeValid, ScaleRole: v1.ScaleRole,
+		ScaleMac: v1.ScaleMac, Flags: v1.Flags,
+		DetectorVersion: v1.DetectorVersion, FirmwareVersion: v1.FirmwareVersion,
+		StopMs: v1.StopMs, YieldAtStopMg: v1.YieldAtStopMg, YieldFinalMg: v1.YieldFinalMg,
+		SettleOffsetMg: v1.SettleOffsetMg, PeakFlowMgps: v1.PeakFlowMgps,
+		MeanFlowMgps: v1.MeanFlowMgps, FlowWinStartMs: v1.FlowWinStartMs,
+		FlowWinEndMs: v1.FlowWinEndMs,
+		// v1 predates the display bus.
+		BoilerTempStartDc: TempNone,
+		MachineTimerDl:    0,
+		PumpLine:          PumpNone,
+		PumpLeadMs:        PumpLeadNone,
+		PrePulseTotal:     PrePulsesNone,
+		SetpointDc:        TempNone,
+		MachineOnMs:       MachineOnNone, PumpIdleMs: PumpIdleNone,
+		GramsMg: v1.GramsMg, StableMs: v1.StableMs,
+		SampleCount: v1.SampleCount, Crc32: v1.Crc32,
+	}, nil
+}
+
+func decodeHeaderV2(raw []byte) (Header, error) {
+	v2, err := readHeader[headerV2](raw)
+	if err != nil {
+		return Header{}, err
+	}
+	return Header{
+		Magic: v2.Magic, FormatVersion: v2.FormatVersion, RecordType: v2.RecordType,
+		HeaderLen: v2.HeaderLen, BootID: v2.BootID, Seq: v2.Seq,
+		StartedAtUnixMs: v2.StartedAtUnixMs, StartedAtMillis: v2.StartedAtMillis,
+		TzOffsetMin: v2.TzOffsetMin, TimeValid: v2.TimeValid, ScaleRole: v2.ScaleRole,
+		ScaleMac: v2.ScaleMac, Flags: v2.Flags,
+		DetectorVersion: v2.DetectorVersion, FirmwareVersion: v2.FirmwareVersion,
+		StopMs: v2.StopMs, YieldAtStopMg: v2.YieldAtStopMg, YieldFinalMg: v2.YieldFinalMg,
+		SettleOffsetMg: v2.SettleOffsetMg, PeakFlowMgps: v2.PeakFlowMgps,
+		MeanFlowMgps: v2.MeanFlowMgps, FlowWinStartMs: v2.FlowWinStartMs,
+		FlowWinEndMs:      v2.FlowWinEndMs,
+		BoilerTempStartDc: v2.BoilerTempStartDc, MachineTimerDl: v2.MachineTimerDl,
+		// v2 predates v3's pump-start fields: "the machine did not say".
+		PumpLine:      PumpNone,
+		PumpLeadMs:    PumpLeadNone,
+		PrePulseTotal: PrePulsesNone,
+		SetpointDc:    TempNone,
+		MachineOnMs:   MachineOnNone, PumpIdleMs: PumpIdleNone,
+		GramsMg: v2.GramsMg, StableMs: v2.StableMs,
+		SampleCount: v2.SampleCount, Crc32: v2.Crc32,
+	}, nil
+}
+
+func decodeHeaderV3(raw []byte) (Header, error) {
+	v3, err := readHeader[headerV3](raw)
+	if err != nil {
+		return Header{}, err
+	}
+	return Header{
+		Magic: v3.Magic, FormatVersion: v3.FormatVersion, RecordType: v3.RecordType,
+		HeaderLen: v3.HeaderLen, BootID: v3.BootID, Seq: v3.Seq,
+		StartedAtUnixMs: v3.StartedAtUnixMs, StartedAtMillis: v3.StartedAtMillis,
+		TzOffsetMin: v3.TzOffsetMin, TimeValid: v3.TimeValid, ScaleRole: v3.ScaleRole,
+		ScaleMac: v3.ScaleMac, Flags: v3.Flags,
+		DetectorVersion: v3.DetectorVersion, FirmwareVersion: v3.FirmwareVersion,
+		StopMs: v3.StopMs, YieldAtStopMg: v3.YieldAtStopMg, YieldFinalMg: v3.YieldFinalMg,
+		SettleOffsetMg: v3.SettleOffsetMg, PeakFlowMgps: v3.PeakFlowMgps,
+		MeanFlowMgps: v3.MeanFlowMgps, FlowWinStartMs: v3.FlowWinStartMs,
+		FlowWinEndMs:      v3.FlowWinEndMs,
+		BoilerTempStartDc: v3.BoilerTempStartDc, MachineTimerDl: v3.MachineTimerDl,
+		PumpLine: v3.PumpLine, PumpLeadMs: v3.PumpLeadMs,
+		// v3 predates the pre-drip pulse train: "not captured".
+		PrePulseTotal: PrePulsesNone,
+		SetpointDc:    TempNone,
+		MachineOnMs:   MachineOnNone, PumpIdleMs: PumpIdleNone,
+		GramsMg: v3.GramsMg, StableMs: v3.StableMs,
+		SampleCount: v3.SampleCount, Crc32: v3.Crc32,
+	}, nil
+}
+
+func decodeHeaderV4(raw []byte) (Header, error) {
+	v4, err := readHeader[headerV4](raw)
+	if err != nil {
+		return Header{}, err
+	}
+	return Header{
+		Magic: v4.Magic, FormatVersion: v4.FormatVersion, RecordType: v4.RecordType,
+		HeaderLen: v4.HeaderLen, BootID: v4.BootID, Seq: v4.Seq,
+		StartedAtUnixMs: v4.StartedAtUnixMs, StartedAtMillis: v4.StartedAtMillis,
+		TzOffsetMin: v4.TzOffsetMin, TimeValid: v4.TimeValid, ScaleRole: v4.ScaleRole,
+		ScaleMac: v4.ScaleMac, Flags: v4.Flags,
+		DetectorVersion: v4.DetectorVersion, FirmwareVersion: v4.FirmwareVersion,
+		StopMs: v4.StopMs, YieldAtStopMg: v4.YieldAtStopMg, YieldFinalMg: v4.YieldFinalMg,
+		SettleOffsetMg: v4.SettleOffsetMg, PeakFlowMgps: v4.PeakFlowMgps,
+		MeanFlowMgps: v4.MeanFlowMgps, FlowWinStartMs: v4.FlowWinStartMs,
+		FlowWinEndMs:      v4.FlowWinEndMs,
+		BoilerTempStartDc: v4.BoilerTempStartDc, MachineTimerDl: v4.MachineTimerDl,
+		PumpLine: v4.PumpLine, PumpLeadMs: v4.PumpLeadMs,
+		PrePulseTotal: v4.PrePulseTotal, PrePulseFlags: v4.PrePulseFlags,
+		PrePulseCount: v4.PrePulseCount,
+		// v4 predates the display setpoint: "not seen".
+		SetpointDc:  TempNone,
+		MachineOnMs: MachineOnNone, PumpIdleMs: PumpIdleNone,
+		GramsMg: v4.GramsMg, StableMs: v4.StableMs,
+		SampleCount: v4.SampleCount, Crc32: v4.Crc32,
+	}, nil
+}
+
+func decodeHeaderV5(raw []byte) (Header, error) {
+	v5, err := readHeader[headerV5](raw)
+	if err != nil {
+		return Header{}, err
+	}
+	return Header{
+		Magic: v5.Magic, FormatVersion: v5.FormatVersion, RecordType: v5.RecordType,
+		HeaderLen: v5.HeaderLen, BootID: v5.BootID, Seq: v5.Seq,
+		StartedAtUnixMs: v5.StartedAtUnixMs, StartedAtMillis: v5.StartedAtMillis,
+		TzOffsetMin: v5.TzOffsetMin, TimeValid: v5.TimeValid, ScaleRole: v5.ScaleRole,
+		ScaleMac: v5.ScaleMac, Flags: v5.Flags,
+		DetectorVersion: v5.DetectorVersion, FirmwareVersion: v5.FirmwareVersion,
+		StopMs: v5.StopMs, YieldAtStopMg: v5.YieldAtStopMg, YieldFinalMg: v5.YieldFinalMg,
+		SettleOffsetMg: v5.SettleOffsetMg, PeakFlowMgps: v5.PeakFlowMgps,
+		MeanFlowMgps: v5.MeanFlowMgps, FlowWinStartMs: v5.FlowWinStartMs,
+		FlowWinEndMs:      v5.FlowWinEndMs,
+		BoilerTempStartDc: v5.BoilerTempStartDc, MachineTimerDl: v5.MachineTimerDl,
+		PumpLine: v5.PumpLine, PumpLeadMs: v5.PumpLeadMs,
+		PrePulseTotal: v5.PrePulseTotal, PrePulseFlags: v5.PrePulseFlags,
+		PrePulseCount: v5.PrePulseCount, SetpointDc: v5.SetpointDc,
+		// v5 predates the warm-up fields: "not known".
+		MachineOnMs: MachineOnNone, PumpIdleMs: PumpIdleNone,
+		GramsMg: v5.GramsMg, StableMs: v5.StableMs,
+		SampleCount: v5.SampleCount, Crc32: v5.Crc32,
+	}, nil
+}
+
+// Header is the v6 layout, so v6 is read straight into it. Before a v7
+// changes Header, copy today's Header to a headerV6 and map from it here,
+// as the older versions do: read into a longer Header, a v6 record would
+// take its last fields from its samples without an error.
+func decodeHeaderV6(raw []byte) (Header, error) {
+	return readHeader[Header](raw)
 }

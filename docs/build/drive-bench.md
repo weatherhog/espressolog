@@ -8,7 +8,7 @@ below runs **off the machine** with jumpers (a1) and (a2) open (JP1 and
 JP2 on the PCB; (b) below is JP3).
 
 The firmware side is the `drive` command (from firmware 0.13.2,
-`firmware/src/drive_bench.h`, `runDrive()` in `main.cpp`). It fires one
+`firmware/src/drive_bench.h`, `runDrive()` in `drive_cmd.cpp`). It fires one
 '221 channel at a time and times its `Q` through the readback, continuously
 sampled at a few µs, so the logic analyser is optional.
 

@@ -186,7 +186,7 @@ ground, with the junction on a GPIO**:
   the source for the drive stage and ends at open jumpers there. On the
   PCB the lever harness plugs into the board, so position 1 also passes
   through it to the machine.
-- The pins are named in `firmware/src/main.cpp` (`SW_PINS`). The firmware's
+- The pins are named in `firmware/src/app.h` (`SW_PINS`). The firmware's
   line order is 1Cup, 2Cup, steam, hot water, which is not J2's order.
 
 ### The +5 V conductor in the cable
@@ -203,7 +203,8 @@ so the same care applies to the board's J2 headers.
 
 ## How the firmware reads the levers
 
-Source: `firmware/src/machine_io.{h,cpp}`, `firmware/src/main.cpp`.
+Source: `firmware/src/machine_io.{h,cpp}`, `firmware/src/main.cpp`,
+`firmware/src/cli.cpp`, `firmware/src/selftest.cpp`.
 
 - **The lines are polled** from `loop()`, nominally every 5 ms. They are not
   interrupt inputs: a press lasts tens to hundreds of milliseconds, and a

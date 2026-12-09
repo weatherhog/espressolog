@@ -1,0 +1,247 @@
+// The serial commands.
+#include "app.h"
+
+static void handleCommand(String line, Stream& out) {
+  line.trim();
+  if (line.isEmpty()) return;
+  int sp = line.indexOf(' ');
+  String cmd = sp < 0 ? line : line.substring(0, sp);
+  String arg = sp < 0 ? "" : line.substring(sp + 1);
+
+  if (cmd == "help" || cmd == "h") {
+    out.println("# status|s  tare|t  raw|r  verbose|v  display [on|off]  flow [on|off|filter <us>]  switches [on|off]  pins  selftest [n] [hz]  drive [status|gate|fire|direct]  ls  dump <file>  rm <file>  format  fake  net  scales  assign <yield|dose> <mac|last>  set <ssid|pass|endpoint> <val>  reboot [force]");
+  } else if (cmd == "status" || cmd == "s") {
+    out.printf("# yield: state=%d mac=%s | dose: state=%d mac=%s\n",
+               (int)scales.slotState(ScaleRole::YIELD), scales.slotMac(ScaleRole::YIELD).c_str(),
+               (int)scales.slotState(ScaleRole::DOSE),
+               scales.slotMac(ScaleRole::DOSE).isEmpty() ? "(unbound)" : scales.slotMac(ScaleRole::DOSE).c_str());
+    out.printf("# detector=%s flow=%ld mg/s | spool=%u pending | heap=%lu\n",
+               stateName(detector.state()), (long)detector.flowNowMgps(),
+               (unsigned)spool.pendingCount(), (unsigned long)ESP.getFreeHeap());
+    if (display_on) printDisplay(out);
+    printMachine(out);
+  } else if (cmd == "display") {
+    if (arg == "on" || arg == "off") {
+      bool on = (arg == "on");
+      // Same guard as flow/switches. `display on` detaches the ISR, zeroes
+      // the ring, discards the in-flight frame via beginCapture() and zeroes
+      // the counters, on top of the NVS write. And the procedure for the
+      // dropped-edge experiment is "`display on` to zero the counters, then
+      // one flush", which is exactly what an operator types around a brew.
+      ShotState st_now = detector.state();
+      if (st_now == ShotState::POURING || st_now == ShotState::SETTLING) {
+        out.println("# refused — a shot is in progress"
+                    " (this would drop the in-flight frame and stall on flash)");
+        printDisplay(out);
+        return;
+      }
+      Preferences p;
+      p.begin("espl", false);
+      p.putBool("display", on);
+      p.end();
+      displaySetEnabled(on);
+    }
+    printDisplay(out);
+  } else if (cmd == "flow" || cmd == "switches") {
+    // Persisted in NVS exactly like `display`: the taps go in one at a time,
+    // and a reboot must not silently re-enable an input whose wire is out.
+    bool is_flow = (cmd == "flow");
+    bool is_filter = is_flow && arg.startsWith("filter");
+    // A bare `flow filter` is a QUERY and must not be refused: it writes
+    // nothing and changes no counting basis, and with the tap off
+    // printMachine does not show the width, so the query is the only way to
+    // read it.
+    bool is_filter_set = is_filter && arg.substring(6).length() > 0;
+    bool mutating = is_filter_set || arg == "on" || arg == "off";
+
+    // ONE GUARD FOR EVERY MUTATING FORM, including `filter`: inlet_pulses is
+    // a delta on flow.total(), so changing the window mid-pour changes the
+    // counting basis inside one record, and nothing in the record says which
+    // width produced it (SPOOL_FLAG_FLOW_TAP only says the tap was live;
+    // firmware_version is the same either way).
+    //
+    // The rule is general but the enforcement is not: `set`, `rm`, `fake` and
+    // `dump` all touch flash with no such check.
+    if (mutating) {
+      ShotState st_now = detector.state();
+      if (st_now == ShotState::POURING || st_now == ShotState::SETTLING) {
+        // Two reasons, the same as for the flow/switches guard: an NVS
+        // write is tens of ms of flash, which invariant 2 forbids during a
+        // shot; and changing the tap or the filter width mid-pour changes the
+        // counting basis inside a single record, which nothing in that record
+        // would say.
+        out.println("# refused — a shot is in progress"
+                    " (flash write, and a mid-shot change to the counting basis)");
+        printMachine(out);
+        return;
+      }
+    }
+
+    if (is_filter) {
+      String v = arg.substring(6); v.trim();
+      if (!v.length()) {
+        out.printf("# flow filter = %lu us (usage: flow filter <microseconds>)\n",
+                   (unsigned long)flow.minPeriodUs());
+      } else {
+        // Digits only. String::toInt() is atol-shaped and yields 0 for
+        // non-numeric text, so `flow filter abc` would pass the range check
+        // and set 0, the one value that disables filtering entirely and makes
+        // the next flush read as raw edge counts.
+        bool numeric = isAllDigits(v);
+        uint32_t us = numeric ? (uint32_t)v.toInt() : 0;
+        if (!numeric) {
+          out.printf("# refused — '%s' is not a number\n", v.c_str());
+        } else if (us > 100000) {
+          out.println("# refused — a filter above 100 ms would reject real flow");
+        } else {
+          flow.setMinPeriodUs(us);
+          out.printf("# flow filter = %lu us%s\n", (unsigned long)us,
+                     us == 0 ? "  *** OFF — EVERY EDGE COUNTS, including hash ***" : "");
+          out.println("# NOT persisted; a reboot restores 2000 us.");
+          // `flow on` resets only `rejected`/`dropped`. `counted` is never
+          // reset by design (the detector takes a difference across it), and
+          // `counted` is what prints as pulses= and is the ONLY number the
+          // counts-per-gram comparison uses. So this hint must not say that
+          // `flow on` zeroes the counters: the operator would read a
+          // cumulative figure as a per-run one.
+          out.println("# To compare runs: note pulses= BEFORE and AFTER each"
+                      " run and subtract. 'flow on' does NOT zero pulses=.");
+        }
+      }
+      printMachine(out);
+      return;
+    }
+
+    if (arg == "on" || arg == "off") {
+      bool on = (arg == "on");
+      Preferences p;
+      p.begin("espl", false);
+      p.putBool(is_flow ? "flow" : "switches", on);
+      p.end();
+      if (is_flow) { flowSetEnabled(on); flow_tap_shot = false; }
+      else switchesSetEnabled(on);
+    }
+    printMachine(out);
+  } else if (cmd == "pins") {
+    printPins(out);
+  } else if (cmd == "drive") {
+    runDrive(out, arg);
+  } else if (cmd == "selftest") {
+    int sp2 = arg.indexOf(' ');
+    uint32_t n  = arg.isEmpty() ? 500 : (uint32_t)(sp2 < 0 ? arg : arg.substring(0, sp2)).toInt();
+    uint32_t hz = sp2 < 0 ? 100 : (uint32_t)arg.substring(sp2 + 1).toInt();
+    runSelfTest(out, n, hz);
+  } else if (cmd == "tare" || cmd == "t") {
+    out.printf("# tare: %s\n", scales.tare(ScaleRole::YIELD) ? "sent" : "not connected");
+  } else if (cmd == "raw" || cmd == "r") {
+    raw_stream = !raw_stream;
+    out.printf("# raw stream %s\n", raw_stream ? "on" : "off");
+  } else if (cmd == "verbose" || cmd == "v") {
+    static bool verbose = false;
+    verbose = !verbose;
+    scales.setVerbose(verbose);
+    out.printf("# verbose %s\n", verbose ? "on" : "off");
+  } else if (cmd == "ls") {
+    spool.list(out);
+  } else if (cmd == "dump") {
+    spool.dump(arg, out);
+  } else if (cmd == "rm") {
+    out.printf("# rm %s: %s\n", arg.c_str(), spool.remove(arg) ? "ok" : "failed");
+  } else if (cmd == "format") {
+    // Formatting is a deliberate act: LittleFS.begin() must never do it by
+    // itself on a mount failure, which would destroy every unsent shot.
+    // Needed once on a blank partition; never otherwise.
+    if (detector.state() != ShotState::IDLE) {
+      // ARMED is the ordinary resting state with a cup on the scale (it is
+      // "stable at ANY value", see armed_test), so say which it is rather
+      // than claiming a shot is running when one usually is not.
+      out.printf("# format: REFUSED — detector is %s. Take the cup off the"
+                 " scale (or wait for the shot to finish) and retry.\n",
+                 stateName(detector.state()));
+    } else if (arg != "yes") {
+      // Count the quarantined records too. pendingCount() deliberately skips
+      // /spool/bad, and this prompt, the one thing between the operator and
+      // an irreversible erase, must not undercount exactly the records that
+      // are already in trouble and that format also destroys.
+      out.printf("# format: ERASES EVERYTHING on the spool: %u pending record(s)"
+                 " and %u quarantined. There is no undo. Type 'format yes'.\n",
+                 (unsigned)(spool_ok ? spool.pendingCount() : 0),
+                 (unsigned)(spool_ok ? spool.quarantinedCount() : 0));
+    } else {
+      out.println("# format: erasing…");
+      bool ok = LittleFS.format();
+      // Re-probe UNCONDITIONALLY. Short-circuiting on `ok` would leave a
+      // format that failed before unmounting (wrong partition label, busy)
+      // with a perfectly healthy filesystem and spool_ok stuck false, and
+      // the device would silently stop persisting every shot until reboot:
+      // invariant 6 broken by the error path of the command that exists to
+      // protect it.
+      spool_ok = LittleFS.begin(false, "/littlefs", 10, "littlefs") && spool.begin();
+      out.printf("# format: %s, spool %s\n", ok ? "done" : "FAILED",
+                 spool_ok ? "ready" : "UNAVAILABLE");
+      // spool.begin() redraws boot_id and resets seq, so the server's
+      // (device, boot_id, seq) idempotency key changes here. Harmless after
+      // an erase, worth knowing.
+
+    }
+  } else if (cmd == "fake") {
+    spoolFakeShot(out);
+  } else if (cmd == "net") {
+    net.status(out);
+  } else if (cmd == "scales") {
+    scales.listDiscovered(out);
+  } else if (cmd == "assign") {
+    int sp2 = arg.indexOf(' ');
+    String which = sp2 < 0 ? arg : arg.substring(0, sp2);
+    String mac = sp2 < 0 ? "" : arg.substring(sp2 + 1);
+    if ((which != "yield" && which != "dose") || mac.isEmpty()) {
+      out.println("# usage: assign <yield|dose> <mac|last>");
+    } else {
+      scales.assign(which == "yield" ? ScaleRole::YIELD : ScaleRole::DOSE, mac, out);
+    }
+  } else if (cmd == "set") {
+    int sp2 = arg.indexOf(' ');
+    String key = sp2 < 0 ? arg : arg.substring(0, sp2);
+    String val = sp2 < 0 ? "" : arg.substring(sp2 + 1);
+    const char* nvs_key = key == "ssid" ? "wifi_ssid"
+                        : key == "pass" ? "wifi_pass"
+                        : key == "endpoint" ? "endpoint" : nullptr;
+    if (!nvs_key || val.isEmpty()) {
+      out.println("# usage: set <ssid|pass|endpoint> <value>");
+    } else {
+      Preferences p;
+      p.begin("espl", false);
+      p.putString(nvs_key, val);
+      p.end();
+      out.printf("# %s saved to NVS — 'reboot' to apply\n", nvs_key);
+    }
+  } else if (cmd == "reboot") {
+    int still = writeAllHeld("reboot");
+    if (still > 0 && arg != "force") {
+      out.printf("# %d shot(s) held in RAM could not be written -- a reboot loses them."
+                 " Fix the spool, or 'reboot force' to lose them.\n", still);
+      return;
+    }
+    out.println("# rebooting");
+    out.flush();
+    ESP.restart();
+  } else {
+    out.printf("# unknown command: %s ('help' lists them)\n", cmd.c_str());
+  }
+}
+
+// The CLI answers on both ports: USB CDC (Serial, also the data stream) and
+// the UART bridge (Serial0, also the debug log) — whichever the cable is in.
+void pollSerial(Stream& in) {
+  static String lines[2];
+  String& line = lines[&in == (Stream*)&Serial ? 0 : 1];
+  while (in.available()) {
+    char c = in.read();
+    if (c == '\n' || c == '\r') {
+      if (line.length()) handleCommand(line, in);
+      line = "";
+    } else if (line.length() < 96) {
+      line += c;
+    }
+  }
+}

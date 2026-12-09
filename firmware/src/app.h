@@ -1,0 +1,120 @@
+// What the files of the sketch share: the objects that hold its state
+// (defined in main.cpp, in the order they are constructed, except the held
+// shots, which are in shot_writer.cpp), the sense pins, and the functions
+// one file calls in another. Not a library interface;
+// nothing outside firmware/src/{main,cli,selftest,shot_writer,drive_cmd}.cpp
+// includes it.
+//
+//   main.cpp         the state, the taps and their interrupts, setup(), loop()
+//   shot_writer.cpp  a finished shot becomes a record, held until it is safe
+//                    to write (invariant 2)
+//   cli.cpp          the serial commands
+//   selftest.cpp     `selftest`, `pins`, and the flowmeter and switch lines
+//                    of `status` (printMachine)
+//   drive_cmd.cpp    the bench `drive` command
+#pragma once
+
+#include <Arduino.h>
+#include <LittleFS.h>
+#include <Preferences.h>
+#include "scale.h"
+#include "detector.h"
+#include "spool.h"
+#include "net.h"
+#include "display.h"
+#include "live_display.h"
+#include "machine_io.h"
+#include "brew_guard.h"
+#include "display_watch.h"
+#include "pump_run.h"
+#include "drive_bench.h"
+#include <soc/gpio_reg.h>
+#include <esp_timer.h>
+#include <driver/gpio.h>
+
+extern const char* FIRMWARE_VERSION;
+extern const char* DETECTOR_VERSION;
+
+// ---- pins (docs/reference/board.md) ----------------------------------------
+static constexpr uint8_t DISPLAY_CLK_PIN  = 4;
+static constexpr uint8_t DISPLAY_DATA_PIN = 5;
+static constexpr uint8_t FLOW_PIN = 6;                      // J4 `#`, via 100K + 220K
+// Order matches SwitchBank::Line, NOT J2's connector order (J2 runs
+// +5V, Steam, 2Cup, 1Cup, Water — note 2Cup sits BEFORE 1Cup).
+static constexpr uint8_t SW_PINS[SwitchBank::N_LINES] = { 7, 15, 16, 17 };
+
+struct TapPin { const char* name; uint8_t pin; bool display; char group; };
+// Every machine-facing sense pin, once: `pins` prints them, makeTapPinsReadable
+// configures them, and the `drive` refusal watches them. A new tap pin goes
+// here and nowhere else, so it cannot be printed but missed by the refusal.
+// `group` is the connector, which is where `pins` puts its " | " separators.
+inline constexpr TapPin TAP_PINS[] = {
+  { "flow",  FLOW_PIN,         false, '4' },
+  { "1cup",  SW_PINS[0],       false, '2' },
+  { "2cup",  SW_PINS[1],       false, '2' },
+  { "steam", SW_PINS[2],       false, '2' },
+  { "water", SW_PINS[3],       false, '2' },
+  { "clk",   DISPLAY_CLK_PIN,  true,  '5' },
+  { "data",  DISPLAY_DATA_PIN, true,  '5' },
+};
+
+// ---- main.cpp --------------------------------------------------------------
+extern ScaleManager scales;
+extern ShotDetector detector;
+extern Spool spool;
+extern Net net;
+extern bool raw_stream;
+extern bool spool_ok;
+extern bool display_on;
+extern MachineContextTracker machine_ctx;
+extern PulseCounter flow;
+extern SwitchBank   switches;
+extern bool flow_on, switches_on;
+extern bool flow_tap_shot;
+extern uint32_t flow_last_ms;
+extern PulseLog pulse_log;
+extern bool flow_ever;
+extern volatile uint32_t flow_dropped;
+extern uint32_t sw_max_gap;
+
+void displaySetEnabled(bool on);
+void printDisplay(Stream& out);
+void flowSetEnabled(bool on);
+void switchesSetEnabled(bool on);
+void pollFlow();
+void noteLoopBlocked();
+bool isAllDigits(const String& v);
+
+// ---- selftest.cpp ----------------------------------------------------------
+void runSelfTest(Stream& out, uint32_t pulses, uint32_t hz);
+void makeTapPinsReadable();
+void printPinLevels(Stream& out);
+void printPins(Stream& out);
+void printMachine(Stream& out);
+
+// ---- shot_writer.cpp -------------------------------------------------------
+static constexpr int HOLD_SLOTS = 2;
+struct HeldShot {
+  sample_t*      samples = nullptr;   // MAX_SAMPLES, PSRAM (setup())
+  bool           used = false;
+  uint32_t       at = 0;
+  ShotResult     r;
+  MachineContext mc;
+  bool           flow_tap = false;
+  String         mac;
+  uint32_t       retry_at = 0;        // after a failed write: not before this
+  bool           failing = false;     // a write failed; logged once
+};
+extern HeldShot held_shots[HOLD_SLOTS];
+const char* stateName(ShotState s);
+int writeAllHeld(const char* why);
+void serviceHeldShots(bool quiet);
+void handleShotComplete(const ShotResult& r);
+void spoolFakeShot(Stream& out);
+
+// ---- drive_cmd.cpp ---------------------------------------------------------
+void driveRelease(int no_pd_pin = -1);
+void runDrive(Stream& out, const String& arg);
+
+// ---- cli.cpp ---------------------------------------------------------------
+void pollSerial(Stream& in);

@@ -105,7 +105,12 @@ All in `firmware/src/`.
 
 | File | Job |
 |---|---|
-| `main.cpp` | `setup()`, `loop()`, the serial commands, the two interrupt handlers, held shots |
+| `main.cpp` | the sketch's state, the taps and their two interrupt handlers, `setup()`, `loop()` |
+| `app.h` | what the five sketch files share: the sense pins and their table, the state, the functions one calls in another |
+| `shot_writer.cpp` | a finished shot becomes a record; held shots |
+| `cli.cpp` | the serial commands |
+| `selftest.cpp` | `selftest` and GPIO8, `pins`, the flowmeter and switch lines of `status` |
+| `drive_cmd.cpp` | the bench `drive` command and the drive pins |
 | `scale.{h,cpp}` | BLE connection to both scales, reconnect, the connect task |
 | `detector.{h,cpp}` | shot detector and weighing detector |
 | `spool.{h,cpp}` | one file per record on LittleFS; the header struct is the wire format ([record format](record-format.md)). Host-tested against an in-memory file system (`firmware/test/host/shim/`) |
@@ -128,12 +133,12 @@ It is vendored so a library update cannot change how shots are measured
 without anyone deciding it. It needs NimBLE-Arduino 2.x. Bookoo publish
 the scale's protocol at `github.com/BooKooCode/OpenSource`.
 
-Everything except `main.cpp`, `scale`, `spool` and `net` is plain C++ with
-no Arduino dependency and is compiled and tested on the host
-(`firmware/test/host`, `make test`). `spool` is tested there too, against
-a stand-in for the Arduino core. `make replay` builds `replay`, which
-reads lines of `t_ms,weight_mg` on standard input and runs them through the
-real detector.
+Everything except the sketch files above, `scale`, `spool` and `net` is
+plain C++ with no Arduino dependency and is compiled and tested on the host
+(`firmware/test/host`, `make test`). `spool` is tested there too, against a
+stand-in for the Arduino core. `make replay` builds `replay`, which reads
+lines of `t_ms,weight_mg` on standard input and runs them through the real
+detector.
 
 ### Tasks and interrupts
 

@@ -210,6 +210,13 @@ left alone and ending by itself by the operator's account:
   started it is not recorded. If it was 1Cup, the same program gave 17.3 s
   and 375 counts once and 20.2 s and 432 the next time, in free flow both
   times, which fits neither a time nor a plain count.
+- The tap's count is not a fixed multiple of the sensor's pulses: it
+  counts both edges and misses a share of them that varies from run to
+  run, by up to about a fifth
+  ([flowmeter](flowmeter-j4.md#which-edges-are-counted-2026-12-12)). If
+  the machine counts one edge per period, differences of 10 to 15 %
+  between two runs' counts on the tap, as in the two bullets above, do
+  not by themselves speak against a stored count.
 - A logged 1Cup run against the blind basket that morning was stopped by
   hand at 27.6 s and 439 counts, so it says nothing about the program then
   in force.

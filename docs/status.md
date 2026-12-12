@@ -23,7 +23,7 @@ In daily use on one machine:
 | Server, database (17 migrations), web app with a live view | in use | Go tests, and tests of the web app's time rule and API client; daily use ([overview](overview.md)) |
 | Display bus: boiler temperature before the pour, the machine's own shot timer, setpoint edits | in use | decoded on captures and on the machine ([display bus](reference/display-bus.md)) |
 | Lever switches: which lever started the pump, time from press to first drip | in use | each direction logged its own name on the machine ([lever switches](reference/switches-j2.md)) |
-| Flowmeter pulses | counted and stored | the counting path counts a known pulse train exactly (`selftest`); a real count can miss pulses when the buffer overflows, unflagged, or include edges that are not flow; **what it measures is unresolved**, below |
+| Flowmeter pulses | counted and stored | the counting path counts a known pulse train exactly (`selftest`); a real count can miss pulses when the buffer overflows, unflagged, or include edges that are not flow; it counts both edges of each sensor period, about 1.8 per sensor pulse, and **what a count means in a shot is unresolved**, below |
 | Room temperature and humidity from Home Assistant | in use | Go tests |
 
 The firmware is 0.17.1.
@@ -82,7 +82,7 @@ their own list (open questions, known limits or not known).
 
 | Question | What would settle it | Where |
 |---|---|---|
-| **What the flowmeter counts are.** A free flush counts about twice the datasheet figure, and the pulse times suggest the tap may count each sensor period twice (inferred). A shot at 9 bar counts more per gram than a shot at 6 bar or a flush, which favours the over-pressure valve recirculating (inferred) | one shot with the over-pressure valve raised, watching the gauge | [flowmeter](reference/flowmeter-j4.md#experiments-that-would-settle-it) |
+| **What the flowmeter counts are in a shot.** The tap counts both edges <!-- fact:j4-counts-per-pulse both edges --> of each sensor period, and in sensor pulses a free flush comes out within about a quarter of the datasheet figure (calculated). A shot at 9 bar counts more per gram than a shot at 6 bar or a flush, and a blind basket counts with nothing delivered, which favours the over-pressure valve recirculating (inferred) | one shot with the over-pressure valve raised, watching the gauge | [flowmeter](reference/flowmeter-j4.md#experiments-that-would-settle-it) |
 | **What the stored boiler temperature means.** At ` 95` the displayed temperature cannot be told from the setpoint, and during steam, just after it, or after a setpoint change the stored value is unreliable | a capture with the boiler pulled off setpoint and left to recover | [display bus](reference/display-bus.md#what-the-stored-boiler-temperature-means) |
 | **What ends a programmed cycle.** One blind-basket run timed by eye favours a count of flowmeter pulses over a time (inferred) | the same program run in free flow and against the blind basket with the serial console logged | [lever switches](reference/switches-j2.md#what-ends-a-cycle) |
 | **A brew guard that covers a hot-water draw and cannot fail to arm.** Today the firmware can write to flash during one | the time after which the machine stops a draw by itself, then a design | [lever switches](reference/switches-j2.md#the-brew-guard) |

@@ -7,16 +7,19 @@ logger taps the signal conductor and counts pulses.
 **What works:** the path from the sensor to the database. Pulses are counted,
 stored raw per sample and uploaded with the shot.
 
-**What is unresolved:** what the counts mean. A free flush counts about
-twice the datasheet's pulses per litre, 1.9 to 2.8 times depending on how
-it is measured, and the pulse times suggest the tap may count each sensor
-period twice (inferred, not settled). A shot at about 9 bar counts 7 to 9
-pulses per gram in the cup and a shot at 5.5 to 6 bar about what a flush
-counts, 5.2 to 5.6. That favours the over-pressure valve recirculating
-during a shot over a meter that over-counts whenever the pump runs
-(inferred); the run with the valve raised has not been made. Pump
-electrical noise is ruled out as the cause. **A pulse count is not a
-volume, and during a shot it is not the water in the cup.** Read [What the counts are](#what-the-counts-are)
+**What the counts are:** about two per sensor pulse. The tap counts both
+edges of each sensor period (measured, 2026-12-12), so a free flush's
+count per litre, about twice the datasheet's, is about the datasheet's in
+real pulses.
+
+**What is unresolved:** what the counts mean in a shot. A shot at about
+9 bar counts 7 to 9 per gram in the cup and a shot at 5.5 to 6 bar about
+what a flush counts, 5.2 to 5.6; against a blind basket the meter still
+runs with nothing delivered. That favours the over-pressure valve
+recirculating during a shot (inferred); the run with the valve raised has
+not been made. Pump electrical noise is ruled out as the cause. **A pulse
+count is not a volume, and during a shot it is not the water in the cup.**
+Read [What the counts are](#what-the-counts-are)
 before using `inlet_pulses` for anything.
 
 Grades used below: **measured** (an instrument reading, with its date),
@@ -215,7 +218,10 @@ Source: `firmware/src/machine_io.{h,cpp}`, `firmware/src/main.cpp`,
 `firmware/src/cli.cpp`, `firmware/src/selftest.cpp`,
 `firmware/src/pulse_log.h`.
 
-- **GPIO6, falling-edge interrupt.** The interrupt stamps the edge into a
+- **GPIO6, falling-edge interrupt, which in the machine fires on both
+  edges of the sensor signal**
+  ([which edges are counted](#which-edges-are-counted-2026-12-12)), so
+  a count is about two per sensor pulse. The interrupt stamps the edge into a
   64-entry ring; `loop()` drains it. A ring overflow is counted
   (`dropped`), and means the line carried something faster than flow, or
   that `loop()` stalled for seconds.
@@ -566,18 +572,10 @@ confirmed pour, to the millisecond: 16 290 pulses over 101 records.
   than 1100 cases, and ordinary intervals alternate between two lengths that average
   38.4 and 37.5 ms. That rules out random loss, in the filter, the ring or
   anywhere else.
-- **Two readings fit, and they point opposite ways** (inferred):
-  - a wheel with two marks, one of them weak. Then the tap misses about
-    one count in nine and the figures per litre are low by about a tenth.
-  - a tap that counts both edges of each sensor period and sometimes
-    misses one of them. Then the counts are about twice the true pulses,
-    which by itself would explain why a flush counts about twice the
-    datasheet (2 × 2382 is 4764).
-
-  The firmware's edge-level counts ([further runs](#further-runs)) or a
-  capture of the waveform on `#` separate them
-  ([incident 1](#incident-1-2026-10-03-logic-analyser-on-j4) is what a
-  careless one costs). Until then do not correct a count for either.
+- **The missing train is one of the sensor's two edges**
+  ([which edges are counted](#which-edges-are-counted-2026-12-12),
+  measured). A doubled interval is a period in which only one edge was
+  counted, so a count is low by the share of doubles, not high.
 - **The counts are not one per two pump strokes** (calculated). The pump
   strokes at mains frequency, every 20 ms, and the intervals peak at 37 to
   39 ms, not at 40. Folded onto a 20 ms period, each run's pulse times give
@@ -588,6 +586,49 @@ confirmed pour, to the millisecond: 16 290 pulses over 101 records.
 Only the pulses before the confirmed pour carry times. Inside a shot they
 are counted per sample, about ten times a second, which is too coarse for
 any of this.
+
+### Which edges are counted, 2026-12-12
+
+**The tap counts both edges of each sensor period** (measured, firmware
+0.17.1). The interrupt is set to falling edges, and the rising edge
+triggers it as well. `status` reports, for each interval between two
+counted pulses, the share of the loop's samples in which the pin read low
+([further runs](#further-runs) describes the line):
+
+| Run | Counts | Pin high throughout | Pin low throughout | In between | Unusable |
+|---|---|---|---|---|---|
+| free 1Cup flush, stopped at 5.5 s | 138 | 65 | 66 | 3 | 0 |
+| 1Cup against the blind basket, stopped at 24.1 s | 389 | 186 | 189 | 3 | 5 |
+
+- One count per sensor period would put the intervals in one group, the
+  one for the signal's duty. They fall into two equal groups instead, all
+  high and all low, and stayed equal at every reading during the blind
+  run, also in the steady stretch at about 15 counts a second.
+- The few in between are periods in which one edge was not counted, the
+  doubled intervals of [the time between pulses](#the-time-between-pulses).
+  Their share was about 2 % and 1 % here against about 12 % in the stored
+  shots; it varies from run to run.
+- The level the interrupt itself read just after a counted edge was low
+  in 119 of 138 and 348 of 389. That is a hint only: a dip on a rising
+  edge reads low too.
+
+**What follows:**
+
+- **A count is about two per sensor pulse**, at any pressure, in every
+  stored shot and flush. In sensor pulses a free flush runs at 12 to 13 Hz,
+  a shot at about 8 Hz and the blind basket at about 7.5 Hz (calculated).
+- **A flush is about the datasheet figure.** Half of the steady 4650 to
+  5000 counts per litre is 2325 to 2500, and a little more with the
+  uncounted edges added, against 2382 (calculated).
+- **The excess in a shot is not this.** It is a ratio between runs counted
+  the same way: 7 to 9 per gram at 9 bar against about 5 at 6 bar and in a
+  flush, and counts against a blind basket with nothing delivered.
+- **Why a rising edge fires a falling-edge interrupt is not shown.** A slow
+  or noisy edge at a pin without hysteresis would do it, and the rejected
+  edges come in bursts around each edge (inferred).
+- The firmware still counts both edges. Counting one would change what is
+  stored and needs a new detector version; until then halve a count to
+  get sensor pulses, and never mix the two.
 
 ---
 
@@ -600,10 +641,13 @@ any of this.
   portafilter, no pressure and nothing relieving; **1.9 to 2.8 times on
   the perfboard**, through an empty portafilter, depending on the stretch
   taken ([flushes on the yield scale](#flushes-on-the-yield-scale-2026-12-09)).
-  Whatever else is true, **the tap over-counts on a free flush**, and a
-  tap that counts each sensor period twice would account for about that
-  much ([the time between pulses](#the-time-between-pulses), inferred).
-- **Shot: about 5 times, and that figure is not measured.** A shot's inlet
+  **That is the tap counting both edges of each sensor period**
+  ([which edges are counted](#which-edges-are-counted-2026-12-12),
+  measured): in sensor pulses a flush is close to the datasheet. Why the
+  figure spreads so much with the stretch taken is probably a matter of
+  when the water reaches the scale (inferred).
+- **Shot: about 5 times in counts, so about 2.5 times in sensor pulses,
+  and that figure is not measured.** A shot's inlet
   volume is not its yield: the water splits between the cup, the wet puck
   and the 3-way valve's dump. Assuming 60 % of the inlet reaches the cup,
   shot 2's inlet is about 63 ml, the datasheet predicts about 150 pulses,
@@ -706,15 +750,13 @@ What else the stored shots are not:
   factor that applies in a shot, and a flush gives anything from 4575 to
   6600 pulses per litre depending on how it is measured.
 
-Reading (a) does not explain why a free flush counts twice the datasheet
-figure, where nothing relieves. If (a) holds for shots, the tap's factor
-on this machine is simply about twice the datasheet's, and the datasheet's
-does not apply to these counts. A tap that counts each sensor period twice
-would be a reason
-([the time between pulses](#the-time-between-pulses), inferred).
+A free flush counting twice the datasheet figure, where nothing relieves,
+is no longer in the way of (a): that is the two edges
+([which edges are counted](#which-edges-are-counted-2026-12-12)).
 
-**If the meter over-counts, the mechanism is not identified.** Coupling
-from the pump is ruled out. Two candidates:
+**If the meter over-counts in a shot beyond the two edges, the mechanism
+is not identified.** Coupling from the pump is ruled out. Two candidates,
+both written before the two edges were known:
 
 - **Ringing on real edges.** The 1209-count flush is equally consistent
   with about 490 real pulses each ringing past the 2 ms filter, about 2.5
@@ -870,7 +912,8 @@ None of these decides the question alone.
   `at edge` is the level the interrupt read just after each counted edge,
   and is a hint only: a large share reading high points to both edges
   counted; a share near zero rules nothing out. Nothing of this is stored
-  with a shot, and it needs no new connection to the machine. Not yet run.
+  with a shot, and it needs no new connection to the machine. Two runs
+  are in [which edges are counted](#which-edges-are-counted-2026-12-12).
 - **Filter-width runs** (`flow filter 2000` against `10000`, one flush each
   with weight and duration, at least two runs per width). If 2 ms and 10 ms
   agree, ringing between 2 and 10 ms after an edge is not being counted
@@ -1001,11 +1044,13 @@ Do not fit it without a before-and-after count on the same rig.
   shots at 5.5 to 6 bar favour recirculation (a) over an over-count tied
   to the pump running (c), and the valve run would confirm it.
 - A shot between 6 and 9 bar, to see where the excess starts.
-- Why a flush over-counts, and why the flushes on the perfboard came out
-  15 to 30 % below the two on the bench rig.
-- Whether the doubled intervals are a missed count or the sign of a tap
-  that counts both edges, and so whether the figures per litre are low by
-  a tenth or high by a factor of two.
+- Why the rising edge of the sensor signal fires the falling-edge
+  interrupt, and why the share of edges that go uncounted varies from 1 to
+  17 % between runs.
+- Whether to count one edge per period in the firmware, which needs a new
+  detector version.
+- Why the flushes on the perfboard came out 15 to 30 % below the two on
+  the bench rig.
 - Why a flush's figure per litre depends so much on the stretch taken.
 - Why the in-shot pulse rate rose from 14.8 to 16.2 Hz in late November.
 - The share of the inlet that reaches the cup (experiment 1).

@@ -316,10 +316,11 @@ bool     flow_ever = false;
 // enqueues, loop() is the only consumer, and the glitch filter runs in the
 // pure class so the logic that ships is the logic the host tests exercise.
 // 64 entries is about a second even at ~59 Hz (a hot-water draw at the
-// 5900-6500 pulses/L a free flush counts), far above the ~16 Hz the
-// datasheet's 2382 pulses/L gives at the sensor's rated maximum. The
-// counts measured in the machine run several times the datasheet figure
-// and are unresolved (docs/reference/flowmeter-j4.md). The loop drains
+// 5900-6500 counts/L a free flush has given), far above the ~16 Hz the
+// datasheet's 2382 pulses/L gives at the sensor's rated maximum. In the
+// machine this interrupt fires on both edges of the sensor's signal, so a
+// count is not a sensor pulse (docs/reference/flowmeter-j4.md, "Which
+// edges are counted"). The loop drains
 // every ~5 ms, so an overflow here does not mean "busy": it means the line
 // is carrying something that is not flow. That is a bench-test result,
 // which is why it is counted rather than smoothed.
@@ -331,7 +332,9 @@ volatile uint32_t flow_dropped = 0;
 
 // The Digmesa is an NPN open collector: pulled high by the machine's own
 // 10.04K pull-up (4.69 V measured), it pulses low, so the falling edge is
-// the pulse. Counting FALLING rather than CHANGE also halves the ISR rate.
+// the pulse. In the machine the rising edge fires this FALLING interrupt
+// as well, for a reason not established, so both edges are counted
+// (docs/reference/flowmeter-j4.md, "Which edges are counted").
 static void IRAM_ATTR flowIsr() {
   uint16_t h = flow_head;
   uint16_t nxt = (uint16_t)((h + 1) % FLOW_RING);

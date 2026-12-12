@@ -13,8 +13,9 @@
 //
 //   flowmeter `#`  Digmesa FHKSC, NPN open collector. Pulled HIGH by the
 //                  machine board's 10.04 k pull-up (measured 4.69 V) and
-//                  pulses LOW; at rest it can sit either way. Count
-//                  falling edges.
+//                  pulses LOW; at rest it can sit either way. The
+//                  interrupt is set to falling edges; in the machine
+//                  it fires on both.
 //   switches       +5 V -> 100 R -> switch common -> direction line.
 //                  Idle LOW, pressed HIGH (measured).
 
@@ -28,9 +29,10 @@
 // 2382 pulses/L, 0.41 g/pulse, rated 0.033-0.40 L/min. The rated range is
 // where K is specified, not a hydraulic limit.
 //
-// What the counts measured in the machine are is unresolved: they run at
-// several times the datasheet figure (docs/reference/flowmeter-j4.md).
-// Derive nothing from them until that is settled.
+// In the machine a count is an edge, not a sensor pulse: both edges of
+// each period are counted, less a share that varies by run, and what a
+// count means in a shot is unresolved (docs/reference/flowmeter-j4.md).
+// Never apply the datasheet figure to a raw count.
 class PulseCounter {
 public:
   // Glitch floor. Espresso flow is about 2 ml/s; at the datasheet's

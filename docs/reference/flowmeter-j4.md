@@ -668,6 +668,29 @@ rising edge reads low too.
   detector or format version; `firmware_version` alone is not one. Until
   then never apply the datasheet's 2382 to a raw count.
 
+### On the PCB, 2026-12-14
+
+The first populated PCB in place of the prototype, on the same T-pieces
+and branch wires, firmware 0.17.1. Two sessions of one 1Cup flush through
+an empty basket and three short runs each: the first with the drive
+stage's sockets empty, the second with its timer chips and relays fitted.
+
+| | Prototype, 2026-12-12 | PCB, sockets empty | PCB, chips fitted |
+|---|---|---|---|
+| counts in a 1Cup flush | 443 | 477 | 465 |
+| rejected edges per count | 1.3 to 1.5 (three runs) | 3.9 | 2.0 |
+| intervals with the pin high / low / in between | 65 / 66 / 3 and 186 / 189 / 3 | 303 / 307 / 2 | 279 / 277 / 11 |
+| edges lost to the ring | 0 | 0 | 0 |
+
+- **The PCB counts both edges as well** (measured), so that is not a
+  property of the prototype's wiring.
+- **The share of rejected edges moves between runs on the same board**,
+  from 2.0 to 3.9 per count, and both are above the prototype's. Two runs
+  do not show whether the board, the chips or the run makes the
+  difference. The cables are the same as on the prototype.
+- The counts themselves show no effect. Whether a shot's count on the PCB
+  matches the prototype's is not yet known.
+
 ---
 
 ## What the counts are
@@ -1010,6 +1033,20 @@ be about 10.5 s, and the faulted cycle ran to 13.6 s. Both fit a cycle
 that ends on a count of pulses
 ([lever switches](switches-j2.md#what-ends-a-cycle), inferred).
 
+### Incident 3, 2026-12-14: the same plug on the PCB
+
+The prototype's J4 branch plug, moved to the PCB's `FLOW` header. On the
+first flush the machine showed `E01`.
+
+- Cause: the plug that was right on the prototype is mirrored on the PCB,
+  whose headers take the machine's own plug orientation. `#` sat on the
+  board's ground again. Before the flush the logger's flow input read low
+  at rest, which a parked sensor does as well.
+- Fixed by swapping the two contacts back. The flow input then read high
+  at rest, and the next flush counted 477.
+- It got through because the plug was not metered on the new board before
+  the machine was switched on.
+
 ### What to take from them
 
 - **Meter a tap before it touches the machine**, pin by pin, against the
@@ -1020,8 +1057,11 @@ that ends on a count of pulses
   not done.
 - **Watch the first cycle after any change at J4.**
 
+- **A plug is right for one header, not for a board family.** Meter it
+  again on every board it is moved to.
+
 A tap on J4 that changes what the machine does breaks the project's first
-invariant (Phase 0 never actuates). Both incidents were that.
+invariant (Phase 0 never actuates). All three incidents were that.
 
 ---
 

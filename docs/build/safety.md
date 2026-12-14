@@ -7,7 +7,7 @@ rules that keep it from happening. Read it before
 The logger is meant to listen only. **It must never change what the machine
 does**: nothing it adds drives a machine signal, and nothing it adds joins
 two machine signals except through a high-impedance divider to ground.
-Every tap is a resistor divider on a logic line. Three fits of a tap have
+Every tap is a resistor divider on a logic line. Four fits of a tap have
 disturbed the machine all the same, each through a mistake in fitting; they
 are listed under [What has gone wrong](#what-has-gone-wrong).
 
@@ -183,10 +183,11 @@ Treat any change to the plumbing as a decision of its own
 | 2026-10-03 | a logic analyser on J4, two channels | `E01` during a 2Cup cycle | not established: which conductors were probed and through what was not written down. A probe on `+` is the leading explanation |
 | 2026-11-13 | the flowmeter branch of the prototype | `E01`, a flush overran | a mirrored plug put the flowmeter signal on ground. It had been checked by wire colour |
 | 2026-11-13 | the display branch of the prototype | the display stayed blank | not recorded. A second fit after re-checking the wiring worked |
+| 2026-12-14 | the prototype's flowmeter branch plug, moved to the PCB | `E01` on the first flush | the same mirrored plug: a plug pinned for the prototype's header is the wrong way round for the PCB's. It was not metered before power |
 
 In each case removing or correcting the tap, and a power cycle, restored
 the machine, and nothing is known to have been damaged. The
-first two are described in
+first two and the fourth are described in
 [flowmeter](../reference/flowmeter-j4.md#e01-incidents), the third in
 [display bus](../reference/display-bus.md#tapping-it).
 

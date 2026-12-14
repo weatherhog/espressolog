@@ -2,17 +2,21 @@
 
 How to build the board in [`hardware/pcb`](../../hardware/pcb/README.md),
 check it with a meter and fit it to an Ascaso Dream PID. Read
-[safety](safety.md) first: it is short, and three fits of earlier taps have
+[safety](safety.md) first: it is short, and four fits of a tap have
 disturbed the machine.
 
-**Status: this PCB has not been validated on a machine.** Bare boards have
-been made from the files in `hardware/pcb/fab/` and passed the bare-board
-checks below; none has been populated, bench-tested or fitted. The sense
-circuit on it has the same values as a hand-wired prototype that has logged
-shots on the machine. The drive stage has never been on a
-machine in any form. The T-piece arrangement (the machine's own signals
-running through the board) is new with the PCB. Treat every step below that
-is not marked as done as untested.
+**Status: one board is built, and its sense side reads the machine; the
+rest is not validated.** One board was populated from the files in
+`hardware/pcb/fab/` following "Soldering" below, and passed steps 0 and 2
+to 5 of the metering. On the machine it read the display, the four levers
+and the flowmeter, connected as a branch through T-pieces in the harness
+and not through its own pass-through, first without and then with the
+timer chips (U1, U2) and relays (U4 to U7) fitted. It hung once
+([status](../status.md)). The pass-through (the machine's own
+signals running through the board), the OUT cables and steps 1, 6 and 7 of
+the metering are untried. The drive stage has never been tested or
+connected to a machine in any form. Treat every step below that is not
+marked as done as untested.
 
 The firmware, server and web app are in
 [the software guide](software.md).
@@ -472,8 +476,15 @@ has been printed. What any case has to respect:
 
 ## Not done
 
-- No board has been populated. Everything from "Soldering" on is the
+- The OUT cables, metering steps 1, 6 and 7, and a fit with the harness
+  plugs on the IN headers. Everything from "The OUT cables" on is the
   intended procedure, not a record.
+- The J3 IN header on the one board built.
+- Whether the PCB rejects more flowmeter edges than the prototype did:
+  two runs disagree
+  ([flowmeter](../reference/flowmeter-j4.md#on-the-pcb-2026-12-14)).
+- Why the board hung once at the start of a flush
+  ([status](../status.md)).
 - The display bus's level with the devkit unpowered (first power, step 6).
 - The OUT cables in wrong headers.
 - The J4 check without access to the machine's pins.

@@ -5,8 +5,9 @@ electrically: what it consists of, why each part is there, how it is kept
 from acting, and how it can fail. It is the hardware for stopping a shot
 at a target weight, which is not built.
 
-**Nothing here is in service, and no board with these parts fitted has
-been built yet.** The PCB carries the circuit
+**Nothing here is in service, and none of it has been bench-tested on a
+board.** One PCB has the drive chips and relays fitted and sits on the
+machine with its jumpers open and its gate chip out. The PCB carries the circuit
 ([`hardware/pcb/README.md`](../../hardware/pcb/README.md)). Whenever such
 a board is on the machine, its output jumpers are open and its gate chip
 is out, so it cannot press anything (invariant 1). Only the one-shot

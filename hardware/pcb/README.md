@@ -11,7 +11,9 @@ the design files: what is on the board, how it is generated, the layout
 rules, and the pad pairs to inspect on this routing.
 
 **Status:** bare boards have been made from `fab/` and passed the
-bare-board checks. None has been populated or fitted to a machine.
+bare-board checks. One is populated and reads the machine as a branch
+board; what is and is not tested on it is in
+[the build guide](../../docs/build/hardware.md).
 
 **The source is `gen_schematic.py`, not the drawing.** The schematic is
 label-based: every pin has a short stub and a net label, so the connectivity is

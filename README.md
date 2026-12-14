@@ -15,9 +15,10 @@ circuit board also has a stage that could press the brew levers, behind
 open jumpers that leave it unable to conduct. Nothing in service uses it; the firmware has
 only a bench test command for it.
 
-**Status:** the software is in daily use on one machine, on a hand-wired
-prototype. The circuit board in this repository replaces that prototype and
-**has not been built or fitted yet**. What works, what is untested and what
+**Status:** the software is in daily use on one machine. One circuit board
+from this repository is built and reads the machine's signals in place of
+the hand-wired prototype; **its pass-through and its drive stage are
+untested**. What works, what is untested and what
 is open is in [docs/status.md](docs/status.md).
 
 A visual tour is in [docs/overview.md](docs/overview.md).
@@ -65,7 +66,7 @@ noise floor does not limit it. Both are in
 
 **Do not copy the wiring without reading the safety page.** There is mains
 inside the machine, its signals are 5 V and the ESP32 is not 5 V tolerant,
-and all three incidents so far came from fitting a tap.
+and all four incidents so far came from fitting a tap.
 
 Everything here was measured on one machine, whose display shows `U2.4` at
 power-on (read on the glass as `02.4`). Hostnames, IPs and MAC addresses in the docs and configs are

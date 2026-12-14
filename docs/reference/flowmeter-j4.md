@@ -35,8 +35,9 @@ Terms: **1Cup** and **2Cup** are the two directions of the brew lever
 (lever A); **lever B** is the hot-water (up) and steam (down) lever. The
 **bench rig** is the breadboard tap that was on the machine from
 2026-10-08 until the perfboard replaced it. The **perfboard** is the
-soldered board in the machine since 2026-11-13; the **PCB**
-(`hardware/pcb`) replaces it and is not yet in a machine. A **branch** is
+soldered board that was in the machine from 2026-11-13 to 2026-12-14; the
+**PCB** (`hardware/pcb`) has been in its place since, on the same
+branches. A **branch** is
 the cable from the machine's harness to the logger. "The machine board" is
 the machine's own control board; "the logger board" is the perfboard or
 PCB.
@@ -53,7 +54,7 @@ Related: the divider arithmetic and tolerance corners are in
   [`CLAUDE.md`](../../CLAUDE.md) under "The J4 `+` rule" (with a deliberate
   second copy in [safety](../build/safety.md)), and it is not repeated here. Read it first. Nothing in this document connects anything
   to `+`.
-- **Two fits of a J4 tap have faulted the machine with `E01`.** Both are
+- **Three fits of a J4 tap have faulted the machine with `E01`.** They are
   described under [E01 incidents](#e01-incidents). Meter the tap before it
   touches the machine and record how it is built.
 
@@ -661,12 +662,41 @@ rising edge reads low too.
   100 Hz square wave and counts exactly one per period. So the cause is in
   the signal: a slow, ringing or dipping rising edge at a pin without
   hysteresis (inferred). Rejected edges come with the pulses, 1.3 and 1.5
-  per count in the two runs and almost none while the line was still
+  per count in these two runs and almost none while the line was still
   (measured); whether they sit at the rising edge is not shown.
 - The firmware counts both edges. Counting one would change what is
   stored and needs a marker in the record that readers can gate on, a new
   detector or format version; `firmware_version` alone is not one. Until
   then never apply the datasheet's 2382 to a raw count.
+
+### On the PCB, 2026-12-14
+
+The first populated PCB in place of the perfboard, on the same T-pieces
+and branch wires, firmware 0.17.1. Two sessions, each one 1Cup flush
+through an empty basket that ended by itself, then a start and stop of a
+second or two on 2Cup, hot water and steam: the first with the drive
+stage's sockets empty, the second with its timer chips and relays fitted.
+The perfboard column is a 1Cup flush through an empty basket that ended by
+itself on 2026-12-12, on the same firmware; its interval line was not
+kept.
+
+| | Perfboard | PCB, sockets empty | PCB, chips fitted |
+|---|---|---|---|
+| counts in the 1Cup flush | 443 | 477 | 465 |
+| rejected edges per count, in the flush | 1.4 | 3.9 | 2.0 |
+| intervals of the whole session: pin high / low / 40 to 60 % low / unusable | not kept | 303 / 307 / 2 / 0 | 279 / 277 / 11 / 0 |
+| edges lost to the ring, whole session | 0 | 0 | 0 |
+
+- **The PCB counts both edges as well** (measured), so that is not a
+  property of the perfboard itself. The cables, the divider values and
+  the sensor are shared, so the cause can still lie there.
+- **The PCB rejected more edges per count than the perfboard did in any
+  run** (1.3, 1.4 and 1.5 over three perfboard runs), **and its two
+  sessions differ from each other.** Two sessions do not show whether the
+  board, the chips or the run makes the difference.
+- The three flushes differ by under 8 %, which is inside what single
+  flushes do. Whether a shot's count on the PCB matches the perfboard's
+  is not yet known.
 
 ---
 
@@ -952,7 +982,7 @@ to a shot.
 "Dose control fault"); `E02` is the probe fault. `E01` is what the machine
 shows when the volumetric path does not behave: for instance when no pulses
 arrive during a cycle. Incident 1 cleared after disconnecting the tap and
-power-cycling, incident 2 after the plug was corrected. Nothing is known to
+power-cycling, incidents 2 and 3 after the plug was corrected. Nothing is known to
 have been damaged.
 
 ### Incident 1, 2026-10-03: logic analyser on J4
@@ -1002,13 +1032,31 @@ sat on ground.
 - Fixed by swapping the two contacts; the next flush counted 257 pulses and
   the machine ended the cycle itself.
 - It got through because the plug was checked by wire colour instead of by
-  meter. **The correct plug looks mirrored next to the machine-side plug**,
-  because the logger's header faces the other way.
+  meter. **On the perfboard the correct plug looks mirrored next to the
+  machine-side plug**, because that board's header faces the other way. On
+  the PCB it looks like the machine-side plug. Either way the meter
+  decides.
 
 That flush ended at 11.7 s, when this machine's 1Cup program was taken to
 be about 10.5 s, and the faulted cycle ran to 13.6 s. Both fit a cycle
 that ends on a count of pulses
 ([lever switches](switches-j2.md#what-ends-a-cycle), inferred).
+
+### Incident 3, 2026-12-14: the same plug on the PCB
+
+The perfboard's J4 branch plug, unchanged, on the PCB's J4/J24 header pair
+(silk `FLOW`). On the first flush the machine showed `E01`.
+
+- Cause (inferred from the fix and the resting level, not metered): the
+  plug that was right on the perfboard is mirrored on the PCB, whose
+  headers take the machine's own plug orientation. `#` sat on the board's
+  ground again. Before the flush the logger's flow input read low at
+  rest, which a parked sensor does as well.
+- Fixed, with the machine off, by swapping the plug's `#` and `T`
+  contacts. At the next power-up the `E01` was gone, the flow input read
+  high at rest, and the next flush counted 477.
+- It got through because the plug was not metered on the new board before
+  the machine was switched on.
 
 ### What to take from them
 
@@ -1019,9 +1067,13 @@ that ends on a count of pulses
   conductor each wire is on. Incident 1 cannot be diagnosed because this was
   not done.
 - **Watch the first cycle after any change at J4.**
+- **A plug is right for one header, not for a board family.** Meter every
+  branch plug again, seated, on every board it is moved to
+  ([build guide](../build/hardware.md#fitted-as-a-branch-board)). The
+  display and lever plugs moved with this one and happened to be right.
 
 A tap on J4 that changes what the machine does breaks the project's first
-invariant (Phase 0 never actuates). Both incidents were that.
+invariant (Phase 0 never actuates). All three incidents were that.
 
 ---
 

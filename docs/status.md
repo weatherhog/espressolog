@@ -1,13 +1,13 @@
 # Status
 
 What is built, what has been tested and how, what is open, and what comes
-next. As of 2026-12-08.
+next. As of 2026-12-14.
 
 The project logs; it does not control. The logger records each shot of one
 Ascaso Dream PID: the weight curve from a scale under the cup, the dose from
 a second scale, and what the machine itself reports. It is designed never to
 change what the machine does: every tap is read-only. Fitting it has
-nonetheless disturbed the machine three times, and its cables are not
+nonetheless disturbed the machine four times, and its cables are not
 protected against a fault ([safety](build/safety.md)).
 
 ---
@@ -28,16 +28,34 @@ In daily use on one machine:
 
 The firmware is 0.17.1.
 
-**The hardware it runs on is a hand-wired prototype**, on the machine since
-2026-11-13. It carries the sense circuit only. This repository does not describe it;
-its record is at the tag `archive/pre-cleanup`.
+**The hardware:** a hand-wired prototype carried the sense circuit on the
+machine and logged every shot from 2026-11-13 to 2026-12-14. This repository does
+not describe it; its record is at the tag `archive/pre-cleanup`. Since
+2026-12-14 the first populated PCB sits in its place, connected the way
+the prototype was: through T-pieces in the machine's harness, whose branch
+plugs go on the PCB's headers. On the machine it read the display, all
+four lever directions and the flowmeter (measured, two sessions on one
+day), first with the drive stage's sockets empty and then with its timer
+chips and relays fitted behind the open jumpers. No shot has been logged
+on it yet.
+
+**The logger hung once on the PCB, cause unknown.** On the first power-up
+with the timer chips and relays fitted, its serial console went silent
+as a flush began and stayed silent. The machine ran normally. Reopening
+the port did not bring it back, and neither did taking the board off the
+machine and plugging its USB in again; the devkit's reset button did.
+What the machine's display showed while the board was unpowered was not
+watched. The same test straight afterwards ran clean. A hung board logs nothing, so until this is understood, check
+that each shot arrives.
 
 ## What is designed and not validated
 
-- **The PCB** ([hardware guide](build/hardware.md)). Bare boards have been
-  made and passed the bare-board checks. None is populated. The sense
-  circuit has the prototype's values; the pass-through of the machine's own
-  signals across the board is new and untried.
+- **The PCB's pass-through** ([hardware guide](build/hardware.md)). One
+  board is populated, metered and reading the machine as a branch. Running
+  the machine's own signals across the board, with the harness plug on
+  the IN header and an OUT cable to the machine's header, is new and
+  untried: the OUT cables are not made. The J3 IN
+  header is not fitted.
 - **The drive stage** ([drive](reference/drive.md)), which could press the
   1Cup and 2Cup levers. On the PCB, behind open jumpers. Only its one-shot
   timing has been measured, on a breadboard. Its bench test
@@ -112,12 +130,12 @@ Not yet checked in the stored data:
 
 ## What comes next
 
-**1. Build the PCB and move to it.** In order: populate one board; meter
-it; bench-test the drive stage off the machine with its output jumpers
-(JP1, JP2) open; fit it in place of
-the prototype; take the measurements the guide lists as not done
-([hardware guide](build/hardware.md#not-done)). The prototype keeps logging
-until the PCB has passed its bench test.
+**1. Finish the move to the PCB.** In order: log shots on it and compare
+them with the prototype's; make and meter the OUT cables; bench-test the
+drive stage off the machine with its output jumpers (JP1, JP2) open; fit
+the board with its own pass-through in place of the T-pieces; take the
+measurements the guide lists as not done
+([hardware guide](build/hardware.md#not-done)).
 
 **2. Settle the drive stage's open design points on the bench**: keep or
 drop the gate, the gate's timing, the readback resistor value

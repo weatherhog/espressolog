@@ -8,15 +8,17 @@ disturbed the machine.
 **Status: one board is built, and its sense side reads the machine; the
 rest is not validated.** One board was populated from the files in
 `hardware/pcb/fab/` following "Soldering" below, and passed steps 0 and 2
-to 5 of the metering. On the machine it read the display, the four levers
+to 5 of the metering, except J3's pass-through (its IN header is not
+fitted). On the machine it read the display, the four lever directions
 and the flowmeter, connected as a branch through T-pieces in the harness
 and not through its own pass-through, first without and then with the
 timer chips (U1, U2) and relays (U4 to U7) fitted. It hung once
 ([status](../status.md)). The pass-through (the machine's own
 signals running through the board), the OUT cables and steps 1, 6 and 7 of
-the metering are untried. The drive stage has never been tested or
-connected to a machine in any form. Treat every step below that is not
-marked as done as untested.
+the metering are untried. The drive stage has never been bench-tested; on the
+machine it has only sat behind open JP1 to JP3 with U3 out. Soldering,
+inspection and metering steps 0 and 2 to 5 have been done once; treat
+every other step below as untested.
 
 The firmware, server and web app are in
 [the software guide](software.md).
@@ -438,6 +440,37 @@ before relying on it.
    the machine, `flow on`, fit JP4, run it, take JP4 off, cable back on.
    Pulling only the flowmeter's plug from the IN header is not enough.
 
+## Fitted as a branch board
+
+The one board built is on the machine this way, not through its own
+pass-through. The machine's harness stays plugged into the machine; a
+T-piece in each harness carries a branch cable to the logger, and the
+branch plug sits on one header of the matching pair (IN and OUT are the
+same nets). The branches carry: display, three wires (ground, clock, data;
+`Disp-P4` is not branched); flowmeter, two (`#` and `T`; `+` is not
+branched); levers, five, with the +5 V common. The T-pieces are not
+described in this repository.
+
+- **A branch plug pinned for another board can be mirrored on this one.**
+  This board's headers take the machine's own plug orientation. A mirrored
+  flowmeter plug puts `#` on ground: `E01`
+  ([incident 3](../reference/flowmeter-j4.md#e01-incidents)).
+- **Before power, machine off and unplugged, meter every branch plug.**
+  This check was written after that incident and has not been run as
+  written:
+  - Display: the plug's empty cavity sits on pin 1. With it on, TP1 is the
+    machine's ground.
+  - Flowmeter, before plugging it in: of the plug's two contacts, the one
+    that reads about 0 Ω to TP1 is `T` and belongs on pin 3. Plugged in,
+    J24 pin 1 to TP1 does not read near 0 Ω.
+  - Levers: J22 pin 1 reads open to TP1.
+- **The free header of each pair has bare pins on the machine's raw
+  lines.** On the lever pair that is the +5 V common beside Steam: a
+  bridge there starts a cycle.
+- **Wherever this guide or [safety](safety.md) says to take an OUT cable
+  off the machine, take the branch plug off the board instead**, machine
+  off: before `selftest`, a reflash or a drive bench run.
+
 ## The drive stage
 
 It is populated so that the layout is tested before the box is closed, and
@@ -477,11 +510,13 @@ has been printed. What any case has to respect:
 ## Not done
 
 - The OUT cables, metering steps 1, 6 and 7, and a fit with the harness
-  plugs on the IN headers. Everything from "The OUT cables" on is the
-  intended procedure, not a record.
+  plugs on the IN headers. Apart from metering steps 0 and 2 to 5,
+  everything from "The OUT cables" on is the intended procedure, not a
+  record. First power was done on a branch fit only.
+- The branch-plug check under "Fitted as a branch board", as written.
 - The J3 IN header on the one board built.
-- Whether the PCB rejects more flowmeter edges than the prototype did:
-  two runs disagree
+- Why the PCB rejects more flowmeter edges than the prototype did, and
+  why its two sessions differ (2.0 and 3.9 per count)
   ([flowmeter](../reference/flowmeter-j4.md#on-the-pcb-2026-12-14)).
 - Why the board hung once at the start of a flush
   ([status](../status.md)).

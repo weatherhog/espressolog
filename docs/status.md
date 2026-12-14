@@ -1,7 +1,7 @@
 # Status
 
 What is built, what has been tested and how, what is open, and what comes
-next. As of 2026-12-08.
+next. As of 2026-12-14.
 
 The project logs; it does not control. The logger records each shot of one
 Ascaso Dream PID: the weight curve from a scale under the cup, the dose from
@@ -29,28 +29,32 @@ In daily use on one machine:
 The firmware is 0.17.1.
 
 **The hardware:** a hand-wired prototype carried the sense circuit on the
-machine from 2026-11-13 and logged every shot so far. This repository does
+machine and logged every shot from 2026-11-13 to 2026-12-14. This repository does
 not describe it; its record is at the tag `archive/pre-cleanup`. Since
 2026-12-14 the first populated PCB sits in its place, connected the way
 the prototype was: through T-pieces in the machine's harness, whose branch
 plugs go on the PCB's headers. On the machine it read the display, all
-four levers and the flowmeter (measured, three runs on one day), with the
-drive stage's timer chips and relays fitted behind the open jumpers. No
-shot has been logged on it yet.
+four lever directions and the flowmeter (measured, two sessions on one
+day), first with the drive stage's sockets empty and then with its timer
+chips and relays fitted behind the open jumpers. No shot has been logged
+on it yet.
 
-**The board hung once on the PCB, cause unknown.** On the first power-up
-with the timer chips and relays fitted it stopped answering as a flush
-began. The machine ran normally. Unplugging the USB did not bring it
-back; the devkit's reset button did. The same test straight afterwards
-ran clean. A hung board logs nothing, so until this is understood, check
+**The logger hung once on the PCB, cause unknown.** On the first power-up
+with the timer chips and relays fitted, its serial console went silent
+as a flush began and stayed silent. The machine ran normally. Reopening
+the port did not bring it back, and neither did taking the board off the
+machine and plugging its USB in again; the devkit's reset button did.
+What the machine's display showed while the board was unpowered was not
+watched. The same test straight afterwards ran clean. A hung board logs nothing, so until this is understood, check
 that each shot arrives.
 
 ## What is designed and not validated
 
 - **The PCB's pass-through** ([hardware guide](build/hardware.md)). One
   board is populated, metered and reading the machine as a branch. Running
-  the machine's own signals across the board, harness plug in and OUT
-  cable out, is new and untried: the OUT cables are not made. The J3 IN
+  the machine's own signals across the board, with the harness plug on
+  the IN header and an OUT cable to the machine's header, is new and
+  untried: the OUT cables are not made. The J3 IN
   header is not fitted.
 - **The drive stage** ([drive](reference/drive.md)), which could press the
   1Cup and 2Cup levers. On the PCB, behind open jumpers. Only its one-shot

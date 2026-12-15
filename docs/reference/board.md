@@ -80,8 +80,10 @@ idle high and the firmware reports zero frames
 The drive stage ([drive](drive.md)) presses a lever line through two
 photoMOS relays in series, each fired by its own one-shot channel. It is
 on the PCB. **On
-the machine its output jumpers stay open and the gate chip is out, so
-nothing can arm.** It is bench-tested off the machine with the `drive`
+the machine its output jumpers stay open, so nothing it drives reaches a
+lever**, except while a person at the machine tests `press`
+([drive](drive.md#pressing-a-lever-press)). The gate chip may be fitted on
+the machine; `press` needs it. It is bench-tested off the machine with the `drive`
 command, with the gate chip and its readback resistor fitted
 ([`drive-bench.md`](../build/drive-bench.md)).
 
@@ -109,8 +111,8 @@ command, with the gate chip and its readback resistor fitted
   defaults (nothing here burns them) they are plain GPIO and nothing
   drives them at boot.
 - The gate (a third one-shot that limits how long the drive channels are
-  armed) is proposed, not decided: its socket is on the PCB and the chip
-  is left out.
+  armed) is proposed, not decided: its socket is on the PCB, and the chip
+  goes in with R36 or neither.
 
 ### Other
 

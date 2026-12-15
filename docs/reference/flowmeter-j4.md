@@ -1073,7 +1073,7 @@ The perfboard's J4 branch plug, unchanged, on the PCB's J4/J24 header pair
   display and lever plugs moved with this one and happened to be right.
 
 A tap on J4 that changes what the machine does breaks the project's first
-invariant (Phase 0 never actuates). All three incidents were that.
+invariant (nothing actuates the machine but `press`). All three incidents were that.
 
 ---
 

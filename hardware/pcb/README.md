@@ -76,7 +76,7 @@ with what the arrangement means for the machine.
 | R1–R16, C1–C3 | sense series legs and shunts. C1–C3 are unfitted footprints for candidate filter capacitors (470 pF / 470 pF / 10 nF; **never 10 nF on the display bus**) |
 | R60–R68, C20–C22, U8 | **J3 NTC tap, all unfitted** until J3 is measured (below) |
 | U1, U2 | drive '221s, in sockets. **Crossed: U1 drives relay 1 of each chain (U4, U6), U2 drives relay 2 of each (U5, U7)**, so a fault in one package closes at most one relay per chain |
-| U3 | the proposed gate '221. **Socket fitted, chip out, and R36 out with it** |
+| U3 | the proposed gate '221, in a socket. **Chip and R36 in or out together**; the silk says out, both are allowed on the machine ([drive](../../docs/reference/drive.md#the-gate-proposed)) |
 | U4–U7 | AQY212EH in a DIP-8 footprint, with the chip at the pin-1 end of an uncut DIP-8 socket (or soldered straight in). Pads 3–6 are not connected, so a chip pushed in at the wrong end lands on dead pads |
 | Q1–Q4 + R40–R51 | LED-driver cells: 330 Ω, BC547B, 100 K, 8.2 K. Footprint `TO-92_Inline_Wide`, legs 2.54 mm apart; pad 1 is the collector, so a 2N3904 would go in reversed |
 | JP1 (a1), JP2 (a2) | in series with the relay outputs. **Open on the machine** |

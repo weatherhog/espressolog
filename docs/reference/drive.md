@@ -3,15 +3,16 @@
 The circuit that lets the logger press the 1Cup or 2Cup lever
 electrically: what it consists of, why each part is there, how it is kept
 from acting, and how it can fail. It is the hardware for stopping a shot
-at a target weight, which is not built.
+at a target weight, which is not built. Pressing a lever by command is
+[built](#pressing-a-lever-press) and under test.
 
-**Nothing here is in service, and none of it has been bench-tested on a
-board.** One PCB has the drive chips and relays fitted and sits on the
-machine with its jumpers open and its gate chip out. The PCB carries the circuit
-([`hardware/pcb/README.md`](../../hardware/pcb/README.md)). Whenever such
-a board is on the machine, its output jumpers are open and its gate chip
-is out, so it cannot press anything (invariant 1). Only the one-shot
-timing has been measured, on a breadboard. The bench procedure for a built board is
+**Nothing here is in service.** The PCB carries the circuit
+([`hardware/pcb/README.md`](../../hardware/pcb/README.md)). One board has
+all of it fitted, gate included, and was bench-tested cold off the machine
+([the gate](#the-gate-proposed)). Whenever such a board is on the machine,
+its output jumpers (JP1, JP2) and its LED jumper (JP3) are open, so it
+cannot press anything (invariant 1), except while a person at the machine
+tests [`press`](#pressing-a-lever-press). The bench procedure for a built board is
 [`drive-bench.md`](../build/drive-bench.md). What a press has to look like, seen
 from the machine, is in [switches](switches-j2.md), "Pressing a lever
 electrically"; the pins are in [board](board.md).
@@ -242,15 +243,39 @@ high.**
   faults at once. Such a fault would also stay hidden in normal use,
   because every normal press ends the gate pulse early.
 
-**Whether to keep the gate is undecided** and waits for the bench
-measurements ([`drive-bench.md`](../build/drive-bench.md)). The rule proposed
-for it: keep the gate if its shortest pulse is clearly longer than every
-drive channel's longest and its longest is at most 500 ms.
+**Whether to keep the gate is undecided.** The rule proposed for it: keep
+the gate if its shortest pulse is clearly longer than every drive
+channel's longest and its longest is at most 500 ms. The cold bench run
+meets it; the warm run is not done.
 
-On the PCB the gate's socket is fitted and **the chip and its readback
-resistor (R36) are left out. They go in or come out together**: with the
-resistor fitted and the chip out, the readback pin, if firmware ever set
-it as an output, would hold the arm net high through 1 kΩ.
+**On the PCB, measured cold** (20 runs each, firmware 0.17.1, 3.3 V, every
+run "ok", no channel moved during another's run):
+
+| Channel | Timing | Min | Mean | Max |
+|---|---|---|---|---|
+| gate (U3) | 470 K / 1 µF | 320.9 ms | 325.1 ms | 326.0 ms |
+| 1Cup photoMOS 1 (U1 ch 1, relay U4) | 330 K / 1 µF | 219.0 ms | 219.6 ms | 219.8 ms |
+| 1Cup photoMOS 2 (U2 ch 1, relay U5) | 330 K / 1 µF | 226.0 ms | 226.8 ms | 227.0 ms |
+| 2Cup photoMOS 1 (U1 ch 2, relay U6) | 330 K / 1 µF | 219.2 ms | 220.3 ms | 221.0 ms |
+| 2Cup photoMOS 2 (U2 ch 2, relay U7) | 330 K / 1 µF | 222.0 ms | 222.8 ms | 223.0 ms |
+
+The gate's shortest pulse is 94 ms longer than the longest drive pulse.
+With JP3 fitted each relay's output read open at rest and closed once for
+each of five pulses, on a meter's continuity beep.
+
+**The gate chip and its readback resistor (R36) go in or come out
+together**: with the resistor fitted and the chip out, the readback pin,
+if firmware ever set it as an output, would hold the arm net high through
+1 kΩ. On the machine either pair is allowed; the open jumpers are what
+invariant 1 requires. What each costs:
+
+- **Both out** (the silk's `U3 + R36 OUT`): the arm net's 10 kΩ holds all
+  four drive channels in reset. That is a barrier in hardware that holds
+  whatever the firmware does and whatever is fitted on JP1 to JP3.
+- **Both in**: the gate's `Q` holds the arm net low, and the gate itself
+  sits in reset through GPIO38's 10 kΩ until firmware raises it. A firmware
+  fault or a gate stuck high arms the channels, and the open jumpers are
+  the only barrier left. The one board built runs this way.
 
 Dropping the gate for good means a wire from GPIO38 to the arm net, a
 firmware change, and removing the gate's readback resistor. Fitting a
@@ -271,9 +296,9 @@ do; 10 kΩ against the pin's internal pull-down gives about 2.7 V, only
 
 | Jumper | Where | On the machine |
 |---|---|---|
-| (a1), JP1 | between J2 position 1 and the 1Cup relay pair | **open** |
-| (a2), JP2 | between J2 position 1 and the 2Cup relay pair | **open** |
-| (b), JP3 | the LED supply, shared | **open**; fitted only on the bench |
+| (a1), JP1 | between J2 position 1 and the 1Cup relay pair | **open**, except while a person at the machine tests `press 1cup` |
+| (a2), JP2 | between J2 position 1 and the 2Cup relay pair | **open**, except while a person at the machine tests `press 2cup` |
+| (b), JP3 | the LED supply, shared | **open**, except on the bench and during a `press` test |
 
 - **Only a jumper in series with the output survives a relay failing
   short.** Cutting the LED supply or the trigger does not.
@@ -285,9 +310,9 @@ do; 10 kΩ against the pin's internal pull-down gives about 2.7 V, only
   one-shot outputs being watched. It comes off again before the board
   returns to the machine: with (b) fitted, one solder bridge on the PCB
   (R7 pad 1 to R40 pad 2) puts 3V3 on the Steam line, past both output
-  jumpers. The output jumpers go on last, at the machine, and that is a
-  separate decision that nothing has yet justified. A real press then
-  needs (b) fitted at the machine as well.
+  jumpers. The output jumpers go on last, at the machine, one at a time, for a
+  supervised `press` test ([testing it](#testing-it-on-the-machine)). A
+  real press needs (b) fitted at the machine as well.
 - Putting the output jumpers on the position-1 side has a cost: the
   machine's live 5 V then reaches a bare header pin on the board.
 - (b) open proves nothing about firmware: a fault that would fire a
@@ -301,8 +326,8 @@ splash or a loose washer closes it.
 
 ## Firmware rules
 
-Only the bench `drive` command exists. It follows these, and so must
-anything that comes after it:
+The bench `drive` command and `press` follow these, and so must anything
+that comes after them:
 
 - Write a trigger HIGH before making the pin an output. `pinMode` sets the
   direction, not the level, so the other order can drive `A̅` low for an
@@ -410,6 +435,120 @@ open. A closed one is an LED lit by a fault. **It finds only the
 `Q̄`-to-`Q` bridge and the BC547 collector-to-base bridge.** It does not
 find an armed net or a one-shot that would hold.
 
+## Pressing a lever (`press`)
+
+`press 1cup` and `press 2cup` (firmware 0.18.0) press one lever line once.
+They are typed on the serial console by a person at the machine. Nothing
+calls them by itself: no controller, no schedule, nothing at boot. A press
+reaches the machine only with that line's output jumper (JP1 for 1Cup, JP2
+for 2Cup) and JP3 fitted; with them open the command runs the same and
+reports NOT SEEN. `press status` runs the same refusal checks as the
+command and says whether a press may go ahead.
+
+**It refuses**, before anything is driven: with a fault latched; under
+3 s after the last press started; with the switch or display tap off; with
+no display frames (machine off); with any lever line already high; when
+the hardware timer below cannot be set up; and with the drive side not
+idle (an `A̅` low, a `Q` high, the arm net high), which also latches a
+fault. The idle check is read last, just before the gate enable rises.
+
+**One press:** raise the gate enable (GPIO38), fire the gate, check its
+`Q` high, fire both triggers of the line, then sample all four `Q`
+readbacks, the gate's `Q` and all four lever lines every few µs. The gate
+enable drops 20 ms after both drive pulses have ended, and at once on a
+fault the samples already show: a channel of the other line moving, a
+channel not started within 2 ms, the lever line up before both relays, or
+another lever line high. The lever line is then watched for another
+20 ms. The switch bank is fed during the press, so the press is logged as
+`# switch 1cup …`, and the brew guard and the shot record see it like a
+press by hand.
+
+The press blocks the main loop for about 300 ms. The display edges of that
+time overflow their buffer and are dropped (counted in `dbus_dropped`), so
+for 2 s after a press the brew guard counts the machine busy whatever the
+display last showed: no flash write or upload starts as the pump starts.
+
+**What bounds the arm window**, innermost first:
+
+| Bound | Ends it at | Holds when |
+|---|---|---|
+| firmware | both drive pulses ended, at most 400 ms | the firmware runs |
+| the gate (U3) | its own RC, 321 to 326 ms measured cold | U3 and its timing parts are intact, whatever the firmware does |
+| a hardware timer | 600 ms, from an interrupt in RAM | the firmware hangs or flash is being written |
+
+All three sit well under the 2 s hold that reprograms the machine. A
+restart after a panic does not reset GPIO38's output latch; the gate still
+ends the window, and `setup()` writes the latch low first thing. `press`
+needs U3 fitted: without it the gate's `Q` never rises and every press
+ends GATE NOT FIRED. A board without the gate would need `press` reworked.
+
+**What it reports:** PRESSED (both pulses in the window and the lever line
+read high), NOT SEEN (pulses in the window, the line never read high), or
+a fault: the gate did not fire, a drive pulse did not start within 2 ms,
+was held, pulsed twice, ended outside 180 to 300 ms or after the gate, a
+channel of the other line moved, another lever line went high, or the
+timer fired. A fault is latched in RAM, refuses every further press until
+a reboot, and is never written to flash. **Never reboot the board to clear
+a fault while the machine is brewing**: opening the serial port resets it.
+
+**Two faults mean a relay is shorted**, and they are checked before any
+other: the lever line rose before both relays were driven (LINE EARLY), or
+it did not fall within 5 ms of the first relay to open (LINE HELD). The
+relays are in series, so the line must follow the first one to open. A
+shorted relay pair reprograms the machine if the line stays up 2 s:
+**on LINE HELD turn the machine off at once** and take the output jumper
+off. On 1Cup the two pulses end about 7 ms apart (measured), so one shorted
+relay shows on every press; on 2Cup they end about 2.5 ms apart and it
+does not. The 5 ms is assumed: how fast the machine's line falls is not
+measured, and if a sound press reports LINE HELD, that bound is wrong.
+
+- **PRESSED says the relays closed the line to +5 V, not that the machine
+  accepted the press.** The shortest press the machine latches is not
+  measured, and a press that is too short fails silently. The machine's
+  own reaction decides: the display shows the shot timer.
+- The window's low bound, 180 ms, sits under the measured spread of the
+  drive pulses and above the ~140 ms under which the machine is inferred
+  to latch ([switches](switches-j2.md)). The overlap of the two relays is
+  at least about 178 ms (2 ms rise skew).
+- **The minimum gap is firmware only.** The board has no hardware bound on
+  the time between two arm windows ([below](#not-built)).
+- A press while a cycle runs stops it. That is how a cycle is stopped:
+  observed for presses by hand, not yet for a relay press.
+- With an output jumper and JP3 fitted, the bench `drive fire` and `drive
+  direct` fire relays too, and their check for "on the machine" is a
+  guess from the taps. They are not for a board on the machine.
+- Nothing in the firmware checks that a person typed `press`: anything
+  holding the serial port can send it. An agent never does, and never
+  opens the port.
+- Not done before it was built, by decision: the measurement of the
+  shortest press the machine latches, the loaded bench test of a relay
+  pair, the warm bench run, and `drivetest`.
+
+### Testing it on the machine
+
+1. Firmware 0.18.0, flashed by the person at the machine. Laptop on
+   battery. Machine on, `display on` and `switches on`; `press status`
+   reads ready. Through every step, if the machine starts something it
+   should not, or the log shows `HELD PAST 2 s` or LINE HELD: machine
+   power switch off.
+2. **JP1, JP2 and JP3 open.** `press 1cup`, then after 3 s `press 2cup`.
+   Each reports NOT SEEN with both pulses near 220 ms, and the machine does
+   nothing.
+3. **Machine off. Fit JP3 and JP1 only.** Look at R7 pad 1 and R40 pad 2
+   under the loupe first: with JP3 fitted a bridge there is a Steam press
+   past both output jumpers. Meter JP1's board-side post to J2 position 4
+   (1Cup): it must read open, else a relay pair is shorted and the machine
+   would start and reprogram at power-on. Machine on, a cup under the
+   group.
+   `press 1cup`: it reports PRESSED and the machine starts a 1Cup cycle. At
+   least 3 s later, `press 1cup` again: the cycle stops. If the cycle does
+   not start, the press did not reach the machine or was too short for it:
+   stop there and record it. Record the `lever line` width each press
+   prints: it is the relay pair's overlap, not measured before.
+4. **Machine off. JP1 off, JP2 on**; meter JP2's board-side post to J2
+   position 3 (2Cup) open, and the same with `press 2cup`.
+5. **Machine off. JP1, JP2 and JP3 off**, and each meters open.
+
 ## Not built
 
 - **`drivetest`**: a self-test that fires each channel alone, the gate
@@ -433,12 +572,12 @@ find an armed net or a one-shot that would hold.
   display or switch tap off; its result is never written to flash; and
   when it aborts it tells the person at the machine that the lone fire
   was a press, in which direction, and to stop the cycle at the lever.
-- **A check of each pulse as a window, in service** (the bench `drive`
-  command does time each pulse): `Q` high shortly after the trigger and
+- **A check of each pulse as a window, in service**: built into `press`,
+  180 to 300 ms ([above](#pressing-a-lever-press)). What it is for: `Q` high shortly after the trigger and
   low after the longest allowed width. This would catch an
   open capacitor (pulse too short) and an open resistor (pulse held).
-- **A timer interrupt that drops the gate enable** at a fixed limit, as a
-  firmware backstop. The limit has to sit after the point where the gate's
+- **A timer interrupt that drops the gate enable**: built into `press`, at
+  600 ms ([above](#pressing-a-lever-press)). What it had to meet: The limit has to sit after the point where the gate's
   own pulse is checked as ended (above 500 ms) and well below 2 s. The
   interrupt must run from RAM or a flash write holds it off: that means
   allocating it as a RAM interrupt and calling only RAM-safe functions
@@ -456,11 +595,13 @@ find an armed net or a one-shot that would hold.
     interrupt watchdog is 300 ms; every panic writes a core dump to
     flash, which bears on invariant 2; a panic restart is a CPU reset
     (`RTC_SW_CPU_RST`), which does not reset the pins' output latches.
-- **What a failed pulse check does**: drop the gate enable, latch the
-  fault in RAM, refuse to arm until a reboot, and write the fault to flash
-  only once the machine is quiet. Proposed with the check.
-- **A minimum gap between arm windows.** Each window is bounded; the gap
-  between them is not, so runaway firmware could chain windows into one
+- **What a failed pulse check does**: `press` drops the gate enable,
+  latches the fault in RAM and refuses to arm until a reboot. Not built:
+  writing the fault to flash once the machine is quiet, so that a reboot
+  does not clear it.
+- **A minimum gap between arm windows, in hardware.** `press` refuses
+  under 3 s after the last press, in firmware only. Each window is
+  bounded; in hardware the gap between them is not, so runaway firmware could chain windows into one
   press longer than 2 s. Candidates: a second one-shot stage or an RC
   lockout on the gate trigger. The gate chip's spare channel is the
   obvious part; on the PCB its inputs are tied off, so using it is a

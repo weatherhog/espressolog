@@ -34,7 +34,7 @@ endif
 	@echo '$(CXX) $(CXXFLAGS)' | cmp -s - $@ || echo '$(CXX) $(CXXFLAGS)' > $@
 FORCE:
 
-test: detector_test display_test machine_context_test machine_io_test armed_test brew_guard_test upload_policy_test spool_pick_test live_display_test pulse_log_test drive_bench_test pump_run_test spool_test detector_trace_test
+test: detector_test display_test machine_context_test machine_io_test armed_test brew_guard_test upload_policy_test spool_pick_test live_display_test pulse_log_test drive_bench_test press_test pump_run_test spool_test detector_trace_test
 	./detector_test
 	./display_test
 	./machine_context_test
@@ -46,6 +46,7 @@ test: detector_test display_test machine_context_test machine_io_test armed_test
 	./live_display_test
 	./pulse_log_test
 	./drive_bench_test
+	./press_test
 	./pump_run_test
 	./spool_test
 	./detector_trace_test
@@ -58,6 +59,9 @@ pulse_log_test: pulse_log_test.cpp ../../src/pulse_log.h .flags
 
 drive_bench_test: drive_bench_test.cpp ../../src/drive_bench.h .flags
 	$(CXX) $(CXXFLAGS) -o $@ drive_bench_test.cpp
+
+press_test: press_test.cpp ../../src/press.h ../../src/drive_bench.h .flags
+	$(CXX) $(CXXFLAGS) -o $@ press_test.cpp
 
 live_display_test: live_display_test.cpp ../../src/live_display.h ../../src/display.h .flags
 	$(CXX) $(CXXFLAGS) -o $@ live_display_test.cpp
@@ -102,6 +106,6 @@ replay: replay.cpp ../../src/detector.cpp ../../src/detector.h .flags
 
 clean:
 	rm -f detector_test display_test machine_context_test pump_run_test machine_io_test armed_test \
-	      brew_guard_test upload_policy_test spool_pick_test live_display_test pulse_log_test drive_bench_test spool_test detector_trace_test replay
+	      brew_guard_test upload_policy_test spool_pick_test live_display_test pulse_log_test drive_bench_test press_test spool_test detector_trace_test replay
 	rm -rf *.dSYM .flags
 .PHONY: test clean FORCE

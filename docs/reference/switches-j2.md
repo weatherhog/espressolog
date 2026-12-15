@@ -18,10 +18,11 @@ drip.
   Anything that can hold a line can do this silently.
 - **J2 position 1 is +5 V.** It shares the plug with the four lever lines,
   2.5 mm from the nearest. A bridge from it to a line is a lever press.
-- **The logger only senses.** In the project's current phase ("Phase 0")
-  nothing drives the machine. Drive hardware may be on the logger board,
-  but only behind an open jumper in series with its output (invariant 1 in
-  [`CLAUDE.md`](../../CLAUDE.md), "Phase 0 never actuates anything").
+- **The logger senses, and presses only by command.** Drive hardware is on
+  the logger board behind an open jumper in series with its output. Only
+  `press`, typed by a person at the machine with one output jumper fitted,
+  drives a lever line (invariant 1 in [`CLAUDE.md`](../../CLAUDE.md);
+  [drive](drive.md#pressing-a-lever-press)).
 
 Grades used below: **measured**, **datasheet**, **observed** (seen, not
 instrumented), **calculated**, **inferred**, **assumed**, **decided**,
@@ -431,8 +432,8 @@ self-stop time, which is not measured.
 ## Pressing a lever electrically
 
 Not in service. The drive stage is designed and the PCB carries it behind
-open jumpers; no built board exists yet. Only the one-shot timing has been
-measured, on a breadboard. The circuit (relays, one-shots, arm gate,
+open jumpers. One board is built and bench-tested cold off the machine;
+pressing a lever with it on the machine (`press`) is not yet tested. The circuit (relays, one-shots, arm gate,
 jumpers, how it can fail) is described in [drive](drive.md), and its bench
 procedure in [`drive-bench.md`](../build/drive-bench.md). What follows is the
 part that comes from the levers.

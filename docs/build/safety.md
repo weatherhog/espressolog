@@ -80,18 +80,20 @@ no shunt, no analyser channel. On the PCB it crosses the board like `+`.
 - **The drive stage on the board can make that connection**, which is its
   purpose. It is kept from it by open jumpers in series with its outputs,
   JP1 and JP2:
-  - They stay open. No shunt is kept in the box.
+  - They stay open, except during a supervised `press` test, one at a
+    time ([drive](../reference/drive.md#testing-it-on-the-machine)). No
+    shunt is kept in the box.
   - Open means visibly open. A solder bridge between the posts, a dropped
     washer or a shunt fitted by mistake closes one. Check them by eye and
     by meter ([metering, step 0](hardware.md#metering-before-the-first-fit)).
   - JP3, the supply of the relay LEDs, is fitted only for the bench test
-    and comes off before the board goes on the machine.
+    and a `press` test, and comes off afterwards.
   - Cutting a control input is not a substitute. A shorted relay conducts
     whatever its input does, so only the jumper in series with the output
     counts ([drive](../reference/drive.md#jumpers)).
 - With the jumpers fitted, several failures would hold a lever line and
-  nothing stops them ([drive](../reference/drive.md#not-mitigated)). No
-  procedure in this repository fits them.
+  nothing stops them ([drive](../reference/drive.md#not-mitigated)). Only the
+  `press` test fits them, with a person at the machine.
 - The front buttons have the same kind of hazard for anything that would
   ever press them: holding the right-hand one alone for 3 s is a factory
   reset. Nothing on this board touches them.
@@ -157,6 +159,9 @@ out cold before it.
   during a cycle is the `E01` fault. The USB cable is not meant.
 - **`selftest` drives a pin.** While JP1 and JP2 are open it is the only
   firmware command that can put a signal on a machine line, through JP4.
+  With one of them and JP3 fitted, `press` is another, and so are the
+  bench `drive fire` and `drive direct`, which are not for a board on the
+  machine.
   JP4 is fitted only for that run, with the machine off and the J24 OUT
   cable off the machine, and comes off again afterwards
   ([hardware](hardware.md#first-power)).

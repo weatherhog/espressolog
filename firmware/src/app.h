@@ -116,6 +116,10 @@ void spoolFakeShot(Stream& out);
 // ---- drive_cmd.cpp ---------------------------------------------------------
 void driveRelease(int no_pd_pin = -1);
 void runDrive(Stream& out, const String& arg);
+void runPress(Stream& out, const String& arg);
+bool pressRecent(uint32_t now_ms);
+void sampleSwitches();
+bool displayFresh();
 
 // ---- cli.cpp ---------------------------------------------------------------
 void pollSerial(Stream& in);

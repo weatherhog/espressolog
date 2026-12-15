@@ -26,7 +26,8 @@ In daily use on one machine:
 | Flowmeter pulses | counted and stored | the counting path counts a known pulse train exactly (`selftest`); a real count can miss pulses when the buffer overflows, unflagged, or include edges that are not flow; it counts both edges of each sensor period, about 1.8 per sensor pulse, and **what a count means in a shot is unresolved**, below |
 | Room temperature and humidity from Home Assistant | in use | Go tests |
 
-The firmware is 0.17.1.
+The firmware on the board is 0.17.1; 0.18.0 adds `press` and is not
+flashed yet.
 
 **The hardware:** a hand-wired prototype carried the sense circuit on the
 machine and logged every shot from 2026-11-13 to 2026-12-14. This repository does
@@ -57,16 +58,21 @@ that each shot arrives.
   untried: the OUT cables are not made. The J3 IN
   header is not fitted.
 - **The drive stage** ([drive](reference/drive.md)), which could press the
-  1Cup and 2Cup levers. On the PCB, behind open jumpers. Only its one-shot
-  timing has been measured, on a breadboard. Its bench test
-  ([`drive-bench.md`](build/drive-bench.md)) has not been run.
+  1Cup and 2Cup levers. On the PCB, behind open jumpers. Its bench test
+  ([`drive-bench.md`](build/drive-bench.md)) passed once, cold: every
+  channel's pulse width and every relay switching
+  ([drive](reference/drive.md#the-gate-proposed)). The warm run and the
+  readback-value test are not done. The board on the machine keeps its
+  gate chip fitted.
 - **The boiler-sensor tap** on the PCB: footprints only, values not final.
 - **The case**: a draft; only its rail clip has been printed.
 
 ## What does not exist
 
-- Anything that presses a lever in service. The firmware has a bench
-  command for the drive stage and nothing else.
+- Anything that presses a lever by itself. The firmware has a bench
+  command for the drive stage and `press`, which a person at the machine
+  types; its test on the machine has not been run
+  ([drive](reference/drive.md#pressing-a-lever-press)).
 - MQTT, over-the-air update, authentication.
 - A way to create a grind epoch (after the burrs have been out) other than
   by hand in the database.
@@ -131,8 +137,7 @@ Not yet checked in the stored data:
 ## What comes next
 
 **1. Finish the move to the PCB.** In order: log shots on it and compare
-them with the prototype's; make and meter the OUT cables; bench-test the
-drive stage off the machine with its output jumpers (JP1, JP2) open; fit
+them with the prototype's; make and meter the OUT cables; fit
 the board with its own pass-through in place of the T-pieces; take the
 measurements the guide lists as not done
 ([hardware guide](build/hardware.md#not-done)).
@@ -144,13 +149,15 @@ drop the gate, the gate's timing, the readback resistor value
 **3. The flowmeter experiments**, the valve run first. Until then no
 calibration is worth fitting.
 
-**4. Stop at a target weight**, by pressing the lever a second time. This
-is the first thing that would actuate, and it is a separate decision that
-nothing has yet justified. Before it:
+**4. Stop at a target weight**, by pressing the lever a second time. A
+press by command exists (`press`), and testing it on the machine comes
+first. Skipped or accepted before it, by decision:
 
 - an on-machine self-test of the drive stage, which is not built and whose
   present design has known defects ([drive](reference/drive.md#not-built));
 - a bench test of a relay pair against a load like the machine's;
+- the measurement of the shortest press the machine latches, and a warm
+  bench run of the drive stage;
 - the failures that nothing mitigates once the output jumpers are fitted,
   accepted knowingly ([drive](reference/drive.md#not-mitigated)).
 

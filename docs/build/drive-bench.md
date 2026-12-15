@@ -1,9 +1,12 @@
 # Drive side — bench bring-up and the gate sweep
 
-**DRAFT: this procedure has not been run.** It brings up the drive stage
+**Run once, on one board, cold: steps 0 to 2 and 6.** Steps 3 (warm) and
+4 (the readback value) have not been run; the results are in
+[drive](../reference/drive.md#the-gate-proposed). On a board with the
+firmware already on it, step 0's flash is not needed. It brings up the drive stage
 ([drive](../reference/drive.md)) on the bench and runs the sweep that
 settles its open gate questions. Nothing here closes an output jumper: the
-logger never actuates the machine ([safety](safety.md)), and everything
+bench never actuates the machine ([safety](safety.md)), and everything
 below runs **off the machine** with jumpers (a1) and (a2) open (JP1 and
 JP2 on the PCB; (b) below is JP3).
 
@@ -147,8 +150,8 @@ a 1Cup or 2Cup shot whose press the poller missed is unguarded and flash
 can be written during it
 ([lever switches](../reference/switches-j2.md#the-brew-guard)).
 
-**Stop there.** Fitting (a1) or (a2) is a separate decision, and
-the machine-side `drivetest` has to exist first.
+**Stop there.** Pressing a lever on the machine is `press`, with its own
+procedure ([drive](../reference/drive.md#testing-it-on-the-machine)).
 
 ## What the `drive` command guarantees, and what it does not
 

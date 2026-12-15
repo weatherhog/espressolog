@@ -9,11 +9,12 @@ small Go service that stores them in SQLite and serves a PWA.
 
 ![Shot log with three curves overlaid](docs/images/shots.png)
 
-**It logs; it does not control.** It is designed never to change what the
-machine does: every tap on a machine signal is high-impedance and read-only. The
-circuit board also has a stage that could press the brew levers, behind
-open jumpers that leave it unable to conduct. Nothing in service uses it; the firmware has
-only a bench test command for it.
+**It logs; it does not control.** Every tap on a machine signal is
+high-impedance and read-only. The circuit board also has a stage that can
+press the brew levers, behind open jumpers that leave it unable to
+conduct. The firmware has a bench test for it and a `press` command that
+a person at the machine types, with one jumper fitted, while it is under
+test. Nothing presses a lever by itself.
 
 **Status:** the software is in daily use on one machine. One circuit board
 from this repository is built and reads the machine's signals in place of

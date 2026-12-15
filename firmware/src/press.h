@@ -1,0 +1,127 @@
+#pragma once
+#include <stdint.h>
+#include "drive_bench.h"
+
+// The `press` command's decisions (docs/reference/drive.md, "Pressing a
+// lever"). Pure logic, host-tested (test/host/press_test.cpp); drive_cmd.cpp
+// owns the pins and feeds this with sampled levels.
+//
+// One press = the gate armed, both relay channels of ONE lever line fired,
+// held for their own RC, then disarmed. It reaches the machine only with
+// that line's output jumper (JP1 for 1Cup, JP2 for 2Cup) and the LED jumper
+// (JP3) fitted. With them open it runs the same and reports NOT SEEN.
+
+namespace press {
+
+// Each drive pulse must start within this of its trigger.
+static constexpr int64_t RISE_MAX_US = 2000;
+// The window a drive pulse must end in. Measured cold on the PCB: 219 to
+// 227 ms (330 K / 1 µF). The low bound sits under the measured spread, not
+// above a known latching width: the shortest press the machine accepts is
+// not measured. The high bound sits under the gate's shortest pulse
+// (320.9 ms measured), so a drive pulse that the gate would have to end
+// is a fault, not a press.
+static constexpr int64_t WIDTH_MIN_US = 180000;
+static constexpr int64_t WIDTH_MAX_US = 300000;
+// Firmware gives up waiting and disarms here: a drive Q still high is HELD.
+static constexpr int64_t SAMPLE_CAP_US = 400000;
+// After both drive pulses end, keep sampling this long for a retrigger and
+// for the machine's lever line to fall.
+static constexpr int64_t TAIL_US = 20000;
+// The hardware-timer backstop: drops the gate enable from an IRAM interrupt
+// even if loop() hangs. Above the gate's 500 ms worst-corner cap, so in a
+// healthy press it never fires; far under the ~2 s reprogram hold.
+static constexpr uint64_t BACKSTOP_US = 600000;
+// Firmware minimum gap between presses. Each arm window is bounded by the
+// gate; this keeps runaway firmware from chaining windows into one press
+// longer than 2 s. Not a hardware bound: the PCB has none (drive.md).
+static constexpr uint32_t MIN_GAP_MS = 3000;
+
+enum class Verdict : uint8_t {
+  PRESSED,           // pulses in the window, the lever line read high
+  NOT_SEEN,          // pulses in the window, the lever line never read high:
+                     // JP1/JP2 or JP3 open, or the press did not reach the line
+  // Everything below is a fault: latched until reboot.
+  NOT_IDLE,          // before arming: an A̅ low, a Q high, or the arm net high
+  GATE_NO_FIRE,      // the gate's Q did not rise after its trigger
+  BACKSTOP,          // the hardware timer dropped the gate enable
+  HELD,              // a drive Q still high at the sample cap
+  NO_RISE,           // a drive Q never rose, or rose late
+  OTHER_MOVED,       // a channel of the other line changed level
+  RETRIGGERED,       // a drive Q pulsed more than once
+  ENDED_WITH_GATE,   // the gate ended before (or with) a drive pulse
+  TOO_SHORT,         // a drive pulse ended under WIDTH_MIN_US
+  TOO_LONG,          // a drive pulse ended over WIDTH_MAX_US
+};
+
+inline bool isFault(Verdict v) { return v != Verdict::PRESSED && v != Verdict::NOT_SEEN; }
+
+inline const char* verdictName(Verdict v) {
+  switch (v) {
+    case Verdict::PRESSED:         return "PRESSED (the lever line read high)";
+    case Verdict::NOT_SEEN:        return "NOT SEEN (pulses ok, the lever line never read high: jumpers open?)";
+    case Verdict::NOT_IDLE:        return "FAULT: the drive side was not idle before arming (see `drive status`)";
+    case Verdict::GATE_NO_FIRE:    return "FAULT: the gate did not fire (U3 or R36 out?)";
+    case Verdict::BACKSTOP:        return "FAULT: the hardware backstop dropped the gate enable";
+    case Verdict::HELD:            return "FAULT: a drive pulse was still high at the cap (open/high R_ext?)";
+    case Verdict::NO_RISE:         return "FAULT: a drive channel did not fire (chip, C_ext or readback?)";
+    case Verdict::OTHER_MOVED:     return "FAULT: a channel of the other line moved (bridge or cross-fire)";
+    case Verdict::RETRIGGERED:     return "FAULT: a drive channel pulsed more than once";
+    case Verdict::ENDED_WITH_GATE: return "FAULT: the gate ended before a drive pulse did";
+    case Verdict::TOO_SHORT:       return "FAULT: a drive pulse was shorter than the window";
+    case Verdict::TOO_LONG:        return "FAULT: a drive pulse was longer than the window";
+  }
+  return "?";
+}
+
+// `drive[2]`: the two channels of the pressed line, timed from their
+// triggers. `gate`: the gate's Q from the first trigger, fed HIGH at 0
+// (it was checked high before the triggers). `other[2]`: the other line's
+// channels. `sense`: the machine's lever line, raw. `held`: the sample cap
+// was reached with a drive Q high. `backstop`: the timer interrupt ran.
+inline Verdict judge(const QTrace drive[2], const QTrace& gate,
+                     const QTrace other[2], const QTrace& sense,
+                     bool held, bool backstop) {
+  if (backstop) return Verdict::BACKSTOP;
+  if (held) return Verdict::HELD;
+  for (int i = 0; i < 2; i++)
+    if (!drive[i].rose() || drive[i].rise_us > RISE_MAX_US) return Verdict::NO_RISE;
+  for (int i = 0; i < 2; i++)
+    if (other[i].edges) return Verdict::OTHER_MOVED;
+  for (int i = 0; i < 2; i++)
+    if (drive[i].edges > 2) return Verdict::RETRIGGERED;
+  for (int i = 0; i < 2; i++)
+    if (!drive[i].fell()) return Verdict::HELD;
+  if (gate.fell())
+    for (int i = 0; i < 2; i++)
+      if (gate.fall_us <= drive[i].fall_us + GATE_END_TOLERANCE_US) return Verdict::ENDED_WITH_GATE;
+  for (int i = 0; i < 2; i++) {
+    int64_t w = drive[i].width_us();
+    if (w < WIDTH_MIN_US) return Verdict::TOO_SHORT;
+    if (w > WIDTH_MAX_US) return Verdict::TOO_LONG;
+  }
+  return sense.rose() ? Verdict::PRESSED : Verdict::NOT_SEEN;
+}
+
+// What may stop a press before anything is driven. Kept in RAM only: a
+// fault is never written to flash, and a reboot clears it.
+struct Guard {
+  bool fault = false;
+  Verdict fault_verdict = Verdict::PRESSED;
+  bool fired_ever = false;
+  uint32_t last_fire_ms = 0;
+
+  // nullptr when a press may go ahead; otherwise why not.
+  const char* refusal(uint32_t now_ms) const {
+    if (fault) return "a drive fault is latched until reboot";
+    if (fired_ever && now_ms - last_fire_ms < MIN_GAP_MS)
+      return "under 3 s since the last press";
+    return nullptr;
+  }
+  void noteFired(uint32_t now_ms) { fired_ever = true; last_fire_ms = now_ms; }
+  void noteResult(Verdict v) {
+    if (isFault(v) && !fault) { fault = true; fault_verdict = v; }
+  }
+};
+
+}  // namespace press

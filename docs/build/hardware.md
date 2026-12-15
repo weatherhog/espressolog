@@ -15,8 +15,9 @@ and not through its own pass-through, first without and then with the
 timer chips (U1, U2) and relays (U4 to U7) fitted. It hung once
 ([status](../status.md)). The pass-through (the machine's own
 signals running through the board), the OUT cables and steps 1, 6 and 7 of
-the metering are untried. The drive stage has never been bench-tested; on the
-machine it has only sat behind open JP1 to JP3 with U3 out. Soldering,
+the metering are untried. The drive stage passed its bench test once, cold, off the machine
+([drive](../reference/drive.md#the-gate-proposed)); on the machine it sits
+behind open JP1 to JP3. Soldering,
 inspection and metering steps 0 and 2 to 5 have been done once; treat
 every other step below as untested.
 
@@ -176,9 +177,10 @@ Notes on the parts list:
 | USB-C cable and a USB charger | power |
 
 **Not fitted** (the silk does not mark them, and the render shows them
-fitted): C1 to C3, C20 to C22, R36, R60 to R68, U8. U3's socket is fitted
-and its chip stays out, with R36
-([drive](../reference/drive.md) explains why the two go together).
+fitted): C1 to C3, C20 to C22, R36, R60 to R68, U8. U3's socket is fitted;
+its chip and R36 go in or stay out together. The silk says out; both are
+allowed on the machine
+([drive](../reference/drive.md#the-gate-proposed) gives the cost of each).
 
 ## Tools
 
@@ -477,11 +479,12 @@ It is populated so that the layout is tested before the box is closed, and
 it stays unable to conduct: JP1 and JP2 open. Its bench procedure, off the
 machine, is in [`drive-bench.md`](drive-bench.md). JP3 is fitted only
 for that test and comes off before the board goes back on the machine.
-Nothing in this repository fits JP1 or JP2: pressing a lever from firmware
-is not built ([drive](../reference/drive.md#not-built)).
+JP1 and JP2 are fitted only for a supervised `press` test, one at a time
+([drive](../reference/drive.md#testing-it-on-the-machine)).
 
-- The bench test needs U3 and R36 fitted, together. Both come out again,
-  together, before the board goes on the machine.
+- The bench test needs U3 and R36 fitted, together. On the machine they
+  may stay or come out, but together
+  ([drive](../reference/drive.md#the-gate-proposed)). JP3 always comes off.
 - The `drive` command refuses to run with the display or flow tap on.
   Turn both back on afterwards and check with `status`.
 - Before a bench run, `drive status` must print `Q(GPIO11)` for channel 1.
@@ -524,7 +527,8 @@ has been printed. What any case has to respect:
 - The OUT cables in wrong headers.
 - The J4 check without access to the machine's pins.
 - The temperature where the cables run.
-- The drive stage's bench test and the decisions that depend on it
+- The drive stage's warm run and the readback-value test, and the
+  decisions that depend on them
   ([`drive-bench.md`](drive-bench.md)).
 - The NTC tap: its measurements and values.
 - The case base and lid.

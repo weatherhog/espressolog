@@ -3,7 +3,8 @@
 A logger for an Ascaso Dream PID espresso machine and a Eureka Mignon Single
 Dose grinder: an ESP32-S3 reads two Bluetooth scales and three of the
 machine's own signals, and uploads each shot to a Go service with a web app.
-Currently **Phase 0: logging only.** What works and what is open:
+Currently **Phase 0: logging**, with a manual `press` command under test
+on the machine. What works and what is open:
 `docs/status.md`.
 
 This file is loaded into every session. It holds the rules, the conclusions
@@ -16,17 +17,21 @@ arguments behind them are in `docs/reference/`.
 
 Violating any of these is a bug, not a design choice.
 
-1. **Phase 0 never actuates anything.** No machine signal is driven, and
-   nothing we add joins two machine signals through a path the machine did
-   not already have. The one exception is a sense tap that is
-   high-impedance or passive. The test is *does the machine still read what
+1. **Nothing actuates the machine except `press`, typed by a person at
+   the machine.** No machine signal is driven otherwise, and nothing we
+   add joins two machine signals through a path the machine did not
+   already have. The exceptions: a sense tap that is high-impedance or
+   passive, and one lever line's relay pair while its output jumper is
+   fitted for a supervised `press` test
+   (`docs/reference/drive.md`, "Pressing a lever"). The test is *does the machine still read what
    it would have read*, not an absolute current.
    - How high-impedance: the J4 tap moves its node by **134 mV (2.9 %)**,
      checked against a meter; J2 by about 1 mV and J5 from 5.0 V to 4.20 V
      (16 %), both calculated.
      <!-- fact:j4-node-disturbance@3 134 mV|2.9 % -->
    - **Drive hardware may be present on the board** only while an **open
-     jumper in series with its OUTPUT** leaves it unable to conduct. A
+     jumper in series with its OUTPUT** leaves it unable to conduct, except
+     during that test, and then only the jumper of the line under test. A
      disable that only cuts a control input does not count: it does not
      survive the controlled part failing short. An open jumper is a visible
      mechanical barrier, not an impossibility: a shunt fitted in error or a

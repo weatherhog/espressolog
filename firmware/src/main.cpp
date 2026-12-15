@@ -11,7 +11,7 @@
 // command reads the 1Cup photoMOS 1 Q on (GPIO1 or GPIO11): `drive status`
 // prints the pin. Earlier builds read GPIO1; 0.15.2 and 0.16.1 onward read
 // GPIO11.
-const char* FIRMWARE_VERSION = "0.17.1";
+const char* FIRMWARE_VERSION = "0.18.0";
 const char* DETECTOR_VERSION = "0a.9";
 
 ScaleManager scales;
@@ -191,6 +191,11 @@ static void machineContextPoll() {
 // Nothing below may take an irreversible action on that, which is why the
 // press guards are not cleared here (machineBusy(), brew_guard.h).
 static constexpr uint32_t DISPLAY_FRESH_US = 2000000;
+
+// The machine is on and its display bus is decoding now.
+bool displayFresh() {
+  return display_on && !display_bus.stale(micros(), DISPLAY_FRESH_US);
+}
 
 // The machine display on the live stream, for the PWA. Radio only, no flash,
 // so it is safe during a shot (invariant 2). The rules live in
@@ -524,7 +529,12 @@ static bool machineBusy() {
   return brew_guard.busy(now, in);
 }
 
-static void pollSwitches() {
+// Read the four lever lines into the switch bank, without draining its
+// events. The `press` command calls this from inside its arm window, which
+// blocks loop() for longer than a press lasts: without it the poller would
+// never see the press, and neither would the brew guard or the shot record.
+// Nothing here prints or touches the network.
+void sampleSwitches() {
   if (!switches_on) return;
   uint32_t now = millis();
   if (sw_last_poll && (now - sw_last_poll) > sw_max_gap) sw_max_gap = now - sw_last_poll;
@@ -534,6 +544,11 @@ static void pollSwitches() {
   for (uint8_t i = 0; i < SwitchBank::N_LINES; i++)
     lv[i] = gpio_get_level((gpio_num_t)SW_PINS[i]) != 0;   // idle LOW, pressed HIGH
   switches.feed(now, lv);
+}
+
+static void pollSwitches() {
+  if (!switches_on) return;
+  sampleSwitches();
 
   SwitchBank::Event e;
   while (switches.popEvent(e)) {

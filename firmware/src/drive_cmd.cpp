@@ -1,5 +1,6 @@
-// The bench `drive` command.
+// The bench `drive` command, and `press`, which presses a lever on the machine.
 #include "app.h"
+#include "press.h"
 
 // ---- drive side, BENCH ONLY (docs/build/drive-bench.md) --------------------------
 // The 74HC221 drive block's pins, fixed by the drive layout
@@ -296,5 +297,161 @@ void runDrive(Stream& out, const String& arg) {
   out.println("# REMINDER: `display on` and `flow on` before this board goes back on the"
               " machine. Display off also weakens the brew guard: a missed 1Cup/2Cup press"
               " goes unguarded (invariant 2).");
+  noteLoopBlocked();
+}
+
+// ---- `press`: one lever press on the machine -----------------------------------
+// docs/reference/drive.md, "Pressing a lever". A press reaches the machine
+// only with that line's output jumper (JP1 1Cup, JP2 2Cup) and the LED
+// jumper (JP3) fitted; with them open it runs the same and reports NOT SEEN.
+//
+// Bounds on how long the arm net can stay high, innermost first:
+//   1. firmware: GPIO38 drops once both drive pulses have ended, or at
+//      press::SAMPLE_CAP_US;
+//   2. the gate (U3): its own RC ends the arm window (~325 ms) whatever
+//      the firmware does, as long as U3 is fitted and its R_X intact;
+//   3. a hardware timer, from an IRAM interrupt, clears GPIO38 at
+//      press::BACKSTOP_US even if loop() hangs or flash is being written.
+// A panic restart does not reset GPIO38's latch; (2) still ends the window,
+// and setup() writes the latch LOW first thing.
+
+static press::Guard press_guard;
+static hw_timer_t* press_timer = nullptr;
+static volatile DRAM_ATTR bool press_backstop_fired = false;
+
+// GPIO38 is bit 6 of the second output register. Write-1-to-clear: drops
+// the gate enable whatever the pin's latch held. RAM only, no calls.
+static void IRAM_ATTR pressBackstopIsr() {
+  REG_WRITE(GPIO_OUT1_W1TC_REG, 1u << (GATE_EN_PIN - 32));
+  press_backstop_fired = true;
+}
+
+static void pressBackstopArm() {
+  if (!press_timer) {
+    press_timer = timerBegin(0, 80, true);   // 1 µs ticks off the 80 MHz APB
+    timerAttachInterruptFlag(press_timer, &pressBackstopIsr, false, ESP_INTR_FLAG_IRAM);
+  }
+  press_backstop_fired = false;
+  timerWrite(press_timer, 0);
+  timerAlarmWrite(press_timer, press::BACKSTOP_US, false);
+  timerAlarmEnable(press_timer);
+}
+
+static void pressBackstopDisarm() {
+  if (press_timer) timerAlarmDisable(press_timer);
+}
+
+// `press 1cup` | `press 2cup` | `press status`
+void runPress(Stream& out, const String& arg) {
+  String a = arg; a.trim();
+  if (a == "" || a == "status") {
+    const char* why = press_guard.refusal(millis());
+    out.printf("# press: %s%s%s\n", why ? "blocked: " : "ready",
+               why ? why : "",
+               press_guard.fault ? "" : " (jumpers decide whether it reaches the machine)");
+    if (press_guard.fault)
+      out.printf("#   latched: %s\n", press::verdictName(press_guard.fault_verdict));
+    out.println("# press 1cup | press 2cup");
+    return;
+  }
+  int line;   // the SwitchBank line, and the pair of drive channels
+  if (a == "1cup") line = SwitchBank::ONE_CUP;
+  else if (a == "2cup") line = SwitchBank::TWO_CUP;
+  else { out.println("# press: REFUSED -- `press 1cup` or `press 2cup`"); return; }
+  const int ch0 = line == SwitchBank::ONE_CUP ? 0 : 2;   // DRIVE_CH: 1Cup = 0,1; 2Cup = 2,3
+  const int oth = line == SwitchBank::ONE_CUP ? 2 : 0;
+  const uint8_t sense_pin = SW_PINS[line];
+
+  const uint32_t now = millis();
+  if (const char* why = press_guard.refusal(now)) {
+    out.printf("# press: REFUSED -- %s\n", why);
+    return;
+  }
+  // The person pressing needs to see what the machine did, and the brew
+  // guard needs both taps to know the pump runs (invariant 2).
+  if (!switches_on || !display_on) {
+    out.println("# press: REFUSED -- `switches on` and `display on` first");
+    return;
+  }
+  if (!displayFresh()) {
+    out.println("# press: REFUSED -- no display frames: is the machine on?");
+    return;
+  }
+  // `switches on` has the lever pins configured as inputs already.
+  if (gpio_get_level((gpio_num_t)sense_pin)) {
+    out.printf("# press: REFUSED -- the %s line already reads high (a lever held?)\n", a.c_str());
+    return;
+  }
+
+  driveRelease();
+  delayMicroseconds(100);
+  // Never let a reset input rise without first reading every trigger it
+  // releases as high (drive.md, "The gate").
+  bool idle = digitalRead(GATE_TRIG_PIN) == HIGH && digitalRead(GATE_EN_PIN) == LOW
+           && digitalRead(GATE_Q_PIN) == LOW;
+  for (const DriveChan& c : DRIVE_CH)
+    idle = idle && digitalRead(c.trig) == HIGH && digitalRead(c.q) == LOW;
+  if (!idle) {
+    press_guard.noteResult(press::Verdict::NOT_IDLE);
+    out.printf("# press: %s\n", press::verdictName(press::Verdict::NOT_IDLE));
+    return;
+  }
+
+  press_guard.noteFired(now);
+  pressBackstopArm();
+  digitalWrite(GATE_EN_PIN, HIGH);
+  pinMode(GATE_EN_PIN, OUTPUT);
+  delayMicroseconds(50);
+  drivePulseLow(GATE_TRIG_PIN);
+  {
+    int64_t g0 = esp_timer_get_time();
+    while (!fastRead(GATE_Q_PIN) && esp_timer_get_time() - g0 < 1000) {}
+  }
+  if (!fastRead(GATE_Q_PIN)) {
+    driveRelease();
+    pressBackstopDisarm();
+    press_guard.noteResult(press::Verdict::GATE_NO_FIRE);
+    out.printf("# press: %s\n", press::verdictName(press::Verdict::GATE_NO_FIRE));
+    return;
+  }
+
+  QTrace drive[2], other[2], gate, sense;
+  gate.feed(true, 0);
+  const int64_t t0 = esp_timer_get_time();
+  drivePulseLow(DRIVE_CH[ch0].trig);
+  drivePulseLow(DRIVE_CH[ch0 + 1].trig);
+  bool held = false;
+  int64_t ended_at = -1, last_sw = -1;
+  for (;;) {
+    int64_t t = esp_timer_get_time() - t0;
+    drive[0].feed(fastRead(DRIVE_CH[ch0].q), t);
+    drive[1].feed(fastRead(DRIVE_CH[ch0 + 1].q), t);
+    other[0].feed(fastRead(DRIVE_CH[oth].q), t);
+    other[1].feed(fastRead(DRIVE_CH[oth + 1].q), t);
+    gate.feed(fastRead(GATE_Q_PIN), t);
+    sense.feed(fastRead(sense_pin), t);
+    // Feed the switch bank every 2 ms, so the press is logged and the brew
+    // guard and the shot record see the pump start (main.cpp).
+    if (last_sw < 0 || t - last_sw >= 2000) { sampleSwitches(); last_sw = t; }
+    if (ended_at < 0 && drive[0].fell() && drive[1].fell()) ended_at = t;
+    if (ended_at >= 0 && t - ended_at > press::TAIL_US) break;
+    if (t > press::SAMPLE_CAP_US) { held = drive[0].level || drive[1].level; break; }
+    if (press_backstop_fired) break;
+  }
+  driveRelease();          // disarm unconditionally: ends any pulse still running
+  pressBackstopDisarm();
+  sampleSwitches();
+
+  press::Verdict v = press::judge(drive, gate, other, sense, held, press_backstop_fired);
+  press_guard.noteResult(v);
+  out.printf("# press %s: %s\n", a.c_str(), press::verdictName(v));
+  printTrace(out, DRIVE_CH[ch0].name, drive[0]);
+  printTrace(out, DRIVE_CH[ch0 + 1].name, drive[1]);
+  printTrace(out, "lever line", sense);
+  for (int i = 0; i < 2; i++)
+    if (other[i].edges) printTrace(out, DRIVE_CH[oth + i].name, other[i]);
+  if (press::isFault(v))
+    out.println("# press: further presses refused until reboot. If the machine started a"
+                " cycle, stop it at the lever.");
   noteLoopBlocked();
 }

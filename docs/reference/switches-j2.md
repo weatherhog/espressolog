@@ -18,10 +18,10 @@ drip.
   Anything that can hold a line can do this silently.
 - **J2 position 1 is +5 V.** It shares the plug with the four lever lines,
   2.5 mm from the nearest. A bridge from it to a line is a lever press.
-- **The logger senses, and presses 1Cup to stop a shot.** Drive hardware
+- **The logger senses, and presses 2Cup to stop a shot.** Drive hardware
   is on the logger board behind jumpers in series with its outputs; the
-  1Cup one stays fitted. Only `press`, typed by a person at the machine,
-  and the stop press of `target`, which stops a 1Cup shot a person started,
+  2Cup one stays fitted. Only `press`, typed by a person at the machine,
+  and the stop press of `target`, which stops a 2Cup shot a person started,
   drive a lever line (invariant 1 in [`CLAUDE.md`](../../CLAUDE.md);
   [drive](drive.md#pressing-a-lever-press)).
 
@@ -432,9 +432,10 @@ self-stop time, which is not measured.
 
 ## Pressing a lever electrically
 
-Not in service. The drive stage is designed and the PCB carries it behind
-open jumpers. One board is built and bench-tested cold off the machine;
-pressing a lever with it on the machine (`press`) is not yet tested. The circuit (relays, one-shots, arm gate,
+The drive stage is designed and the PCB carries it behind jumpers. One
+board is built, bench-tested cold off the machine, and pressed both lines
+on the machine on 2026-12-15 (`press`); its 2Cup jumper is fitted for good
+since. The circuit (relays, one-shots, arm gate,
 jumpers, how it can fail) is described in [drive](drive.md), and its bench
 procedure in [`drive-bench.md`](../build/drive-bench.md). What follows is the
 part that comes from the levers.
@@ -476,9 +477,12 @@ part that comes from the levers.
   (`…-470k-1u.sr`: 13 pulses of 313.1 to 316.5 ms in 60 s) has two pulses
   back to back, the second fired by a falling edge on `A̅` 41 µs after the
   first ended.
-- **The press the machine sees is shorter than 220 ms.** The two relays in
-  series are fired by two separate one-shot channels, and the line is high
-  only while both are closed. That overlap has not been measured.
+- **The relays close the line for about 220 ms; the line reads high
+  longer.** The two relays in series are fired by two separate one-shot
+  channels and close the line only while both are closed: 219.4 to
+  220.9 ms on the machine. The line then falls slowly, so the tap reads it
+  high for 223.2 to 223.8 ms. Where the machine's input switches is not
+  known ([drive](drive.md#pressing-a-lever-press)).
 - **A pulse that is too short fails silently.** The machine does not react,
   but the sense tap still shows the pulse, so it looks as if it worked.
   Always check that the machine reacted.
@@ -495,8 +499,6 @@ part that comes from the levers.
 
 - The shortest press the machine latches. A logic analyser on a tap
   junction would measure it.
-- The width of the press the machine sees from two overlapping one-shot
-  pulses.
 - How long a hot-water or steam draw runs before the machine stops it.
 - A brew guard that covers a hot-water draw, and one that cannot fail to
   arm.

@@ -79,8 +79,8 @@ with what the arrangement means for the machine.
 | U3 | the proposed gate '221, in a socket. **Chip and R36 in or out together**; the silk says out, both are allowed on the machine ([drive](../../docs/reference/drive.md#the-gate-proposed)) |
 | U4–U7 | AQY212EH in a DIP-8 footprint, with the chip at the pin-1 end of an uncut DIP-8 socket (or soldered straight in). Pads 3–6 are not connected, so a chip pushed in at the wrong end lands on dead pads |
 | Q1–Q4 + R40–R51 | LED-driver cells: 330 Ω, BC547B, 100 K, 8.2 K. Footprint `TO-92_Inline_Wide`, legs 2.54 mm apart; pad 1 is the collector, so a 2N3904 would go in reversed |
-| JP1 (a1), JP2 (a2) | in series with the relay outputs. JP2 **open on the machine**; JP1 fitted after the `press` test ([drive](../../docs/reference/drive.md#jumpers)); the schematic note and silk say "OPEN in Phase 0" |
-| JP3 (b) | LED supply. Fitted with JP1, and for the drive bench test (the schematic value and the silkscreen say "OPEN until bench") |
+| JP1 (a1), JP2 (a2) | in series with the relay outputs. JP1 **open on the machine**; JP2 fitted after the `press` test ([drive](../../docs/reference/drive.md#jumpers)); the schematic note and silk say "OPEN in Phase 0" |
+| JP3 (b) | LED supply. Fitted with JP2, and for the drive bench test (the schematic value and the silkscreen say "OPEN until bench") |
 | JP4 | selftest GPIO8–GPIO6. **Never fitted in service** |
 | TP1 / TP2 | GND and 3V3 test loops |
 

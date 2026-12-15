@@ -16,8 +16,10 @@
 // press can still land just after the machine stopped by itself and start a
 // new cycle. Only the margin between the target and where the machine's own
 // program ends keeps that from happening (drive.md gives the number).
-// 1Cup only: JP2 stays open by decision, so a 2Cup press could not reach the
-// machine, and a fault on that line would latch and disable the 1Cup stop.
+// 2Cup only: the lever every shot is pulled on. 1Cup is used for backflush
+// cleaning only and its output jumper JP1 stays open, so a 1Cup press could
+// not reach the machine, and a fault on that line would latch and disable
+// the 2Cup stop.
 
 namespace saw {
 
@@ -29,8 +31,9 @@ static constexpr uint8_t  CONFIRM_SAMPLES = 2;
 // A sample older than this when it is judged is not used: a stalled loop
 // would otherwise press on a weight that is already out of date.
 static constexpr uint32_t MAX_SAMPLE_AGE_MS = 300;
-// Flow outside this is not a 1Cup pour (a cup lifted, a knock, a jump on
-// the scale): no press on it. 1Cup shots run ~1.4 to 2.3 g/s.
+// Flow outside this is not a pour (a cup lifted, a knock): no press on it.
+// Shots run ~1.4 to 2.3 g/s. The band alone does not keep out the 2Cup
+// scale jump (JUMP_HOLD_MS does).
 static constexpr int32_t  MIN_FLOW_MGPS = 200;
 static constexpr int32_t  MAX_FLOW_MGPS = 5000;
 // The pump counts as running when the display's shot timer rose within
@@ -40,11 +43,17 @@ static constexpr int32_t  MAX_FLOW_MGPS = 5000;
 static constexpr uint32_t DISPLAY_RISE_MS = 300;
 static constexpr uint32_t FLOW_EDGE_MS    = 250;
 // The press the shot is pinned to must lie this close before first drip
-// (19 recent 1Cup shots: 9.6 to 16 s), and within RUN_MATCH_MS of the start
+// (19 recent 2Cup shots: 9.6 to 16 s), and within RUN_MATCH_MS of the start
 // of the display run that is counting: else it may be an older press (a
 // flush's stop press) and pressing that lever could start a cycle.
 static constexpr uint32_t LEAD_MAX_MS  = 25000;
 static constexpr int32_t  RUN_MATCH_MS = 1500;
+// After a sample over MAX_FLOW_MGPS, nothing counts for this long. The
+// detector's flow is a 700 ms window, so after the 2Cup scale jump (12 to
+// 16 g at ~10 g/s, detector.h) it falls back under the band while the weight
+// still sits at the jump's top; without the hold two such samples could
+// cross a low threshold.
+static constexpr uint32_t JUMP_HOLD_MS = 1500;
 // The threshold must stay above this at the highest flow allowed.
 static constexpr int32_t  MIN_THRESHOLD_MG = 5000;
 
@@ -67,7 +76,7 @@ struct Inputs {
   uint32_t pour_start_ms;  // the detector's t=0 (backdated first drip)
   int32_t  yield_mg;       // weight in the cup, relative to the armed baseline
   int32_t  flow_mgps;      // the detector's current flow
-  uint8_t  lever;          // which lever the shot is pinned to: 1 = 1Cup, else not pressed
+  uint8_t  lever;          // which lever the shot is pinned to: 2 = 2Cup, else not pressed
   bool     lever_known;     // the pinned press lies within LEAD_MAX_MS of t=0
   uint32_t lead_ms;         // that press to t=0
   bool     run_known;       // the display has a counting run
@@ -79,7 +88,7 @@ struct Inputs {
 
 // True when the press the shot is pinned to is this shot's own start press.
 inline bool leverIsThisShots(const Inputs& in) {
-  if (in.lever != 1 || !in.lever_known || in.lead_ms > LEAD_MAX_MS || !in.run_known) return false;
+  if (in.lever != 2 || !in.lever_known || in.lead_ms > LEAD_MAX_MS || !in.run_known) return false;
   int32_t d = in.press_vs_run_ms;
   return d <= RUN_MATCH_MS && d >= -RUN_MATCH_MS;
 }
@@ -100,13 +109,13 @@ enum class Action : uint8_t {
   HAND,              // a lever was pressed during the pour: the person is
                      // stopping it; nothing more this shot
   NOT_PINNED,        // the threshold was reached but the shot's start press
-                     // is not known to be a 1Cup press of this run: no press
+                     // is not known to be a 2Cup press of this run: no press
 };
 
 class Controller {
 public:
   // Call when a new pour starts (the detector entered POURING).
-  void newShot() { done = false; streak = 0; }
+  void newShot() { done = false; streak = 0; jumped = false; }
   bool finished() const { return done; }
 
   // The weight at which the stop press goes: the target, less what the lag
@@ -120,8 +129,12 @@ public:
     if (done || c.target_mg <= 0 || !in.pouring) { streak = 0; return Action::NONE; }
     if (in.hand_pressed) { done = true; return Action::HAND; }
     if (in.now_ms - in.sample_ms > MAX_SAMPLE_AGE_MS) { streak = 0; return Action::NONE; }
+    // Remembered from the first sample, so a jump just before MIN_POUR_MS
+    // is still held off after it.
+    if (in.flow_mgps > MAX_FLOW_MGPS) { jumped = true; jump_ms = in.sample_ms; streak = 0; return Action::NONE; }
     if (in.sample_ms - in.pour_start_ms < MIN_POUR_MS) { streak = 0; return Action::NONE; }
-    if (in.flow_mgps < MIN_FLOW_MGPS || in.flow_mgps > MAX_FLOW_MGPS) { streak = 0; return Action::NONE; }
+    if (jumped && in.sample_ms - jump_ms < JUMP_HOLD_MS) { streak = 0; return Action::NONE; }
+    if (in.flow_mgps < MIN_FLOW_MGPS) { streak = 0; return Action::NONE; }
     if (in.yield_mg < threshold(c, in.flow_mgps)) { streak = 0; return Action::NONE; }
     if (++streak < CONFIRM_SAMPLES) return Action::NONE;
     done = true;
@@ -132,6 +145,8 @@ public:
 private:
   bool done = false;
   uint8_t streak = 0;
+  bool jumped = false;
+  uint32_t jump_ms = 0;
 };
 
 }  // namespace saw

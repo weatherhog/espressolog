@@ -31,10 +31,55 @@ static constexpr int64_t TAIL_US = 20000;
 // The lever line must fall within this of the EARLIER drive pulse's end:
 // the two relays are in series, so the first to open ends the press. A line
 // that falls only with the later pulse, or never, means a relay that did
-// not open: shorted. On 1Cup the pulses end ~7 ms apart (measured), so this
-// catches one shorted relay on every press; on 2Cup they end ~2.5 ms apart
-// and it cannot. Assumed: how fast the machine's line falls is not measured.
-static constexpr int64_t LINE_FALL_MAX_US = 5000;
+// not open: shorted. Per line, because each line takes its own time to
+// fall after the relay opens (measured; why is inferred: the machine's
+// input discharging, the photoMOS turns off in ~0.05 ms). On the machine,
+// 2026-12-15: 1Cup falls 4.2 to 4.4 ms after the first relay opens
+// (3 presses), 2Cup 3.2 ms (2 presses). A shorted first relay falls that
+// delay after the SECOND relay opens, so it is caught only when the gap
+// between the two pulses' ends plus the delay exceeds the limit. 1Cup's
+// gap is 7.3 to 7.9 ms on the machine, 6.2 ms at worst on the bench: always
+// caught. 2Cup's gap is 2.5 to 2.7 ms on the machine but can be ~1.0 ms by
+// the bench spread, and under ~1.3 to 1.5 ms a short is not caught: the
+// press then prints "check inconclusive" (pressLever, judged on the shortest
+// sound delay below, so the flag stays up at gaps up to 1.5 ms). The gaps come from timing-part
+// tolerance on this board, not from design.
+static constexpr int64_t LINE_FALL_MAX_1CUP_US = 8000;
+static constexpr int64_t LINE_FALL_MAX_2CUP_US = 4500;
+inline int64_t lineFallMaxUs(bool one_cup) {
+  return one_cup ? LINE_FALL_MAX_1CUP_US : LINE_FALL_MAX_2CUP_US;
+}
+// The shortest delay a sound line has shown, rounded down (measured 4.2 and
+// 3.2 ms). The "inconclusive" flag is judged on this, not on the press's own
+// delay: a shorted first relay lengthens the measured delay by the gap, so
+// judging on it would clear the flag on exactly the press a short slips by.
+static constexpr int64_t LINE_FALL_MIN_1CUP_US = 4000;
+static constexpr int64_t LINE_FALL_MIN_2CUP_US = 3000;
+inline int64_t lineFallMinUs(bool one_cup) {
+  return one_cup ? LINE_FALL_MIN_1CUP_US : LINE_FALL_MIN_2CUP_US;
+}
+
+// What a press says about the shorted-first-relay check: the gap between
+// the two pulses' ends, and how long after the first the line fell.
+// inconclusive: a short would not have crossed the limit on this gap.
+// dip: the line fell before the first relay opened, a dip while high (the
+// fall judged is then not the real one). odd: the delay lies outside what a
+// sound line shows (min .. limit), worth a look even when PRESSED.
+struct LineCheck { bool known; int64_t gap_us; int64_t delay_us; bool inconclusive; bool dip; bool odd; };
+inline LineCheck lineCheck(const QTrace drive[2], const QTrace& sense, int64_t limit_us,
+                           int64_t fall_min_us) {
+  LineCheck r{false, 0, 0, false, false, false};
+  if (!drive[0].fell() || !drive[1].fell() || !sense.rose() || !sense.fell()) return r;
+  int64_t a = drive[0].fall_us, b = drive[1].fall_us;
+  int64_t first = a < b ? a : b, second = a < b ? b : a;
+  r.known = true;
+  r.gap_us = second - first;
+  r.delay_us = sense.fall_us - first;
+  r.inconclusive = r.gap_us + fall_min_us <= limit_us;
+  r.dip = r.delay_us < 0;
+  r.odd = !r.dip && (r.delay_us < fall_min_us || r.delay_us > limit_us);
+  return r;
+}
 // After a press ends the brew guard counts the machine as busy this long,
 // until display frames decoded after the press arrive (main.cpp): the press
 // blocks loop() and the display edge ring overflows meanwhile.
@@ -105,7 +150,8 @@ inline const char* verdictName(Verdict v) {
 // the machine, and it must not hide behind a lesser verdict.
 inline Verdict judge(const QTrace drive[2], const QTrace& gate,
                      const QTrace other[2], const QTrace& sense,
-                     bool held, bool backstop, bool other_lever = false) {
+                     bool held, bool backstop, bool other_lever,
+                     int64_t line_fall_max_us) {
   if (backstop) return Verdict::BACKSTOP;
   if (sense.rose()) {
     int64_t both_on = drive[0].rise_us > drive[1].rise_us ? drive[0].rise_us : drive[1].rise_us;
@@ -114,7 +160,7 @@ inline Verdict judge(const QTrace drive[2], const QTrace& gate,
     int64_t first_off = -1;
     for (int i = 0; i < 2; i++)
       if (drive[i].fell() && (first_off < 0 || drive[i].fall_us < first_off)) first_off = drive[i].fall_us;
-    if (first_off >= 0 && sense.fall_us > first_off + LINE_FALL_MAX_US) return Verdict::LINE_HELD;
+    if (first_off >= 0 && sense.fall_us > first_off + line_fall_max_us) return Verdict::LINE_HELD;
   }
   if (other_lever) return Verdict::OTHER_LEVER;
   if (held) return Verdict::HELD;

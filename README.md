@@ -9,17 +9,18 @@ small Go service that stores them in SQLite and serves a PWA.
 
 ![Shot log with three curves overlaid](docs/images/shots.png)
 
-**It logs, and stops 1Cup shots at a weight.** Every tap on a machine signal is
+**It logs, and is starting to stop 2Cup shots at a weight.** Every tap on a machine signal is
 high-impedance and read-only. The circuit board also has a stage that can
 press the brew levers, behind jumpers. The firmware has a bench test for
 it, a `press` command that a person at the machine types, and `target`,
-which stops a 1Cup shot at a weight by pressing the lever again. Neither
-is tested on the machine yet. Nothing starts a shot by itself.
+which stops a 2Cup shot at a weight by pressing the lever again. `press`
+is tested on the machine; `target` is not yet. Nothing starts a shot by
+itself.
 
 **Status:** the software is in daily use on one machine. One circuit board
 from this repository is built and reads the machine's signals in place of
-the hand-wired prototype; **its pass-through and its drive stage are
-untested**. What works, what is untested and what
+the hand-wired prototype; **its pass-through is untested**, and its drive
+stage has pressed both levers on the machine. What works, what is untested and what
 is open is in [docs/status.md](docs/status.md).
 
 A visual tour is in [docs/overview.md](docs/overview.md).

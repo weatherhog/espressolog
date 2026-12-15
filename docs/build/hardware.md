@@ -17,8 +17,8 @@ timer chips (U1, U2) and relays (U4 to U7) fitted. It hung once
 signals running through the board), the OUT cables and steps 1, 6 and 7 of
 the metering are untried. The drive stage passed its bench test once, cold, off the machine
 ([drive](../reference/drive.md#the-gate-proposed)); on the machine it sits
-behind open JP1 to JP3 until the `press` test, after which JP1 and JP3
-stay fitted ([drive](../reference/drive.md#jumpers)). Soldering,
+with JP1 open and JP2 and JP3 fitted for good, since the `press` test passed
+on the machine ([drive](../reference/drive.md#jumpers)). Soldering,
 inspection and metering steps 0 and 2 to 5 have been done once; treat
 every other step below as untested.
 
@@ -41,8 +41,8 @@ Each signal goes through a resistor divider to an ESP32-S3 input
 ([taps and dividers](../reference/taps-and-dividers.md),
 [board and pins](../reference/board.md)). The board also carries the
 [drive stage](../reference/drive.md), which could press the 1Cup and 2Cup
-levers electrically. It is fitted but cannot conduct: three jumpers stay
-open.
+levers electrically. JP2 (2Cup) and JP3 are fitted, so it presses 2Cup;
+JP1 (1Cup) stays open ([drive](../reference/drive.md#jumpers)).
 
 **Nothing is soldered to the machine.** Each machine connector gets two
 headers on the board's top edge:
@@ -173,7 +173,7 @@ Notes on the parts list:
 | DIP-8 sockets, turned-pin, × 4, **uncut** | U4 to U7. The footprint is a DIP-8 with the relay at the pin-1 end; pads 3 to 6 are unconnected |
 | `XHP-3`, `XHP-4`, `XHP-5` housings, two of each, and `SXH-001T-P0.6` contacts | the OUT cables. `XHP-2` only for the J3 measuring run |
 | 26 AWG silicone wire | the OUT cables |
-| jumper shunts × 3 | bench tests only. They are kept outside the box |
+| jumper shunts × 3 | two fitted for good (JP2, JP3); the third for the bench and supervised tests, kept outside the box |
 | nylon M3 screw, nut and wide washer | mounting hole H2 |
 | USB-C cable and a USB charger | power |
 
@@ -241,7 +241,7 @@ Then:
 7. **The four jumper headers get no shunt.** JP1 (`a1`) and JP2 (`a2`) are
    in series with the relay outputs, JP3 (`b`) feeds the relay LEDs, JP4 is
    for `selftest`. All four are open until the `press` test on the machine;
-   after it JP1 and JP3 stay fitted.
+   after it JP2 and JP3 stay fitted.
 8. Leave out everything in "Not fitted" above.
 
 ### Inspection
@@ -315,9 +315,10 @@ On a bare board only the pass-through and no-bridge readings of steps 2 and
 3 apply; the divider readings come out open.
 
 **0. The jumpers are open.** Each of JP1, JP2, JP3 and JP4 reads open
-across its two posts. On a board whose JP1 and JP3 are fitted for good,
-take them off for this metering and refit them last, after the step-3
-meter check in [drive](../reference/drive.md#testing-it-on-the-machine). J22 pin 1 reads open to U4 pad 8 and to U6 pad 8.
+across its two posts. On a board whose JP2 and JP3 are fitted for good,
+take them off for this metering and refit them last, after metering
+JP2's relay-side post to J2 position 3 open (step 4 and 5 of
+[drive](../reference/drive.md#testing-it-on-the-machine)). J22 pin 1 reads open to U4 pad 8 and to U6 pad 8.
 
 **1. Each OUT cable, on this board.** Plug its two ends into that
 connector's own IN and OUT headers, with no harness and no machine. A
@@ -484,13 +485,13 @@ it stays unable to conduct until the `press` test on the machine: JP1 and
 JP2 open. Its bench procedure, off the machine, is in
 [`drive-bench.md`](drive-bench.md). JP1 and JP2 are fitted for a
 supervised `press` test, one at a time
-([drive](../reference/drive.md#testing-it-on-the-machine)); after it JP1
+([drive](../reference/drive.md#testing-it-on-the-machine)); after it JP2
 and JP3 stay fitted ([drive](../reference/drive.md#jumpers)).
 
 - The bench test needs U3 and R36 fitted, together. On the machine they
   may stay or come out, but together
   ([drive](../reference/drive.md#the-gate-proposed)); `press` needs them
-  in. JP3 stays fitted with JP1.
+  in. JP3 stays fitted with JP2.
 - The `drive` command refuses to run with the display or flow tap on.
   Turn both back on afterwards and check with `status`.
 - Before a bench run, `drive status` must print `Q(GPIO11)` for channel 1.

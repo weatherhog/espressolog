@@ -13,7 +13,7 @@
 // command reads the 1Cup photoMOS 1 Q on (GPIO1 or GPIO11): `drive status`
 // prints the pin. Earlier builds read GPIO1; 0.15.2 and 0.16.1 onward read
 // GPIO11.
-const char* FIRMWARE_VERSION = "0.19.0";
+const char* FIRMWARE_VERSION = "0.20.0";
 const char* DETECTOR_VERSION = "0a.9";
 
 ScaleManager scales;
@@ -595,8 +595,8 @@ saw::Config saw_cfg;
 static saw::Controller saw_ctl;
 
 void printTarget(Stream& out) {
-  if (saw_cfg.target_mg <= 0) { out.println("# target: off ('target <g>' to stop 1Cup shots at a weight)"); return; }
-  out.printf("# target: %.1f g, 1Cup only (drip %.1f g, lag %lu ms); reaches the machine with JP1 and JP3 fitted\n",
+  if (saw_cfg.target_mg <= 0) { out.println("# target: off ('target <g>' to stop 2Cup shots at a weight)"); return; }
+  out.printf("# target: %.1f g, 2Cup only (drip %.1f g, lag %lu ms); reaches the machine with JP2 and JP3 fitted\n",
              saw_cfg.target_mg / 1000.0, saw_cfg.drip_mg / 1000.0, (unsigned long)saw_cfg.lag_ms);
   const char* why = pressBlocked(millis());
   out.printf("#   press now: %s%s | taps: display %s, flow %s, switches %s\n",
@@ -663,7 +663,7 @@ static void stopAtWeight(const ScaleSample& smp) {
   in.flow_mgps     = detector.flowNowMgps();
   // The press the shot is pinned to, and the display run counting now.
   const MachineContext& mc = machine_ctx.context();
-  in.lever       = mc.pump_line == PUMP_1CUP ? 1 : 0;
+  in.lever       = mc.pump_line == PUMP_2CUP ? 2 : 0;
   in.lever_known = mc.pump_lead_ms != PUMP_LEAD_NONE;
   in.lead_ms     = mc.pump_lead_ms;
   uint32_t start_us = 0, rise_us = 0;
@@ -701,7 +701,7 @@ static void stopAtWeight(const ScaleSample& smp) {
     case saw::Action::NOT_PINNED:
       what = "not_pinned";
       Serial.printf("# target: threshold %.1f g reached at %.1f g, but this shot's start press is"
-                    " not a known 1Cup press of this run: no stop press\n", thr / 1000.0, in.yield_mg / 1000.0);
+                    " not a known 2Cup press of this run: no stop press\n", thr / 1000.0, in.yield_mg / 1000.0);
       break;
     case saw::Action::PUMP_STOPPED:
       what = "pump_stopped";
@@ -715,7 +715,7 @@ static void stopAtWeight(const ScaleSample& smp) {
                     in.yield_mg / 1000.0, in.flow_mgps / 1000.0, thr / 1000.0,
                     saw_cfg.target_mg / 1000.0);
       press::Verdict v;
-      if (!pressLever(SwitchBank::ONE_CUP, Serial, &v)) {
+      if (!pressLever(SwitchBank::TWO_CUP, Serial, &v)) {
         what = "refused";
         Serial.println("# target: the stop press was refused; the machine's own program ends the shot");
       } else {

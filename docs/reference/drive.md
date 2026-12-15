@@ -6,7 +6,7 @@ from acting, and how it can fail. It is the hardware for stopping a shot
 at a target weight. [Pressing a lever](#pressing-a-lever-press) by
 command is built and tested on the machine;
 [stopping at a target weight](#stopping-at-a-target-weight-target) is
-built and not yet tested there.
+built and tried once there, not yet stopping a shot.
 
 The PCB carries the circuit
 ([`hardware/pcb/README.md`](../../hardware/pcb/README.md)). One board has
@@ -689,15 +689,18 @@ same refusals, bounds and fault latch.
   (inferred; a 36 g target is far above where the jump happens);
 - the sample is at most 300 ms old;
 - the weight is at or over the threshold on two fresh samples in a row,
-  where threshold = target − (flow × lag) − drip, the flow taken within
-  0 to 7 g/s (a pause or a jump's sink cannot raise it);
-- **the weight is at most max(0.8 g, flow × 0.25 s) past the threshold.**
-  Further past, the crossing came too long ago (a gap in the Bluetooth
-  samples, the first 5 s, a jump hold, a stale sample) and the pump may be
-  near its own end: no press (`late`). The 0.8 g floor lets a normal stop
-  through when one 240 ms sample gap falls at the crossing. A target
-  crossed within the first 5 s, or carried past by the 2Cup jump, ends
-  as `late`: no stop that shot;
+  the second within 300 ms of the first, where threshold = target −
+  (flow × lag) − drip;
+- **the crossing is caught in time: the first sample over the threshold
+  is at most max(0.8 g, flow × 0.25 s) past it.** Further past, the
+  crossing came too long ago (a gap in the Bluetooth samples, the first
+  5 s, a jump hold, a stale sample) and the pump may be near its own end.
+  One such sample is taken for a spike and only resets; two in a row end
+  the watch with no press (`late`). Replayed over two real shots and
+  targets of 14 to 36.5 g, no crossing ends `late` at lag 500 or 750 ms
+  and about 0.5 % at 1000 ms (host test). A target crossed within the
+  first 5 s, or carried past by the 2Cup jump, ends as `late`: no stop
+  that shot;
 - **the pump is still running on two signals: the display's shot timer
   rose within 300 ms, and a flowmeter edge was stamped within 250 ms.**
 
@@ -705,27 +708,38 @@ It acts at most once per shot, and logs each outcome on the serial
 console and as a `target` event on the live stream (a press fault with its
 verdict). If a check fails at the threshold it does not press. **When
 anything is missing it does nothing, and the machine's own program ends
-the shot**, which then runs at least 3 g over the target (the margin
-below): target off, the lever not pinned, the pump not seen running, a
-refused press or a latched fault all give such a shot.
+the shot**, at least 6 g over the target (the margin below), and on this
+machine at the maximum program: any outcome but a stop press gives such
+a shot.
 
 **What can still go wrong: a press just after the machine stopped by
 itself starts a new cycle.** The two pump signals trail pump-off by up to
 about 0.3 s, so a threshold reached in that time still presses an idle
 machine, and the cup gets a second full program. Nothing detects that
 afterwards. Only margin prevents it: **set the 2Cup program to end at
-least 6 g above the target** (inferred). The terms, at the highest flow
-that counts (7 g/s): the 0.3 s trail, 2.1 g; the late bound, up to
-1.75 g past the threshold; and about 2 g for the machine's latch and the
-drip spread (what an earlier 3 g reckoning at 2.3 g/s left for them,
-itself inferred). At 2.3 g/s the same terms give about 3.5 g. The
-machine's maximum program covers it.
+least 6 g above the target** <!-- fact:target-margin 6 g --> (inferred).
+The press is safe if it lands before pump-off. Its scale reading is at
+most the threshold + the late bound + 300 ms of flow (the confirming
+window), while the reading at pump-off is the program's end less flow ×
+the true scale lag less the drip. So the program must end at least
+bound + 0.3 s × flow + flow × (true lag − set `lag`) + drip error above
+the target. At 7 g/s, the highest flow that counts, with `lag` at the
+true lag: 1.75 + 2.1 + 0 + 0.4 g ≈ 4.3 g; 6 g leaves room for the
+machine's latch, whose size is not known. At 2.3 g/s the same terms give
+about 1.9 g. It assumes `lag` is not set below the true scale lag: each
+100 ms short adds 0.7 g at 7 g/s. The machine's maximum program covers
+it (inferred: with an empty basket it passed 65 g before a hand stop,
+shot 346; the program's value is not known, [switches](switches-j2.md)).
 
 **With the program at the maximum, a shot the logger does not stop runs
-on.** `late`, `not_pinned`, `pump_stopped`, a refused press or a latched
-fault all leave the pump running to the end of the program. **If a shot
-is still pouring 2 g past the target, the logger did not press: stop it
-at the lever.**
+on.** Any outcome but a stop press leaves the pump running to the end of
+the program. **Judge by the machine, never by the weight: if the
+display's shot timer is still counting 3 s after the cup passed the
+target, and there was no `# target: stop press` line, stop it at the
+lever.** Water keeps reaching the cup for seconds after the pump stops
+(shot 346 gained about 5 g after its hand stop; [flowmeter](flowmeter-j4.md)
+saw 17 s of it after a flush), so a cup still filling does not mean the
+pump still runs, and a press on a stopped pump starts a new cycle.
 
 **Do not stop a 2Cup shot at the lever while a target is set.** If the
 logger has already stopped it, the press starts a new cycle. If the
@@ -754,11 +768,13 @@ reboot.
   A record field needs a new format version and the server deployed first.
 - Showing the `target` event in the web app is not built.
 - Tried once on the machine, firmware 0.20.0, empty basket (shot 346): no
-  press; replayed, the flow passes 5 g/s at 32.6 g, under that
-  firmware's threshold, and every later sample is over 5 g/s or past it.
-  Stopped by hand at 70.7 g. On the same curve 0.20.1 presses at 33.9 g
-  in the host test (replayed with the detector's flow formula). Not yet
-  stopped by the logger on the machine.
+  press. Replayed, 0.20.0's flow passes 5 g/s at 32.6 g, under its
+  threshold, and stays over it while the pump runs; the shot was stopped
+  by hand at about 14 s and 65 g and ended at 70.7 g. Had the pump signals
+  still read running when its flow fell back, 0.20.0 would have pressed at
+  about 68.8 g, after pump-off (replayed). On the same curve 0.20.1
+  presses at 33.9 g in the host test (the detector's flow formula). Not
+  yet stopped by the logger on the machine.
 
 ### Testing it on the machine
 
@@ -772,7 +788,9 @@ After the `press` test has passed and JP2 and JP3 are fitted:
    tune `lag` on real shots, and mark empty-basket records excluded.
 2. `target 36`; `target` shows the setting and `press now: ready`.
 3. Pull a 2Cup shot and stand at the lever. Do not stop it by hand unless
-   the logger does not stop it by about 38 g.
+   the display's shot timer is still counting 3 s after the cup passed
+   the target with no `# target: stop press` line: never by weight alone,
+   the cup keeps filling after the pump stops.
 4. Record the yield the shot ends at and the `# target` and `# press`
    lines. A consistent error is `lag`: raise it if shots end above the
    target.

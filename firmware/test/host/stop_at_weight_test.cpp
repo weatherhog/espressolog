@@ -2,6 +2,7 @@
 #undef NDEBUG   // these suites assert with bare assert(); see the Makefile
 #include "../../src/stop_at_weight.h"
 #include "shot_346.h"
+#include "shot_curves.h"
 #include <cstdio>
 #include <cassert>
 #include <initializer_list>
@@ -48,7 +49,7 @@ int main() {
   // 3. One sample over, then under: the streak resets.
   {
     Controller k; k.newShot();
-    assert(k.step(c, pour(19900, 30000)) == Action::NONE);   // seen below first
+    assert(k.step(c, pour(19900, 30000)) == Action::NONE);
     assert(k.step(c, pour(20000, 34700)) == Action::NONE);
     assert(k.step(c, pour(20100, 34000)) == Action::NONE);
     assert(k.step(c, pour(20200, 34700)) == Action::NONE);
@@ -61,13 +62,13 @@ int main() {
     Controller k; k.newShot();
     Inputs a = pour(20000, 35000), b = pour(20100, 35100);
     b.flow_counting = false;
-    assert(k.step(c, pour(19900, 30000)) == Action::NONE);   // seen below first
+    assert(k.step(c, pour(19900, 30000)) == Action::NONE);
     assert(k.step(c, a) == Action::NONE);
     assert(k.step(c, b) == Action::PUMP_STOPPED);
     assert(k.step(c, pour(20200, 35200)) == Action::NONE);   // done for this shot
     Controller k2; k2.newShot();
     Inputs d = pour(20100, 35100); d.display_counting = false;
-    assert(k2.step(c, pour(19900, 30000)) == Action::NONE);   // seen below first
+    assert(k2.step(c, pour(19900, 30000)) == Action::NONE);
     assert(k2.step(c, pour(20000, 35000)) == Action::NONE);
     assert(k2.step(c, d) == Action::PUMP_STOPPED);
     printf("4. pump-running check OK\n");
@@ -109,14 +110,14 @@ int main() {
   // 8. A stale sample is skipped and breaks the streak.
   {
     Controller k; k.newShot();
-    assert(k.step(c, pour(19900, 30000)) == Action::NONE);   // seen below first
+    assert(k.step(c, pour(19900, 30000)) == Action::NONE);
     assert(k.step(c, pour(20000, 34700)) == Action::NONE);
     Inputs old = pour(20100, 34800); old.now_ms = old.sample_ms + MAX_SAMPLE_AGE_MS + 1;
     assert(k.step(c, old) == Action::NONE);
     assert(k.step(c, pour(20200, 34900)) == Action::NONE);   // streak starts again
     assert(k.step(c, pour(20300, 35000)) == Action::FIRE);
     Controller k2; k2.newShot();             // exactly at the age limit is still fresh
-    assert(k2.step(c, pour(19900, 30000)) == Action::NONE);   // seen below first
+    assert(k2.step(c, pour(19900, 30000)) == Action::NONE);
     Inputs edge = pour(20000, 34700); edge.now_ms = edge.sample_ms + MAX_SAMPLE_AGE_MS;
     assert(k2.step(c, edge) == Action::NONE);
     assert(k2.step(c, pour(20100, 34800)) == Action::FIRE);
@@ -126,7 +127,7 @@ int main() {
   // 9. A new shot re-arms. 2Cup, hot water or no lever: never pressed.
   {
     Controller k; k.newShot();
-    assert(k.step(c, pour(19900, 30000)) == Action::NONE);   // seen below first
+    assert(k.step(c, pour(19900, 30000)) == Action::NONE);
     assert(k.step(c, pour(20000, 35000)) == Action::NONE);
     assert(k.step(c, pour(20100, 35000)) == Action::FIRE);
     k.newShot();
@@ -135,7 +136,7 @@ int main() {
       Controller m; m.newShot();
       Inputs a = pour(20000, 35000), b = pour(20100, 35000);
       a.lever = b.lever = lv;
-      assert(m.step(c, pour(19900, 30000)) == Action::NONE);   // seen below first
+      assert(m.step(c, pour(19900, 30000)) == Action::NONE);
       assert(m.step(c, a) == Action::NONE);
       assert(m.step(c, b) == Action::NOT_PINNED);
     }
@@ -163,7 +164,7 @@ int main() {
       Inputs a = pour(20000, 35000), b = pour(20100, 35000);
       a.lever_known = b.lever_known = t.known; a.lead_ms = b.lead_ms = t.lead;
       a.run_known = b.run_known = t.run; a.press_vs_run_ms = b.press_vs_run_ms = t.d;
-      assert(k.step(c, pour(19900, 30000)) == Action::NONE);   // seen below first
+      assert(k.step(c, pour(19900, 30000)) == Action::NONE);
       assert(k.step(c, a) == Action::NONE);
       assert(k.step(c, b) == (t.ok ? Action::FIRE : Action::NOT_PINNED));
     }
@@ -186,7 +187,7 @@ int main() {
     Controller k; k.newShot();
     Inputs a = pour(20000, 35000), b = pour(20100, 35000);
     b.display_counting = b.flow_counting = false;
-    assert(k.step(c, pour(19900, 30000)) == Action::NONE);   // seen below first
+    assert(k.step(c, pour(19900, 30000)) == Action::NONE);
     assert(k.step(c, a) == Action::NONE);
     assert(k.step(c, b) == Action::PUMP_STOPPED);
     Controller m; m.newShot();
@@ -195,7 +196,8 @@ int main() {
     assert(m.step(c, pour(MIN_POUR_MS + 200, 35000)) == Action::FIRE);
     Controller g; g.newShot();             // far over the threshold when 5 s opens: LATE
     assert(g.step(c, pour(MIN_POUR_MS - 100, 30000)) == Action::NONE);
-    assert(g.step(c, pour(MIN_POUR_MS, 36000)) == Action::LATE);
+    assert(g.step(c, pour(MIN_POUR_MS, 36000)) == Action::NONE);    // one: a spike?
+    assert(g.step(c, pour(MIN_POUR_MS + 100, 36200)) == Action::LATE);
     Controller f; f.newShot();
     // Both edges of the flow band count (thresholds 35.5 g and 32.1 g).
     assert(f.step(c, pour(20000, 35600, MIN_FLOW_MGPS)) == Action::NONE);
@@ -228,13 +230,14 @@ int main() {
   {
     Config low; low.target_mg = 18000;
     Controller k; k.newShot();
-    assert(k.step(low, pour(5800, 9000)) == Action::NONE);                 // seen below
+    assert(k.step(low, pour(5800, 9000)) == Action::NONE);
     assert(k.step(low, pour(6000, 9000 + 7000, 10000)) == Action::NONE);   // the jump
     assert(k.step(low, pour(6400, 23000, 4800)) == Action::NONE);         // top, flow back in band
     assert(k.step(low, pour(6500, 25500, 4500)) == Action::NONE);
     assert(k.step(low, pour(7000, 25000, 3000)) == Action::NONE);
     assert(!k.finished());
-    assert(k.step(low, pour(7600, 25000, 1500)) == Action::LATE);         // hold over: not seen
+    assert(k.step(low, pour(7600, 25000, 1500)) == Action::NONE);         // hold over: past the bound
+    assert(k.step(low, pour(7700, 25100, 1500)) == Action::LATE);         // twice: not caught in time
     // A jump that leaves the weight below the threshold: a real crossing
     // after the hold still fires.
     Config hi; hi.target_mg = 36000;
@@ -263,7 +266,7 @@ int main() {
 
   // 16. Shot 346, the empty basket 0.20.0 never stopped, replayed with the
   // detector's flow (computeFlow: weight now minus the newest sample at or
-  // before 700 ms ago). The pump runs 4.2 to 6.5 g/s on it: under the 7 g/s
+  // before 700 ms ago). The pump runs 4.3 to 6.25 g/s on it: under the 7 g/s
   // ceiling, so it presses near the threshold, ~33-34 g.
   {
     const size_t n = sizeof(SHOT_346) / sizeof(SHOT_346[0]);
@@ -283,45 +286,72 @@ int main() {
   }
   printf("16. empty basket replay OK\n");
 
-  // 17. The late bound: a press only while the weight is at most
-  // max(0.8 g, flow x 250 ms) past the threshold.
+  // 17. The late bound: the first sample over the threshold at most
+  // max(0.8 g, flow x 250 ms) past it, the confirming one within 300 ms.
   {
     assert(Controller::lateBound(2000) == LATE_MIN_MG);
     assert(Controller::lateBound(6000) == 1500);
     assert(Controller::lateBound(-5000) == LATE_MIN_MG);
     assert(Controller::lateBound(50000) == MAX_FLOW_MGPS * (int32_t)LATE_MS / 1000);
-    // A Bluetooth gap: 34.0 g, then 2 s of silence, then 38 g. No press.
+    // A Bluetooth gap: 34.0 g, 2 s of silence, then 38 g twice. No press.
     Controller k; k.newShot();
     assert(k.step(c, pour(20000, 34000)) == Action::NONE);
-    assert(k.step(c, pour(22000, 38000)) == Action::LATE);
+    assert(k.step(c, pour(22000, 38000)) == Action::NONE);
+    assert(k.step(c, pour(22100, 38200)) == Action::LATE);
     assert(k.finished());
-    // Just inside the bound at 2 g/s: 34.6 + 0.8 = 35.4 g still presses,
-    // as after a 240 ms gap at the crossing.
+    // First over just inside the bound (34.6 + 0.8 = 35.4 g) presses.
     Controller e; e.newShot();
-    assert(e.step(c, pour(20000, 34900)) == Action::NONE);
-    assert(e.step(c, pour(20240, 35400)) == Action::FIRE);
-    // The confirming sample past the bound: LATE, not a press.
+    assert(e.step(c, pour(20000, 35400)) == Action::NONE);
+    assert(e.step(c, pour(20240, 35900)) == Action::FIRE);
+    // The confirming sample within 300 ms presses even if it is further past.
     Controller f; f.newShot();
     assert(f.step(c, pour(20000, 34700)) == Action::NONE);
-    assert(f.step(c, pour(20100, 35500)) == Action::LATE);
-    // A shot that is not pinned and over the bound says NOT_PINNED.
+    assert(f.step(c, pour(20300, 35700)) == Action::FIRE);
+    // ...but after 300 ms it is a first sample again, judged on the bound.
+    Controller w; w.newShot();
+    assert(w.step(c, pour(20000, 34700)) == Action::NONE);
+    assert(w.step(c, pour(20301, 35500)) == Action::NONE);
+    assert(w.step(c, pour(20400, 35700)) == Action::LATE);
+    // A single spike past the bound only resets: the shot still stops.
+    Controller sp; sp.newShot();
+    assert(sp.step(c, pour(20000, 33000)) == Action::NONE);
+    assert(sp.step(c, pour(20100, 35000 + 2000)) == Action::NONE);   // spike
+    assert(sp.step(c, pour(20200, 33400)) == Action::NONE);
+    assert(sp.step(c, pour(20300, 34700)) == Action::NONE);
+    assert(sp.step(c, pour(20400, 34900)) == Action::FIRE);
+    // Flow rising sharply between the two samples lowers the threshold:
+    // still a press, the confirming sample is within the window.
+    Controller fr; fr.newShot();
+    assert(fr.step(c, pour(20000, 34700, 2000)) == Action::NONE);
+    assert(fr.step(c, pour(20100, 34900, 4000)) == Action::FIRE);
+    // Not pinned and past the bound twice: NOT_PINNED.
     Controller n; n.newShot();
     Inputs np = pour(20000, 40000); np.lever = 0;
-    assert(n.step(c, np) == Action::NOT_PINNED);
+    Inputs np2 = pour(20100, 40200); np2.lever = 0;
+    assert(n.step(c, np) == Action::NONE);
+    assert(n.step(c, np2) == Action::NOT_PINNED);
+    // LATE comes whatever the pump signals say (main.cpp words the message).
+    Controller ps; ps.newShot();
+    Inputs a1 = pour(20000, 40000), a2 = pour(20100, 40200);
+    a1.flow_counting = a2.flow_counting = false;
+    assert(ps.step(c, a1) == Action::NONE);
+    assert(ps.step(c, a2) == Action::LATE);
   }
   printf("17. late bound OK\n");
 
-  // 18. Low or negative flow cannot raise the threshold over target - drip
-  // (a pause, a jump's sink): 35.2 g at 0.1 g/s is over 36 - 0.4 - 0.05,
-  // and is gated by the flow band, not taken for "below".
+  // 18. The threshold's flow is clamped to the band (defensive: step()
+  // gates out-of-band flow first). A low or negative flow sample is gated,
+  // not judged, so it cannot count as a crossing.
   {
     assert(Controller::threshold(c, -2000) == c.target_mg - c.drip_mg);
     assert(Controller::threshold(c, 50000) == Controller::threshold(c, MAX_FLOW_MGPS));
     Config t22; t22.target_mg = 22000; t22.lag_ms = 2000;
-    // During a jump's sink: 25.3 g at -2 g/s; then flow positive at 25.5 g.
+    // A jump's sink at -2 g/s, then 25.5 g at 2 g/s: 17.6 g threshold, far
+    // past it twice: LATE, no press.
     Controller k; k.newShot();
     assert(k.step(t22, pour(20000, 25300, -2000)) == Action::NONE);
-    assert(k.step(t22, pour(20100, 25500, 2000)) == Action::LATE);   // 17.6 g threshold, far past
+    assert(k.step(t22, pour(20100, 25500, 2000)) == Action::NONE);
+    assert(k.step(t22, pour(20200, 25700, 2000)) == Action::LATE);
   }
   printf("18. flow clamp OK\n");
 
@@ -344,6 +374,45 @@ int main() {
     edge.drip_mg = 1501; assert(!configSane(edge));
   }
   printf("19. boundaries of hold and sanity OK\n");
+
+  // 20. Real puck shots 205 and 81, replayed with the detector's flow over a
+  // sweep of targets 14 to 36.5 g: a crossing on a normal shot is caught in
+  // time. LATE at most 0.5 % at lag 500 and 750, 2 % at lag 1000.
+  {
+    struct C { const CurvePoint* p; size_t n; const char* name; } curves[] = {
+      { SHOT_205, sizeof(SHOT_205) / sizeof(SHOT_205[0]), "205" },
+      { SHOT_81,  sizeof(SHOT_81)  / sizeof(SHOT_81[0]),  "81" },
+    };
+    for (uint32_t lag : {500u, 750u, 1000u}) {
+      for (auto& cv : curves) {
+        int late = 0, fired = 0, total = 0;
+        for (int32_t tg = 14000; tg <= 36500; tg += 50) {
+          Config cc; cc.target_mg = tg; cc.lag_ms = lag;
+          if (!configSane(cc)) continue;
+          Controller k; k.newShot();
+          Action got = Action::NONE;
+          for (size_t i = 0; i < cv.n && got == Action::NONE; i++) {
+            const uint32_t t = cv.p[i].t_ms; const int32_t w = cv.p[i].weight_mg;
+            size_t b = 0;
+            for (size_t q = i; q-- > 0;) { b = q; if ((int32_t)(cv.p[q].t_ms - (t - 700)) <= 0) break; }
+            const uint32_t dt = t - cv.p[b].t_ms;
+            const int32_t flow = (i == 0 || dt == 0) ? 0 : (int32_t)((int64_t)(w - cv.p[b].weight_mg) * 1000 / dt);
+            got = k.step(cc, pour(t, w, flow));
+          }
+          if (got == Action::NONE) continue;   // never reached: the target is over the shot
+          total++;
+          if (got == Action::LATE) late++;
+          if (got == Action::FIRE) fired++;
+        }
+        printf("    shot %s lag %u: %d of %d LATE\n", cv.name, (unsigned)lag, late, total);
+        assert(total > 100);
+        assert(late * 1000 <= total * (lag >= 1000 ? 20 : 5));
+        (void)fired;
+      }
+    }
+  }
+  printf("20. real shots caught in time OK\n");
+
 
   printf("stop_at_weight_test: all OK\n");
   return 0;

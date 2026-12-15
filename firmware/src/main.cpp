@@ -717,8 +717,11 @@ static void stopAtWeight(const ScaleSample& smp) {
     case saw::Action::LATE:
       what = "late";
       Serial.printf("# target: %.1f g is too far past the threshold %.1f g for a prompt press"
-                    " (a gap in the samples, or a hold): no stop press -- stop the shot at the lever\n",
-                    in.yield_mg / 1000.0, thr / 1000.0);
+                    " (a gap in the samples, a hold, a fast rise): no stop press. %s\n",
+                    in.yield_mg / 1000.0, thr / 1000.0,
+                    in.display_counting && in.flow_counting
+                      ? "If the display's shot timer is still counting, stop the shot at the lever."
+                      : "The pump looks stopped: do not press.");
       break;
     case saw::Action::PUMP_STOPPED:
       what = "pump_stopped";

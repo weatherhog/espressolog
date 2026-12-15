@@ -161,7 +161,7 @@ The programs on the machine this project was built on:
 | Direction | Program |
 |---|---|
 | 1Cup | set on 2026-12-09 by a hold of 12.6 s in free flow with pre-infusion off: 331 counts on this tap, 63.8 g |
-| 2Cup | about 45 s of free flow when last recorded (November 2026); not re-read since |
+| 2Cup | the machine's maximum, set 2026-12-15 for `target`; its value is not known (an empty basket passed 65 g before a hand stop) |
 
 On that machine 1Cup cycles in daily use run against the blind basket.
 

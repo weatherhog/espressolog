@@ -1,9 +1,9 @@
 // Real weight curve of shot 346 (t_ms from first drip, weight_mg relative
 // to the armed baseline), as stored: an empty basket on 2Cup, 2026-12-15,
 // firmware 0.20.0 with target 36. A gush in the first 2.8 s, a pause at
-// ~2 g/s, then the pump at 4.2 to 6.5 g/s until ~14 s. 0.20.0 never
-// pressed (its flow ceiling of 5 g/s was crossed just before its
-// threshold); stop_at_weight_test.cpp replays it.
+// ~2 g/s, then the pump at 4.3 to 6.25 g/s (700 ms flow) until ~14 s, when
+// it was stopped by hand at ~65 g; water kept arriving to 70.7 g.
+// stop_at_weight_test.cpp replays it.
 #pragma once
 #include <stdint.h>
 

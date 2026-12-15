@@ -57,15 +57,17 @@ static constexpr uint32_t LEAD_MAX_MS  = 25000;
 static constexpr int32_t  RUN_MATCH_MS = 1500;
 // The threshold must stay above this at the highest flow allowed.
 static constexpr int32_t  MIN_THRESHOLD_MG = 5000;
-// The press goes only while the weight is at most this far past the
-// threshold: max(LATE_MIN_MG, flow x LATE_MS). Past it the crossing came
-// too long ago (a Bluetooth gap, the first 5 s, a jump hold, a stale
-// sample), and the pump may be near its own end: no press (LATE). Two
-// samples 100 ms apart put the confirming one up to ~0.2 s of flow past;
-// with one 240 ms gap at the crossing (seen routinely, detector.h) about
-// 0.7 g at 2 g/s, hence the 0.8 g floor.
+// The crossing must be caught in time: the first sample over the threshold
+// may be at most max(LATE_MIN_MG, flow x LATE_MS) past it, and the
+// confirming sample must follow within CONFIRM_WINDOW_MS. Further past,
+// the crossing came too long ago (a Bluetooth gap, the first 5 s, a jump
+// hold, a stale sample) and the pump may be near its own end. Two such
+// samples in a row end the shot's watch with no press (LATE); one alone, a
+// spike, only resets. The press then lands at most bound + 300 ms of flow
+// past the threshold: 3.85 g at 7 g/s, 1.5 g at 2.3 g/s.
 static constexpr int32_t  LATE_MIN_MG = 800;
 static constexpr uint32_t LATE_MS     = 250;
+static constexpr uint32_t CONFIRM_WINDOW_MS = 300;
 
 // Saved settings. target_mg 0 = off.
 struct Config {
@@ -120,20 +122,20 @@ enum class Action : uint8_t {
                      // stopping it; nothing more this shot
   NOT_PINNED,        // the threshold was reached but the shot's start press
                      // is not known to be a 2Cup press of this run: no press
-  LATE,              // the weight is further past the threshold than a prompt
-                     // press allows (lateBound): no press, nothing more
+  LATE,              // two samples in a row further past the threshold than a
+                     // prompt press allows (lateBound): no press, nothing more
 };
 
 class Controller {
 public:
   // Call when a new pour starts (the detector entered POURING).
-  void newShot() { done = false; streak = 0; jumped = false; }
+  void newShot() { done = false; streak = 0; past = 0; jumped = false; }
   bool finished() const { return done; }
 
   // The weight at which the stop press goes: the target, less what the lag
   // and the drip will still add.
-  // Flow is clamped to the band, so a low or negative flow (a pause, a
-  // jump's sink) cannot raise the threshold over the target - drip.
+  // Flow is clamped to the band. step() never passes a flow outside it
+  // (the band gates first); the clamp is defensive, for other callers.
   static int32_t threshold(const Config& c, int32_t flow_mgps) {
     const int32_t f = clampFlow(flow_mgps);
     int32_t lead = (int32_t)(((int64_t)f * c.lag_ms) / 1000) + c.drip_mg;
@@ -154,16 +156,25 @@ public:
     if ((int32_t)(in.sample_ms - in.pour_start_ms) < (int32_t)MIN_POUR_MS) { streak = 0; return Action::NONE; }
     if (jumped && (int32_t)(in.sample_ms - jump_ms) < (int32_t)JUMP_HOLD_MS) { streak = 0; return Action::NONE; }
     const int32_t thr = threshold(c, in.flow_mgps);
-    if (in.yield_mg < thr || in.flow_mgps < MIN_FLOW_MGPS) { streak = 0; return Action::NONE; }
-    // Over the threshold. Too far over: the crossing was not caught in time.
+    if (in.yield_mg < thr || in.flow_mgps < MIN_FLOW_MGPS) { streak = 0; past = 0; return Action::NONE; }
+    // Over the threshold. The confirming sample of a crossing caught in time:
+    if (streak > 0 && (int32_t)(in.sample_ms - first_ms) <= (int32_t)CONFIRM_WINDOW_MS) {
+      if (++streak < CONFIRM_SAMPLES) return Action::NONE;
+      done = true;
+      if (!leverIsThisShots(in)) return Action::NOT_PINNED;
+      return in.display_counting && in.flow_counting ? Action::FIRE : Action::PUMP_STOPPED;
+    }
+    // A first sample over it (or one after the window): caught in time?
     if (in.yield_mg > thr + lateBound(in.flow_mgps)) {
+      streak = 0;
+      if (++past < 2) return Action::NONE;
       done = true;
       return leverIsThisShots(in) ? Action::LATE : Action::NOT_PINNED;
     }
-    if (++streak < CONFIRM_SAMPLES) return Action::NONE;
-    done = true;
-    if (!leverIsThisShots(in)) return Action::NOT_PINNED;
-    return in.display_counting && in.flow_counting ? Action::FIRE : Action::PUMP_STOPPED;
+    past = 0;
+    streak = 1;
+    first_ms = in.sample_ms;
+    return Action::NONE;
   }
 
 private:
@@ -171,7 +182,9 @@ private:
     return f < 0 ? 0 : (f > MAX_FLOW_MGPS ? MAX_FLOW_MGPS : f);
   }
   bool done = false;
-  uint8_t streak = 0;
+  uint8_t streak = 0;       // samples of the crossing caught in time
+  uint8_t past = 0;         // samples in a row past the late bound
+  uint32_t first_ms = 0;    // the crossing's first sample
   bool jumped = false;      // hold until jump_ms + JUMP_HOLD_MS
   uint32_t jump_ms = 0;
 };

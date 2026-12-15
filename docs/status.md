@@ -32,8 +32,9 @@ from the presses measured on the machine, and `target` stopping 2Cup, the
 lever in daily use. 0.20.1 counts flow up to 7 g/s (an empty basket's pump
 flow), presses only while the weight is at most a little past the
 threshold, and re-checks the saved target at boot. The 2Cup program is set
-to the machine's maximum since 2026-12-15, for `target`: a 2Cup shot the
-logger does not stop runs until a person stops it.
+to the machine's maximum since 2026-12-15, for `target`
+([switches](reference/switches-j2.md)): a 2Cup shot the logger does not
+stop runs until a person stops it.
 
 **The hardware:** a hand-wired prototype carried the sense circuit on the
 machine and logged every shot from 2026-11-13 to 2026-12-14. This repository does

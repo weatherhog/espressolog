@@ -11,7 +11,8 @@ at a target weight, which is not built. Pressing a lever by command is
 all of it fitted, gate included, and was bench-tested cold off the machine
 ([the gate](#the-gate-proposed)). Whenever such a board is on the machine,
 its output jumpers (JP1, JP2) and its LED jumper (JP3) are open, so it
-cannot press anything (invariant 1). The bench procedure for a built board is
+cannot press anything (invariant 1), except while a person at the machine
+tests [`press`](#pressing-a-lever-press). The bench procedure for a built board is
 [`drive-bench.md`](../build/drive-bench.md). What a press has to look like, seen
 from the machine, is in [switches](switches-j2.md), "Pressing a lever
 electrically"; the pins are in [board](board.md).
@@ -441,20 +442,31 @@ They are typed on the serial console by a person at the machine. Nothing
 calls them by itself: no controller, no schedule, nothing at boot. A press
 reaches the machine only with that line's output jumper (JP1 for 1Cup, JP2
 for 2Cup) and JP3 fitted; with them open the command runs the same and
-reports NOT SEEN. `press status` says whether a press may go ahead.
+reports NOT SEEN. `press status` runs the same refusal checks as the
+command and says whether a press may go ahead.
 
 **It refuses**, before anything is driven: with a fault latched; under
-3 s after the last press; with the switch or display tap off; with no
-display frames (machine off); with that lever line already high; and with
-the drive side not idle (an `A̅` low, a `Q` high, the arm net high), which
-also latches a fault.
+3 s after the last press started; with the switch or display tap off; with
+no display frames (machine off); with any lever line already high; when
+the hardware timer below cannot be set up; and with the drive side not
+idle (an `A̅` low, a `Q` high, the arm net high), which also latches a
+fault. The idle check is read last, just before the gate enable rises.
 
 **One press:** raise the gate enable (GPIO38), fire the gate, check its
 `Q` high, fire both triggers of the line, then sample all four `Q`
-readbacks, the gate's `Q` and the lever line every few µs. The gate enable
-drops 20 ms after both drive pulses have ended. The switch bank is fed
-during the press, so the press is logged as `# switch 1cup …`, and the
-brew guard and the shot record see it like a press by hand.
+readbacks, the gate's `Q` and all four lever lines every few µs. The gate
+enable drops 20 ms after both drive pulses have ended, and at once on a
+fault the samples already show: a channel of the other line moving, a
+channel not started within 2 ms, the lever line up before both relays, or
+another lever line high. The lever line is then watched for another
+20 ms. The switch bank is fed during the press, so the press is logged as
+`# switch 1cup …`, and the brew guard and the shot record see it like a
+press by hand.
+
+The press blocks the main loop for about 300 ms. The display edges of that
+time overflow their buffer and are dropped (counted in `dbus_dropped`), so
+for 2 s after a press the brew guard counts the machine busy whatever the
+display last showed: no flash write or upload starts as the pump starts.
 
 **What bounds the arm window**, innermost first:
 
@@ -466,27 +478,48 @@ brew guard and the shot record see it like a press by hand.
 
 All three sit well under the 2 s hold that reprograms the machine. A
 restart after a panic does not reset GPIO38's output latch; the gate still
-ends the window, and `setup()` writes the latch low first thing. This is
-what U3 adds on a board that presses: without it the firmware and the
-timer are the only bounds.
+ends the window, and `setup()` writes the latch low first thing. `press`
+needs U3 fitted: without it the gate's `Q` never rises and every press
+ends GATE NOT FIRED. A board without the gate would need `press` reworked.
 
 **What it reports:** PRESSED (both pulses in the window and the lever line
 read high), NOT SEEN (pulses in the window, the line never read high), or
 a fault: the gate did not fire, a drive pulse did not start within 2 ms,
 was held, pulsed twice, ended outside 180 to 300 ms or after the gate, a
-channel of the other line moved, or the timer fired. A fault is latched in
-RAM, refuses every further press until a reboot, and is never written to
-flash.
+channel of the other line moved, another lever line went high, or the
+timer fired. A fault is latched in RAM, refuses every further press until
+a reboot, and is never written to flash. **Never reboot the board to clear
+a fault while the machine is brewing**: opening the serial port resets it.
+
+**Two faults mean a relay is shorted**, and they are checked before any
+other: the lever line rose before both relays were driven (LINE EARLY), or
+it did not fall within 5 ms of the first relay to open (LINE HELD). The
+relays are in series, so the line must follow the first one to open. A
+shorted relay pair reprograms the machine if the line stays up 2 s:
+**on LINE HELD turn the machine off at once** and take the output jumper
+off. On 1Cup the two pulses end about 7 ms apart (measured), so one shorted
+relay shows on every press; on 2Cup they end about 2.5 ms apart and it
+does not. The 5 ms is assumed: how fast the machine's line falls is not
+measured, and if a sound press reports LINE HELD, that bound is wrong.
 
 - **PRESSED says the relays closed the line to +5 V, not that the machine
   accepted the press.** The shortest press the machine latches is not
   measured, and a press that is too short fails silently. The machine's
   own reaction decides: the display shows the shot timer.
 - The window's low bound, 180 ms, sits under the measured spread of the
-  drive pulses, not above a known latching width.
+  drive pulses and above the ~140 ms under which the machine is inferred
+  to latch ([switches](switches-j2.md)). The overlap of the two relays is
+  at least about 178 ms (2 ms rise skew).
 - **The minimum gap is firmware only.** The board has no hardware bound on
   the time between two arm windows ([below](#not-built)).
-- A press while a cycle runs stops it. That is how a cycle is stopped.
+- A press while a cycle runs stops it. That is how a cycle is stopped:
+  observed for presses by hand, not yet for a relay press.
+- With an output jumper and JP3 fitted, the bench `drive fire` and `drive
+  direct` fire relays too, and their check for "on the machine" is a
+  guess from the taps. They are not for a board on the machine.
+- Nothing in the firmware checks that a person typed `press`: anything
+  holding the serial port can send it. An agent never does, and never
+  opens the port.
 - Not done before it was built, by decision: the measurement of the
   shortest press the machine latches, the loaded bench test of a relay
   pair, the warm bench run, and `drivetest`.
@@ -495,18 +528,25 @@ flash.
 
 1. Firmware 0.18.0, flashed by the person at the machine. Laptop on
    battery. Machine on, `display on` and `switches on`; `press status`
-   reads ready.
+   reads ready. Through every step, if the machine starts something it
+   should not, or the log shows `HELD PAST 2 s` or LINE HELD: machine
+   power switch off.
 2. **JP1, JP2 and JP3 open.** `press 1cup`, then after 3 s `press 2cup`.
    Each reports NOT SEEN with both pulses near 220 ms, and the machine does
    nothing.
 3. **Machine off. Fit JP3 and JP1 only.** Look at R7 pad 1 and R40 pad 2
    under the loupe first: with JP3 fitted a bridge there is a Steam press
-   past both output jumpers. Machine on, a cup under the group.
+   past both output jumpers. Meter JP1's board-side post to J2 position 4
+   (1Cup): it must read open, else a relay pair is shorted and the machine
+   would start and reprogram at power-on. Machine on, a cup under the
+   group.
    `press 1cup`: it reports PRESSED and the machine starts a 1Cup cycle. At
    least 3 s later, `press 1cup` again: the cycle stops. If the cycle does
    not start, the press did not reach the machine or was too short for it:
-   stop there and record it.
-4. **Machine off. JP1 off, JP2 on**, and the same with `press 2cup`.
+   stop there and record it. Record the `lever line` width each press
+   prints: it is the relay pair's overlap, not measured before.
+4. **Machine off. JP1 off, JP2 on**; meter JP2's board-side post to J2
+   position 3 (2Cup) open, and the same with `press 2cup`.
 5. **Machine off. JP1, JP2 and JP3 off**, and each meters open.
 
 ## Not built

@@ -52,8 +52,8 @@ Decisions behind this shape:
 
 ## Rules the software keeps
 
-These are the project invariants that bind the code. Invariant 1 (never
-actuate) is about hardware and is in `CLAUDE.md`.
+These are the project invariants that bind the code. Invariant 1 (nothing
+actuates the machine but `press`) is about hardware and is in `CLAUDE.md`.
 
 | # | Rule | Where it is kept |
 |---|---|---|

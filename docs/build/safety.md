@@ -159,7 +159,9 @@ out cold before it.
   during a cycle is the `E01` fault. The USB cable is not meant.
 - **`selftest` drives a pin.** While JP1 and JP2 are open it is the only
   firmware command that can put a signal on a machine line, through JP4.
-  With one of them fitted, `press` is the other.
+  With one of them and JP3 fitted, `press` is another, and so are the
+  bench `drive fire` and `drive direct`, which are not for a board on the
+  machine.
   JP4 is fitted only for that run, with the machine off and the J24 OUT
   cable off the machine, and comes off again afterwards
   ([hardware](hardware.md#first-power)).

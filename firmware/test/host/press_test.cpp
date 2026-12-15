@@ -23,7 +23,7 @@ int main() {
   const QTrace quiet[2] = {};
   QTrace good[2] = { pulse(10, 219600), pulse(20, 226800) };
   QTrace gate = gateFrom0(-1);              // disarmed by firmware, never fell by itself
-  QTrace line = pulse(3000, 215000);        // the lever line read high
+  QTrace line = pulse(3000, 219700);        // the lever line read high, fell with the first relay
   QTrace dark;                              // the lever line never moved
 
   // 1. A clean press, seen and not seen.
@@ -44,7 +44,7 @@ int main() {
   // 3. A channel that did not fire, or fired late.
   {
     QTrace d[2] = { pulse(10, 219600), QTrace() };
-    assert(judge(d, gate, quiet, line, false, false) == Verdict::NO_RISE);
+    assert(judge(d, gate, quiet, dark, false, false) == Verdict::NO_RISE);
     QTrace late[2] = { pulse(10, 219600), pulse(RISE_MAX_US + 1, 226000) };
     assert(judge(late, gate, quiet, line, false, false) == Verdict::NO_RISE);
   }
@@ -79,11 +79,12 @@ int main() {
   // 7. The width window, at its edges.
   {
     QTrace s[2] = { pulse(0, WIDTH_MIN_US - 1), pulse(0, 220000) };
-    assert(judge(s, gate, quiet, line, false, false) == Verdict::TOO_SHORT);
+    // The lever line falls with the first relay to open.
+    assert(judge(s, gate, quiet, pulse(3000, WIDTH_MIN_US + 100), false, false) == Verdict::TOO_SHORT);
     QTrace l[2] = { pulse(0, 220000), pulse(0, WIDTH_MAX_US + 1) };
     assert(judge(l, gate, quiet, line, false, false) == Verdict::TOO_LONG);
     QTrace e[2] = { pulse(0, WIDTH_MIN_US), pulse(0, WIDTH_MAX_US) };
-    assert(judge(e, gate, quiet, line, false, false) == Verdict::PRESSED);
+    assert(judge(e, gate, quiet, pulse(3000, WIDTH_MIN_US + 100), false, false) == Verdict::PRESSED);
   }
   printf("7. width window OK\n");
 
@@ -114,6 +115,52 @@ int main() {
     assert(w.refusal(0x00000010u) != nullptr);
   }
   printf("9. guard OK\n");
+
+  // 10. The lever line against the relays: a shorted relay is caught.
+  {
+    // Rose before both relays were driven: one relay alone closed the line.
+    QTrace early = pulse(15, 219700);
+    assert(judge(good, gate, quiet, early, false, false) == Verdict::LINE_EARLY);
+    QTrace d[2] = { pulse(10, 300), QTrace() };        // one channel never fired, the line rose anyway
+    assert(judge(d, gate, quiet, pulse(100, 400), false, false) == Verdict::LINE_EARLY);
+    // Still high at the end: a relay did not open.
+    QTrace still; still.feed(true, 3000);
+    assert(judge(good, gate, quiet, still, false, false) == Verdict::LINE_HELD);
+    // Fell only with the LATER relay (226.8 ms): the earlier one is shorted.
+    assert(judge(good, gate, quiet, pulse(3000, 226900), false, false) == Verdict::LINE_HELD);
+    // Fell just inside the bound after the earlier relay: fine.
+    assert(judge(good, gate, quiet, pulse(3000, 219600 + LINE_FALL_MAX_US), false, false) == Verdict::PRESSED);
+    // The line checks come before held and the width window.
+    assert(judge(good, gate, quiet, still, true, false) == Verdict::LINE_HELD);
+    // Bounce on the way up, then a clean fall: judged by the first rise and fall.
+    QTrace b; b.feed(true, 3000); b.feed(false, 3100); b.feed(true, 3200); b.feed(false, 219800);
+    assert(judge(good, gate, quiet, b, false, false) == Verdict::PRESSED);
+    assert(isFault(Verdict::LINE_EARLY) && isFault(Verdict::LINE_HELD));
+  }
+  printf("10. lever line vs relays OK\n");
+
+  // 11. Another lever line high during the press.
+  assert(judge(good, gate, quiet, line, false, false, true) == Verdict::OTHER_LEVER);
+  assert(judge(good, gate, quiet, line, true, false, true) == Verdict::OTHER_LEVER);
+  printf("11. other lever OK\n");
+
+  // 12. Fault precedence: other line moved beats retriggered and the gate.
+  {
+    QTrace re[2] = { pulse(10, 219600), pulse(20, 226800) };
+    re[0].feed(true, 230000); re[0].feed(false, 231000);
+    QTrace o[2] = { pulse(5, 100), QTrace() };
+    assert(judge(re, gateFrom0(200000), o, line, false, false) == Verdict::OTHER_MOVED);
+  }
+  printf("12. precedence OK\n");
+
+  // 13. The guard after a millis() wrap: the gap holds, then clears.
+  {
+    Guard g;
+    g.noteFired(0xFFFFFF00u);
+    assert(g.refusal(0x00000100u) != nullptr);              // 512 ms later
+    assert(g.refusal(0xFFFFFF00u + MIN_GAP_MS) == nullptr);  // wraps to 2744
+  }
+  printf("13. guard across a wrap OK\n");
 
   printf("press_test: all OK\n");
   return 0;

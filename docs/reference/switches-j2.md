@@ -432,8 +432,8 @@ self-stop time, which is not measured.
 ## Pressing a lever electrically
 
 Not in service. The drive stage is designed and the PCB carries it behind
-open jumpers; no built board exists yet. Only the one-shot timing has been
-measured, on a breadboard. The circuit (relays, one-shots, arm gate,
+open jumpers. One board is built and bench-tested cold off the machine;
+pressing a lever with it on the machine (`press`) is not yet tested. The circuit (relays, one-shots, arm gate,
 jumpers, how it can fail) is described in [drive](drive.md), and its bench
 procedure in [`drive-bench.md`](../build/drive-bench.md). What follows is the
 part that comes from the levers.

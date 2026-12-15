@@ -512,6 +512,10 @@ static BrewGuard brew_guard;
 // clock and the NVS tap flags; brew_guard.h owns the decision (see the
 // header for why that split exists).
 static bool machineBusy() {
+  // A press just ended: loop() was blocked through it and the display frames
+  // of that time were dropped, so until fresh frames are decoded the guard
+  // could read an old non-timer frame as "idle" while the pump starts.
+  if (pressRecent(millis())) return true;
   BrewGuard::Inputs in;
   in.switches_on = switches_on;
   in.display_usable =

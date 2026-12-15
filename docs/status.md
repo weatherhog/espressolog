@@ -26,7 +26,8 @@ In daily use on one machine:
 | Flowmeter pulses | counted and stored | the counting path counts a known pulse train exactly (`selftest`); a real count can miss pulses when the buffer overflows, unflagged, or include edges that are not flow; it counts both edges of each sensor period, about 1.8 per sensor pulse, and **what a count means in a shot is unresolved**, below |
 | Room temperature and humidity from Home Assistant | in use | Go tests |
 
-The firmware is 0.17.1.
+The firmware on the board is 0.17.1; 0.18.0 adds `press` and is not
+flashed yet.
 
 **The hardware:** a hand-wired prototype carried the sense circuit on the
 machine and logged every shot from 2026-11-13 to 2026-12-14. This repository does
@@ -155,6 +156,8 @@ first. Skipped or accepted before it, by decision:
 - an on-machine self-test of the drive stage, which is not built and whose
   present design has known defects ([drive](reference/drive.md#not-built));
 - a bench test of a relay pair against a load like the machine's;
+- the measurement of the shortest press the machine latches, and a warm
+  bench run of the drive stage;
 - the failures that nothing mitigates once the output jumpers are fitted,
   accepted knowingly ([drive](reference/drive.md#not-mitigated)).
 

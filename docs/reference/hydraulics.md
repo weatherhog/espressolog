@@ -6,8 +6,8 @@ looked at closely. **There is no survey of the whole circuit.** Do not treat
 anything not listed here as known.
 
 The logger does not touch the water circuit. Every tap it fits is a resistor
-on a logic line. **Whether the project's first invariant (Phase 0 never
-actuates) covers plumbing is undecided**: it was written about electrical
+on a logic line. **Whether the project's first invariant (nothing actuates
+the machine but `press`) covers plumbing is undecided**: it was written about electrical
 taps. A tee, a leak or added dead volume all change what the machine does,
 so treat any plumbing change as a decision of its own.
 

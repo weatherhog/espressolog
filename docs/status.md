@@ -27,10 +27,10 @@ In daily use on one machine:
 | Flowmeter pulses | counted and stored | the counting path counts a known pulse train exactly (`selftest`); a real count can miss pulses when the buffer overflows, unflagged, or include edges that are not flow; it counts both edges of each sensor period, about 1.8 per sensor pulse, and **what a count means in a shot is unresolved**, below |
 | Room temperature and humidity from Home Assistant | in use | Go tests |
 
-The firmware on the board is 0.19.0. 0.20.0 sets the shorted-relay limit
-per line from the presses measured on the machine and makes `target` stop
-2Cup, the lever in daily use, instead of 1Cup; it is to be flashed before
-`target` is used.
+The firmware on the board is 0.20.0: the shorted-relay limit per line
+from the presses measured on the machine, and `target` stopping 2Cup, the
+lever in daily use. 0.20.1 lets `target` stop a fast pour (over 5 g/s for
+2.5 s), which 0.20.0 waited through.
 
 **The hardware:** a hand-wired prototype carried the sense circuit on the
 machine and logged every shot from 2026-11-13 to 2026-12-14. This repository does

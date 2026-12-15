@@ -184,7 +184,7 @@ int main() {
     assert(m.step(c, pour(MIN_POUR_MS + 100, 35000)) == Action::FIRE);
     Controller f; f.newShot();
     assert(f.step(c, pour(20000, 36000, MIN_FLOW_MGPS)) == Action::NONE);
-    assert(f.step(c, pour(20100, 36000, MAX_FLOW_MGPS)) == Action::FIRE);
+    assert(f.step(c, pour(20100, 36000, JUMP_FLOW_MGPS)) == Action::FIRE);
     printf("13. boundaries OK\n");
   }
 
@@ -196,7 +196,7 @@ int main() {
     Config low = ok; low.target_mg = 9999; assert(!configSane(low));
     Config big = ok; big.target_mg = 100001; assert(!configSane(big));
     Config neg = ok; neg.target_mg = 10000; neg.drip_mg = 5000; neg.lag_ms = 2000;
-    assert(!configSane(neg));                    // threshold below 5 g at 5 g/s
+    assert(!configSane(neg));                    // threshold below 5 g at 12 g/s
     Config dr = ok; dr.drip_mg = -1; assert(!configSane(dr));
     Config lg = ok; lg.lag_ms = 2001; assert(!configSane(lg));
     // Every sane setting keeps the threshold at or above MIN_THRESHOLD_MG.
@@ -232,6 +232,35 @@ int main() {
     assert(!k.finished());
   }
   printf("15. scale jump held off OK\n");
+
+  // 16. A fast pour (an empty basket: first drip 2.8 s, 4 to 9 g/s) is not
+  // a jump: once over 5 g/s for SUSTAIN_MS it counts, and the stop press
+  // comes earlier by flow x lag.
+  {
+    Controller k; k.newShot();
+    uint32_t t = 0; int32_t w = 0;
+    Action last = Action::NONE; uint32_t fired_at = 0; int32_t fired_w = 0;
+    for (t = 0; t < 12000 && last == Action::NONE; t += 100) {
+      int32_t flow = t < 1000 ? 3000 : 7000;
+      w += flow / 10;
+      last = k.step(c, pour(t, w, flow));
+      if (last != Action::NONE) { fired_at = t; fired_w = w; }
+    }
+    assert(last == Action::FIRE);
+    // threshold at 7 g/s: 36 - 0.4 - 3.5 = 32.1 g
+    assert(fired_w >= 32100 && fired_w <= 32100 + 2 * 700);
+    assert(fired_at > SUSTAIN_MS);
+    // Over the ceiling it never counts, sustained or not.
+    Controller h; h.newShot();
+    for (t = 0; t <= 8000; t += 100) assert(h.step(c, pour(t, 30000 + (int32_t)t, MAX_FLOW_MGPS + 1)) == Action::NONE);
+    // A high run of 2 s (the scale jump at its longest) stays a jump.
+    Controller j; j.newShot();
+    for (t = 6000; t < 8000; t += 100) assert(j.step(c, pour(t, 40000, 9000)) == Action::NONE);
+    assert(j.step(c, pour(8000, 40000, 3000)) == Action::NONE);   // held
+    assert(j.step(c, pour(9500, 40000, 2000)) == Action::NONE);   // hold over: first
+    assert(j.step(c, pour(9600, 40000, 2000)) == Action::FIRE);
+  }
+  printf("16. fast pour counts OK\n");
 
   printf("stop_at_weight_test: all OK\n");
   return 0;

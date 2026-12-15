@@ -674,11 +674,15 @@ same refusals, bounds and fault latch.
 - no lever was pressed after the first drip, and no lever line is high:
   a person stopping the shot by hand ends it for this shot;
 - at least 5 s since the first drip;
-- the flow is between 0.2 and 5 g/s (shots run 1.4 to 2.3 g/s); and no
-  sample within 1.5 s after one over 5 g/s counts. That keeps out the jump
-  of 12 to 16 g some 2Cup brews show on the scale about 8 s in: the flow,
-  a 700 ms window, falls back under 5 g/s while the weight still sits at
-  the jump's top, and
+- the flow is between 0.2 and 12 g/s. Shots run 1.4 to 2.3 g/s; an empty
+  basket ran 4.4 g/s on average and peaked at 9.4 (firmware 0.20.0 waited
+  through it, its ceiling was 5 g/s). Flow over 5 g/s counts only once it
+  has stayed there 2.5 s, a fast pour; a shorter run is a jump, and no
+  sample within 1.5 s after it counts. That keeps out the jump of 12 to
+  16 g some 2Cup brews show on the scale about 8 s in: the flow, a 700 ms
+  window, falls back under 5 g/s while the weight still sits at the
+  jump's top. If a jump ever runs longer than 2.5 s, a low target could
+  fire on it (inferred: the jumps seen were shorter); and
   the sample is under 300 ms old;
 - the weight is at or over the threshold on two fresh samples in a row,
   where threshold = target − (flow × lag) − drip;
@@ -722,7 +726,7 @@ reboot.
 - **lag**, default 500 ms: from the scale reading to the pump stopping
   (Bluetooth, the scale's filter, the loop, the press). Assumed; the first
   shots tune it. Settings where the threshold could fall under 5 g at
-  5 g/s are refused.
+  12 g/s are refused.
 - Not stored in the shot record: whether the logger stopped a shot, and
   the target. Yields and stop times with a target on and off are not
   comparable, and only the firmware version (0.20.0 or later) hints at it.
@@ -734,8 +738,13 @@ reboot.
 
 After the `press` test has passed and JP2 and JP3 are fitted:
 
-0. Firmware 0.20.0 or later: earlier versions stop 1Cup, not 2Cup.
-1. Reprogram 2Cup to end well above the target (at least 3 g).
+0. Firmware 0.20.1 or later: earlier versions stop 1Cup, or wait through
+   a fast pour.
+1. Reprogram 2Cup to end well above the target (at least 3 g; the
+   machine's maximum is fine, but then a shot the logger does not stop runs
+   on until a person does). An empty basket saves coffee and tests the
+   press, but its lead and flow are not a shot's: tune `lag` on real
+   shots.
 2. `target 36`; `target` shows the setting and `press now: ready`.
 3. Pull a 2Cup shot and stand at the lever. Do not stop it by hand unless
    the logger does not stop it by about 38 g.

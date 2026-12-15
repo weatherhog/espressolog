@@ -16,8 +16,10 @@
 // press can still land just after the machine stopped by itself and start a
 // new cycle. Only the margin between the target and where the machine's own
 // program ends keeps that from happening (drive.md gives the number).
-// 1Cup only: JP2 stays open by decision, so a 2Cup press could not reach the
-// machine, and a fault on that line would latch and disable the 1Cup stop.
+// 2Cup only: the lever every shot is pulled on. 1Cup is used for backflush
+// cleaning only and its output jumper JP1 stays open, so a 1Cup press could
+// not reach the machine, and a fault on that line would latch and disable
+// the 2Cup stop.
 
 namespace saw {
 
@@ -29,8 +31,9 @@ static constexpr uint8_t  CONFIRM_SAMPLES = 2;
 // A sample older than this when it is judged is not used: a stalled loop
 // would otherwise press on a weight that is already out of date.
 static constexpr uint32_t MAX_SAMPLE_AGE_MS = 300;
-// Flow outside this is not a 1Cup pour (a cup lifted, a knock, a jump on
-// the scale): no press on it. 1Cup shots run ~1.4 to 2.3 g/s.
+// Flow outside this is not a pour (a cup lifted, a knock, the jump on the
+// scale some 2Cup brews show ~8 s in, detector.h): no press on it. Shots
+// run ~1.4 to 2.3 g/s.
 static constexpr int32_t  MIN_FLOW_MGPS = 200;
 static constexpr int32_t  MAX_FLOW_MGPS = 5000;
 // The pump counts as running when the display's shot timer rose within
@@ -40,7 +43,7 @@ static constexpr int32_t  MAX_FLOW_MGPS = 5000;
 static constexpr uint32_t DISPLAY_RISE_MS = 300;
 static constexpr uint32_t FLOW_EDGE_MS    = 250;
 // The press the shot is pinned to must lie this close before first drip
-// (19 recent 1Cup shots: 9.6 to 16 s), and within RUN_MATCH_MS of the start
+// (19 recent 2Cup shots: 9.6 to 16 s), and within RUN_MATCH_MS of the start
 // of the display run that is counting: else it may be an older press (a
 // flush's stop press) and pressing that lever could start a cycle.
 static constexpr uint32_t LEAD_MAX_MS  = 25000;
@@ -67,7 +70,7 @@ struct Inputs {
   uint32_t pour_start_ms;  // the detector's t=0 (backdated first drip)
   int32_t  yield_mg;       // weight in the cup, relative to the armed baseline
   int32_t  flow_mgps;      // the detector's current flow
-  uint8_t  lever;          // which lever the shot is pinned to: 1 = 1Cup, else not pressed
+  uint8_t  lever;          // which lever the shot is pinned to: 2 = 2Cup, else not pressed
   bool     lever_known;     // the pinned press lies within LEAD_MAX_MS of t=0
   uint32_t lead_ms;         // that press to t=0
   bool     run_known;       // the display has a counting run
@@ -79,7 +82,7 @@ struct Inputs {
 
 // True when the press the shot is pinned to is this shot's own start press.
 inline bool leverIsThisShots(const Inputs& in) {
-  if (in.lever != 1 || !in.lever_known || in.lead_ms > LEAD_MAX_MS || !in.run_known) return false;
+  if (in.lever != 2 || !in.lever_known || in.lead_ms > LEAD_MAX_MS || !in.run_known) return false;
   int32_t d = in.press_vs_run_ms;
   return d <= RUN_MATCH_MS && d >= -RUN_MATCH_MS;
 }
@@ -100,7 +103,7 @@ enum class Action : uint8_t {
   HAND,              // a lever was pressed during the pour: the person is
                      // stopping it; nothing more this shot
   NOT_PINNED,        // the threshold was reached but the shot's start press
-                     // is not known to be a 1Cup press of this run: no press
+                     // is not known to be a 2Cup press of this run: no press
 };
 
 class Controller {

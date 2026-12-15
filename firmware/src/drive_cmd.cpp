@@ -492,14 +492,19 @@ bool pressLever(int line, Stream& out, press::Verdict* v_out) {
   press_ended_ever = true;
   press_ended_ms = millis();
 
+  const int64_t fall_max = press::lineFallMaxUs(line == SwitchBank::ONE_CUP);
   press::Verdict v = press::judge(drive, gate, other, sense, held, press_backstop_fired, other_lever,
-                                    line == SwitchBank::ONE_CUP ? press::LINE_FALL_MAX_1CUP_US
-                                                                : press::LINE_FALL_MAX_2CUP_US);
+                                  fall_max);
   press_guard.noteResult(v);
   out.printf("# press %s: %s\n", lname, press::verdictName(v));
   printTrace(out, DRIVE_CH[ch0].name, drive[0]);
   printTrace(out, DRIVE_CH[ch0 + 1].name, drive[1]);
   printTrace(out, "lever line", sense);
+  const press::LineCheck lc = press::lineCheck(drive, sense, fall_max);
+  if (lc.known)
+    out.printf("#   relays end %.3f ms apart, line fell %.3f ms after the first (limit %.1f)%s\n",
+               lc.gap_us / 1000.0, lc.delay_us / 1000.0, fall_max / 1000.0,
+               lc.inconclusive ? ": shorted-first-relay check inconclusive on this press" : "");
   for (int i = 0; i < 2; i++)
     if (other[i].edges) printTrace(out, DRIVE_CH[oth + i].name, other[i]);
   if (press::isFault(v))

@@ -80,29 +80,30 @@ no shunt, no analyser channel. On the PCB it crosses the board like `+`.
 - **The drive stage on the board can make that connection**, which is its
   purpose. Jumpers in series with its outputs, JP1 and JP2, decide
   whether it can:
-  - JP2 stays open, except during a supervised `press` test. JP1 stays
-    fitted, with JP3, once the `press` test on the machine has passed:
-    the owner's decision, so the logger can stop 1Cup shots. **With JP1
-    fitted the board can press 1Cup at any time the machine is on**, and a
-    shorted relay pair or a bridge across it starts a cycle and
-    reprograms 1Cup ([drive](../reference/drive.md#jumpers)). No spare
+  - JP2 stays fitted, with JP3, since the `press` test passed on the
+    machine: the owner's decision, so the logger can stop 2Cup shots, the
+    lever every shot is pulled on. **With JP2 fitted the board can press
+    2Cup at any time the machine is on**, and a shorted relay pair or a
+    bridge across it starts a cycle and reprograms 2Cup. JP1 (1Cup, used
+    for backflush cleaning) stays open; fitting it later is a decision of
+    its own ([drive](../reference/drive.md#jumpers)). No spare
     shunt is kept in the box.
   - Open means visibly open. A solder bridge between the posts, a dropped
     washer or a shunt fitted by mistake closes one. Check them by eye and
     by meter ([metering, step 0](hardware.md#metering-before-the-first-fit)).
-  - JP3, the supply of the relay LEDs, is fitted with JP1, and otherwise
+  - JP3, the supply of the relay LEDs, is fitted with JP2, and otherwise
     only for the bench test and a `press` test.
   - Cutting a control input is not a substitute. A shorted relay conducts
     whatever its input does, so only the jumper in series with the output
     counts ([drive](../reference/drive.md#jumpers)).
 - With the jumpers fitted, several failures would hold a lever line and
-  nothing stops them ([drive](../reference/drive.md#not-mitigated)). JP1
-  stays fitted by decision; JP2 is fitted only for a `press` test, with a
+  nothing stops them ([drive](../reference/drive.md#not-mitigated)). JP2
+  stays fitted by decision; JP1 is fitted only for a `press` test, with a
   person at the machine.
-- **With a target set, do not stop a 1Cup shot at the lever**: if the
+- **With a target set, do not stop a 2Cup shot at the lever**: if the
   logger has stopped it already, the press starts a new cycle
   ([drive](../reference/drive.md#stopping-at-a-target-weight-target)). And
-  the 1Cup program must end at least 3 g above the target.
+  the 2Cup program must end at least 3 g above the target.
 - The front buttons have the same kind of hazard for anything that would
   ever press them: holding the right-hand one alone for 3 s is a factory
   reset. Nothing on this board touches them.
@@ -154,7 +155,7 @@ out cold before it.
 - Some single solder bridges around the one-shots and the LED drivers arm
   the drive stage or light a relay and cannot be found by a static check
   ([drive](../reference/drive.md#solder-bridges)). They cannot reach the
-  machine while JP1 and JP2 are open. With JP1 and JP3 fitted, the
+  machine while JP1 and JP2 are open. With JP3 fitted, the
   R7 pad 1 to R40 pad 2 bridge is a Steam press.
 
 ## In use

@@ -1,9 +1,9 @@
 # Status
 
 What is built, what has been tested and how, what is open, and what comes
-next. As of 2026-12-14.
+next. As of 2026-12-15.
 
-The project logs, and is starting to stop 1Cup shots at a weight
+The project logs, and is starting to stop 2Cup shots at a weight
 (`target`, untested; `press` works on the machine). The logger records each shot of one
 Ascaso Dream PID: the weight curve from a scale under the cup, the dose from
 a second scale, and what the machine itself reports. Every tap is
@@ -27,8 +27,10 @@ In daily use on one machine:
 | Flowmeter pulses | counted and stored | the counting path counts a known pulse train exactly (`selftest`); a real count can miss pulses when the buffer overflows, unflagged, or include edges that are not flow; it counts both edges of each sensor period, about 1.8 per sensor pulse, and **what a count means in a shot is unresolved**, below |
 | Room temperature and humidity from Home Assistant | in use | Go tests |
 
-The firmware on the board is 0.19.0; 0.19.1 sets the shorted-relay limit
-per line from the presses measured on the machine.
+The firmware on the board is 0.19.0. 0.20.0 sets the shorted-relay limit
+per line from the presses measured on the machine and makes `target` stop
+2Cup, the lever in daily use, instead of 1Cup; it is to be flashed before
+`target` is used.
 
 **The hardware:** a hand-wired prototype carried the sense circuit on the
 machine and logged every shot from 2026-11-13 to 2026-12-14. This repository does
@@ -58,8 +60,10 @@ that each shot arrives.
   the IN header and an OUT cable to the machine's header, is new and
   untried: the OUT cables are not made. The J3 IN
   header is not fitted.
-- **The drive stage** ([drive](reference/drive.md)), which could press the
-  1Cup and 2Cup levers. On the PCB, behind open jumpers. Its bench test
+- **The drive stage** ([drive](reference/drive.md)), which presses the
+  1Cup and 2Cup levers. On the PCB, behind jumpers; JP2 and JP3 are fitted
+  for good since `press` passed on the machine on both lines, 2026-12-15
+  ([drive](reference/drive.md#pressing-a-lever-press)). Its bench test
   ([`drive-bench.md`](build/drive-bench.md)) passed once, cold: every
   channel's pulse width and every relay switching
   ([drive](reference/drive.md#the-gate-proposed)). The warm run and the
@@ -71,8 +75,8 @@ that each shot arrives.
 ## What does not exist
 
 - Anything that starts a shot by itself. The logger presses a lever only
-  for `press`, typed by a person, and to stop a 1Cup shot at a target
-  weight; neither is tested on the machine
+  for `press`, typed by a person, and to stop a 2Cup shot at a target
+  weight. `press` is tested on the machine, `target` is not
   ([drive](reference/drive.md#pressing-a-lever-press)).
 - MQTT, over-the-air update, authentication.
 - A way to create a grind epoch (after the burrs have been out) other than

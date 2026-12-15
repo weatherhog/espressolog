@@ -8,13 +8,15 @@ command is built and tested on the machine;
 [stopping at a target weight](#stopping-at-a-target-weight-target) is
 built and not yet tested there.
 
-**Nothing here is in service.** The PCB carries the circuit
+The PCB carries the circuit
 ([`hardware/pcb/README.md`](../../hardware/pcb/README.md)). One board has
-all of it fitted, gate included, and was bench-tested cold off the machine
-([the gate](#the-gate-proposed)). Whenever such a board is on the machine,
-its 2Cup output jumper (JP2) is open. Its 1Cup output jumper (JP1) and
-LED jumper (JP3) stay fitted once the `press` test on the machine has
-passed, so it can press 1Cup ([jumpers](#jumpers), invariant 1). The bench procedure for a built board is
+all of it fitted, gate included; it was bench-tested cold off the machine
+([the gate](#the-gate-proposed)) and passed the `press` test on the
+machine on 2026-12-15 ([below](#pressing-a-lever-press)). On the machine
+its 2Cup output jumper (JP2) and LED jumper (JP3) are fitted for good
+since that test, so it can press 2Cup, the lever every shot is pulled on;
+its 1Cup output jumper (JP1), used for backflush cleaning only, is open
+([jumpers](#jumpers), invariant 1). The bench procedure for a built board is
 [`drive-bench.md`](../build/drive-bench.md). What a press has to look like, seen
 from the machine, is in [switches](switches-j2.md), "Pressing a lever
 electrically"; the pins are in [board](board.md).
@@ -276,7 +278,7 @@ both in. What each costs:
   whatever the firmware does and whatever is fitted on JP1 to JP3.
 - **Both in**: the gate's `Q` holds the arm net low, and the gate itself
   sits in reset through GPIO38's 10 kΩ until firmware raises it. A firmware
-  fault or a gate stuck high arms the channels, and on 1Cup, with JP1
+  fault or a gate stuck high arms the channels, and on 2Cup, with JP2
   fitted for good, nothing is left but the relays. The one board built
   runs this way.
 
@@ -299,23 +301,26 @@ do; 10 kΩ against the pin's internal pull-down gives about 2.7 V, only
 
 | Jumper | Where | On the machine |
 |---|---|---|
-| (a1), JP1 | between J2 position 1 and the 1Cup relay pair | **fitted for good** once the `press` test on the machine has passed (owner's decision), so `target` can stop 1Cup shots; open until then |
-| (a2), JP2 | between J2 position 1 and the 2Cup relay pair | **open**, except while a person at the machine tests `press 2cup` |
-| (b), JP3 | the LED supply, shared | fitted with JP1; on the bench and for a `press` test otherwise |
+| (a1), JP1 | between J2 position 1 and the 1Cup relay pair | **open** for now: 1Cup is used for backflush cleaning only. The owner intends to fit it later, as a step of its own (it adds the 1Cup line's exposure below) |
+| (a2), JP2 | between J2 position 1 and the 2Cup relay pair | **fitted for good** since the `press` test passed on the machine (owner's decision, 2026-12-15), so `target` can stop 2Cup shots |
+| (b), JP3 | the LED supply, shared | fitted with JP2 |
 
-**What JP1 fitted for good means.** The board can press 1Cup whenever the
+**What JP2 fitted for good means.** The board can press 2Cup whenever the
 machine is on, nobody there included. Two relays in series, the gate, the
 hardware timer and the firmware's checks stand between a fault and a
-press. LINE HELD on a 1Cup press catches only a short of U4, the relay
-whose pulse ends first; a shorted U5 lets the line fall with U4 and goes
-unseen, and LINE EARLY cannot catch it (the relays take milliseconds to
-turn on, the triggers fire microseconds apart). So half the first
-failures stay hidden in service; the next failure then holds 1Cup high
-with no press at all. A test that fires each relay alone is the unbuilt
-[`drivetest`](#not-built).
-What nothing stops: both relays shorted, or a solder bridge across the
-pair, holds the 1Cup line high. The machine then starts a cycle and,
-after 2 s, **reprograms the 1Cup volume** without telling anyone. With JP3
+press. LINE HELD on a 2Cup press catches a short of U6, the relay whose
+pulse ends first, only when the two pulses end far enough apart
+([pressing a lever](#pressing-a-lever-press): about 1.3 ms; 2.5 to 2.7 ms
+on the machine); a shorted U7 lets the line fall with U6 and goes unseen,
+and LINE EARLY cannot catch either (the line rose 0.3 to 0.7 ms after the
+triggers on the machine; the triggers fire microseconds apart). So at
+least half the first failures stay hidden in service; the next failure
+then holds 2Cup high with no press at all. Metering U6's and U7's outputs
+open at rest, machine off, finds them; a test that fires each relay alone
+is the unbuilt [`drivetest`](#not-built). What nothing stops: both relays
+shorted, or a solder bridge across the pair, holds the 2Cup line high.
+The machine then starts a cycle and, after 2 s, **reprograms the 2Cup
+volume** without telling anyone. With JP3
 fitted, a bridge at R7 pad 1 to R40 pad 2 is a Steam press. The machine's
 power switch off ends all of it.
 
@@ -331,7 +336,7 @@ power switch off ends all of it.
   (R7 pad 1 to R40 pad 2) puts 3V3 on the Steam line, past both output
   jumpers. The output jumpers go on last, at the machine, one at a time, for a
   supervised `press` test ([testing it](#testing-it-on-the-machine)); after
-  it JP1 and (b) stay on. A real press needs (b) fitted at the machine as
+  it JP2 and (b) stay on. A real press needs (b) fitted at the machine as
   well.
 - Putting the output jumpers on the position-1 side has a cost: the
   machine's live 5 V then reaches a bare header pin on the board.
@@ -431,7 +436,7 @@ in service.
 
 Bridges between neighbouring pins of the chip sockets and transistor
 legs. With the output jumpers open none of these reaches the machine;
-with JP1 fitted the 1Cup channel's do, on a press. Most
+with JP2 fitted the 2Cup channel's do, on a press. Most
 cannot be seen by a static check: an armed board and a held one-shot
 look normal while nothing fires. Inspect under a loupe. The bridge-prone
 pairs of the PCB's routing, some of which do matter with jumpers fitted,
@@ -519,10 +524,35 @@ it did not fall in time after the first relay to open (LINE HELD): within
 8 ms on 1Cup, 4.5 ms on 2Cup (firmware 0.19.1). The relays are in series,
 so the line must follow the first one to open. A shorted relay pair
 reprograms the machine if the line stays up 2 s: **on LINE HELD turn the
-machine off at once** and take the output jumper off. Each limit sits
-between the measured fall of a sound press (below: 4.4 ms on 1Cup, 3.2 ms
-on 2Cup) and where a shorted first relay would put it, the second relay's
-opening plus the same delay (about 11.8 ms on 1Cup, 5.8 ms on 2Cup).
+machine off at once** and take the output jumper off.
+
+Each line falls a few ms after its relay opens (measured below; why is
+inferred: the machine's input discharging, since the photoMOS turns off
+in about 0.05 ms). A shorted first relay makes the line fall that delay
+after the *second* relay opens. So the check catches it only when the gap
+between the two pulses' ends, plus the delay, exceeds the limit:
+
+- **1Cup:** gap 7.3 to 7.9 ms on the machine, 6.2 ms at worst from the
+  bench spread; delay 4.2 to 4.4 ms. A short shows at 10.4 ms or later,
+  well over 8 ms: always caught.
+- **2Cup:** gap 2.5 to 2.7 ms on the machine, so a short shows at about
+  5.7 to 5.9 ms, over 4.5 ms. But by the bench spread the gap can be
+  about 1.0 ms, and under about 1.3 ms a short stays under the limit and is
+  **not caught**. 2Cup is the line pressed every day (JP2 fitted for
+  good), so metering U6's and U7's outputs open at rest, machine off and
+  JP2 off, is the check that settles a 2Cup relay (both read open on
+  2026-12-15); a deliberate gap in hardware would
+  make the press check reliable (below).
+- Every press prints its gap and delay, and flags "check inconclusive"
+  when a short would not have crossed the limit on that press.
+- The gaps come from the timing parts' tolerance on this board, not from
+  design: another board, or a replaced part, changes them. A larger
+  timing resistor on one channel of each pair would make the gap
+  deliberate; it is not done.
+- A stall of the sampling loop (a flash write elsewhere, a Wi-Fi
+  reconnect) adds to or takes from the measured delay. On 2Cup a stall of
+  about 1.3 ms at the wrong moment gives a false LINE HELD, or hides a
+  short.
 
 **Tested on the machine, 2026-12-15** (firmware 0.19.0, one board, machine
 warm). With the jumpers open both lines reported NOT SEEN and the machine
@@ -536,11 +566,23 @@ stop. Every press reported PRESSED. Measured from the tap:
 | 1Cup | 219.4–219.6 / 226.6–227.4 ms | 223.2–223.6 ms | 4.2–4.4 ms (3 presses) |
 | 2Cup | 220.6–220.9 / 223.3–223.4 ms | 223.3–223.8 ms | 3.2 ms (2 presses) |
 
-So the machine latches a 223 ms press, start and stop, and the line
-follows the first relay to open on both lines (on 2Cup its fall moved
-with relay 1's, 0.3 ms between the two presses, not with relay 2's). The
-line chatters after it falls (24 to 34 edges); the first rise and fall
-are what is judged.
+So the machine latches these presses, start and stop. The relays overlap
+for about 219.4 to 220.9 ms; the line reads high 3 to 4 ms longer at the
+tap because it falls slowly, and where the machine's own input switches
+is not known.
+
+The first relay to open ends the press: **on 1Cup measured** (the line fell
+3.0 to 3.4 ms before relay 2 opened); **on 2Cup measured by meter**. There
+the relays open only 2.5 to 2.7 ms apart, so the line's fall (3.2 ms after
+relay 1, 0.5 to 0.8 ms after relay 2) cannot say on its own which ended
+it. After the test U6 and U7 each read open across their outputs at rest
+(machine off, JP2 off, 2026-12-15), so neither is shorted and relay 1
+ended it (U4 and U5, the 1Cup pair, read open too, with JP1 off); the fall also moved with relay 1's between the two presses.
+
+The line chatters after it falls (24 to 34 edges); only its first rise
+and fall are judged. **A dip while the line is high would set the fall
+early and hide a short**; none showed in five presses, and recording the
+last high sample would close it (not built).
 
 
 - **PRESSED says the relays closed the line to +5 V, not that the machine
@@ -549,8 +591,8 @@ are what is judged.
   that is too short fails silently.
 - The window's low bound, 180 ms, sits under the measured spread of the
   drive pulses and above the ~140 ms under which the machine is inferred
-  to latch ([switches](switches-j2.md)). The overlap of the two relays,
-  the press the machine sees, measured 223 ms.
+  to latch ([switches](switches-j2.md)). The relays' overlap measured
+  about 219.4 to 220.9 ms on the machine (above).
 - **The minimum gap is firmware only.** The board has no hardware bound on
   the time between two arm windows ([below](#not-built)).
 - A press while a cycle runs stops it, for a relay press as for a press by
@@ -567,7 +609,7 @@ are what is judged.
 
 ### Testing it on the machine
 
-1. Firmware 0.18.0, flashed by the person at the machine. Laptop on
+1. Firmware 0.19.1 or later, flashed by the person at the machine. Laptop on
    battery. Machine on, `display on` and `switches on`; `press status`
    reads ready. Through every step, if the machine starts something it
    should not, or the log shows `HELD PAST 2 s` or LINE HELD: machine
@@ -584,39 +626,42 @@ are what is judged.
    `press 1cup`: it reports PRESSED and the machine starts a 1Cup cycle. At
    least 3 s later, `press 1cup` again: the cycle stops. If the cycle does
    not start, the press did not reach the machine or was too short for it:
-   stop there and record it. Record the `lever line` width each press
-   prints: it is the relay pair's overlap, not measured before.
+   stop there and record it. Record the gap and delay line each press
+   prints.
 4. **Machine off. JP1 off, JP2 on**; meter JP2's board-side post to J2
    position 3 (2Cup) open, and the same with `press 2cup`.
-5. **Machine off. JP2 off** and meters open. If steps 3 and 4 passed,
-   JP1 goes back on, with the step-3 meter check first, and stays fitted
-   with JP3; otherwise JP1 and JP3 come off too.
+5. **Machine off. JP1 off** and meters open. If steps 3 and 4 passed,
+   JP2 stays fitted with JP3 for good (the 2Cup lever is the one in daily
+   use); meter U6's and U7's outputs open at rest first. Otherwise JP2 and
+   JP3 come off too.
 
 ## Stopping at a target weight (`target`)
 
-`target 36` (firmware 0.19.0) makes the logger stop **1Cup** shots at
-about 36 g in the cup, by pressing the 1Cup lever again. The person still
-starts every shot at the lever; the logger only stops it. 2Cup shots are
-never pressed: JP2 stays open, so the press could not reach the machine,
-and a fault on that line would latch and disable the 1Cup stop. `target
+`target 36` (firmware 0.20.0) makes the logger stop **2Cup** shots, the
+lever every shot is pulled on, at about 36 g in the cup, by pressing the
+2Cup lever again. The person still starts every shot at the lever; the
+logger only stops it. 1Cup is never pressed: it is used for backflush
+cleaning, JP1 is open, and a fault on that line would latch and disable
+the 2Cup stop. (Firmware 0.19.0 and 0.19.1 stopped 1Cup instead.) `target
 off` turns it off; `target drip <g>` and `target lag <ms>` tune it;
 `target` and `status` show it, with whether a press could go ahead now.
 The settings are saved, and refused while a shot or the pump runs (a
-flash write, invariant 2). **A saved target presses 1Cup on every 1Cup
+flash write, invariant 2). **A saved target presses 2Cup on every 2Cup
 shot, for anyone who uses the machine.** The stop press is a `press`: the
 same refusals, bounds and fault latch.
 
 **When it presses**, on a yield-scale sample, all of these:
 
 - a target is set, and the detector is in a pour;
-- the pour is pinned to a 1Cup press the switch tap saw, at most 25 s
+- the pour is pinned to a 2Cup press the switch tap saw, at most 25 s
   before the first drip and within 1.5 s of the start of the display run
   that is counting: an older press, such as a flush's stop press, is not
   this shot's and is never pressed again;
 - no lever was pressed after the first drip, and no lever line is high:
   a person stopping the shot by hand ends it for this shot;
 - at least 5 s since the first drip;
-- the flow is between 0.2 and 5 g/s (1Cup shots run 1.4 to 2.3 g/s), and
+- the flow is between 0.2 and 5 g/s (shots run 1.4 to 2.3 g/s; it also keeps out the jump on the scale
+  some 2Cup brews show about 8 s in), and
   the sample is under 300 ms old;
 - the weight is at or over the threshold on two fresh samples in a row,
   where threshold = target − (flow × lag) − drip;
@@ -633,17 +678,17 @@ the shot.**
 itself starts a new cycle.** The two pump signals trail pump-off by up to
 about 0.3 s, so a threshold reached in that time still presses an idle
 machine, and the cup gets a second full program. Nothing detects that
-afterwards. Only margin prevents it: **set the 1Cup program to end at
+afterwards. Only margin prevents it: **set the 2Cup program to end at
 least 3 g above the target** (inferred from flow up to 2.3 g/s over the
 0.3 s, a 0.1 s confirming sample, the machine's latch and the drip spread).
 Today the program ends at 36.9 to 40.3 g, so for `target 36` reprogram
-1Cup longer first.
+2Cup longer first.
 
-**Do not stop a 1Cup shot at the lever while a target is set.** If the
+**Do not stop a 2Cup shot at the lever while a target is set.** If the
 logger has already stopped it, the press starts a new cycle. If the
 person presses first, the logger sees it and does not press.
 
-- **drip**, default 0.4 g: `yield_final_g − yield_at_stop_g` on 23 1Cup
+- **drip**, default 0.4 g: `yield_final_g − yield_at_stop_g` on 23 2Cup
   shots stopped by the machine's own program, 2026-12-08 to 12-15, read
   from the server: 0.2 to 0.8 g, median 0.4. Those shots ended at 36.9 to
   40.3 g, median 38.2. Both are measured from the detector's flat stop,
@@ -665,11 +710,12 @@ person presses first, the logger sees it and does not press.
 
 ### Testing it on the machine
 
-After the `press` test has passed and JP1 and JP3 are fitted:
+After the `press` test has passed and JP2 and JP3 are fitted:
 
-1. Reprogram 1Cup to end well above the target (at least 3 g).
+0. Firmware 0.20.0 or later: earlier versions stop 1Cup, not 2Cup.
+1. Reprogram 2Cup to end well above the target (at least 3 g).
 2. `target 36`; `target` shows the setting and `press now: ready`.
-3. Pull a 1Cup shot and stand at the lever. Do not stop it by hand unless
+3. Pull a 2Cup shot and stand at the lever. Do not stop it by hand unless
    the logger does not stop it by about 38 g.
 4. Record the yield the shot ends at and the `# target` and `# press`
    lines. A consistent error is `lag`: raise it if shots end above the
@@ -744,6 +790,9 @@ After the `press` test has passed and JP1 and JP3 are fitted:
 ## Open questions
 
 - Keep the gate or drop it.
+- Why each lever line takes 3 to 4 ms to fall after its relay opens, and
+  how that changes cold, hot and from board to board. The shorted-relay
+  limits rest on it.
 - The one-shot argument was derived for one lever. Nobody has walked it
   through two levers on a shared common. The conclusions look unaffected.
 - The readback resistor value.

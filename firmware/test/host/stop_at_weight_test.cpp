@@ -15,7 +15,7 @@ static Inputs pour(uint32_t t_ms, int32_t yield_mg, int32_t flow = 2000) {
   in.pour_start_ms = 0;
   in.yield_mg = yield_mg;
   in.flow_mgps = flow;
-  in.lever = 1;
+  in.lever = 2;
   in.lever_known = true;
   in.lead_ms = 12000;
   in.run_known = true;
@@ -124,14 +124,14 @@ int main() {
     assert(k.step(c, pour(20100, 35000)) == Action::FIRE);
     k.newShot();
     assert(!k.finished());
-    for (uint8_t lv : {0, 2, 3}) {
+    for (uint8_t lv : {0, 1, 3}) {
       Controller m; m.newShot();
       Inputs a = pour(20000, 35000), b = pour(20100, 35000);
       a.lever = b.lever = lv;
       assert(m.step(c, a) == Action::NONE);
       assert(m.step(c, b) == Action::NOT_PINNED);
     }
-    printf("9. new shot, 1Cup only OK\n");
+    printf("9. new shot, 2Cup only OK\n");
   }
 
   // 10. Higher flow presses earlier.

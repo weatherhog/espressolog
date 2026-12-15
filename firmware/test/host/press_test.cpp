@@ -171,16 +171,46 @@ int main() {
     // falls 4.4 ms after the second) is caught.
     QTrace c1[2] = { pulse(65, 219607), pulse(65, 227457) };
     assert(judge(c1, gate, quiet, pulse(402, 224013), false, false, false, L1) == Verdict::PRESSED);
-    assert(judge(c1, gate, quiet, pulse(402, 227457 + 4400), false, false, false, L1) == Verdict::LINE_HELD);
+    // Press 3, the smallest 1Cup gap (7.25 ms), with a shorted first relay.
+    QTrace c3[2] = { pulse(66, 219428), pulse(66, 226678) };
+    assert(judge(c3, gate, quiet, pulse(392, 226678 + 4235), false, false, false, L1) == Verdict::LINE_HELD);
     // 2Cup: relays open at 220.7 / 223.4 ms, the line falls at 223.9 ms.
     QTrace c2[2] = { pulse(65, 220691), pulse(65, 223410) };
     const int64_t L2 = LINE_FALL_MAX_2CUP_US;
     assert(judge(c2, gate, quiet, pulse(640, 223893), false, false, false, L2) == Verdict::PRESSED);
     assert(judge(c2, gate, quiet, pulse(640, 223410 + 3200), false, false, false, L2) == Verdict::LINE_HELD);
-    static_assert(LINE_FALL_MAX_1CUP_US > 4406 && LINE_FALL_MAX_1CUP_US < 7850 + 4235, "1Cup limit between sound and shorted");
+    static_assert(LINE_FALL_MAX_1CUP_US > 4406 && LINE_FALL_MAX_1CUP_US < 7250 + 4235, "1Cup limit between sound and shorted");
     static_assert(LINE_FALL_MAX_2CUP_US > 3216 && LINE_FALL_MAX_2CUP_US < 2454 + 3202, "2Cup limit between sound and shorted");
   }
   printf("14. per-line limits vs measured presses OK\n");
+
+  // 15. Which limit for which line, and why per line: a 2Cup shorted press
+  // passes under the 1Cup limit.
+  {
+    assert(lineFallMaxUs(true) == LINE_FALL_MAX_1CUP_US);
+    assert(lineFallMaxUs(false) == LINE_FALL_MAX_2CUP_US);
+    QTrace c2[2] = { pulse(65, 220691), pulse(65, 223410) };
+    assert(judge(c2, gate, quiet, pulse(640, 223410 + 3200), false, false, false, lineFallMaxUs(true)) == Verdict::PRESSED);
+    assert(judge(c2, gate, quiet, pulse(640, 223410 + 3200), false, false, false, lineFallMaxUs(false)) == Verdict::LINE_HELD);
+  }
+  printf("15. limit per line OK\n");
+
+  // 16. The per-press check report: gap, delay, and when it is inconclusive.
+  {
+    QTrace c1[2] = { pulse(65, 219607), pulse(65, 227457) };
+    LineCheck a = lineCheck(c1, pulse(402, 224013), lineFallMaxUs(true));
+    assert(a.known && a.gap_us == 7850 && a.delay_us == 4406 && !a.inconclusive);
+    // A 2Cup press whose pulses end 1.0 ms apart: a short would fall at
+    // 1.0 + 3.2 = 4.2 ms, under the 4.5 ms limit, so the press cannot tell.
+    QTrace n[2] = { pulse(65, 221000), pulse(65, 222000) };
+    LineCheck b = lineCheck(n, pulse(640, 224200), lineFallMaxUs(false));
+    assert(b.known && b.gap_us == 1000 && b.delay_us == 3200 && b.inconclusive);
+    QTrace order[2] = { pulse(65, 222000), pulse(65, 221000) };   // the second channel ends first
+    LineCheck c = lineCheck(order, pulse(640, 224200), lineFallMaxUs(false));
+    assert(c.gap_us == 1000 && c.delay_us == 3200);
+    assert(!lineCheck(c1, QTrace(), L1).known);
+  }
+  printf("16. line check report OK\n");
 
   printf("press_test: all OK\n");
   return 0;

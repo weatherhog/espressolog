@@ -31,14 +31,39 @@ static constexpr int64_t TAIL_US = 20000;
 // The lever line must fall within this of the EARLIER drive pulse's end:
 // the two relays are in series, so the first to open ends the press. A line
 // that falls only with the later pulse, or never, means a relay that did
-// not open: shorted. Per line, because the machine's input takes its own
-// time to fall. Measured on the machine, 2026-12-15: 1Cup falls 4.2 to
-// 4.4 ms after the first relay opens (3 presses), the second opening ~7.5 ms
-// after the first, so a shorted first relay shows at ~11.8 ms; 2Cup falls
-// 3.2 ms after it (2 presses), the second opening ~2.6 ms after the first,
-// so a shorted first relay shows at ~5.8 ms. Each limit sits between.
+// not open: shorted. Per line, because each line takes its own time to
+// fall after the relay opens (measured; why is inferred: the machine's
+// input discharging, the photoMOS turns off in ~0.05 ms). On the machine,
+// 2026-12-15: 1Cup falls 4.2 to 4.4 ms after the first relay opens
+// (3 presses), 2Cup 3.2 ms (2 presses). A shorted first relay falls that
+// delay after the SECOND relay opens, so it is caught only when the gap
+// between the two pulses' ends plus the delay exceeds the limit. 1Cup's
+// gap is 7.3 to 7.9 ms on the machine, 6.2 ms at worst on the bench: always
+// caught. 2Cup's gap is 2.5 to 2.7 ms on the machine but can be ~1.0 ms by
+// the bench spread, and under ~1.3 ms a short is not caught: the press then
+// prints "check inconclusive" (pressLever). The gaps come from timing-part
+// tolerance on this board, not from design.
 static constexpr int64_t LINE_FALL_MAX_1CUP_US = 8000;
 static constexpr int64_t LINE_FALL_MAX_2CUP_US = 4500;
+inline int64_t lineFallMaxUs(bool one_cup) {
+  return one_cup ? LINE_FALL_MAX_1CUP_US : LINE_FALL_MAX_2CUP_US;
+}
+
+// What a sound press says about the shorted-first-relay check: the gap
+// between the two pulses' ends, and how long after the first the line
+// fell. Inconclusive when a short would not have crossed the limit.
+struct LineCheck { bool known; int64_t gap_us; int64_t delay_us; bool inconclusive; };
+inline LineCheck lineCheck(const QTrace drive[2], const QTrace& sense, int64_t limit_us) {
+  LineCheck r{false, 0, 0, false};
+  if (!drive[0].fell() || !drive[1].fell() || !sense.rose() || !sense.fell()) return r;
+  int64_t a = drive[0].fall_us, b = drive[1].fall_us;
+  int64_t first = a < b ? a : b, second = a < b ? b : a;
+  r.known = true;
+  r.gap_us = second - first;
+  r.delay_us = sense.fall_us - first;
+  r.inconclusive = r.gap_us + r.delay_us <= limit_us;
+  return r;
+}
 // After a press ends the brew guard counts the machine as busy this long,
 // until display frames decoded after the press arrive (main.cpp): the press
 // blocks loop() and the display edge ring overflows meanwhile.

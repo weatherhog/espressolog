@@ -32,7 +32,8 @@ Violating any of these is a bug, not a design choice.
    - "While the pump runs" means seen running on the display timer and the
      flowmeter within the last 300 ms. A press can still land just after
      the machine stopped by itself and start a new cycle; only a 2Cup
-     program ending at least 3 g above the target prevents that
+     program ending at least 3 g above the target (4 g for an empty
+     basket or a gushing puck) prevents that
      (`docs/reference/drive.md`, "Stopping at a target weight").
    - How high-impedance: the J4 tap moves its node by **134 mV (2.9 %)**,
      checked against a meter; J2 by about 1 mV and J5 from 5.0 V to 4.20 V

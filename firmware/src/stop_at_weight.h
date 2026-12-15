@@ -31,18 +31,18 @@ static constexpr uint8_t  CONFIRM_SAMPLES = 2;
 // A sample older than this when it is judged is not used: a stalled loop
 // would otherwise press on a weight that is already out of date.
 static constexpr uint32_t MAX_SAMPLE_AGE_MS = 300;
-// Flow outside this is not a pour (a cup lifted, a knock): no press on it.
-// Shots run ~1.4 to 2.3 g/s; an empty basket or a gushing puck 4 to 9 g/s
-// (shot of 2026-12-15: mean 4.4, peak 9.4).
+// Flow outside this is not a pour: no press on it. Shots run ~1.4 to
+// 2.3 g/s. The pump cannot push much more through the group: an empty
+// basket ran 4.2 to 6.5 g/s on the detector's 700 ms flow once the pump
+// was on (shot 346, measured), flushes 4.8 to 5.5 g/s (flowmeter-j4.md).
+// Over 7 g/s is a jump on the scale (the 2Cup scale jump, 12 to 16 g at
+// ~10 g/s, detector.h), a knock or a cup set down: nothing counts until
+// JUMP_HOLD_MS after its last sample, because the 700 ms flow falls back
+// while the weight still sits at the jump's top. 7 g/s also bounds the
+// program margin: 0.4 s x 7 g/s = 2.8 g, under the 3 g (drive.md).
 static constexpr int32_t  MIN_FLOW_MGPS = 200;
-static constexpr int32_t  MAX_FLOW_MGPS = 12000;
-// Flow over JUMP_FLOW_MGPS is a jump (the 2Cup scale jump, 12 to 16 g at
-// ~10 g/s, detector.h; a knock) unless it lasts SUSTAIN_MS: then it is a
-// fast pour and counts. A jump is held off JUMP_HOLD_MS after its last
-// sample: the detector's flow is a 700 ms window, so it falls back under
-// 5 g/s while the weight still sits at the jump's top.
-static constexpr int32_t  JUMP_FLOW_MGPS = 5000;
-static constexpr uint32_t SUSTAIN_MS     = 2500;
+static constexpr int32_t  MAX_FLOW_MGPS = 7000;
+static constexpr uint32_t JUMP_HOLD_MS  = 1500;
 // The pump counts as running when the display's shot timer rose within
 // DISPLAY_RISE_MS (it rises every 100 ms) and a flowmeter edge was stamped
 // within FLOW_EDGE_MS (about 30 counted edges a second in a shot). A lost
@@ -55,7 +55,6 @@ static constexpr uint32_t FLOW_EDGE_MS    = 250;
 // flush's stop press) and pressing that lever could start a cycle.
 static constexpr uint32_t LEAD_MAX_MS  = 25000;
 static constexpr int32_t  RUN_MATCH_MS = 1500;
-static constexpr uint32_t JUMP_HOLD_MS = 1500;
 // The threshold must stay above this at the highest flow allowed.
 static constexpr int32_t  MIN_THRESHOLD_MG = 5000;
 
@@ -112,12 +111,16 @@ enum class Action : uint8_t {
                      // stopping it; nothing more this shot
   NOT_PINNED,        // the threshold was reached but the shot's start press
                      // is not known to be a 2Cup press of this run: no press
+  LATE,              // the weight was already past the threshold on the first
+                     // sample the logger could judge (after MIN_POUR_MS, a
+                     // jump hold, a stale sample): the crossing was not seen,
+                     // so the pump may already be near its own end: no press
 };
 
 class Controller {
 public:
   // Call when a new pour starts (the detector entered POURING).
-  void newShot() { done = false; streak = 0; jumped = false; in_high = false; sustained = false; }
+  void newShot() { done = false; streak = 0; jumped = false; armed = false; }
   bool finished() const { return done; }
 
   // The weight at which the stop press goes: the target, less what the lag
@@ -128,25 +131,19 @@ public:
   }
 
   Action step(const Config& c, const Inputs& in) {
-    if (done || c.target_mg <= 0 || !in.pouring) { streak = 0; return Action::NONE; }
+    if (done || c.target_mg <= 0 || !in.pouring) { streak = 0; armed = false; return Action::NONE; }
     if (in.hand_pressed) { done = true; return Action::HAND; }
-    if (in.now_ms - in.sample_ms > MAX_SAMPLE_AGE_MS) { streak = 0; return Action::NONE; }
-    // High flow is tracked from the first sample, so a jump just before
-    // MIN_POUR_MS is still held off after it.
-    if (in.flow_mgps > JUMP_FLOW_MGPS) {
-      if (!in_high) { in_high = true; high_since = in.sample_ms; }
-      if (in.sample_ms - high_since >= SUSTAIN_MS) sustained = true;
-      if (!sustained || in.flow_mgps > MAX_FLOW_MGPS) {
-        jumped = !sustained; jump_ms = in.sample_ms; streak = 0; return Action::NONE;
-      }
-    } else if (in_high) {
-      in_high = false;
-      sustained = false;   // the next high run is judged afresh
-    }
-    if (in.sample_ms - in.pour_start_ms < MIN_POUR_MS) { streak = 0; return Action::NONE; }
-    if (jumped && in.sample_ms - jump_ms < JUMP_HOLD_MS) { streak = 0; return Action::NONE; }
-    if (in.flow_mgps < MIN_FLOW_MGPS) { streak = 0; return Action::NONE; }
-    if (in.yield_mg < threshold(c, in.flow_mgps)) { streak = 0; return Action::NONE; }
+    // A jump is remembered before anything else (age, MIN_POUR_MS), so one
+    // just before 5 s, or on a late sample, is still held off after it.
+    if (in.flow_mgps > MAX_FLOW_MGPS) { jumped = true; jump_ms = in.sample_ms; return gate(); }
+    if ((int32_t)(in.now_ms - in.sample_ms) > (int32_t)MAX_SAMPLE_AGE_MS) return gate();
+    if ((int32_t)(in.sample_ms - in.pour_start_ms) < (int32_t)MIN_POUR_MS) return gate();
+    if (jumped && (int32_t)(in.sample_ms - jump_ms) < (int32_t)JUMP_HOLD_MS) return gate();
+    // The press goes only on a crossing the logger saw: a sample below the
+    // threshold, then CONFIRM_SAMPLES over it, nothing gated in between.
+    if (in.yield_mg < threshold(c, in.flow_mgps)) { armed = true; streak = 0; return Action::NONE; }
+    if (in.flow_mgps < MIN_FLOW_MGPS) return gate();
+    if (!armed) { done = true; return Action::LATE; }
     if (++streak < CONFIRM_SAMPLES) return Action::NONE;
     done = true;
     if (!leverIsThisShots(in)) return Action::NOT_PINNED;
@@ -154,13 +151,13 @@ public:
   }
 
 private:
+  // A sample that cannot be judged: the streak and the seen crossing reset.
+  Action gate() { streak = 0; armed = false; return Action::NONE; }
   bool done = false;
   uint8_t streak = 0;
-  bool jumped = false;      // a short high run ended: hold until jump_ms + JUMP_HOLD_MS
+  bool jumped = false;      // hold until jump_ms + JUMP_HOLD_MS
   uint32_t jump_ms = 0;
-  bool in_high = false;     // flow is over JUMP_FLOW_MGPS now
-  bool sustained = false;   // and has been for SUSTAIN_MS: a fast pour
-  uint32_t high_since = 0;
+  bool armed = false;       // the last judged sample was below the threshold
 };
 
 }  // namespace saw

@@ -4,7 +4,7 @@ What is built, what has been tested and how, what is open, and what comes
 next. As of 2026-12-15.
 
 The project logs, and is starting to stop 2Cup shots at a weight
-(`target`, untested; `press` works on the machine). The logger records each shot of one
+(`target`, tried once and not yet stopping a shot; `press` works on the machine). The logger records each shot of one
 Ascaso Dream PID: the weight curve from a scale under the cup, the dose from
 a second scale, and what the machine itself reports. Every tap is
 read-only; only the drive stage presses a lever. Fitting it has
@@ -29,8 +29,9 @@ In daily use on one machine:
 
 The firmware on the board is 0.20.0: the shorted-relay limit per line
 from the presses measured on the machine, and `target` stopping 2Cup, the
-lever in daily use. 0.20.1 lets `target` stop a fast pour (over 5 g/s for
-2.5 s), which 0.20.0 waited through.
+lever in daily use. 0.20.1 counts flow up to 7 g/s (an empty basket's pump
+flow), presses only on a crossing it saw, and re-checks the saved target
+at boot.
 
 **The hardware:** a hand-wired prototype carried the sense circuit on the
 machine and logged every shot from 2026-11-13 to 2026-12-14. This repository does
@@ -76,7 +77,8 @@ that each shot arrives.
 
 - Anything that starts a shot by itself. The logger presses a lever only
   for `press`, typed by a person, and to stop a 2Cup shot at a target
-  weight. `press` is tested on the machine, `target` is not
+  weight. `press` is tested on the machine; `target` was tried once (empty
+  basket, 0.20.0) and did not press, fixed in 0.20.1
   ([drive](reference/drive.md#pressing-a-lever-press)).
 - MQTT, over-the-air update, authentication.
 - A way to create a grind epoch (after the burrs have been out) other than
@@ -155,8 +157,9 @@ drop the gate, the gate's timing, the readback resistor value
 calibration is worth fitting.
 
 **4. Stop at a target weight**, by pressing the lever a second time.
-Built (`target`, [drive](reference/drive.md#stopping-at-a-target-weight-target)),
-not tested on the machine. `press` is tested on the machine on both lines
+Built (`target`, [drive](reference/drive.md#stopping-at-a-target-weight-target)).
+Tried once on the machine with an empty basket on 0.20.0: it did not press;
+0.20.1 presses on that recorded curve in the host test. `press` is tested on the machine on both lines
 ([drive](reference/drive.md#pressing-a-lever-press)). Skipped or accepted before it, by decision:
 
 - an on-machine self-test of the drive stage, which is not built and whose

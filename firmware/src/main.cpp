@@ -637,8 +637,9 @@ void runTarget(Stream& out, const String& arg) {
   } else if (val == "" && parseNum(key, v)) c.target_mg = (int32_t)lroundf(v * 1000.0f);
   else { out.println("# target <g> | target off | target drip <g> | target lag <ms>"); return; }
   if (!saw::configSane(c)) {
-    out.println("# target: REFUSED -- target 10 to 100 g, drip 0 to 5 g, lag 0 to 2000 ms,"
-                " and target - drip - 5 g/s x lag at least 5 g");
+    out.printf("# target: REFUSED -- target 10 to 100 g, drip 0 to 5 g, lag 0 to 2000 ms,"
+               " and target - drip - %.0f g/s x lag at least %.0f g\n",
+               saw::MAX_FLOW_MGPS / 1000.0, saw::MIN_THRESHOLD_MG / 1000.0);
     return;
   }
   Preferences p;
@@ -702,6 +703,12 @@ static void stopAtWeight(const ScaleSample& smp) {
       what = "not_pinned";
       Serial.printf("# target: threshold %.1f g reached at %.1f g, but this shot's start press is"
                     " not a known 2Cup press of this run: no stop press\n", thr / 1000.0, in.yield_mg / 1000.0);
+      break;
+    case saw::Action::LATE:
+      what = "late";
+      Serial.printf("# target: %.1f g was already past the threshold %.1f g on the first sample"
+                    " that could be judged: no stop press, the machine ends the shot\n",
+                    in.yield_mg / 1000.0, thr / 1000.0);
       break;
     case saw::Action::PUMP_STOPPED:
       what = "pump_stopped";
@@ -821,6 +828,14 @@ void setup() {
     saw_cfg.drip_mg   = p.getInt("saw_drip", saw_cfg.drip_mg);
     saw_cfg.lag_ms    = p.getUInt("saw_lag", saw_cfg.lag_ms);
     p.end();
+    // A setting saved by an older firmware may fail this one's check: off
+    // in RAM (no flash write), and say so.
+    if (!saw::configSane(saw_cfg)) {
+      Serial.printf("# target: saved setting %.1f g (drip %.1f g, lag %lu ms) fails this firmware's"
+                    " check: off until set again\n", saw_cfg.target_mg / 1000.0,
+                    saw_cfg.drip_mg / 1000.0, (unsigned long)saw_cfg.lag_ms);
+      saw_cfg.target_mg = 0;
+    }
     // `on` (display) was acted on first thing in setup(); here it is only reported.
     if (fl) flowSetEnabled(true);
     if (sw) switchesSetEnabled(true);

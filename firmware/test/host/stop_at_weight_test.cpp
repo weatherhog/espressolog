@@ -113,16 +113,8 @@ int main() {
     assert(k.step(c, pour(20000, 34700)) == Action::NONE);
     Inputs old = pour(20100, 34800); old.now_ms = old.sample_ms + MAX_SAMPLE_AGE_MS + 1;
     assert(k.step(c, old) == Action::NONE);
-    // The crossing seen before the stale sample no longer counts: LATE.
-    assert(k.step(c, pour(20200, 34900)) == Action::LATE);
-    assert(k.finished());
-    Controller k3; k3.newShot();             // below again after the stale one: fires
-    assert(k3.step(c, pour(19900, 30000)) == Action::NONE);   // seen below first
-    Inputs old3 = pour(20000, 33000); old3.now_ms = old3.sample_ms + MAX_SAMPLE_AGE_MS + 1;
-    assert(k3.step(c, old3) == Action::NONE);
-    assert(k3.step(c, pour(20100, 34000)) == Action::NONE);
-    assert(k3.step(c, pour(20200, 34900)) == Action::NONE);
-    assert(k3.step(c, pour(20300, 35000)) == Action::FIRE);
+    assert(k.step(c, pour(20200, 34900)) == Action::NONE);   // streak starts again
+    assert(k.step(c, pour(20300, 35000)) == Action::FIRE);
     Controller k2; k2.newShot();             // exactly at the age limit is still fresh
     assert(k2.step(c, pour(19900, 30000)) == Action::NONE);   // seen below first
     Inputs edge = pour(20000, 34700); edge.now_ms = edge.sample_ms + MAX_SAMPLE_AGE_MS;
@@ -201,13 +193,16 @@ int main() {
     assert(m.step(c, pour(MIN_POUR_MS, 30000)) == Action::NONE);   // judged from 5 s on
     assert(m.step(c, pour(MIN_POUR_MS + 100, 35000)) == Action::NONE);
     assert(m.step(c, pour(MIN_POUR_MS + 200, 35000)) == Action::FIRE);
-    Controller g; g.newShot();             // over the threshold when 5 s opens: LATE
+    Controller g; g.newShot();             // far over the threshold when 5 s opens: LATE
     assert(g.step(c, pour(MIN_POUR_MS - 100, 30000)) == Action::NONE);
-    assert(g.step(c, pour(MIN_POUR_MS, 35000)) == Action::LATE);
+    assert(g.step(c, pour(MIN_POUR_MS, 36000)) == Action::LATE);
     Controller f; f.newShot();
-    assert(f.step(c, pour(19900, 30000)) == Action::NONE);   // seen below first
-    assert(f.step(c, pour(20000, 36000, MIN_FLOW_MGPS)) == Action::NONE);
-    assert(f.step(c, pour(20100, 36000, MAX_FLOW_MGPS)) == Action::FIRE);
+    // Both edges of the flow band count (thresholds 35.5 g and 32.1 g).
+    assert(f.step(c, pour(20000, 35600, MIN_FLOW_MGPS)) == Action::NONE);
+    assert(f.step(c, pour(20100, 35700, MIN_FLOW_MGPS)) == Action::FIRE);
+    Controller h; h.newShot();
+    assert(h.step(c, pour(20000, 32500, MAX_FLOW_MGPS)) == Action::NONE);
+    assert(h.step(c, pour(20100, 33000, MAX_FLOW_MGPS)) == Action::FIRE);
     printf("13. boundaries OK\n");
   }
 
@@ -248,11 +243,12 @@ int main() {
     assert(m.step(hi, pour(7600, 30000)) == Action::NONE);
     assert(m.step(hi, pour(7700, 34700)) == Action::NONE);
     assert(m.step(hi, pour(7800, 34800)) == Action::FIRE);
-    // Without a jump, the same top samples fire once crossed from below.
+    // Without a jump, a steady crossing at the same flow fires
+    // (threshold 15.2 g at 4.8 g/s).
     Controller j; j.newShot();
-    assert(j.step(low, pour(6300, 15000, 4800)) == Action::NONE);
-    assert(j.step(low, pour(6400, 23000, 4800)) == Action::NONE);
-    assert(j.step(low, pour(6500, 25500, 4500)) == Action::FIRE);
+    assert(j.step(low, pour(6300, 15100, 4800)) == Action::NONE);
+    assert(j.step(low, pour(6400, 15300, 4800)) == Action::NONE);
+    assert(j.step(low, pour(6500, 15700, 4500)) == Action::FIRE);
   }
   {
     // A jump at 4.5 s, before MIN_POUR_MS, is still held off after 5 s.
@@ -286,6 +282,68 @@ int main() {
     assert(SHOT_346[at].weight_mg >= 32000 && SHOT_346[at].weight_mg <= 35000);
   }
   printf("16. empty basket replay OK\n");
+
+  // 17. The late bound: a press only while the weight is at most
+  // max(0.8 g, flow x 250 ms) past the threshold.
+  {
+    assert(Controller::lateBound(2000) == LATE_MIN_MG);
+    assert(Controller::lateBound(6000) == 1500);
+    assert(Controller::lateBound(-5000) == LATE_MIN_MG);
+    assert(Controller::lateBound(50000) == MAX_FLOW_MGPS * (int32_t)LATE_MS / 1000);
+    // A Bluetooth gap: 34.0 g, then 2 s of silence, then 38 g. No press.
+    Controller k; k.newShot();
+    assert(k.step(c, pour(20000, 34000)) == Action::NONE);
+    assert(k.step(c, pour(22000, 38000)) == Action::LATE);
+    assert(k.finished());
+    // Just inside the bound at 2 g/s: 34.6 + 0.8 = 35.4 g still presses,
+    // as after a 240 ms gap at the crossing.
+    Controller e; e.newShot();
+    assert(e.step(c, pour(20000, 34900)) == Action::NONE);
+    assert(e.step(c, pour(20240, 35400)) == Action::FIRE);
+    // The confirming sample past the bound: LATE, not a press.
+    Controller f; f.newShot();
+    assert(f.step(c, pour(20000, 34700)) == Action::NONE);
+    assert(f.step(c, pour(20100, 35500)) == Action::LATE);
+    // A shot that is not pinned and over the bound says NOT_PINNED.
+    Controller n; n.newShot();
+    Inputs np = pour(20000, 40000); np.lever = 0;
+    assert(n.step(c, np) == Action::NOT_PINNED);
+  }
+  printf("17. late bound OK\n");
+
+  // 18. Low or negative flow cannot raise the threshold over target - drip
+  // (a pause, a jump's sink): 35.2 g at 0.1 g/s is over 36 - 0.4 - 0.05,
+  // and is gated by the flow band, not taken for "below".
+  {
+    assert(Controller::threshold(c, -2000) == c.target_mg - c.drip_mg);
+    assert(Controller::threshold(c, 50000) == Controller::threshold(c, MAX_FLOW_MGPS));
+    Config t22; t22.target_mg = 22000; t22.lag_ms = 2000;
+    // During a jump's sink: 25.3 g at -2 g/s; then flow positive at 25.5 g.
+    Controller k; k.newShot();
+    assert(k.step(t22, pour(20000, 25300, -2000)) == Action::NONE);
+    assert(k.step(t22, pour(20100, 25500, 2000)) == Action::LATE);   // 17.6 g threshold, far past
+  }
+  printf("18. flow clamp OK\n");
+
+  // 19. Boundaries: the hold ends at exactly JUMP_HOLD_MS; a stale sample
+  // over the ceiling still starts a hold; configSane at exactly 5 g.
+  {
+    Controller k; k.newShot();
+    assert(k.step(c, pour(20000, 30000, MAX_FLOW_MGPS + 1)) == Action::NONE);
+    assert(k.step(c, pour(20000 + JUMP_HOLD_MS - 1, 34700)) == Action::NONE);   // held
+    assert(k.step(c, pour(20000 + JUMP_HOLD_MS, 34700)) == Action::NONE);       // first judged
+    assert(k.step(c, pour(20000 + JUMP_HOLD_MS + 100, 34800)) == Action::FIRE);
+    Controller s2; s2.newShot();
+    Inputs st = pour(20000, 30000, MAX_FLOW_MGPS + 1); st.now_ms = st.sample_ms + MAX_SAMPLE_AGE_MS + 1;
+    assert(s2.step(c, st) == Action::NONE);
+    assert(s2.step(c, pour(20100, 34700)) == Action::NONE);   // held, not counted
+    assert(s2.step(c, pour(20200, 34800)) == Action::NONE);
+    assert(!s2.finished());
+    Config edge; edge.target_mg = 10000; edge.drip_mg = 1500; edge.lag_ms = 500;
+    assert(Controller::threshold(edge, MAX_FLOW_MGPS) == MIN_THRESHOLD_MG && configSane(edge));
+    edge.drip_mg = 1501; assert(!configSane(edge));
+  }
+  printf("19. boundaries of hold and sanity OK\n");
 
   printf("stop_at_weight_test: all OK\n");
   return 0;

@@ -4,7 +4,7 @@ A logger for an Ascaso Dream PID espresso machine and a Eureka Mignon Single
 Dose grinder: an ESP32-S3 reads two Bluetooth scales and three of the
 machine's own signals, and uploads each shot to a Go service with a web app.
 Currently **Phase 0: logging**, with a manual `press` command tested on
-the machine, and stop at a target weight built and not yet tested there. What works and what is open:
+the machine, and stop at a target weight tried once on the machine, not yet stopping a shot. What works and what is open:
 `docs/status.md`.
 
 This file is loaded into every session. It holds the rules, the conclusions
@@ -32,8 +32,7 @@ Violating any of these is a bug, not a design choice.
    - "While the pump runs" means seen running on the display timer and the
      flowmeter within the last 300 ms. A press can still land just after
      the machine stopped by itself and start a new cycle; only a 2Cup
-     program ending at least 3 g above the target (4 g for an empty
-     basket or a gushing puck) prevents that
+     program ending at least 6 g above the target prevents that
      (`docs/reference/drive.md`, "Stopping at a target weight").
    - How high-impedance: the J4 tap moves its node by **134 mV (2.9 %)**,
      checked against a meter; J2 by about 1 mV and J5 from 5.0 V to 4.20 V
@@ -127,6 +126,9 @@ pins and connects to nothing.
 - **`target` is a saved setting.** A board with a target set presses 2Cup
   on every 2Cup shot, for anyone who uses the machine, and nothing in the
   shot record says a shot was stopped by the logger.
+- **With the 2Cup program at the machine's maximum, a shot the logger
+  does not stop runs on.** Still pouring 2 g past the target means it did
+  not press (`late`, `not_pinned`, a refusal): stop it at the lever.
 - **`display off`, `switches off` and `flow off` are saved settings.** A
   board left with them off logs shots without machine data, and without
   the display or switch tap the brew guard is weakened: with `switches

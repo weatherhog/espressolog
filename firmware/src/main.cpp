@@ -593,9 +593,18 @@ static void pollSwitches() {
 // ---- stop at a target weight (stop_at_weight.h; drive.md) ---------------------
 saw::Config saw_cfg;
 static saw::Controller saw_ctl;
+// A saved setting the boot check turned off, kept to be shown by `target`.
+static saw::Config saw_rejected{};
 
 void printTarget(Stream& out) {
-  if (saw_cfg.target_mg <= 0) { out.println("# target: off ('target <g>' to stop 2Cup shots at a weight)"); return; }
+  if (saw_cfg.target_mg <= 0) {
+    out.println("# target: off ('target <g>' to stop 2Cup shots at a weight)");
+    if (saw_rejected.target_mg > 0)
+      out.printf("#   the saved %.1f g (drip %.1f g, lag %lu ms) failed this firmware's check at boot\n",
+                 saw_rejected.target_mg / 1000.0, saw_rejected.drip_mg / 1000.0,
+                 (unsigned long)saw_rejected.lag_ms);
+    return;
+  }
   out.printf("# target: %.1f g, 2Cup only (drip %.1f g, lag %lu ms); reaches the machine with JP2 and JP3 fitted\n",
              saw_cfg.target_mg / 1000.0, saw_cfg.drip_mg / 1000.0, (unsigned long)saw_cfg.lag_ms);
   const char* why = pressBlocked(millis());
@@ -638,7 +647,7 @@ void runTarget(Stream& out, const String& arg) {
   else { out.println("# target <g> | target off | target drip <g> | target lag <ms>"); return; }
   if (!saw::configSane(c)) {
     out.printf("# target: REFUSED -- target 10 to 100 g, drip 0 to 5 g, lag 0 to 2000 ms,"
-               " and target - drip - %.0f g/s x lag at least %.0f g\n",
+               " and target - drip - %g g/s x lag at least %g g\n",
                saw::MAX_FLOW_MGPS / 1000.0, saw::MIN_THRESHOLD_MG / 1000.0);
     return;
   }
@@ -649,6 +658,7 @@ void runTarget(Stream& out, const String& arg) {
   p.putUInt("saw_lag", c.lag_ms);
   p.end();
   saw_cfg = c;
+  saw_rejected = saw::Config{};   // a setting made now replaces the rejected one
   printTarget(out);
 }
 
@@ -706,8 +716,8 @@ static void stopAtWeight(const ScaleSample& smp) {
       break;
     case saw::Action::LATE:
       what = "late";
-      Serial.printf("# target: %.1f g was already past the threshold %.1f g on the first sample"
-                    " that could be judged: no stop press, the machine ends the shot\n",
+      Serial.printf("# target: %.1f g is too far past the threshold %.1f g for a prompt press"
+                    " (a gap in the samples, or a hold): no stop press -- stop the shot at the lever\n",
                     in.yield_mg / 1000.0, thr / 1000.0);
       break;
     case saw::Action::PUMP_STOPPED:
@@ -834,6 +844,7 @@ void setup() {
       Serial.printf("# target: saved setting %.1f g (drip %.1f g, lag %lu ms) fails this firmware's"
                     " check: off until set again\n", saw_cfg.target_mg / 1000.0,
                     saw_cfg.drip_mg / 1000.0, (unsigned long)saw_cfg.lag_ms);
+      saw_rejected = saw_cfg;
       saw_cfg.target_mg = 0;
     }
     // `on` (display) was acted on first thing in setup(); here it is only reported.

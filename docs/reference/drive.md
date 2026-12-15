@@ -674,24 +674,30 @@ same refusals, bounds and fault latch.
 - no lever was pressed after the first drip, and no lever line is high:
   a person stopping the shot by hand ends it for this shot;
 - at least 5 s since the first drip;
-- the flow is between 0.2 and 7 g/s. Shots run 1.4 to 2.3 g/s. The pump
-  cannot push much more through the group: an empty basket (shot 346) ran
-  4.2 to 6.5 g/s on the detector's 700 ms flow once the pump was on, and
-  flushes 4.8 to 5.5 g/s ([flowmeter](flowmeter-j4.md)), both measured.
-  Over 7 g/s is a jump on the scale, a knock or a cup set down, and no
-  sample within 1.5 s after one counts. That keeps out the jump of 12 to
-  16 g some 2Cup brews show on the scale about 8 s in: the flow falls back
-  while the weight still sits at the jump's top. On the jump's rising edge
-  the flow passes through the band for a sample or two, so a target low
-  enough to be reached mid-jump could still fire (inferred; a 36 g target
-  is far above where the jump happens);
-- the sample is under 300 ms old;
-- **the crossing was seen**: a judged sample below the threshold, then the
-  weight at or over it on two fresh samples in a row, nothing skipped in
-  between (a stale sample, the first 5 s, a jump hold, flow under
-  0.2 g/s), where threshold = target − (flow × lag) − drip. If the first
-  sample that can be judged is already over the threshold, the logger
-  does not press (`late`): the pump may be near its own end by then;
+- the flow is between 0.2 and 7 g/s. Shots run 1.4 to 2.3 g/s. With no
+  puck the pump ran 4.3 to 6.25 g/s on the detector's 700 ms flow (shot
+  346, an empty basket), and flushes run 4.8 to 5.5 g/s
+  ([flowmeter](flowmeter-j4.md)), both calculated from measured weights.
+  Over 7 g/s is taken for a jump on the scale, a knock or a cup set down
+  (inferred: a real pour can briefly run faster, a shot rose 7.7 g in 1 s
+  once, [shot detection](shot-detection.md); it is then not pressed, the
+  safe side), and no sample within 1.5 s after one counts. That keeps out
+  the jump of 12 to 16 g some 2Cup brews show on the scale about 8 s in:
+  the flow falls back while the weight still sits at the jump's top. On
+  the jump's rising edge the flow stays in the band for about three
+  samples, so a target low enough to be reached mid-jump could still fire
+  (inferred; a 36 g target is far above where the jump happens);
+- the sample is at most 300 ms old;
+- the weight is at or over the threshold on two fresh samples in a row,
+  where threshold = target − (flow × lag) − drip, the flow taken within
+  0 to 7 g/s (a pause or a jump's sink cannot raise it);
+- **the weight is at most max(0.8 g, flow × 0.25 s) past the threshold.**
+  Further past, the crossing came too long ago (a gap in the Bluetooth
+  samples, the first 5 s, a jump hold, a stale sample) and the pump may be
+  near its own end: no press (`late`). The 0.8 g floor lets a normal stop
+  through when one 240 ms sample gap falls at the crossing. A target
+  crossed within the first 5 s, or carried past by the 2Cup jump, ends
+  as `late`: no stop that shot;
 - **the pump is still running on two signals: the display's shot timer
   rose within 300 ms, and a flowmeter edge was stamped within 250 ms.**
 
@@ -708,13 +714,18 @@ itself starts a new cycle.** The two pump signals trail pump-off by up to
 about 0.3 s, so a threshold reached in that time still presses an idle
 machine, and the cup gets a second full program. Nothing detects that
 afterwards. Only margin prevents it: **set the 2Cup program to end at
-least 3 g above the target** (inferred from flow up to 2.3 g/s over the
-0.3 s, a 0.1 s confirming sample, the machine's latch and the drip spread).
-A fast pour at up to 7 g/s, an empty basket or a gushing puck, needs about
-4 g by the same reckoning (2.8 g in the 0.4 s, plus the drip spread). The
-machine's maximum program covers both. The `late` rule keeps the press on
-a crossing the logger saw, so a gate opening long after the threshold
-does not press.
+least 6 g above the target** (inferred). The terms, at the highest flow
+that counts (7 g/s): the 0.3 s trail, 2.1 g; the late bound, up to
+1.75 g past the threshold; and about 2 g for the machine's latch and the
+drip spread (what an earlier 3 g reckoning at 2.3 g/s left for them,
+itself inferred). At 2.3 g/s the same terms give about 3.5 g. The
+machine's maximum program covers it.
+
+**With the program at the maximum, a shot the logger does not stop runs
+on.** `late`, `not_pinned`, `pump_stopped`, a refused press or a latched
+fault all leave the pump running to the end of the program. **If a shot
+is still pouring 2 g past the target, the logger did not press: stop it
+at the lever.**
 
 **Do not stop a 2Cup shot at the lever while a target is set.** If the
 logger has already stopped it, the press starts a new cycle. If the
@@ -743,19 +754,20 @@ reboot.
   A record field needs a new format version and the server deployed first.
 - Showing the `target` event in the web app is not built.
 - Tried once on the machine, firmware 0.20.0, empty basket (shot 346): no
-  press, the flow crossed its then ceiling of 5 g/s at 31.4 g, just
-  before the threshold; stopped by hand at 70.7 g. 0.20.1 presses on that
-  curve at 33.9 g in the host test (replayed with the detector's flow).
-  Not yet stopped by the logger on the machine.
+  press; replayed, the flow passes 5 g/s at 32.6 g, under that
+  firmware's threshold, and every later sample is over 5 g/s or past it.
+  Stopped by hand at 70.7 g. On the same curve 0.20.1 presses at 33.9 g
+  in the host test (replayed with the detector's flow formula). Not yet
+  stopped by the logger on the machine.
 
 ### Testing it on the machine
 
 After the `press` test has passed and JP2 and JP3 are fitted:
 
 0. Firmware 0.20.1 or later.
-1. Reprogram 2Cup to end well above the target (at least 3 g, 4 g for an
-   empty basket; the machine's maximum is fine, but then a shot the logger
-   does not stop runs on until a person does). An empty basket saves
+1. Reprogram 2Cup to end well above the target (at least 6 g; the
+   machine's maximum is fine, but then a shot the logger does not stop
+   runs on until a person does). An empty basket saves
    coffee and tests the press, but its lead and flow are not a shot's:
    tune `lag` on real shots, and mark empty-basket records excluded.
 2. `target 36`; `target` shows the setting and `press now: ready`.

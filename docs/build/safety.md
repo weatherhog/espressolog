@@ -103,8 +103,9 @@ no shunt, no analyser channel. On the PCB it crosses the board like `+`.
 - **With a target set, do not stop a 2Cup shot at the lever**: if the
   logger has stopped it already, the press starts a new cycle
   ([drive](../reference/drive.md#stopping-at-a-target-weight-target)). And
-  the 2Cup program must end at least 3 g above the target, 4 g for an
-  empty basket or a gushing puck.
+  the 2Cup program must end at least 6 g above the target. If a shot is
+  still pouring 2 g past the target, the logger did not press: stop it at
+  the lever.
 - The front buttons have the same kind of hazard for anything that would
   ever press them: holding the right-hand one alone for 3 s is a factory
   reset. Nothing on this board touches them.

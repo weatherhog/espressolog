@@ -3,6 +3,7 @@
 #include "../../src/stop_at_weight.h"
 #include <cstdio>
 #include <cassert>
+#include <initializer_list>
 
 using namespace saw;
 
@@ -15,6 +16,11 @@ static Inputs pour(uint32_t t_ms, int32_t yield_mg, int32_t flow = 2000) {
   in.yield_mg = yield_mg;
   in.flow_mgps = flow;
   in.lever = 1;
+  in.lever_known = true;
+  in.lead_ms = 12000;
+  in.run_known = true;
+  in.press_vs_run_ms = 200;
+  in.hand_pressed = false;
   in.display_counting = true;
   in.flow_counting = true;
   return in;
@@ -76,10 +82,6 @@ int main() {
   // 6. No lever seen, a hot-water draw, target off, not pouring: nothing.
   {
     Controller k; k.newShot();
-    Inputs in = pour(20000, 40000); in.lever = 0;
-    assert(k.step(c, in) == Action::NONE && k.step(c, in) == Action::NONE);
-    in.lever = 3;
-    assert(k.step(c, in) == Action::NONE && k.step(c, in) == Action::NONE);
     Config off; off.target_mg = 0;
     Inputs ok = pour(20000, 40000);
     assert(k.step(off, ok) == Action::NONE && k.step(off, ok) == Action::NONE);
@@ -100,33 +102,107 @@ int main() {
     printf("7. flow band OK\n");
   }
 
-  // 8. A stale sample is skipped, but does not break a streak.
+  // 8. A stale sample is skipped and breaks the streak.
   {
     Controller k; k.newShot();
     assert(k.step(c, pour(20000, 34700)) == Action::NONE);
     Inputs old = pour(20100, 34800); old.now_ms = old.sample_ms + MAX_SAMPLE_AGE_MS + 1;
     assert(k.step(c, old) == Action::NONE);
-    assert(k.step(c, pour(20200, 34900)) == Action::FIRE);
-    printf("8. stale sample skipped OK\n");
+    assert(k.step(c, pour(20200, 34900)) == Action::NONE);
+    assert(k.step(c, pour(20300, 35000)) == Action::FIRE);
+    Controller k2; k2.newShot();             // exactly at the age limit is still fresh
+    Inputs edge = pour(20000, 34700); edge.now_ms = edge.sample_ms + MAX_SAMPLE_AGE_MS;
+    assert(k2.step(c, edge) == Action::NONE);
+    assert(k2.step(c, pour(20100, 34800)) == Action::FIRE);
+    printf("8. stale sample resets OK\n");
   }
 
-  // 9. A new shot re-arms; 2Cup works the same.
+  // 9. A new shot re-arms. 2Cup, hot water or no lever: never pressed.
   {
     Controller k; k.newShot();
     assert(k.step(c, pour(20000, 35000)) == Action::NONE);
     assert(k.step(c, pour(20100, 35000)) == Action::FIRE);
     k.newShot();
     assert(!k.finished());
-    Inputs a = pour(20000, 35000), b = pour(20100, 35000);
-    a.lever = b.lever = 2;
-    assert(k.step(c, a) == Action::NONE);
-    assert(k.step(c, b) == Action::FIRE);
-    printf("9. new shot, 2Cup OK\n");
+    for (uint8_t lv : {0, 2, 3}) {
+      Controller m; m.newShot();
+      Inputs a = pour(20000, 35000), b = pour(20100, 35000);
+      a.lever = b.lever = lv;
+      assert(m.step(c, a) == Action::NONE);
+      assert(m.step(c, b) == Action::NOT_PINNED);
+    }
+    printf("9. new shot, 1Cup only OK\n");
   }
 
   // 10. Higher flow presses earlier.
   assert(Controller::threshold(c, 4000) < Controller::threshold(c, 1000));
   printf("10. flow-scaled lead OK\n");
+
+  // 11. Pinning: an old press, or one that does not match the run.
+  {
+    struct { bool known; uint32_t lead; bool run; int32_t d; bool ok; } cases[] = {
+      { true, 12000, true, 200, true },
+      { true, LEAD_MAX_MS, true, RUN_MATCH_MS, true },
+      { true, LEAD_MAX_MS, true, -RUN_MATCH_MS, true },
+      { true, LEAD_MAX_MS + 1, true, 0, false },       // a flush's press long before
+      { false, 12000, true, 0, false },
+      { true, 12000, false, 0, false },                 // no counting run
+      { true, 12000, true, RUN_MATCH_MS + 1, false },   // press does not start this run
+      { true, 12000, true, -RUN_MATCH_MS - 1, false },
+    };
+    for (auto& t : cases) {
+      Controller k; k.newShot();
+      Inputs a = pour(20000, 35000), b = pour(20100, 35000);
+      a.lever_known = b.lever_known = t.known; a.lead_ms = b.lead_ms = t.lead;
+      a.run_known = b.run_known = t.run; a.press_vs_run_ms = b.press_vs_run_ms = t.d;
+      assert(k.step(c, a) == Action::NONE);
+      assert(k.step(c, b) == (t.ok ? Action::FIRE : Action::NOT_PINNED));
+    }
+    printf("11. pinned to this shot's press OK\n");
+  }
+
+  // 12. A hand press during the pour ends it at once, before the threshold.
+  {
+    Controller k; k.newShot();
+    Inputs h = pour(15000, 20000); h.hand_pressed = true;
+    assert(k.step(c, h) == Action::HAND);
+    assert(k.finished());
+    assert(k.step(c, pour(20000, 36000)) == Action::NONE);
+    assert(k.step(c, pour(20100, 36000)) == Action::NONE);
+    printf("12. hand press OK\n");
+  }
+
+  // 13. Both pump signals off; boundaries of the pour time and the flow band.
+  {
+    Controller k; k.newShot();
+    Inputs a = pour(20000, 35000), b = pour(20100, 35000);
+    b.display_counting = b.flow_counting = false;
+    assert(k.step(c, a) == Action::NONE);
+    assert(k.step(c, b) == Action::PUMP_STOPPED);
+    Controller m; m.newShot();
+    assert(m.step(c, pour(MIN_POUR_MS, 35000)) == Action::NONE);
+    assert(m.step(c, pour(MIN_POUR_MS + 100, 35000)) == Action::FIRE);
+    Controller f; f.newShot();
+    assert(f.step(c, pour(20000, 36000, MIN_FLOW_MGPS)) == Action::NONE);
+    assert(f.step(c, pour(20100, 36000, MAX_FLOW_MGPS)) == Action::FIRE);
+    printf("13. boundaries OK\n");
+  }
+
+  // 14. Settings that could press at a nonsense weight are refused.
+  {
+    Config ok; ok.target_mg = 36000;
+    assert(configSane(ok));
+    Config off; off.target_mg = 0; assert(configSane(off));
+    Config low = ok; low.target_mg = 9999; assert(!configSane(low));
+    Config big = ok; big.target_mg = 100001; assert(!configSane(big));
+    Config neg = ok; neg.target_mg = 10000; neg.drip_mg = 5000; neg.lag_ms = 2000;
+    assert(!configSane(neg));                    // threshold below 5 g at 5 g/s
+    Config dr = ok; dr.drip_mg = -1; assert(!configSane(dr));
+    Config lg = ok; lg.lag_ms = 2001; assert(!configSane(lg));
+    // Every sane setting keeps the threshold at or above MIN_THRESHOLD_MG.
+    assert(Controller::threshold(ok, MAX_FLOW_MGPS) >= MIN_THRESHOLD_MG);
+    printf("14. sane settings OK\n");
+  }
 
   printf("stop_at_weight_test: all OK\n");
   return 0;

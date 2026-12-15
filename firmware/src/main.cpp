@@ -1,7 +1,8 @@
 // Espresso shot logger firmware: BLE scales in, shot detection, records
 // spooled to LittleFS and uploaded over HTTP with delete-on-confirm. The
-// machine is read, never driven (CLAUDE.md, invariant 1); the bench
-// commands `selftest` and `drive` are described where they are defined.
+// machine is read; it is driven only by `press` and by the stop press of
+// `target` (CLAUDE.md, invariant 1). The bench commands `selftest` and
+// `drive` are described where they are defined.
 
 #include "app.h"
 #include "press.h"
@@ -307,6 +308,8 @@ bool flow_tap_shot = false;
 // minutes and read as healthy. millis() wraps at ~49.7 days, which covers
 // every span this diagnostic is asked about.
 uint32_t flow_last_ms = 0;
+// The newest counted edge's own time, on the millis() base (stop at weight).
+static uint32_t flow_last_edge_ms = 0;
 // Every counted pulse's millis() time, for the press-to-confirmation pulse
 // train each shot carries (spool v4, machine_context.h capturePrePulses()).
 // ~2 KB.
@@ -444,7 +447,8 @@ void pollFlow() {
       // The edge's own time on the millis() base the press and t=0 use:
       // millis() now, less how long ago the ISR stamped it. Not t_us / 1000 —
       // micros() wraps every 71.6 min and millis() does not wrap with it.
-      pulse_log.push(flow_last_ms - (uint32_t)(micros() - t_us) / 1000);
+      flow_last_edge_ms = flow_last_ms - (uint32_t)(micros() - t_us) / 1000;
+      pulse_log.push(flow_last_edge_ms);
     }
   }
   // The level between pulses. Read after the drain, and thrown away if an
@@ -551,6 +555,11 @@ void sampleSwitches() {
   switches.feed(now, lv);
 }
 
+// The last witnessed 1Cup/2Cup/Water press, for stop at weight: one after
+// t=0 is the person stopping the shot by hand.
+static bool hand_press_ever = false;
+static uint32_t hand_press_ms = 0;
+
 static void pollSwitches() {
   if (!switches_on) return;
   sampleSwitches();
@@ -574,6 +583,8 @@ static void pollSwitches() {
       uint32_t idle_ms = PUMP_IDLE_NONE;
       if (!flow_on || !pulse_log.idleBefore(e.pressed_at_ms, &idle_ms)) idle_ms = PUMP_IDLE_NONE;
       machine_ctx.onPumpPress(pumpLineForSwitch(e.line), e.pressed_at_ms, idle_ms);
+      hand_press_ever = true;
+      hand_press_ms = e.pressed_at_ms;
     }
     reportSwitch(e);
   }
@@ -584,9 +595,22 @@ saw::Config saw_cfg;
 static saw::Controller saw_ctl;
 
 void printTarget(Stream& out) {
-  if (saw_cfg.target_mg <= 0) { out.println("# target: off ('target <g>' to stop 1Cup/2Cup shots at a weight)"); return; }
-  out.printf("# target: %.1f g (drip %.1f g, lag %lu ms) -- needs the output jumper and JP3 fitted to reach the machine\n",
+  if (saw_cfg.target_mg <= 0) { out.println("# target: off ('target <g>' to stop 1Cup shots at a weight)"); return; }
+  out.printf("# target: %.1f g, 1Cup only (drip %.1f g, lag %lu ms); reaches the machine with JP1 and JP3 fitted\n",
              saw_cfg.target_mg / 1000.0, saw_cfg.drip_mg / 1000.0, (unsigned long)saw_cfg.lag_ms);
+  const char* why = pressBlocked(millis());
+  out.printf("#   press now: %s%s | taps: display %s, flow %s, switches %s\n",
+             why ? "blocked: " : "ready", why ? why : "",
+             display_on ? "on" : "OFF", flow_on ? "on" : "OFF", switches_on ? "on" : "OFF");
+}
+
+// A number with nothing after it, finite. strtof, not toFloat: "abc" must
+// not read as 0 and turn the target off.
+static bool parseNum(const String& s, float& v) {
+  if (s.length() == 0) return false;
+  char* end = nullptr;
+  v = strtof(s.c_str(), &end);
+  return end && *end == '\0' && isfinite(v) && v >= 0 && v < 1e6f;
 }
 
 // `target` | `target <g>` | `target off` | `target drip <g>` | `target lag <ms>`
@@ -602,16 +626,20 @@ void runTarget(Stream& out, const String& arg) {
   String key = sp < 0 ? a : a.substring(0, sp);
   String val = sp < 0 ? "" : a.substring(sp + 1); val.trim();
   saw::Config c = saw_cfg;
+  float v = 0;
   if (key == "off" && val == "") c.target_mg = 0;
-  else if (key == "drip" && val.length()) c.drip_mg = (int32_t)lroundf(val.toFloat() * 1000.0f);
-  else if (key == "lag" && val.length() && isAllDigits(val)) c.lag_ms = (uint32_t)val.toInt();
-  else if (val == "" && key.length()) c.target_mg = (int32_t)lroundf(key.toFloat() * 1000.0f);
+  else if (key == "drip") {
+    if (!parseNum(val, v)) { out.println("# target drip <g>, e.g. `target drip 0.4`"); return; }
+    c.drip_mg = (int32_t)lroundf(v * 1000.0f);
+  } else if (key == "lag") {
+    if (!parseNum(val, v) || !isAllDigits(val)) { out.println("# target lag <ms>, e.g. `target lag 500`"); return; }
+    c.lag_ms = (uint32_t)v;
+  } else if (val == "" && parseNum(key, v)) c.target_mg = (int32_t)lroundf(v * 1000.0f);
   else { out.println("# target <g> | target off | target drip <g> | target lag <ms>"); return; }
-  if (c.target_mg != 0 && (c.target_mg < 10000 || c.target_mg > 100000)) {
-    out.println("# target: REFUSED -- 10 to 100 g"); return;
-  }
-  if (c.drip_mg < 0 || c.drip_mg > 5000 || c.lag_ms > 2000) {
-    out.println("# target: REFUSED -- drip 0 to 5 g, lag 0 to 2000 ms"); return;
+  if (!saw::configSane(c)) {
+    out.println("# target: REFUSED -- target 10 to 100 g, drip 0 to 5 g, lag 0 to 2000 ms,"
+                " and target - drip - 5 g/s x lag at least 5 g");
+    return;
   }
   Preferences p;
   p.begin("espl", false);
@@ -633,34 +661,79 @@ static void stopAtWeight(const ScaleSample& smp) {
   in.pour_start_ms = detector.result().started_at_ms;
   in.yield_mg      = smp.weight_mg - detector.baselineMg();
   in.flow_mgps     = detector.flowNowMgps();
-  const uint8_t pl = machine_ctx.context().pump_line;
-  in.lever         = pl == PUMP_1CUP ? 1 : pl == PUMP_2CUP ? 2 : 0;
+  // The press the shot is pinned to, and the display run counting now.
+  const MachineContext& mc = machine_ctx.context();
+  in.lever       = mc.pump_line == PUMP_1CUP ? 1 : 0;
+  in.lever_known = mc.pump_lead_ms != PUMP_LEAD_NONE;
+  in.lead_ms     = mc.pump_lead_ms;
   uint32_t start_us = 0, rise_us = 0;
   const uint32_t now_us = micros();
-  in.display_counting = displayFresh() && machine_ctx.runFacts(now_us, start_us, rise_us)
-                     && (uint32_t)(now_us - rise_us) < saw::RUNNING_MS * 1000u;
-  in.flow_counting = flow_on && flow_ever && (uint32_t)(in.now_ms - flow_last_ms) < saw::RUNNING_MS;
+  in.run_known = displayFresh() && machine_ctx.runFacts(now_us, start_us, rise_us);
+  if (in.run_known && in.lever_known) {
+    const uint32_t press_ms = in.pour_start_ms - in.lead_ms;
+    const uint32_t run_start_ms = in.now_ms - (now_us - start_us) / 1000u;
+    in.press_vs_run_ms = (int32_t)(press_ms - run_start_ms);
+  } else {
+    in.press_vs_run_ms = INT32_MAX;
+  }
+  in.display_counting = in.run_known && (uint32_t)(now_us - rise_us) < saw::DISPLAY_RISE_MS * 1000u;
+  // Drain the flowmeter first, so its newest edge is judged by its own time.
+  pollFlow();
+  in.flow_counting = flow_on && flow_ever
+                  && (uint32_t)(millis() - flow_last_edge_ms) < saw::FLOW_EDGE_MS;
+  // The person stopping the shot by hand: a press after t=0, or a lever
+  // line high right now (the poller has not seen it yet).
+  in.hand_pressed = hand_press_ever && (int32_t)(hand_press_ms - in.pour_start_ms) > 0;
+  if (switches_on)
+    for (uint8_t i = 0; i < SwitchBank::N_LINES; i++)
+      if (i != SwitchBank::STEAM && gpio_get_level((gpio_num_t)SW_PINS[i])) in.hand_pressed = true;
 
-  switch (saw_ctl.step(saw_cfg, in)) {
+  const saw::Action act = saw_ctl.step(saw_cfg, in);
+  if (act == saw::Action::NONE) return;
+  const int32_t thr = saw::Controller::threshold(saw_cfg, in.flow_mgps);
+  const char* what = "?";
+  switch (act) {
     case saw::Action::NONE: return;
+    case saw::Action::HAND:
+      what = "hand";
+      Serial.println("# target: a lever was pressed during the pour: no stop press this shot");
+      break;
+    case saw::Action::NOT_PINNED:
+      what = "not_pinned";
+      Serial.printf("# target: threshold %.1f g reached at %.1f g, but this shot's start press is"
+                    " not a known 1Cup press of this run: no stop press\n", thr / 1000.0, in.yield_mg / 1000.0);
+      break;
     case saw::Action::PUMP_STOPPED:
-      Serial.printf("# target: %.1f g reached at %.1f g, but the pump was not running on both"
-                    " signals (display %s, flow %s): no stop press\n",
-                    saw_cfg.target_mg / 1000.0, in.yield_mg / 1000.0,
+      what = "pump_stopped";
+      Serial.printf("# target: threshold %.1f g reached at %.1f g, but the pump was not running on"
+                    " both signals (display %s, flow %s): no stop press\n",
+                    thr / 1000.0, in.yield_mg / 1000.0,
                     in.display_counting ? "yes" : "no", in.flow_counting ? "yes" : "no");
-      return;
+      break;
     case saw::Action::FIRE: {
       Serial.printf("# target: stop press at %.1f g, flow %.2f g/s (threshold %.1f g, target %.1f g)\n",
-                    in.yield_mg / 1000.0, in.flow_mgps / 1000.0,
-                    saw::Controller::threshold(saw_cfg, in.flow_mgps) / 1000.0,
+                    in.yield_mg / 1000.0, in.flow_mgps / 1000.0, thr / 1000.0,
                     saw_cfg.target_mg / 1000.0);
       press::Verdict v;
-      const int line = in.lever == 1 ? SwitchBank::ONE_CUP : SwitchBank::TWO_CUP;
-      if (!pressLever(line, Serial, &v))
+      if (!pressLever(SwitchBank::ONE_CUP, Serial, &v)) {
+        what = "refused";
         Serial.println("# target: the stop press was refused; the machine's own program ends the shot");
-      return;
+      } else {
+        what = press::isFault(v) ? "fault" : v == press::Verdict::PRESSED ? "pressed" : "not_seen";
+        if (press::isFault(v)) {
+          char f[256];
+          snprintf(f, sizeof f, "{\"ev\":\"target\",\"action\":\"fault\",\"verdict\":\"%s\"}",
+                   press::verdictName(v));
+          net.sendLive(f);
+          return;
+        }
+      }
+      break;
     }
   }
+  char f[96];
+  snprintf(f, sizeof f, "{\"ev\":\"target\",\"action\":\"%s\",\"yield_mg\":%ld}", what, (long)in.yield_mg);
+  net.sendLive(f);
 }
 
 void setup() {

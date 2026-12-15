@@ -11,6 +11,13 @@
 // independent signals: a stop press after the machine has stopped by itself
 // would START a new cycle. When anything is missing it does nothing, and the
 // machine's own program ends the shot as it would without the logger.
+//
+// The pump signals lag pump-off by up to DISPLAY_RISE_MS / FLOW_EDGE_MS, so a
+// press can still land just after the machine stopped by itself and start a
+// new cycle. Only the margin between the target and where the machine's own
+// program ends keeps that from happening (drive.md gives the number).
+// 1Cup only: JP2 stays open by decision, so a 2Cup press could not reach the
+// machine, and a fault on that line would latch and disable the 1Cup stop.
 
 namespace saw {
 
@@ -22,12 +29,24 @@ static constexpr uint8_t  CONFIRM_SAMPLES = 2;
 // A sample older than this when it is judged is not used: a stalled loop
 // would otherwise press on a weight that is already out of date.
 static constexpr uint32_t MAX_SAMPLE_AGE_MS = 300;
-// Flow outside this is not a pour (a cup lifted, a knock): no press on it.
+// Flow outside this is not a 1Cup pour (a cup lifted, a knock, a jump on
+// the scale): no press on it. 1Cup shots run ~1.4 to 2.3 g/s.
 static constexpr int32_t  MIN_FLOW_MGPS = 200;
-static constexpr int32_t  MAX_FLOW_MGPS = 10000;
-// The pump counts as running when the display's shot timer rose and a
-// flowmeter edge arrived within this.
-static constexpr uint32_t RUNNING_MS = 500;
+static constexpr int32_t  MAX_FLOW_MGPS = 5000;
+// The pump counts as running when the display's shot timer rose within
+// DISPLAY_RISE_MS (it rises every 100 ms) and a flowmeter edge was stamped
+// within FLOW_EDGE_MS (about 30 counted edges a second in a shot). A lost
+// frame or two makes it read "stopped": then no press, the safe side.
+static constexpr uint32_t DISPLAY_RISE_MS = 300;
+static constexpr uint32_t FLOW_EDGE_MS    = 250;
+// The press the shot is pinned to must lie this close before first drip
+// (19 recent 1Cup shots: 9.6 to 16 s), and within RUN_MATCH_MS of the start
+// of the display run that is counting: else it may be an older press (a
+// flush's stop press) and pressing that lever could start a cycle.
+static constexpr uint32_t LEAD_MAX_MS  = 25000;
+static constexpr int32_t  RUN_MATCH_MS = 1500;
+// The threshold must stay above this at the highest flow allowed.
+static constexpr int32_t  MIN_THRESHOLD_MG = 5000;
 
 // Saved settings. target_mg 0 = off.
 struct Config {
@@ -48,16 +67,40 @@ struct Inputs {
   uint32_t pour_start_ms;  // the detector's t=0 (backdated first drip)
   int32_t  yield_mg;       // weight in the cup, relative to the armed baseline
   int32_t  flow_mgps;      // the detector's current flow
-  uint8_t  lever;          // which lever started the pump: 1 = 1Cup, 2 = 2Cup, else none
-  bool     display_counting;  // the shot timer rose within RUNNING_MS
-  bool     flow_counting;     // a flowmeter edge within RUNNING_MS
+  uint8_t  lever;          // which lever the shot is pinned to: 1 = 1Cup, else not pressed
+  bool     lever_known;     // the pinned press lies within LEAD_MAX_MS of t=0
+  uint32_t lead_ms;         // that press to t=0
+  bool     run_known;       // the display has a counting run
+  int32_t  press_vs_run_ms; // the press time minus that run's start
+  bool     hand_pressed;    // a lever was pressed or read high after t=0
+  bool     display_counting;  // the shot timer rose within DISPLAY_RISE_MS
+  bool     flow_counting;     // a flowmeter edge within FLOW_EDGE_MS
 };
+
+// True when the press the shot is pinned to is this shot's own start press.
+inline bool leverIsThisShots(const Inputs& in) {
+  if (in.lever != 1 || !in.lever_known || in.lead_ms > LEAD_MAX_MS || !in.run_known) return false;
+  int32_t d = in.press_vs_run_ms;
+  return d <= RUN_MATCH_MS && d >= -RUN_MATCH_MS;
+}
+
+// A setting that could press at a nonsense weight is refused.
+inline bool configSane(const Config& c) {
+  if (c.target_mg == 0) return true;
+  if (c.target_mg < 10000 || c.target_mg > 100000) return false;
+  if (c.drip_mg < 0 || c.drip_mg > 5000 || c.lag_ms > 2000) return false;
+  return c.target_mg - c.drip_mg - (int32_t)(((int64_t)MAX_FLOW_MGPS * c.lag_ms) / 1000) >= MIN_THRESHOLD_MG;
+}
 
 enum class Action : uint8_t {
   NONE,              // keep watching
   FIRE,              // press `lever` now; nothing more this shot
   PUMP_STOPPED,      // the threshold was reached but the pump was not running
                      // on both signals: no press, nothing more this shot
+  HAND,              // a lever was pressed during the pour: the person is
+                     // stopping it; nothing more this shot
+  NOT_PINNED,        // the threshold was reached but the shot's start press
+                     // is not known to be a 1Cup press of this run: no press
 };
 
 class Controller {
@@ -75,13 +118,14 @@ public:
 
   Action step(const Config& c, const Inputs& in) {
     if (done || c.target_mg <= 0 || !in.pouring) { streak = 0; return Action::NONE; }
-    if (in.lever != 1 && in.lever != 2) { streak = 0; return Action::NONE; }
-    if (in.now_ms - in.sample_ms > MAX_SAMPLE_AGE_MS) return Action::NONE;   // keep the streak
+    if (in.hand_pressed) { done = true; return Action::HAND; }
+    if (in.now_ms - in.sample_ms > MAX_SAMPLE_AGE_MS) { streak = 0; return Action::NONE; }
     if (in.sample_ms - in.pour_start_ms < MIN_POUR_MS) { streak = 0; return Action::NONE; }
     if (in.flow_mgps < MIN_FLOW_MGPS || in.flow_mgps > MAX_FLOW_MGPS) { streak = 0; return Action::NONE; }
     if (in.yield_mg < threshold(c, in.flow_mgps)) { streak = 0; return Action::NONE; }
     if (++streak < CONFIRM_SAMPLES) return Action::NONE;
     done = true;
+    if (!leverIsThisShots(in)) return Action::NOT_PINNED;
     return in.display_counting && in.flow_counting ? Action::FIRE : Action::PUMP_STOPPED;
   }
 

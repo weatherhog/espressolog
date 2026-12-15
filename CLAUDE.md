@@ -19,7 +19,7 @@ Violating any of these is a bug, not a design choice.
 
 1. **Nothing actuates the machine except `press`, typed by a person at
    the machine, and the stop press of `target`, which only stops a 1Cup
-   or 2Cup shot a person started at the lever, while the pump runs** (and
+   shot a person started at the lever, while the pump runs** (and
    `selftest` on the bench, below). No machine signal is driven otherwise,
    and nothing we add joins two machine signals through a path the
    machine did not already have. The exceptions: a sense tap that is
@@ -28,6 +28,11 @@ Violating any of these is a bug, not a design choice.
    on the machine has passed; and the 2Cup pair while JP2 is fitted for a
    supervised `press` test (`docs/reference/drive.md`, "Jumpers"). The test is *does the machine still read what
    it would have read*, not an absolute current.
+   - "While the pump runs" means seen running on the display timer and the
+     flowmeter within the last 300 ms. A press can still land just after
+     the machine stopped by itself and start a new cycle; only a 1Cup
+     program ending at least 3 g above the target prevents that
+     (`docs/reference/drive.md`, "Stopping at a target weight").
    - How high-impedance: the J4 tap moves its node by **134 mV (2.9 %)**,
      checked against a meter; J2 by about 1 mV and J5 from 5.0 V to 4.20 V
      (16 %), both calculated.
@@ -38,7 +43,8 @@ Violating any of these is a bug, not a design choice.
      JP1 fitted the board can press 1Cup whenever the machine is on,
      unattended included: a relay pair shorted, or a bridge across it,
      starts a cycle and **reprograms 1Cup**, and nothing stops that but the
-     machine's power switch. A
+     machine's power switch. With JP3 fitted, a bridge from R7 pad 1 to
+     R40 pad 2 is a Steam press. A
      disable that only cuts a control input does not count: it does not
      survive the controlled part failing short. An open jumper is a visible
      mechanical barrier, not an impossibility: a shunt fitted in error or a
@@ -116,6 +122,9 @@ pins and connects to nothing.
   while the machine is brewing.** An agent builds firmware and never
   flashes it; the person at the machine does. Nothing checks that a person
   typed `press`: an agent never sends it.
+- **`target` is a saved setting.** A board with a target set presses 1Cup
+  on every 1Cup shot, for anyone who uses the machine, and nothing in the
+  shot record says a shot was stopped by the logger.
 - **`display off`, `switches off` and `flow off` are saved settings.** A
   board left with them off logs shots without machine data, and without
   the display or switch tap the brew guard is weakened: with `switches

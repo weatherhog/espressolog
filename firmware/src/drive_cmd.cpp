@@ -368,6 +368,8 @@ static const char* pressRefusal(uint32_t now) {
   return nullptr;
 }
 
+const char* pressBlocked(uint32_t now_ms) { return pressRefusal(now_ms); }
+
 // `press 1cup` | `press 2cup` | `press status`
 void runPress(Stream& out, const String& arg) {
   String a = arg; a.trim();

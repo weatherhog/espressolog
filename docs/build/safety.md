@@ -78,8 +78,8 @@ no shunt, no analyser channel. On the PCB it crosses the board like `+`.
 - So anything that connects J2's position 1 (+5 V) to one of the four
   lever lines is a press, and if it stays, a reprogram.
 - **The drive stage on the board can make that connection**, which is its
-  purpose. It is kept from it by open jumpers in series with its outputs,
-  JP1 and JP2:
+  purpose. Jumpers in series with its outputs, JP1 and JP2, decide
+  whether it can:
   - JP2 stays open, except during a supervised `press` test. JP1 stays
     fitted, with JP3, once the `press` test on the machine has passed:
     the owner's decision, so the logger can stop 1Cup shots. **With JP1
@@ -96,8 +96,13 @@ no shunt, no analyser channel. On the PCB it crosses the board like `+`.
     whatever its input does, so only the jumper in series with the output
     counts ([drive](../reference/drive.md#jumpers)).
 - With the jumpers fitted, several failures would hold a lever line and
-  nothing stops them ([drive](../reference/drive.md#not-mitigated)). Only the
-  `press` test fits them, with a person at the machine.
+  nothing stops them ([drive](../reference/drive.md#not-mitigated)). JP1
+  stays fitted by decision; JP2 is fitted only for a `press` test, with a
+  person at the machine.
+- **With a target set, do not stop a 1Cup shot at the lever**: if the
+  logger has stopped it already, the press starts a new cycle
+  ([drive](../reference/drive.md#stopping-at-a-target-weight-target)). And
+  the 1Cup program must end at least 3 g above the target.
 - The front buttons have the same kind of hazard for anything that would
   ever press them: holding the right-hand one alone for 3 s is a factory
   reset. Nothing on this board touches them.

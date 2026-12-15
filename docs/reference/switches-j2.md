@@ -18,10 +18,11 @@ drip.
   Anything that can hold a line can do this silently.
 - **J2 position 1 is +5 V.** It shares the plug with the four lever lines,
   2.5 mm from the nearest. A bridge from it to a line is a lever press.
-- **The logger senses, and presses only by command.** Drive hardware is on
-  the logger board behind an open jumper in series with its output. Only
-  `press`, typed by a person at the machine with one output jumper fitted,
-  drives a lever line (invariant 1 in [`CLAUDE.md`](../../CLAUDE.md);
+- **The logger senses, and presses 1Cup to stop a shot.** Drive hardware
+  is on the logger board behind jumpers in series with its outputs; the
+  1Cup one stays fitted. Only `press`, typed by a person at the machine,
+  and the stop press of `target`, which stops a 1Cup shot a person started,
+  drive a lever line (invariant 1 in [`CLAUDE.md`](../../CLAUDE.md);
   [drive](drive.md#pressing-a-lever-press)).
 
 Grades used below: **measured**, **datasheet**, **observed** (seen, not

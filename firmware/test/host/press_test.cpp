@@ -198,17 +198,35 @@ int main() {
   // 16. The per-press check report: gap, delay, and when it is inconclusive.
   {
     QTrace c1[2] = { pulse(65, 219607), pulse(65, 227457) };
-    LineCheck a = lineCheck(c1, pulse(402, 224013), lineFallMaxUs(true));
-    assert(a.known && a.gap_us == 7850 && a.delay_us == 4406 && !a.inconclusive);
+    LineCheck a = lineCheck(c1, pulse(402, 224013), lineFallMaxUs(true), lineFallMinUs(true));
+    assert(a.known && a.gap_us == 7850 && a.delay_us == 4406 && !a.inconclusive && !a.dip && !a.odd);
     // A 2Cup press whose pulses end 1.0 ms apart: a short would fall at
     // 1.0 + 3.2 = 4.2 ms, under the 4.5 ms limit, so the press cannot tell.
     QTrace n[2] = { pulse(65, 221000), pulse(65, 222000) };
-    LineCheck b = lineCheck(n, pulse(640, 224200), lineFallMaxUs(false));
+    LineCheck b = lineCheck(n, pulse(640, 224200), lineFallMaxUs(false), lineFallMinUs(false));
     assert(b.known && b.gap_us == 1000 && b.delay_us == 3200 && b.inconclusive);
     QTrace order[2] = { pulse(65, 222000), pulse(65, 221000) };   // the second channel ends first
-    LineCheck c = lineCheck(order, pulse(640, 224200), lineFallMaxUs(false));
+    LineCheck c = lineCheck(order, pulse(640, 224200), lineFallMaxUs(false), lineFallMinUs(false));
     assert(c.gap_us == 1000 && c.delay_us == 3200);
-    assert(!lineCheck(c1, QTrace(), L1).known);
+    assert(!lineCheck(c1, QTrace(), L1, 4000).known);
+    // The case the flag exists for: the same 1.0 ms gap with a shorted first
+    // relay. The line falls 3.2 ms after the SECOND relay, 4.2 ms after the
+    // first: PRESSED under 4.5 ms, and the flag must still be up.
+    LineCheck sh = lineCheck(n, pulse(640, 222000 + 3200), lineFallMaxUs(false), lineFallMinUs(false));
+    assert(judge(n, gate, quiet, pulse(640, 222000 + 3200), false, false, false, lineFallMaxUs(false)) == Verdict::PRESSED);
+    assert(sh.inconclusive);
+    // A measured 2Cup press (gap 2.7 ms) is conclusive.
+    QTrace m2[2] = { pulse(65, 220691), pulse(65, 223410) };
+    assert(!lineCheck(m2, pulse(640, 223893), lineFallMaxUs(false), lineFallMinUs(false)).inconclusive);
+    // A dip while high: the line "fell" before either relay opened.
+    QTrace dipl; dipl.feed(true, 500); dipl.feed(false, 100000); dipl.feed(true, 100200); dipl.feed(false, 224000);
+    LineCheck d = lineCheck(c1, dipl, L1, 4000);
+    assert(d.known && d.dip && !d.odd);
+    // A delay over the limit is odd (and LINE HELD).
+    assert(lineCheck(c1, pulse(402, 219607 + 9000), L1, 4000).odd);
+    // A line that rose and never fell: no report.
+    QTrace up; up.feed(true, 500);
+    assert(!lineCheck(c1, up, L1, 4000).known);
   }
   printf("16. line check report OK\n");
 

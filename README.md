@@ -9,7 +9,7 @@ small Go service that stores them in SQLite and serves a PWA.
 
 ![Shot log with three curves overlaid](docs/images/shots.png)
 
-**It logs, and stops 2Cup shots at a weight.** Every tap on a machine signal is
+**It logs, and is starting to stop 2Cup shots at a weight.** Every tap on a machine signal is
 high-impedance and read-only. The circuit board also has a stage that can
 press the brew levers, behind jumpers. The firmware has a bench test for
 it, a `press` command that a person at the machine types, and `target`,

@@ -204,6 +204,35 @@ int main() {
     printf("14. sane settings OK\n");
   }
 
+  // 15. The 2Cup scale jump: 14 g at ~10 g/s 6 s in, then the flow window
+  // falls back under 5 g/s while the weight sits at the top. A low target
+  // must not fire on it; a real crossing after the hold still does.
+  {
+    Config low; low.target_mg = 18000;
+    Controller k; k.newShot();
+    assert(k.step(low, pour(6000, 9000 + 7000, 10000)) == Action::NONE);   // the jump, over the band
+    assert(k.step(low, pour(6400, 23000, 4800)) == Action::NONE);         // top, flow back in band
+    assert(k.step(low, pour(6500, 25500, 4500)) == Action::NONE);
+    assert(k.step(low, pour(7000, 25000, 3000)) == Action::NONE);
+    assert(!k.finished());
+    assert(k.step(low, pour(7600, 25000, 1500)) == Action::NONE);         // hold over: first sample
+    assert(k.step(low, pour(7700, 25200, 1500)) == Action::FIRE);
+    // Without a jump the same samples fire at once.
+    Controller j; j.newShot();
+    assert(j.step(low, pour(6400, 23000, 4800)) == Action::NONE);
+    assert(j.step(low, pour(6500, 25500, 4500)) == Action::FIRE);
+  }
+  {
+    // A jump at 4.5 s, before MIN_POUR_MS, is still held off after 5 s.
+    Config low; low.target_mg = 18000;
+    Controller k; k.newShot();
+    assert(k.step(low, pour(4500, 16000, 10000)) == Action::NONE);
+    assert(k.step(low, pour(5100, 25500, 4500)) == Action::NONE);
+    assert(k.step(low, pour(5200, 25500, 4400)) == Action::NONE);
+    assert(!k.finished());
+  }
+  printf("15. scale jump held off OK\n");
+
   printf("stop_at_weight_test: all OK\n");
   return 0;
 }

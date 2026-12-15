@@ -155,7 +155,8 @@ out cold before it.
 - Some single solder bridges around the one-shots and the LED drivers arm
   the drive stage or light a relay and cannot be found by a static check
   ([drive](../reference/drive.md#solder-bridges)). They cannot reach the
-  machine while JP1 and JP2 are open. With JP3 fitted, the
+  machine while JP1 and JP2 are open; with JP2 fitted, as in service, the
+  2Cup channel's bridges reach it on a press. With JP3 fitted, the
   R7 pad 1 to R40 pad 2 bridge is a Steam press.
 
 ## In use

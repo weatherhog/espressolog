@@ -3,16 +3,17 @@
 The circuit that lets the logger press the 1Cup or 2Cup lever
 electrically: what it consists of, why each part is there, how it is kept
 from acting, and how it can fail. It is the hardware for stopping a shot
-at a target weight, which is not built. Pressing a lever by command is
-[built](#pressing-a-lever-press) and under test.
+at a target weight. Both are built and untested on the machine:
+[pressing a lever](#pressing-a-lever-press) by command, and
+[stopping at a target weight](#stopping-at-a-target-weight-target).
 
 **Nothing here is in service.** The PCB carries the circuit
 ([`hardware/pcb/README.md`](../../hardware/pcb/README.md)). One board has
 all of it fitted, gate included, and was bench-tested cold off the machine
 ([the gate](#the-gate-proposed)). Whenever such a board is on the machine,
-its output jumpers (JP1, JP2) and its LED jumper (JP3) are open, so it
-cannot press anything (invariant 1), except while a person at the machine
-tests [`press`](#pressing-a-lever-press). The bench procedure for a built board is
+its 2Cup output jumper (JP2) is open. Its 1Cup output jumper (JP1) and
+LED jumper (JP3) stay fitted once the `press` test on the machine has
+passed, so it can press 1Cup ([jumpers](#jumpers), invariant 1). The bench procedure for a built board is
 [`drive-bench.md`](../build/drive-bench.md). What a press has to look like, seen
 from the machine, is in [switches](switches-j2.md), "Pressing a lever
 electrically"; the pins are in [board](board.md).
@@ -266,16 +267,17 @@ each of five pulses, on a meter's continuity beep.
 **The gate chip and its readback resistor (R36) go in or come out
 together**: with the resistor fitted and the chip out, the readback pin,
 if firmware ever set it as an output, would hold the arm net high through
-1 kΩ. On the machine either pair is allowed; the open jumpers are what
-invariant 1 requires. What each costs:
+1 kΩ. On the machine either pair is allowed; `press` and `target` need
+both in. What each costs:
 
 - **Both out** (the silk's `U3 + R36 OUT`): the arm net's 10 kΩ holds all
   four drive channels in reset. That is a barrier in hardware that holds
   whatever the firmware does and whatever is fitted on JP1 to JP3.
 - **Both in**: the gate's `Q` holds the arm net low, and the gate itself
   sits in reset through GPIO38's 10 kΩ until firmware raises it. A firmware
-  fault or a gate stuck high arms the channels, and the open jumpers are
-  the only barrier left. The one board built runs this way.
+  fault or a gate stuck high arms the channels, and on 1Cup, with JP1
+  fitted for good, nothing is left but the relays. The one board built
+  runs this way.
 
 Dropping the gate for good means a wire from GPIO38 to the arm net, a
 firmware change, and removing the gate's readback resistor. Fitting a
@@ -296,9 +298,25 @@ do; 10 kΩ against the pin's internal pull-down gives about 2.7 V, only
 
 | Jumper | Where | On the machine |
 |---|---|---|
-| (a1), JP1 | between J2 position 1 and the 1Cup relay pair | **open**, except while a person at the machine tests `press 1cup` |
+| (a1), JP1 | between J2 position 1 and the 1Cup relay pair | **fitted for good** once the `press` test on the machine has passed (owner's decision), so `target` can stop 1Cup shots; open until then |
 | (a2), JP2 | between J2 position 1 and the 2Cup relay pair | **open**, except while a person at the machine tests `press 2cup` |
-| (b), JP3 | the LED supply, shared | **open**, except on the bench and during a `press` test |
+| (b), JP3 | the LED supply, shared | fitted with JP1; on the bench and for a `press` test otherwise |
+
+**What JP1 fitted for good means.** The board can press 1Cup whenever the
+machine is on, nobody there included. Two relays in series, the gate, the
+hardware timer and the firmware's checks stand between a fault and a
+press. LINE HELD on a 1Cup press catches only a short of U4, the relay
+whose pulse ends first; a shorted U5 lets the line fall with U4 and goes
+unseen, and LINE EARLY cannot catch it (the relays take milliseconds to
+turn on, the triggers fire microseconds apart). So half the first
+failures stay hidden in service; the next failure then holds 1Cup high
+with no press at all. A test that fires each relay alone is the unbuilt
+[`drivetest`](#not-built).
+What nothing stops: both relays shorted, or a solder bridge across the
+pair, holds the 1Cup line high. The machine then starts a cycle and,
+after 2 s, **reprograms the 1Cup volume** without telling anyone. With JP3
+fitted, a bridge at R7 pad 1 to R40 pad 2 is a Steam press. The machine's
+power switch off ends all of it.
 
 - **Only a jumper in series with the output survives a relay failing
   short.** Cutting the LED supply or the trigger does not.
@@ -311,8 +329,9 @@ do; 10 kΩ against the pin's internal pull-down gives about 2.7 V, only
   returns to the machine: with (b) fitted, one solder bridge on the PCB
   (R7 pad 1 to R40 pad 2) puts 3V3 on the Steam line, past both output
   jumpers. The output jumpers go on last, at the machine, one at a time, for a
-  supervised `press` test ([testing it](#testing-it-on-the-machine)). A
-  real press needs (b) fitted at the machine as well.
+  supervised `press` test ([testing it](#testing-it-on-the-machine)); after
+  it JP1 and (b) stay on. A real press needs (b) fitted at the machine as
+  well.
 - Putting the output jumpers on the position-1 side has a cost: the
   machine's live 5 V then reaches a bare header pin on the board.
 - (b) open proves nothing about firmware: a fault that would fire a
@@ -410,8 +429,9 @@ in service.
 ### Solder bridges
 
 Bridges between neighbouring pins of the chip sockets and transistor
-legs. With the output jumpers open none of these reaches the machine, but
-most cannot be seen by a static check: an armed board and a held one-shot
+legs. With the output jumpers open none of these reaches the machine;
+with JP1 fitted the 1Cup channel's do, on a press. Most
+cannot be seen by a static check: an armed board and a held one-shot
 look normal while nothing fires. Inspect under a loupe. The bridge-prone
 pairs of the PCB's routing, some of which do matter with jumpers fitted,
 are listed in [`hardware/pcb/README.md`](../../hardware/pcb/README.md).
@@ -439,7 +459,8 @@ find an armed net or a one-shot that would hold.
 
 `press 1cup` and `press 2cup` (firmware 0.18.0) press one lever line once.
 They are typed on the serial console by a person at the machine. Nothing
-calls them by itself: no controller, no schedule, nothing at boot. A press
+calls them by itself: no schedule, nothing at boot. The one caller
+besides the person is the stop press of [`target`](#stopping-at-a-target-weight-target). A press
 reaches the machine only with that line's output jumper (JP1 for 1Cup, JP2
 for 2Cup) and JP3 fitted; with them open the command runs the same and
 reports NOT SEEN. `press status` runs the same refusal checks as the
@@ -547,7 +568,92 @@ measured, and if a sound press reports LINE HELD, that bound is wrong.
    prints: it is the relay pair's overlap, not measured before.
 4. **Machine off. JP1 off, JP2 on**; meter JP2's board-side post to J2
    position 3 (2Cup) open, and the same with `press 2cup`.
-5. **Machine off. JP1, JP2 and JP3 off**, and each meters open.
+5. **Machine off. JP2 off** and meters open. If steps 3 and 4 passed,
+   JP1 goes back on, with the step-3 meter check first, and stays fitted
+   with JP3; otherwise JP1 and JP3 come off too.
+
+## Stopping at a target weight (`target`)
+
+`target 36` (firmware 0.19.0) makes the logger stop **1Cup** shots at
+about 36 g in the cup, by pressing the 1Cup lever again. The person still
+starts every shot at the lever; the logger only stops it. 2Cup shots are
+never pressed: JP2 stays open, so the press could not reach the machine,
+and a fault on that line would latch and disable the 1Cup stop. `target
+off` turns it off; `target drip <g>` and `target lag <ms>` tune it;
+`target` and `status` show it, with whether a press could go ahead now.
+The settings are saved, and refused while a shot or the pump runs (a
+flash write, invariant 2). **A saved target presses 1Cup on every 1Cup
+shot, for anyone who uses the machine.** The stop press is a `press`: the
+same refusals, bounds and fault latch.
+
+**When it presses**, on a yield-scale sample, all of these:
+
+- a target is set, and the detector is in a pour;
+- the pour is pinned to a 1Cup press the switch tap saw, at most 25 s
+  before the first drip and within 1.5 s of the start of the display run
+  that is counting: an older press, such as a flush's stop press, is not
+  this shot's and is never pressed again;
+- no lever was pressed after the first drip, and no lever line is high:
+  a person stopping the shot by hand ends it for this shot;
+- at least 5 s since the first drip;
+- the flow is between 0.2 and 5 g/s (1Cup shots run 1.4 to 2.3 g/s), and
+  the sample is under 300 ms old;
+- the weight is at or over the threshold on two fresh samples in a row,
+  where threshold = target − (flow × lag) − drip;
+- **the pump is still running on two signals: the display's shot timer
+  rose within 300 ms, and a flowmeter edge was stamped within 250 ms.**
+
+It acts at most once per shot, and logs each outcome on the serial
+console and as a `target` event on the live stream (a press fault with its
+verdict). If a check fails at the threshold it does not press. **When
+anything is missing it does nothing, and the machine's own program ends
+the shot.**
+
+**What can still go wrong: a press just after the machine stopped by
+itself starts a new cycle.** The two pump signals trail pump-off by up to
+about 0.3 s, so a threshold reached in that time still presses an idle
+machine, and the cup gets a second full program. Nothing detects that
+afterwards. Only margin prevents it: **set the 1Cup program to end at
+least 3 g above the target** (inferred from flow up to 2.3 g/s over the
+0.3 s, a 0.1 s confirming sample, the machine's latch and the drip spread).
+Today the program ends at 36.9 to 40.3 g, so for `target 36` reprogram
+1Cup longer first.
+
+**Do not stop a 1Cup shot at the lever while a target is set.** If the
+logger has already stopped it, the press starts a new cycle. If the
+person presses first, the logger sees it and does not press.
+
+- **drip**, default 0.4 g: `yield_final_g − yield_at_stop_g` on 23 1Cup
+  shots stopped by the machine's own program, 2026-12-08 to 12-15, read
+  from the server: 0.2 to 0.8 g, median 0.4. Those shots ended at 36.9 to
+  40.3 g, median 38.2. Both are measured from the detector's flat stop,
+  not from pump-off, which comes earlier; what reaches the cup between
+  pump-off and the flat stop falls to **lag**. [Shot
+  detection](shot-detection.md#overshoot-after-the-stop) gives +0.20 g two
+  seconds after the flat stop, on another set of shots; the 0.4 g reads
+  later and includes the load cell's drift.
+- **lag**, default 500 ms: from the scale reading to the pump stopping
+  (Bluetooth, the scale's filter, the loop, the press). Assumed; the first
+  shots tune it. Settings where the threshold could fall under 5 g at
+  5 g/s are refused.
+- Not stored in the shot record: whether the logger stopped a shot, and
+  the target. Yields and stop times with a target on and off are not
+  comparable, and only the firmware version (0.19.0 or later) hints at it.
+  A record field needs a new format version and the server deployed first.
+- Showing the `target` event in the web app is not built.
+- Not tested on the machine.
+
+### Testing it on the machine
+
+After the `press` test has passed and JP1 and JP3 are fitted:
+
+1. Reprogram 1Cup to end well above the target (at least 3 g).
+2. `target 36`; `target` shows the setting and `press now: ready`.
+3. Pull a 1Cup shot and stand at the lever. Do not stop it by hand unless
+   the logger does not stop it by about 38 g.
+4. Record the yield the shot ends at and the `# target` and `# press`
+   lines. A consistent error is `lag`: raise it if shots end above the
+   target.
 
 ## Not built
 
@@ -638,6 +744,5 @@ measured, and if a sound press reports LINE HELD, that bound is wrong.
   and up to eight pins against four free. Its attraction is that the
   display would confirm every step. Which end of the display link sends
   the button frame is not recorded.
-- Whether to fit the output jumpers at all. The noise-floor result
-  ([shot detection](shot-detection.md)) leaves it open how much a
-  controller could gain.
+- Whether a controller beyond stopping at a weight gains anything. The
+  noise-floor result ([shot detection](shot-detection.md)) leaves it open.

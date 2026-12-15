@@ -368,6 +368,8 @@ static const char* pressRefusal(uint32_t now) {
   return nullptr;
 }
 
+const char* pressBlocked(uint32_t now_ms) { return pressRefusal(now_ms); }
+
 // `press 1cup` | `press 2cup` | `press status`
 void runPress(Stream& out, const String& arg) {
   String a = arg; a.trim();
@@ -385,6 +387,15 @@ void runPress(Stream& out, const String& arg) {
   if (a == "1cup") line = SwitchBank::ONE_CUP;
   else if (a == "2cup") line = SwitchBank::TWO_CUP;
   else { out.println("# press: REFUSED -- `press 1cup` or `press 2cup`"); return; }
+  press::Verdict v;
+  pressLever(line, out, &v);
+}
+
+// One press of `line` (SwitchBank::ONE_CUP or TWO_CUP): `press` and the
+// stop press of `target` (main.cpp). Returns false when it refused and
+// drove nothing; otherwise true with the verdict in *v_out.
+bool pressLever(int line, Stream& out, press::Verdict* v_out) {
+  const char* lname = line == SwitchBank::ONE_CUP ? "1cup" : "2cup";
   const int ch0 = line == SwitchBank::ONE_CUP ? 0 : 2;   // DRIVE_CH: 1Cup = 0,1; 2Cup = 2,3
   const int oth = line == SwitchBank::ONE_CUP ? 2 : 0;
   const uint8_t sense_pin = SW_PINS[line];
@@ -392,12 +403,12 @@ void runPress(Stream& out, const String& arg) {
   const uint32_t now = millis();
   if (const char* why = pressRefusal(now)) {
     out.printf("# press: REFUSED -- %s\n", why);
-    return;
+    return false;
   }
   if (!pressBackstopArm()) {
     pressBackstopDisarm();
     out.println("# press: REFUSED -- the backstop timer could not be set up");
-    return;
+    return false;
   }
 
   driveRelease();
@@ -413,7 +424,8 @@ void runPress(Stream& out, const String& arg) {
     pressBackstopDisarm();
     press_guard.noteResult(press::Verdict::NOT_IDLE);
     out.printf("# press: %s\n", press::verdictName(press::Verdict::NOT_IDLE));
-    return;
+    *v_out = press::Verdict::NOT_IDLE;
+    return true;
   }
 
   press_guard.noteFired(now);
@@ -430,7 +442,8 @@ void runPress(Stream& out, const String& arg) {
     pressBackstopDisarm();
     press_guard.noteResult(press::Verdict::GATE_NO_FIRE);
     out.printf("# press: %s\n", press::verdictName(press::Verdict::GATE_NO_FIRE));
-    return;
+    *v_out = press::Verdict::GATE_NO_FIRE;
+    return true;
   }
 
   QTrace drive[2], other[2], gate, sense;
@@ -481,7 +494,7 @@ void runPress(Stream& out, const String& arg) {
 
   press::Verdict v = press::judge(drive, gate, other, sense, held, press_backstop_fired, other_lever);
   press_guard.noteResult(v);
-  out.printf("# press %s: %s\n", a.c_str(), press::verdictName(v));
+  out.printf("# press %s: %s\n", lname, press::verdictName(v));
   printTrace(out, DRIVE_CH[ch0].name, drive[0]);
   printTrace(out, DRIVE_CH[ch0 + 1].name, drive[1]);
   printTrace(out, "lever line", sense);
@@ -491,4 +504,6 @@ void runPress(Stream& out, const String& arg) {
     out.println("# press: further presses refused until reboot. If the machine started a"
                 " cycle, stop it at the lever.");
   noteLoopBlocked();
+  *v_out = v;
+  return true;
 }

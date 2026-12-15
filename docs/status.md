@@ -3,10 +3,11 @@
 What is built, what has been tested and how, what is open, and what comes
 next. As of 2026-12-14.
 
-The project logs; it does not control. The logger records each shot of one
+The project logs, and is starting to stop 1Cup shots at a weight
+(`target`, untested). The logger records each shot of one
 Ascaso Dream PID: the weight curve from a scale under the cup, the dose from
-a second scale, and what the machine itself reports. It is designed never to
-change what the machine does: every tap is read-only. Fitting it has
+a second scale, and what the machine itself reports. Every tap is
+read-only; only the drive stage presses a lever. Fitting it has
 nonetheless disturbed the machine four times, and its cables are not
 protected against a fault ([safety](build/safety.md)).
 
@@ -26,8 +27,8 @@ In daily use on one machine:
 | Flowmeter pulses | counted and stored | the counting path counts a known pulse train exactly (`selftest`); a real count can miss pulses when the buffer overflows, unflagged, or include edges that are not flow; it counts both edges of each sensor period, about 1.8 per sensor pulse, and **what a count means in a shot is unresolved**, below |
 | Room temperature and humidity from Home Assistant | in use | Go tests |
 
-The firmware on the board is 0.17.1; 0.18.0 adds `press` and is not
-flashed yet.
+The firmware on the board is 0.17.1; 0.18.0 adds `press` and 0.19.0
+`target`, neither flashed yet.
 
 **The hardware:** a hand-wired prototype carried the sense circuit on the
 machine and logged every shot from 2026-11-13 to 2026-12-14. This repository does
@@ -69,9 +70,9 @@ that each shot arrives.
 
 ## What does not exist
 
-- Anything that presses a lever by itself. The firmware has a bench
-  command for the drive stage and `press`, which a person at the machine
-  types; its test on the machine has not been run
+- Anything that starts a shot by itself. The logger presses a lever only
+  for `press`, typed by a person, and to stop a 1Cup shot at a target
+  weight; neither is tested on the machine
   ([drive](reference/drive.md#pressing-a-lever-press)).
 - MQTT, over-the-air update, authentication.
 - A way to create a grind epoch (after the burrs have been out) other than
@@ -149,9 +150,9 @@ drop the gate, the gate's timing, the readback resistor value
 **3. The flowmeter experiments**, the valve run first. Until then no
 calibration is worth fitting.
 
-**4. Stop at a target weight**, by pressing the lever a second time. A
-press by command exists (`press`), and testing it on the machine comes
-first. Skipped or accepted before it, by decision:
+**4. Stop at a target weight**, by pressing the lever a second time.
+Built (`target`, [drive](reference/drive.md#stopping-at-a-target-weight-target)),
+not tested on the machine; testing `press` comes first. Skipped or accepted before it, by decision:
 
 - an on-machine self-test of the drive stage, which is not built and whose
   present design has known defects ([drive](reference/drive.md#not-built));

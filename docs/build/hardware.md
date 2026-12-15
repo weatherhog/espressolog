@@ -17,7 +17,8 @@ timer chips (U1, U2) and relays (U4 to U7) fitted. It hung once
 signals running through the board), the OUT cables and steps 1, 6 and 7 of
 the metering are untried. The drive stage passed its bench test once, cold, off the machine
 ([drive](../reference/drive.md#the-gate-proposed)); on the machine it sits
-behind open JP1 to JP3. Soldering,
+behind open JP1 to JP3 until the `press` test, after which JP1 and JP3
+stay fitted ([drive](../reference/drive.md#jumpers)). Soldering,
 inspection and metering steps 0 and 2 to 5 have been done once; treat
 every other step below as untested.
 
@@ -239,7 +240,8 @@ Then:
    closes.
 7. **The four jumper headers get no shunt.** JP1 (`a1`) and JP2 (`a2`) are
    in series with the relay outputs, JP3 (`b`) feeds the relay LEDs, JP4 is
-   for `selftest`. All four are open on the machine.
+   for `selftest`. All four are open until the `press` test on the machine;
+   after it JP1 and JP3 stay fitted.
 8. Leave out everything in "Not fitted" above.
 
 ### Inspection
@@ -313,7 +315,9 @@ On a bare board only the pass-through and no-bridge readings of steps 2 and
 3 apply; the divider readings come out open.
 
 **0. The jumpers are open.** Each of JP1, JP2, JP3 and JP4 reads open
-across its two posts. J22 pin 1 reads open to U4 pad 8 and to U6 pad 8.
+across its two posts. On a board whose JP1 and JP3 are fitted for good,
+take them off for this metering and refit them last, after the step-3
+meter check in [drive](../reference/drive.md#testing-it-on-the-machine). J22 pin 1 reads open to U4 pad 8 and to U6 pad 8.
 
 **1. Each OUT cable, on this board.** Plug its two ends into that
 connector's own IN and OUT headers, with no harness and no machine. A
@@ -476,16 +480,17 @@ described in this repository.
 ## The drive stage
 
 It is populated so that the layout is tested before the box is closed, and
-it stays unable to conduct: JP1 and JP2 open. Its bench procedure, off the
-machine, is in [`drive-bench.md`](drive-bench.md). JP3 is fitted for
-that test and for a supervised `press` test, and is off otherwise.
-JP1 and JP2 are fitted only for a supervised `press` test, one at a time
-([drive](../reference/drive.md#testing-it-on-the-machine)).
+it stays unable to conduct until the `press` test on the machine: JP1 and
+JP2 open. Its bench procedure, off the machine, is in
+[`drive-bench.md`](drive-bench.md). JP1 and JP2 are fitted for a
+supervised `press` test, one at a time
+([drive](../reference/drive.md#testing-it-on-the-machine)); after it JP1
+and JP3 stay fitted ([drive](../reference/drive.md#jumpers)).
 
 - The bench test needs U3 and R36 fitted, together. On the machine they
   may stay or come out, but together
   ([drive](../reference/drive.md#the-gate-proposed)); `press` needs them
-  in. JP3 comes off after every test.
+  in. JP3 stays fitted with JP1.
 - The `drive` command refuses to run with the display or flow tap on.
   Turn both back on afterwards and check with `status`.
 - Before a bench run, `drive status` must print `Q(GPIO11)` for channel 1.

@@ -80,9 +80,8 @@ idle high and the firmware reports zero frames
 The drive stage ([drive](drive.md)) presses a lever line through two
 photoMOS relays in series, each fired by its own one-shot channel. It is
 on the PCB. **On
-the machine its output jumpers stay open, so nothing it drives reaches a
-lever**, except while a person at the machine tests `press`
-([drive](drive.md#pressing-a-lever-press)). The gate chip may be fitted on
+the machine JP2 stays open; JP1 stays fitted after the `press` test, so
+the board can press 1Cup** ([drive](drive.md#jumpers)). The gate chip may be fitted on
 the machine; `press` needs it. It is bench-tested off the machine with the `drive`
 command, with the gate chip and its readback resistor fitted
 ([`drive-bench.md`](../build/drive-bench.md)).

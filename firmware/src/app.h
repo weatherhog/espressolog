@@ -118,6 +118,13 @@ void driveRelease(int no_pd_pin = -1);
 void runDrive(Stream& out, const String& arg);
 void runPress(Stream& out, const String& arg);
 bool pressRecent(uint32_t now_ms);
+const char* pressBlocked(uint32_t now_ms);   // nullptr = a press may go ahead
+namespace press { enum class Verdict : uint8_t; }
+bool pressLever(int line, Stream& out, press::Verdict* v);
+#include "stop_at_weight.h"
+extern saw::Config saw_cfg;
+void runTarget(Stream& out, const String& arg);
+void printTarget(Stream& out);
 void sampleSwitches();
 bool displayFresh();
 

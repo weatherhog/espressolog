@@ -58,6 +58,7 @@ firmware/test/host/live_display_test
 firmware/test/host/pulse_log_test
 firmware/test/host/drive_bench_test
 firmware/test/host/press_test
+firmware/test/host/stop_at_weight_test
 firmware/test/host/pump_run_test
 firmware/test/host/spool_test
 firmware/test/host/detector_trace_test

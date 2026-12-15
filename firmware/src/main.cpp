@@ -4,6 +4,7 @@
 // commands `selftest` and `drive` are described where they are defined.
 
 #include "app.h"
+#include "press.h"
 
 // The PWA trusts machine timers from 0.16.1 up (web/src/shotTime.js), so a
 // version at or above that must carry the timer fix. For builds reporting
@@ -11,7 +12,7 @@
 // command reads the 1Cup photoMOS 1 Q on (GPIO1 or GPIO11): `drive status`
 // prints the pin. Earlier builds read GPIO1; 0.15.2 and 0.16.1 onward read
 // GPIO11.
-const char* FIRMWARE_VERSION = "0.18.0";
+const char* FIRMWARE_VERSION = "0.19.0";
 const char* DETECTOR_VERSION = "0a.9";
 
 ScaleManager scales;
@@ -578,6 +579,90 @@ static void pollSwitches() {
   }
 }
 
+// ---- stop at a target weight (stop_at_weight.h; drive.md) ---------------------
+saw::Config saw_cfg;
+static saw::Controller saw_ctl;
+
+void printTarget(Stream& out) {
+  if (saw_cfg.target_mg <= 0) { out.println("# target: off ('target <g>' to stop 1Cup/2Cup shots at a weight)"); return; }
+  out.printf("# target: %.1f g (drip %.1f g, lag %lu ms) -- needs the output jumper and JP3 fitted to reach the machine\n",
+             saw_cfg.target_mg / 1000.0, saw_cfg.drip_mg / 1000.0, (unsigned long)saw_cfg.lag_ms);
+}
+
+// `target` | `target <g>` | `target off` | `target drip <g>` | `target lag <ms>`
+void runTarget(Stream& out, const String& arg) {
+  String a = arg; a.trim();
+  if (a == "") { printTarget(out); return; }
+  // A setting is a flash write: never during a shot (invariant 2).
+  if (detector.state() == ShotState::POURING || detector.state() == ShotState::SETTLING || machineBusy()) {
+    out.println("# target: REFUSED -- not while a shot or the pump runs (a flash write)");
+    return;
+  }
+  int sp = a.indexOf(' ');
+  String key = sp < 0 ? a : a.substring(0, sp);
+  String val = sp < 0 ? "" : a.substring(sp + 1); val.trim();
+  saw::Config c = saw_cfg;
+  if (key == "off" && val == "") c.target_mg = 0;
+  else if (key == "drip" && val.length()) c.drip_mg = (int32_t)lroundf(val.toFloat() * 1000.0f);
+  else if (key == "lag" && val.length() && isAllDigits(val)) c.lag_ms = (uint32_t)val.toInt();
+  else if (val == "" && key.length()) c.target_mg = (int32_t)lroundf(key.toFloat() * 1000.0f);
+  else { out.println("# target <g> | target off | target drip <g> | target lag <ms>"); return; }
+  if (c.target_mg != 0 && (c.target_mg < 10000 || c.target_mg > 100000)) {
+    out.println("# target: REFUSED -- 10 to 100 g"); return;
+  }
+  if (c.drip_mg < 0 || c.drip_mg > 5000 || c.lag_ms > 2000) {
+    out.println("# target: REFUSED -- drip 0 to 5 g, lag 0 to 2000 ms"); return;
+  }
+  Preferences p;
+  p.begin("espl", false);
+  p.putInt("saw_target", c.target_mg);
+  p.putInt("saw_drip", c.drip_mg);
+  p.putUInt("saw_lag", c.lag_ms);
+  p.end();
+  saw_cfg = c;
+  printTarget(out);
+}
+
+// Called for every yield sample while the detector is POURING.
+static void stopAtWeight(const ScaleSample& smp) {
+  if (saw_cfg.target_mg <= 0 || saw_ctl.finished()) return;
+  saw::Inputs in;
+  in.now_ms        = millis();
+  in.sample_ms     = smp.t_ms;
+  in.pouring       = detector.state() == ShotState::POURING;
+  in.pour_start_ms = detector.result().started_at_ms;
+  in.yield_mg      = smp.weight_mg - detector.baselineMg();
+  in.flow_mgps     = detector.flowNowMgps();
+  const uint8_t pl = machine_ctx.context().pump_line;
+  in.lever         = pl == PUMP_1CUP ? 1 : pl == PUMP_2CUP ? 2 : 0;
+  uint32_t start_us = 0, rise_us = 0;
+  const uint32_t now_us = micros();
+  in.display_counting = displayFresh() && machine_ctx.runFacts(now_us, start_us, rise_us)
+                     && (uint32_t)(now_us - rise_us) < saw::RUNNING_MS * 1000u;
+  in.flow_counting = flow_on && flow_ever && (uint32_t)(in.now_ms - flow_last_ms) < saw::RUNNING_MS;
+
+  switch (saw_ctl.step(saw_cfg, in)) {
+    case saw::Action::NONE: return;
+    case saw::Action::PUMP_STOPPED:
+      Serial.printf("# target: %.1f g reached at %.1f g, but the pump was not running on both"
+                    " signals (display %s, flow %s): no stop press\n",
+                    saw_cfg.target_mg / 1000.0, in.yield_mg / 1000.0,
+                    in.display_counting ? "yes" : "no", in.flow_counting ? "yes" : "no");
+      return;
+    case saw::Action::FIRE: {
+      Serial.printf("# target: stop press at %.1f g, flow %.2f g/s (threshold %.1f g, target %.1f g)\n",
+                    in.yield_mg / 1000.0, in.flow_mgps / 1000.0,
+                    saw::Controller::threshold(saw_cfg, in.flow_mgps) / 1000.0,
+                    saw_cfg.target_mg / 1000.0);
+      press::Verdict v;
+      const int line = in.lever == 1 ? SwitchBank::ONE_CUP : SwitchBank::TWO_CUP;
+      if (!pressLever(line, Serial, &v))
+        Serial.println("# target: the stop press was refused; the machine's own program ends the shot");
+      return;
+    }
+  }
+}
+
 void setup() {
   // First thing in setup(), before the 2 s USB wait: drive pins INPUT and
   // GPIO38's latch LOW. The bootloader and core init still run before this;
@@ -659,6 +744,9 @@ void setup() {
     bool on = p.getBool("display", false);
     bool fl = p.getBool("flow", false);
     bool sw = p.getBool("switches", false);
+    saw_cfg.target_mg = p.getInt("saw_target", 0);
+    saw_cfg.drip_mg   = p.getInt("saw_drip", saw_cfg.drip_mg);
+    saw_cfg.lag_ms    = p.getUInt("saw_lag", saw_cfg.lag_ms);
     p.end();
     // `on` (display) was acted on first thing in setup(); here it is only reported.
     if (fl) flowSetEnabled(true);
@@ -671,6 +759,7 @@ void setup() {
                   SW_PINS[0], SW_PINS[1], SW_PINS[2], SW_PINS[3]);
   }
 
+  printTarget(Serial);
   Serial.println("# scanning for Bookoo… ('help' for commands)");
 }
 
@@ -771,6 +860,7 @@ void loop() {
         // Which press started the pump: decided now, while t=0 is fresh and
         // before the stop press or a later flush can crowd it out.
         machine_ctx.resolvePump(detector.result().started_at_ms);
+        saw_ctl.newShot();
         // Latch the tap state for THIS shot. See flow_tap_shot.
         flow_tap_shot = flow_on;
         // And the pulses between the press and first drip, while the log
@@ -799,6 +889,7 @@ void loop() {
       snprintf(frame, sizeof(frame), "{\"r\":0,\"t\":%lu,\"w\":%ld,\"s\":\"%s\"}",
                (unsigned long)smp.t_ms, (long)smp.weight_mg, stateName(detector.state()));
       net.sendLive(frame);
+      if (detector.state() == ShotState::POURING) stopAtWeight(smp);
       if (complete) shotCompleted();
       shot_active = detector.state() == ShotState::POURING
                  || detector.state() == ShotState::SETTLING;

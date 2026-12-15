@@ -149,9 +149,9 @@ drop the gate, the gate's timing, the readback resistor value
 **3. The flowmeter experiments**, the valve run first. Until then no
 calibration is worth fitting.
 
-**4. Stop at a target weight**, by pressing the lever a second time. A
-press by command exists (`press`), and testing it on the machine comes
-first. Skipped or accepted before it, by decision:
+**4. Stop at a target weight**, by pressing the lever a second time.
+Built (`target`, [drive](reference/drive.md#stopping-at-a-target-weight-target)),
+not tested on the machine; testing `press` comes first. Skipped or accepted before it, by decision:
 
 - an on-machine self-test of the drive stage, which is not built and whose
   present design has known defects ([drive](reference/drive.md#not-built));

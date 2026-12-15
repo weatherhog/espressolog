@@ -11,10 +11,10 @@ small Go service that stores them in SQLite and serves a PWA.
 
 **It logs; it does not control.** Every tap on a machine signal is
 high-impedance and read-only. The circuit board also has a stage that can
-press the brew levers, behind open jumpers that leave it unable to
-conduct. The firmware has a bench test for it and a `press` command that
-a person at the machine types, with two jumpers fitted, while it is under
-test. Nothing presses a lever by itself.
+press the brew levers, behind jumpers. The firmware has a bench test for
+it, a `press` command that a person at the machine types, and `target`,
+which stops a 1Cup shot at a weight by pressing the lever again. Neither
+is tested on the machine yet. Nothing starts a shot by itself.
 
 **Status:** the software is in daily use on one machine. One circuit board
 from this repository is built and reads the machine's signals in place of

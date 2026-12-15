@@ -5,6 +5,7 @@
 #include <cassert>
 
 using namespace press;
+static constexpr int64_t L1 = LINE_FALL_MAX_1CUP_US;
 
 static QTrace pulse(int64_t rise, int64_t fall) {
   QTrace q;
@@ -27,33 +28,33 @@ int main() {
   QTrace dark;                              // the lever line never moved
 
   // 1. A clean press, seen and not seen.
-  assert(judge(good, gate, quiet, line, false, false) == Verdict::PRESSED);
-  assert(judge(good, gate, quiet, dark, false, false) == Verdict::NOT_SEEN);
+  assert(judge(good, gate, quiet, line, false, false, false, L1) == Verdict::PRESSED);
+  assert(judge(good, gate, quiet, dark, false, false, false, L1) == Verdict::NOT_SEEN);
   assert(!isFault(Verdict::PRESSED) && !isFault(Verdict::NOT_SEEN));
   printf("1. a clean press: PRESSED / NOT SEEN OK\n");
 
   // 2. The backstop and a held pulse beat everything else.
-  assert(judge(good, gate, quiet, line, false, true) == Verdict::BACKSTOP);
-  assert(judge(good, gate, quiet, line, true, false) == Verdict::HELD);
+  assert(judge(good, gate, quiet, line, false, true, false, L1) == Verdict::BACKSTOP);
+  assert(judge(good, gate, quiet, line, true, false, false, L1) == Verdict::HELD);
   {
     QTrace d[2] = { pulse(10, 219600), pulse(20, -1) };   // one never fell, cap not flagged
-    assert(judge(d, gate, quiet, line, false, false) == Verdict::HELD);
+    assert(judge(d, gate, quiet, line, false, false, false, L1) == Verdict::HELD);
   }
   printf("2. backstop and held OK\n");
 
   // 3. A channel that did not fire, or fired late.
   {
     QTrace d[2] = { pulse(10, 219600), QTrace() };
-    assert(judge(d, gate, quiet, dark, false, false) == Verdict::NO_RISE);
+    assert(judge(d, gate, quiet, dark, false, false, false, L1) == Verdict::NO_RISE);
     QTrace late[2] = { pulse(10, 219600), pulse(RISE_MAX_US + 1, 226000) };
-    assert(judge(late, gate, quiet, line, false, false) == Verdict::NO_RISE);
+    assert(judge(late, gate, quiet, line, false, false, false, L1) == Verdict::NO_RISE);
   }
   printf("3. no rise OK\n");
 
   // 4. The other line moved: a bridge or a cross-fire.
   {
     QTrace o[2] = { QTrace(), pulse(5, 100000) };
-    assert(judge(good, gate, o, line, false, false) == Verdict::OTHER_MOVED);
+    assert(judge(good, gate, o, line, false, false, false, L1) == Verdict::OTHER_MOVED);
   }
   printf("4. other line moved OK\n");
 
@@ -61,18 +62,18 @@ int main() {
   {
     QTrace d[2] = { pulse(10, 219600), pulse(20, 226800) };
     d[0].feed(true, 230000); d[0].feed(false, 231000);
-    assert(judge(d, gate, quiet, line, false, false) == Verdict::RETRIGGERED);
+    assert(judge(d, gate, quiet, line, false, false, false, L1) == Verdict::RETRIGGERED);
   }
   printf("5. retriggered OK\n");
 
   // 6. The gate ended first or with a drive pulse: never a good press.
   {
     QTrace early = gateFrom0(200000);
-    assert(judge(good, early, quiet, line, false, false) == Verdict::ENDED_WITH_GATE);
+    assert(judge(good, early, quiet, line, false, false, false, L1) == Verdict::ENDED_WITH_GATE);
     QTrace with = gateFrom0(226800 + GATE_END_TOLERANCE_US);
-    assert(judge(good, with, quiet, line, false, false) == Verdict::ENDED_WITH_GATE);
+    assert(judge(good, with, quiet, line, false, false, false, L1) == Verdict::ENDED_WITH_GATE);
     QTrace after = gateFrom0(325000);
-    assert(judge(good, after, quiet, line, false, false) == Verdict::PRESSED);
+    assert(judge(good, after, quiet, line, false, false, false, L1) == Verdict::PRESSED);
   }
   printf("6. gate ordering OK\n");
 
@@ -80,11 +81,11 @@ int main() {
   {
     QTrace s[2] = { pulse(0, WIDTH_MIN_US - 1), pulse(0, 220000) };
     // The lever line falls with the first relay to open.
-    assert(judge(s, gate, quiet, pulse(3000, WIDTH_MIN_US + 100), false, false) == Verdict::TOO_SHORT);
+    assert(judge(s, gate, quiet, pulse(3000, WIDTH_MIN_US + 100), false, false, false, L1) == Verdict::TOO_SHORT);
     QTrace l[2] = { pulse(0, 220000), pulse(0, WIDTH_MAX_US + 1) };
-    assert(judge(l, gate, quiet, line, false, false) == Verdict::TOO_LONG);
+    assert(judge(l, gate, quiet, line, false, false, false, L1) == Verdict::TOO_LONG);
     QTrace e[2] = { pulse(0, WIDTH_MIN_US), pulse(0, WIDTH_MAX_US) };
-    assert(judge(e, gate, quiet, pulse(3000, WIDTH_MIN_US + 100), false, false) == Verdict::PRESSED);
+    assert(judge(e, gate, quiet, pulse(3000, WIDTH_MIN_US + 100), false, false, false, L1) == Verdict::PRESSED);
   }
   printf("7. width window OK\n");
 
@@ -120,28 +121,29 @@ int main() {
   {
     // Rose before both relays were driven: one relay alone closed the line.
     QTrace early = pulse(15, 219700);
-    assert(judge(good, gate, quiet, early, false, false) == Verdict::LINE_EARLY);
+    assert(judge(good, gate, quiet, early, false, false, false, L1) == Verdict::LINE_EARLY);
     QTrace d[2] = { pulse(10, 300), QTrace() };        // one channel never fired, the line rose anyway
-    assert(judge(d, gate, quiet, pulse(100, 400), false, false) == Verdict::LINE_EARLY);
+    assert(judge(d, gate, quiet, pulse(100, 400), false, false, false, L1) == Verdict::LINE_EARLY);
     // Still high at the end: a relay did not open.
     QTrace still; still.feed(true, 3000);
-    assert(judge(good, gate, quiet, still, false, false) == Verdict::LINE_HELD);
-    // Fell only with the LATER relay (226.8 ms): the earlier one is shorted.
-    assert(judge(good, gate, quiet, pulse(3000, 226900), false, false) == Verdict::LINE_HELD);
+    assert(judge(good, gate, quiet, still, false, false, false, L1) == Verdict::LINE_HELD);
+    // Fell only after the LATER relay (226.8 ms, plus the line's own 4.3 ms
+    // delay measured on 1Cup): the earlier one is shorted.
+    assert(judge(good, gate, quiet, pulse(3000, 226800 + 4300), false, false, false, L1) == Verdict::LINE_HELD);
     // Fell just inside the bound after the earlier relay: fine.
-    assert(judge(good, gate, quiet, pulse(3000, 219600 + LINE_FALL_MAX_US), false, false) == Verdict::PRESSED);
+    assert(judge(good, gate, quiet, pulse(3000, 219600 + L1), false, false, false, L1) == Verdict::PRESSED);
     // The line checks come before held and the width window.
-    assert(judge(good, gate, quiet, still, true, false) == Verdict::LINE_HELD);
+    assert(judge(good, gate, quiet, still, true, false, false, L1) == Verdict::LINE_HELD);
     // Bounce on the way up, then a clean fall: judged by the first rise and fall.
     QTrace b; b.feed(true, 3000); b.feed(false, 3100); b.feed(true, 3200); b.feed(false, 219800);
-    assert(judge(good, gate, quiet, b, false, false) == Verdict::PRESSED);
+    assert(judge(good, gate, quiet, b, false, false, false, L1) == Verdict::PRESSED);
     assert(isFault(Verdict::LINE_EARLY) && isFault(Verdict::LINE_HELD));
   }
   printf("10. lever line vs relays OK\n");
 
   // 11. Another lever line high during the press.
-  assert(judge(good, gate, quiet, line, false, false, true) == Verdict::OTHER_LEVER);
-  assert(judge(good, gate, quiet, line, true, false, true) == Verdict::OTHER_LEVER);
+  assert(judge(good, gate, quiet, line, false, false, true, L1) == Verdict::OTHER_LEVER);
+  assert(judge(good, gate, quiet, line, true, false, true, L1) == Verdict::OTHER_LEVER);
   printf("11. other lever OK\n");
 
   // 12. Fault precedence: other line moved beats retriggered and the gate.
@@ -149,7 +151,7 @@ int main() {
     QTrace re[2] = { pulse(10, 219600), pulse(20, 226800) };
     re[0].feed(true, 230000); re[0].feed(false, 231000);
     QTrace o[2] = { pulse(5, 100), QTrace() };
-    assert(judge(re, gateFrom0(200000), o, line, false, false) == Verdict::OTHER_MOVED);
+    assert(judge(re, gateFrom0(200000), o, line, false, false, false, L1) == Verdict::OTHER_MOVED);
   }
   printf("12. precedence OK\n");
 
@@ -161,6 +163,24 @@ int main() {
     assert(g.refusal(0xFFFFFF00u + MIN_GAP_MS) == nullptr);  // wraps to 2744
   }
   printf("13. guard across a wrap OK\n");
+
+  // 14. The per-line limits against the presses measured on the machine.
+  {
+    // 1Cup, 2026-12-15: relays open at 219.6 / 227.5 ms, the line falls at
+    // 224.0 ms. Sound with the 1Cup limit; a shorted first relay (the line
+    // falls 4.4 ms after the second) is caught.
+    QTrace c1[2] = { pulse(65, 219607), pulse(65, 227457) };
+    assert(judge(c1, gate, quiet, pulse(402, 224013), false, false, false, L1) == Verdict::PRESSED);
+    assert(judge(c1, gate, quiet, pulse(402, 227457 + 4400), false, false, false, L1) == Verdict::LINE_HELD);
+    // 2Cup: relays open at 220.7 / 223.4 ms, the line falls at 223.9 ms.
+    QTrace c2[2] = { pulse(65, 220691), pulse(65, 223410) };
+    const int64_t L2 = LINE_FALL_MAX_2CUP_US;
+    assert(judge(c2, gate, quiet, pulse(640, 223893), false, false, false, L2) == Verdict::PRESSED);
+    assert(judge(c2, gate, quiet, pulse(640, 223410 + 3200), false, false, false, L2) == Verdict::LINE_HELD);
+    static_assert(LINE_FALL_MAX_1CUP_US > 4406 && LINE_FALL_MAX_1CUP_US < 7850 + 4235, "1Cup limit between sound and shorted");
+    static_assert(LINE_FALL_MAX_2CUP_US > 3216 && LINE_FALL_MAX_2CUP_US < 2454 + 3202, "2Cup limit between sound and shorted");
+  }
+  printf("14. per-line limits vs measured presses OK\n");
 
   printf("press_test: all OK\n");
   return 0;

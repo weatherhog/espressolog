@@ -4,7 +4,7 @@ What is built, what has been tested and how, what is open, and what comes
 next. As of 2026-12-14.
 
 The project logs, and is starting to stop 1Cup shots at a weight
-(`target`, untested). The logger records each shot of one
+(`target`, untested; `press` works on the machine). The logger records each shot of one
 Ascaso Dream PID: the weight curve from a scale under the cup, the dose from
 a second scale, and what the machine itself reports. Every tap is
 read-only; only the drive stage presses a lever. Fitting it has
@@ -27,8 +27,8 @@ In daily use on one machine:
 | Flowmeter pulses | counted and stored | the counting path counts a known pulse train exactly (`selftest`); a real count can miss pulses when the buffer overflows, unflagged, or include edges that are not flow; it counts both edges of each sensor period, about 1.8 per sensor pulse, and **what a count means in a shot is unresolved**, below |
 | Room temperature and humidity from Home Assistant | in use | Go tests |
 
-The firmware on the board is 0.17.1; 0.18.0 adds `press` and 0.19.0
-`target`, neither flashed yet.
+The firmware on the board is 0.19.0; 0.19.1 sets the shorted-relay limit
+per line from the presses measured on the machine.
 
 **The hardware:** a hand-wired prototype carried the sense circuit on the
 machine and logged every shot from 2026-11-13 to 2026-12-14. This repository does
@@ -152,7 +152,8 @@ calibration is worth fitting.
 
 **4. Stop at a target weight**, by pressing the lever a second time.
 Built (`target`, [drive](reference/drive.md#stopping-at-a-target-weight-target)),
-not tested on the machine; testing `press` comes first. Skipped or accepted before it, by decision:
+not tested on the machine. `press` is tested on the machine on both lines
+([drive](reference/drive.md#pressing-a-lever-press)). Skipped or accepted before it, by decision:
 
 - an on-machine self-test of the drive stage, which is not built and whose
   present design has known defects ([drive](reference/drive.md#not-built));

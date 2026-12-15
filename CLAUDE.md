@@ -3,8 +3,8 @@
 A logger for an Ascaso Dream PID espresso machine and a Eureka Mignon Single
 Dose grinder: an ESP32-S3 reads two Bluetooth scales and three of the
 machine's own signals, and uploads each shot to a Go service with a web app.
-Currently **Phase 0: logging**, with a manual `press` command and stop at
-a target weight built and not yet tested on the machine. What works and what is open:
+Currently **Phase 0: logging**, with a manual `press` command tested on
+the machine, and stop at a target weight built and not yet tested there. What works and what is open:
 `docs/status.md`.
 
 This file is loaded into every session. It holds the rules, the conclusions

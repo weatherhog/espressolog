@@ -478,7 +478,8 @@ part that comes from the levers.
   first ended.
 - **The press the machine sees is shorter than 220 ms.** The two relays in
   series are fired by two separate one-shot channels, and the line is high
-  only while both are closed. That overlap has not been measured.
+  only while both are closed. Measured on the machine: 223.2 to 223.8 ms
+  on both lines ([drive](drive.md#pressing-a-lever-press)).
 - **A pulse that is too short fails silently.** The machine does not react,
   but the sense tap still shows the pulse, so it looks as if it worked.
   Always check that the machine reacted.
@@ -495,8 +496,6 @@ part that comes from the levers.
 
 - The shortest press the machine latches. A logic analyser on a tap
   junction would measure it.
-- The width of the press the machine sees from two overlapping one-shot
-  pulses.
 - How long a hot-water or steam draw runs before the machine stops it.
 - A brew guard that covers a hot-water draw, and one that cannot fail to
   arm.

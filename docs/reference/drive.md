@@ -3,9 +3,10 @@
 The circuit that lets the logger press the 1Cup or 2Cup lever
 electrically: what it consists of, why each part is there, how it is kept
 from acting, and how it can fail. It is the hardware for stopping a shot
-at a target weight. Both are built and untested on the machine:
-[pressing a lever](#pressing-a-lever-press) by command, and
-[stopping at a target weight](#stopping-at-a-target-weight-target).
+at a target weight. [Pressing a lever](#pressing-a-lever-press) by
+command is built and tested on the machine;
+[stopping at a target weight](#stopping-at-a-target-weight-target) is
+built and not yet tested there.
 
 **Nothing here is in service.** The PCB carries the circuit
 ([`hardware/pcb/README.md`](../../hardware/pcb/README.md)). One board has
@@ -514,27 +515,46 @@ a fault while the machine is brewing**: opening the serial port resets it.
 
 **Two faults mean a relay is shorted**, and they are checked before any
 other: the lever line rose before both relays were driven (LINE EARLY), or
-it did not fall within 5 ms of the first relay to open (LINE HELD). The
-relays are in series, so the line must follow the first one to open. A
-shorted relay pair reprograms the machine if the line stays up 2 s:
-**on LINE HELD turn the machine off at once** and take the output jumper
-off. On 1Cup the two pulses end about 7 ms apart (measured), so one shorted
-relay shows on every press; on 2Cup they end about 2.5 ms apart and it
-does not. The 5 ms is assumed: how fast the machine's line falls is not
-measured, and if a sound press reports LINE HELD, that bound is wrong.
+it did not fall in time after the first relay to open (LINE HELD): within
+8 ms on 1Cup, 4.5 ms on 2Cup (firmware 0.19.1). The relays are in series,
+so the line must follow the first one to open. A shorted relay pair
+reprograms the machine if the line stays up 2 s: **on LINE HELD turn the
+machine off at once** and take the output jumper off. Each limit sits
+between the measured fall of a sound press (below: 4.4 ms on 1Cup, 3.2 ms
+on 2Cup) and where a shorted first relay would put it, the second relay's
+opening plus the same delay (about 11.8 ms on 1Cup, 5.8 ms on 2Cup).
+
+**Tested on the machine, 2026-12-15** (firmware 0.19.0, one board, machine
+warm). With the jumpers open both lines reported NOT SEEN and the machine
+did nothing. With JP1 and JP3 fitted, three `press 1cup`: the first
+started a 1Cup cycle, which ran its program out; the second started one,
+the third stopped it. With JP2 and JP3, two `press 2cup`: start, then
+stop. Every press reported PRESSED. Measured from the tap:
+
+| Line | Relay pulses | Lever line high | Line falls after the first relay opens |
+|---|---|---|---|
+| 1Cup | 219.4–219.6 / 226.6–227.4 ms | 223.2–223.6 ms | 4.2–4.4 ms (3 presses) |
+| 2Cup | 220.6–220.9 / 223.3–223.4 ms | 223.3–223.8 ms | 3.2 ms (2 presses) |
+
+So the machine latches a 223 ms press, start and stop, and the line
+follows the first relay to open on both lines (on 2Cup its fall moved
+with relay 1's, 0.3 ms between the two presses, not with relay 2's). The
+line chatters after it falls (24 to 34 edges); the first rise and fall
+are what is judged.
+
 
 - **PRESSED says the relays closed the line to +5 V, not that the machine
-  accepted the press.** The shortest press the machine latches is not
-  measured, and a press that is too short fails silently. The machine's
-  own reaction decides: the display shows the shot timer.
+  accepted the press.** A 223 ms press latched every time on the machine
+  (above); the shortest press it latches is not measured, and a press
+  that is too short fails silently.
 - The window's low bound, 180 ms, sits under the measured spread of the
   drive pulses and above the ~140 ms under which the machine is inferred
-  to latch ([switches](switches-j2.md)). The overlap of the two relays is
-  at least about 178 ms (2 ms rise skew).
+  to latch ([switches](switches-j2.md)). The overlap of the two relays,
+  the press the machine sees, measured 223 ms.
 - **The minimum gap is firmware only.** The board has no hardware bound on
   the time between two arm windows ([below](#not-built)).
-- A press while a cycle runs stops it. That is how a cycle is stopped:
-  observed for presses by hand, not yet for a relay press.
+- A press while a cycle runs stops it, for a relay press as for a press by
+  hand (observed on both lines).
 - With an output jumper and JP3 fitted, the bench `drive fire` and `drive
   direct` fire relays too, and their check for "on the machine" is a
   guess from the taps. They are not for a board on the machine.
@@ -731,9 +751,8 @@ After the `press` test has passed and JP1 and JP3 are fitted:
   depend on the measured widths. The order to keep: longest drive pulse,
   then shortest gate pulse, then longest gate pulse (at most 500 ms), then
   the firmware limit, then 2 s.
-- The shortest press the machine latches, and the width of the overlap of
-  two one-shot pulses ([switches](switches-j2.md)). A lower limit for a
-  pulse check has to sit above the first.
+- The shortest press the machine latches ([switches](switches-j2.md)). A
+  lower limit for a pulse check has to sit above it.
 - The machine board's pull-down on the lever lines, and the input
   threshold of its microcontroller. No figure for the threshold has been
   checked against the STM32F030 datasheet.

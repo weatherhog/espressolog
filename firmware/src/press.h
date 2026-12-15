@@ -31,10 +31,14 @@ static constexpr int64_t TAIL_US = 20000;
 // The lever line must fall within this of the EARLIER drive pulse's end:
 // the two relays are in series, so the first to open ends the press. A line
 // that falls only with the later pulse, or never, means a relay that did
-// not open: shorted. On 1Cup the pulses end ~7 ms apart (measured), so this
-// catches one shorted relay on every press; on 2Cup they end ~2.5 ms apart
-// and it cannot. Assumed: how fast the machine's line falls is not measured.
-static constexpr int64_t LINE_FALL_MAX_US = 5000;
+// not open: shorted. Per line, because the machine's input takes its own
+// time to fall. Measured on the machine, 2026-12-15: 1Cup falls 4.2 to
+// 4.4 ms after the first relay opens (3 presses), the second opening ~7.5 ms
+// after the first, so a shorted first relay shows at ~11.8 ms; 2Cup falls
+// 3.2 ms after it (2 presses), the second opening ~2.6 ms after the first,
+// so a shorted first relay shows at ~5.8 ms. Each limit sits between.
+static constexpr int64_t LINE_FALL_MAX_1CUP_US = 8000;
+static constexpr int64_t LINE_FALL_MAX_2CUP_US = 4500;
 // After a press ends the brew guard counts the machine as busy this long,
 // until display frames decoded after the press arrive (main.cpp): the press
 // blocks loop() and the display edge ring overflows meanwhile.
@@ -105,7 +109,8 @@ inline const char* verdictName(Verdict v) {
 // the machine, and it must not hide behind a lesser verdict.
 inline Verdict judge(const QTrace drive[2], const QTrace& gate,
                      const QTrace other[2], const QTrace& sense,
-                     bool held, bool backstop, bool other_lever = false) {
+                     bool held, bool backstop, bool other_lever,
+                     int64_t line_fall_max_us) {
   if (backstop) return Verdict::BACKSTOP;
   if (sense.rose()) {
     int64_t both_on = drive[0].rise_us > drive[1].rise_us ? drive[0].rise_us : drive[1].rise_us;
@@ -114,7 +119,7 @@ inline Verdict judge(const QTrace drive[2], const QTrace& gate,
     int64_t first_off = -1;
     for (int i = 0; i < 2; i++)
       if (drive[i].fell() && (first_off < 0 || drive[i].fall_us < first_off)) first_off = drive[i].fall_us;
-    if (first_off >= 0 && sense.fall_us > first_off + LINE_FALL_MAX_US) return Verdict::LINE_HELD;
+    if (first_off >= 0 && sense.fall_us > first_off + line_fall_max_us) return Verdict::LINE_HELD;
   }
   if (other_lever) return Verdict::OTHER_LEVER;
   if (held) return Verdict::HELD;

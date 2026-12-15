@@ -492,7 +492,9 @@ bool pressLever(int line, Stream& out, press::Verdict* v_out) {
   press_ended_ever = true;
   press_ended_ms = millis();
 
-  press::Verdict v = press::judge(drive, gate, other, sense, held, press_backstop_fired, other_lever);
+  press::Verdict v = press::judge(drive, gate, other, sense, held, press_backstop_fired, other_lever,
+                                    line == SwitchBank::ONE_CUP ? press::LINE_FALL_MAX_1CUP_US
+                                                                : press::LINE_FALL_MAX_2CUP_US);
   press_guard.noteResult(v);
   out.printf("# press %s: %s\n", lname, press::verdictName(v));
   printTrace(out, DRIVE_CH[ch0].name, drive[0]);

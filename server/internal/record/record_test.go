@@ -104,6 +104,7 @@ func TestDecodeHostWrittenShot(t *testing.T) {
 		PrePulseTotal: 9, PrePulseFlags: 0, PrePulseCount: 7,
 		SetpointDc:  950,
 		MachineOnMs: 1800000, MachineOnFlags: 1, PumpIdleMs: 600000,
+		TargetPressMs: TargetPressNone, TargetYieldMg: TargetYieldNone,
 		SampleCount: 8,
 		Crc32:       r.Header.Crc32, // Decode has checked it
 	}
@@ -149,6 +150,7 @@ func TestDecodeHostWrittenWeighing(t *testing.T) {
 		// What the firmware writes for "a weighing has none of this".
 		PumpLeadMs: PumpLeadNone, PrePulseTotal: PrePulsesNone, SetpointDc: TempNone,
 		MachineOnMs: MachineOnNone, PumpIdleMs: PumpIdleNone,
+		TargetPressMs: TargetPressNone, TargetYieldMg: TargetYieldNone,
 		GramsMg: 18040, StableMs: 2600,
 		Crc32: r.Header.Crc32,
 	}
@@ -157,6 +159,121 @@ func TestDecodeHostWrittenWeighing(t *testing.T) {
 	}
 	if len(r.Samples) != 0 || len(r.PrePulseMs) != 0 {
 		t.Errorf("samples = %d, pre-pulses = %d, want none", len(r.Samples), len(r.PrePulseMs))
+	}
+}
+
+// The v7 pair: the same shot and weighing as the v6 pair, plus the target
+// fields, written by the firmware's own spool.cpp (spool_test). Whole-struct
+// comparisons: v7 reads straight into Header, so these are what hold
+// Header's field order against spool.h.
+func TestDecodeHostWrittenShotV7(t *testing.T) {
+	r, err := Decode(load(t, "shot-v7-host.bin"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mac [6]byte
+	copy(mac[:], []byte{0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0x01})
+	var det [8]byte
+	copy(det[:], "0a.9")
+	var fw [16]byte
+	copy(fw[:], "host-test")
+	want := Header{
+		Magic: Magic, FormatVersion: 7, RecordType: TypeShot, HeaderLen: headerLenV7,
+		BootID: 0x0badf00d, Seq: 0,
+		StartedAtUnixMs: 1796731200250 - 30000, StartedAtMillis: 20000,
+		TzOffsetMin: 60, TimeValid: 1, ScaleRole: 0, ScaleMac: mac,
+		Flags:           FlagFlowTap | FlagDisturbed,
+		DetectorVersion: det, FirmwareVersion: fw,
+		StopMs: 27300, YieldAtStopMg: 35900, YieldFinalMg: 36800, SettleOffsetMg: 900,
+		PeakFlowMgps: 2100, MeanFlowMgps: 1650, FlowWinStartMs: 6100, FlowWinEndMs: 24000,
+		BoilerTempStartDc: 940, MachineTimerDl: 273,
+		PumpLine: Pump2Cup, PumpLeadMs: 7400,
+		PrePulseTotal: 9, PrePulseFlags: 0, PrePulseCount: 7,
+		SetpointDc:  950,
+		MachineOnMs: 1800000, MachineOnFlags: 1, PumpIdleMs: 600000,
+		TargetMg: 36000, TargetLagMs: 500, TargetDripMg: 400,
+		TargetOutcome: TargetPressed, TargetPressMs: 25100, TargetYieldMg: 33500,
+		SampleCount: 8,
+		Crc32:       r.Header.Crc32, // Decode has checked it
+	}
+	if r.Header != want {
+		t.Errorf("header\n got %+v\nwant %+v", r.Header, want)
+	}
+	if mg, outcome, ok := r.Header.Target(); !ok || mg != 36000 || outcome != "pressed" || !r.Header.StoppedByLogger() {
+		t.Errorf("Target() = %d %q %v, stopped by logger %v", mg, outcome, ok, r.Header.StoppedByLogger())
+	}
+	if len(r.Samples) != 8 {
+		t.Fatalf("samples = %d, want 8", len(r.Samples))
+	}
+	for i, smp := range r.Samples {
+		w := Sample{TMs: uint16(i * 100), WeightMg: int32(i*4500 - 200), InletPulses: uint16(i * 3), TempDc: TempNone}
+		if smp != w {
+			t.Errorf("sample %d = %+v, want %+v", i, smp, w)
+		}
+	}
+	wantPulses := []uint16{100, 111, 122, 133, 144, 155, 166}
+	if !slices.Equal(r.PrePulseMs, wantPulses) {
+		t.Errorf("pre-pulses = %v, want %v", r.PrePulseMs, wantPulses)
+	}
+}
+
+func TestDecodeHostWrittenWeighingV7(t *testing.T) {
+	raw := load(t, "weighing-v7-host.bin")
+	if len(raw) != headerLenV7 {
+		t.Fatalf("length = %d, want one %d-byte header", len(raw), headerLenV7)
+	}
+	r, err := Decode(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mac [6]byte
+	copy(mac[:], []byte{0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0x02})
+	var det [8]byte
+	copy(det[:], "0a.9")
+	var fw [16]byte
+	copy(fw[:], "host-test")
+	want := Header{
+		Magic: Magic, FormatVersion: 7, RecordType: TypeWeighing, HeaderLen: headerLenV7,
+		BootID: 0x0badf00d, Seq: 1,
+		StartedAtUnixMs: 1796731200250 - 38000, StartedAtMillis: 12000,
+		TzOffsetMin: 60, TimeValid: 1, ScaleRole: 1, ScaleMac: mac,
+		DetectorVersion: det, FirmwareVersion: fw,
+		// What the firmware writes for "a weighing has none of this".
+		PumpLeadMs: PumpLeadNone, PrePulseTotal: PrePulsesNone, SetpointDc: TempNone,
+		MachineOnMs: MachineOnNone, PumpIdleMs: PumpIdleNone,
+		TargetPressMs: TargetPressNone, TargetYieldMg: TargetYieldNone,
+		GramsMg: 18040, StableMs: 2600,
+		Crc32: r.Header.Crc32,
+	}
+	if r.Header != want {
+		t.Errorf("header\n got %+v\nwant %+v", r.Header, want)
+	}
+	if _, _, ok := r.Header.Target(); ok {
+		t.Error("a weighing says something about target")
+	}
+	if len(r.Samples) != 0 || len(r.PrePulseMs) != 0 {
+		t.Errorf("samples = %d, pre-pulses = %d, want none", len(r.Samples), len(r.PrePulseMs))
+	}
+}
+
+// Target() on older records says nothing; on v7 it names the outcome, "off"
+// with no target, and "unknown" for a code this server does not know.
+func TestTarget(t *testing.T) {
+	old := Header{FormatVersion: 6, RecordType: TypeShot, TargetMg: 36000, TargetOutcome: TargetPressed}
+	if _, _, ok := old.Target(); ok || old.StoppedByLogger() {
+		t.Error("a v6 record reports a target")
+	}
+	off := Header{FormatVersion: 7, RecordType: TypeShot}
+	if mg, o, ok := off.Target(); !ok || mg != 0 || o != "off" || off.StoppedByLogger() {
+		t.Errorf("off = %d %q %v", mg, o, ok)
+	}
+	for code, want := range map[uint8]string{
+		TargetNone: "none", TargetLate: "late", TargetPassed: "passed", 200: "unknown",
+	} {
+		h := Header{FormatVersion: 7, RecordType: TypeShot, TargetMg: 36000, TargetOutcome: code}
+		if _, o, ok := h.Target(); !ok || o != want || h.StoppedByLogger() {
+			t.Errorf("code %d = %q %v, want %q", code, o, ok, want)
+		}
 	}
 }
 
@@ -220,8 +337,11 @@ func buildV2(t *testing.T, mutate func(*headerV2)) []byte {
 // these drifts from spool.h the device and the server disagree about every
 // field after the first one that moved.
 func TestHeaderLengths(t *testing.T) {
-	if got := binary.Size(Header{}); got != headerLenV6 {
-		t.Fatalf("binary.Size(Header) = %d, want %d", got, headerLenV6)
+	if got := binary.Size(Header{}); got != headerLenV7 {
+		t.Fatalf("binary.Size(Header) = %d, want %d", got, headerLenV7)
+	}
+	if got := binary.Size(headerV6{}); got != headerLenV6 {
+		t.Fatalf("binary.Size(headerV6) = %d, want %d", got, headerLenV6)
 	}
 	if got := binary.Size(headerV5{}); got != headerLenV5 {
 		t.Fatalf("binary.Size(headerV5) = %d, want %d", got, headerLenV5)
@@ -577,7 +697,7 @@ func TestDecodeRejectsVersionLengthMismatch(t *testing.T) {
 // them -- never "on for 0 s".
 func TestDecodeV6WarmUp(t *testing.T) {
 	build := func(onMs uint32, flags uint8, idleMs uint32) []byte {
-		h := Header{
+		h := headerV6{
 			Magic: Magic, FormatVersion: 6, RecordType: TypeShot, HeaderLen: headerLenV6,
 			StopMs: 21000, YieldFinalMg: 36000, SampleCount: 1, SetpointDc: TempNone,
 			PumpLine: Pump2Cup, PumpLeadMs: 8200, PrePulseTotal: PrePulsesNone,

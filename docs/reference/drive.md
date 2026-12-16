@@ -813,10 +813,13 @@ latched until reboot.
   the shot early). Settings where the threshold could fall under 5 g at
   7 g/s are refused, at `target` and again at boot (a setting saved by
   older firmware that fails is turned off in RAM).
-- Not stored in the shot record: whether the logger stopped a shot, and
-  the target. Yields and stop times with a target on and off are not
-  comparable, and only the firmware version (0.20.0 or later) hints at it.
-  A record field needs a new format version and the server deployed first.
+- From firmware 0.21.0 (record format v7) the shot record says what
+  `target` was set to (`lag` and `drip` too), what the watch decided and
+  when the stop press fired; the server sets `stopped_by = 'auto_weight'`
+  on a shot the logger stopped ([record format](record-format.md), "Stop
+  at a target weight"). Yields and stop times with a target on and off
+  are not comparable. Records from 0.20.x say none of this: of those, only
+  the firmware version (0.20.0 or later) hints at a target.
 - Showing the `target` event in the web app is not built.
 - **On the machine, firmware 0.20.0, `target 36`, coffee, lag 500 ms
   (2026-12-16): shots 347 and 349 stopped by the logger**, 36.6 and

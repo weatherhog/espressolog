@@ -101,7 +101,7 @@ String Spool::writeFile(char kind, const spool_header_t& h, const sample_t* samp
 }
 
 String Spool::writeShot(const ShotResult& r, const String& scale_mac,
-                        const MachineContext& mc, bool flow_tap) {
+                        const MachineContext& mc, bool flow_tap, const TargetRecord& tr) {
   if (nearlyFull()) {
     // Refusing is deliberate: dropping the oldest silently is also losing a
     // shot. About 90 % full means months of failed uploads, which needs a
@@ -130,6 +130,12 @@ String Spool::writeShot(const ShotResult& r, const String& scale_mac,
   h.machine_on_ms        = mc.machine_on_ms;
   h.machine_on_flags     = mc.machine_on_flags;
   h.pump_idle_ms         = mc.pump_idle_ms;
+  h.target_mg            = tr.target_mg;
+  h.target_lag_ms        = tr.lag_ms;
+  h.target_drip_mg       = tr.drip_mg;
+  h.target_outcome       = tr.outcome;
+  h.target_press_ms      = tr.press_ms;
+  h.target_yield_mg      = tr.yield_mg;
   // The tail: the offsets, then 0xFFFF padding to a whole 10 bytes. Static,
   // not on the loop task's stack. Little-endian, like every other field.
   static uint16_t tail[PRE_PULSES_MAX + 4];
@@ -167,6 +173,8 @@ String Spool::writeWeighing(uint8_t role, const WeighingDetector::Event& ev, con
   h.setpoint_dc = INT16_MIN;
   h.machine_on_ms = MACHINE_ON_NONE;
   h.pump_idle_ms  = PUMP_IDLE_NONE;
+  h.target_press_ms = TARGET_PRESS_NONE;   // a weighing has no target; never "at 0 ms"
+  h.target_yield_mg = TARGET_YIELD_NONE;
   h.grams_mg = ev.grams_mg;
   h.stable_ms = ev.stable_ms;
   h.sample_count = 0;
@@ -228,7 +236,7 @@ bool Spool::dump(const String& name, Stream& out) {
     out.printf("# %s: not a record\n", path.c_str());
     f.close(); return false;
   }
-  if (p.header_len != SPOOL_HEADER_LEN_V6) {
+  if (p.header_len != SPOOL_HEADER_LEN_V7) {
     // Refuse rather than misread. Parsing an older file with the current
     // struct shifts every field past the first one that moved and reports a
     // CRC mismatch, which looks like corruption and not like a version
@@ -273,6 +281,17 @@ bool Spool::dump(const String& name, Stream& out) {
       out.printf("# pre_pulses total=%u stored=%u%s\n", (unsigned)h.pre_pulse_total,
                  (unsigned)h.pre_pulse_count,
                  (h.pre_pulse_flags & PRE_PULSES_COMPLETE) ? "" : " (log overflowed: total is a lower bound)");
+    if (h.target_mg == 0) out.println("# target=off");
+    else {
+      char at[24] = "", pr[24] = "";
+      if (h.target_yield_mg != TARGET_YIELD_NONE)
+        snprintf(at, sizeof at, " at=%ld mg", (long)h.target_yield_mg);
+      if (h.target_press_ms != TARGET_PRESS_NONE)
+        snprintf(pr, sizeof pr, " press_ms=%lu", (unsigned long)h.target_press_ms);
+      out.printf("# target=%ld mg lag=%u ms drip=%u mg outcome=%u%s%s\n", (long)h.target_mg,
+                 (unsigned)h.target_lag_ms, (unsigned)h.target_drip_mg,
+                 (unsigned)h.target_outcome, at, pr);
+    }
   }
   out.println("# t_ms,weight_mg");
   uint32_t crc = 0;

@@ -539,8 +539,9 @@ func TestIngestDoesNotInheritFromTheFuture(t *testing.T) {
 func v2BuildRecord(t *testing.T, boilerDc int16, timerDl uint16, touched bool) ([]byte, *record.Record) {
 	t.Helper()
 	h := record.Header{
-		Magic: record.Magic, FormatVersion: 6, RecordType: record.TypeShot,
-		HeaderLen: 134, SetpointDc: record.TempNone,
+		Magic: record.Magic, FormatVersion: 7, RecordType: record.TypeShot,
+		HeaderLen: 151, SetpointDc: record.TempNone,
+		TargetPressMs: record.TargetPressNone, TargetYieldMg: record.TargetYieldNone,
 		MachineOnMs: record.MachineOnNone, PumpIdleMs: record.PumpIdleNone, BootID: 0xfeed0001, Seq: 1,
 		PumpLine: record.PumpNone, PumpLeadMs: record.PumpLeadNone,
 		PrePulseTotal:   record.PrePulsesNone,
@@ -567,10 +568,7 @@ func v2BuildRecord(t *testing.T, boilerDc int16, timerDl uint16, touched bool) (
 		t.Fatal(err)
 	}
 	raw := buf.Bytes()
-	for i := 134 - 4; i < 134; i++ {
-		raw[i] = 0
-	}
-	binary.LittleEndian.PutUint32(raw[134-4:], crc32.ChecksumIEEE(raw))
+	binary.LittleEndian.PutUint32(raw[151-4:], crc32.ChecksumIEEE(raw))
 
 	rec, err := record.Decode(raw)
 	if err != nil {
@@ -670,8 +668,9 @@ func TestIngestLeavesMachineSignalsNullWhenUnavailable(t *testing.T) {
 func v2BuildFlowRecord(t *testing.T, seq uint32, flowTap bool, n int) ([]byte, *record.Record) {
 	t.Helper()
 	h := record.Header{
-		Magic: record.Magic, FormatVersion: 6, RecordType: record.TypeShot,
-		HeaderLen: 134, SetpointDc: record.TempNone,
+		Magic: record.Magic, FormatVersion: 7, RecordType: record.TypeShot,
+		HeaderLen: 151, SetpointDc: record.TempNone,
+		TargetPressMs: record.TargetPressNone, TargetYieldMg: record.TargetYieldNone,
 		MachineOnMs: record.MachineOnNone, PumpIdleMs: record.PumpIdleNone, BootID: 0xfeed0002, Seq: seq,
 		PumpLine: record.PumpNone, PumpLeadMs: record.PumpLeadNone,
 		PrePulseTotal:   record.PrePulsesNone,
@@ -712,10 +711,7 @@ func v2BuildFlowRecord(t *testing.T, seq uint32, flowTap bool, n int) ([]byte, *
 		t.Fatal(err)
 	}
 	raw := buf.Bytes()
-	for i := 134 - 4; i < 134; i++ {
-		raw[i] = 0
-	}
-	binary.LittleEndian.PutUint32(raw[134-4:], crc32.ChecksumIEEE(raw))
+	binary.LittleEndian.PutUint32(raw[151-4:], crc32.ChecksumIEEE(raw))
 
 	rec, err := record.Decode(raw)
 	if err != nil {
@@ -811,8 +807,9 @@ func pumpRecord(t *testing.T, seq uint32, line uint8, leadMs uint32) ([]byte, *r
 func pumpRecordWith(t *testing.T, seq uint32, line uint8, leadMs uint32, mutate func(*record.Header), offsets []uint16) ([]byte, *record.Record) {
 	t.Helper()
 	h := record.Header{
-		Magic: record.Magic, FormatVersion: 6, RecordType: record.TypeShot,
-		HeaderLen: 134, SetpointDc: record.TempNone,
+		Magic: record.Magic, FormatVersion: 7, RecordType: record.TypeShot,
+		HeaderLen: 151, SetpointDc: record.TempNone,
+		TargetPressMs: record.TargetPressNone, TargetYieldMg: record.TargetYieldNone,
 		MachineOnMs: record.MachineOnNone, PumpIdleMs: record.PumpIdleNone, BootID: 0xfeed0003, Seq: seq,
 		StartedAtUnixMs: uint64(time.Now().UnixMilli()) + uint64(seq), TimeValid: 1,
 		StopMs: 21000, YieldAtStopMg: 35800, YieldFinalMg: 36000,
@@ -848,7 +845,7 @@ func pumpRecordWith(t *testing.T, seq uint32, line uint8, leadMs uint32, mutate 
 		}
 	}
 	raw := buf.Bytes()
-	binary.LittleEndian.PutUint32(raw[134-4:], crc32.ChecksumIEEE(raw))
+	binary.LittleEndian.PutUint32(raw[151-4:], crc32.ChecksumIEEE(raw))
 	rec, err := record.Decode(raw)
 	if err != nil {
 		t.Fatalf("built record does not decode: %v", err)
@@ -2029,5 +2026,106 @@ func TestLateWeighingSkipsAFragment(t *testing.T) {
 	}
 	if g.Valid {
 		t.Errorf("the excluded fragment took the late weighing: %v", g)
+	}
+}
+
+// v7's target fields reach the shot row (migration 018): the firmware's own
+// golden shot, stopped by the logger, is stopped_by 'auto_weight'; a target
+// off is 'off' with the rest NULL; a v6 record cannot say and is all NULL.
+func TestIngestTarget(t *testing.T) {
+	st := openTestStore(t)
+	type row struct {
+		stoppedBy, outcome  sql.NullString
+		targetG, dripG, atG sql.NullFloat64
+		lagMs, pressMs      sql.NullInt64
+	}
+	read := func(id int64) row {
+		t.Helper()
+		var r row
+		if err := st.db.QueryRow(`SELECT stopped_by, target_outcome, target_g, target_drip_g,
+			target_decision_g, target_lag_ms, target_press_ms FROM v_shot WHERE id = ?`, id).
+			Scan(&r.stoppedBy, &r.outcome, &r.targetG, &r.dripG, &r.atG, &r.lagMs, &r.pressMs); err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	// The golden pair shares boot id and seq: a device each, or the second
+	// is a duplicate.
+	ingestFile := func(device, name string) int64 {
+		t.Helper()
+		raw, err := os.ReadFile(filepath.Join("..", "record", "testdata", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		rec, err := record.Decode(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res, err := st.Ingest(device, rec, raw, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.ShotID
+	}
+
+	got := read(ingestFile("aa:bb:cc:dd:ee:07", "shot-v7-host.bin"))
+	want := row{
+		stoppedBy: sql.NullString{String: "auto_weight", Valid: true},
+		outcome:   sql.NullString{String: "pressed", Valid: true},
+		targetG:   sql.NullFloat64{Float64: 36, Valid: true},
+		dripG:     sql.NullFloat64{Float64: 0.4, Valid: true},
+		atG:       sql.NullFloat64{Float64: 33.5, Valid: true},
+		lagMs:     sql.NullInt64{Int64: 500, Valid: true},
+		pressMs:   sql.NullInt64{Int64: 25100, Valid: true},
+	}
+	if got != want {
+		t.Errorf("v7 pressed:\n got %+v\nwant %+v", got, want)
+	}
+
+	if got := read(ingestFile("aa:bb:cc:dd:ee:06", "shot-v6-host.bin")); got != (row{}) {
+		t.Errorf("v6: got %+v, want every column NULL", got)
+	}
+
+	// Off: the outcome alone. A late watch: no press, so press_ms NULL and
+	// stopped_by not the logger's.
+	for i, c := range []struct {
+		mutate func(*record.Header)
+		want   row
+	}{
+		{nil, row{outcome: sql.NullString{String: "off", Valid: true}}},
+		{func(h *record.Header) {
+			h.TargetMg, h.TargetLagMs, h.TargetDripMg = 36000, 950, 0
+			h.TargetOutcome, h.TargetYieldMg = record.TargetLate, 35200
+		}, row{
+			outcome: sql.NullString{String: "late", Valid: true},
+			targetG: sql.NullFloat64{Float64: 36, Valid: true},
+			dripG:   sql.NullFloat64{Float64: 0, Valid: true},
+			atG:     sql.NullFloat64{Float64: 35.2, Valid: true},
+			lagMs:   sql.NullInt64{Int64: 950, Valid: true},
+		}},
+		// The cup scale lost mid-pour (FAULT) is not a shot: 'fault' wins
+		// over a press that went through.
+		{func(h *record.Header) {
+			h.Flags |= record.FlagFault
+			h.TargetMg, h.TargetLagMs, h.TargetDripMg = 36000, 500, 400
+			h.TargetOutcome, h.TargetYieldMg, h.TargetPressMs = record.TargetPressed, 33500, 25100
+		}, row{
+			stoppedBy: sql.NullString{String: "fault", Valid: true},
+			outcome:   sql.NullString{String: "pressed", Valid: true},
+			targetG:   sql.NullFloat64{Float64: 36, Valid: true},
+			dripG:     sql.NullFloat64{Float64: 0.4, Valid: true},
+			atG:       sql.NullFloat64{Float64: 33.5, Valid: true},
+			lagMs:     sql.NullInt64{Int64: 500, Valid: true},
+			pressMs:   sql.NullInt64{Int64: 25100, Valid: true},
+		}},
+	} {
+		raw, rec := pumpRecordWith(t, uint32(430+i), record.Pump2Cup, 8200, c.mutate, nil)
+		res, err := st.Ingest("aa:bb:cc:dd:ee:03", rec, raw, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := read(res.ShotID); got != c.want {
+			t.Errorf("case %d:\n got %+v\nwant %+v", i, got, c.want)
+		}
 	}
 }

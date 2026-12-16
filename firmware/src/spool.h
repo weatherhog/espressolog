@@ -17,11 +17,12 @@
 // flowmeter pulse train from that press to pour confirmation (three header
 // fields and a tail after the samples, SPOOL_PRE_TAIL_BYTES); v5
 // setpoint_dc (firmware 0.12.0); v6 machine_on_ms, machine_on_flags and
-// pump_idle_ms (firmware 0.15.0). Records of every version exist, so the
+// pump_idle_ms (firmware 0.15.0); v7 the stop at a target weight
+// (target_*, firmware 0.21.0). Records of every version exist, so the
 // server decodes them all (server/internal/record).
 typedef struct __attribute__((packed)) {
   uint32_t magic;              // 'ESPL' = 0x4C505345
-  uint8_t  format_version;     // 6
+  uint8_t  format_version;     // 7
   uint8_t  record_type;        // 1 = shot, 2 = weighing
   uint16_t header_len;         // sizeof(spool_header_t); lets a reader skip a newer header
   uint32_t boot_id;            // + seq = idempotency key
@@ -110,6 +111,23 @@ typedef struct __attribute__((packed)) {
   // off, no earlier pulse logged, pulses lost in between, or under 1 s --
   // PulseLog::idleBefore).
   uint32_t pump_idle_ms;
+  // --- format v7: the stop at a target weight (`target`) ---
+  // The setting at pour start (it cannot change during a pour): target_mg
+  // 0 = `target` off for this shot, and then the rest say nothing.
+  // target_outcome is what the watch ended with (TargetOutcome);
+  // TARGET_NONE with a target set means the pour ended before a decision:
+  // most often the pump stopped before the yield reached the threshold (a
+  // 1Cup shot, a short program), else a lift, the detector ending it or a
+  // lost scale. target_press_ms is when the stop press drove the relay, ms
+  // after t = 0; TARGET_PRESS_NONE when it did not (refused included). target_yield_mg is the cup's yield
+  // on the sample the watch decided on; TARGET_YIELD_NONE without a
+  // decision. A press of the logger's is target_outcome TARGET_PRESSED.
+  int32_t  target_mg;
+  uint16_t target_lag_ms;
+  uint16_t target_drip_mg;
+  uint8_t  target_outcome;
+  uint32_t target_press_ms;
+  int32_t  target_yield_mg;
   // weighing-only (zero for shots):
   int32_t  grams_mg;
   uint32_t stable_ms;
@@ -134,10 +152,38 @@ typedef struct __attribute__((packed)) {
 #define SPOOL_HEADER_LEN_V3  118
 #define SPOOL_HEADER_LEN_V4  123
 #define SPOOL_HEADER_LEN_V5  125
-#define SPOOL_HEADER_LEN_V6  134   // == sizeof(spool_header_t)
-#define SPOOL_FORMAT_VERSION 6
-static_assert(sizeof(spool_header_t) == SPOOL_HEADER_LEN_V6,
-              "spool_header_t drifted from the v6 wire length the server decodes");
+#define SPOOL_HEADER_LEN_V6  134
+#define SPOOL_HEADER_LEN_V7  151   // == sizeof(spool_header_t)
+#define SPOOL_FORMAT_VERSION 7
+static_assert(sizeof(spool_header_t) == SPOOL_HEADER_LEN_V7,
+              "spool_header_t drifted from the v7 wire length the server decodes");
+
+// v7 target_outcome values. The numbers are on the wire: append only.
+enum TargetOutcome : uint8_t {
+  TARGET_NONE         = 0,   // target off, or no decision before the pour ended
+  TARGET_PRESSED      = 1,   // the stop press went through (lever line seen);
+                             // that it stopped the pump is inferred
+  TARGET_NOT_SEEN     = 2,   // pressed, the lever line never read high
+  TARGET_FAULT        = 3,   // the stop press faulted
+  TARGET_REFUSED      = 4,   // the stop press was refused, nothing driven
+  TARGET_HAND         = 5,   // a person pressed a lever during the pour
+  TARGET_NOT_PINNED   = 6,   // not this run's 2Cup press: no press
+  TARGET_LATE         = 7,   // the crossing was not caught in time: no press
+  TARGET_PUMP_STOPPED = 8,   // the pump was not running on both signals: no press
+  TARGET_PASSED       = 9,   // well past the target with no stop decided: no press
+};
+#define TARGET_PRESS_NONE 0xFFFFFFFFu
+#define TARGET_YIELD_NONE INT32_MIN
+
+// What a shot's record says about `target`; the defaults say "off".
+struct TargetRecord {
+  int32_t  target_mg = 0;
+  uint16_t lag_ms = 0;
+  uint16_t drip_mg = 0;
+  uint8_t  outcome = TARGET_NONE;
+  uint32_t press_ms = TARGET_PRESS_NONE;
+  int32_t  yield_mg = TARGET_YIELD_NONE;
+};
 // The v4 tail's size in bytes for `count` offsets: rounded up to whole
 // groups of 5 (10 bytes), padding entries 0xFFFF.
 static inline size_t SPOOL_PRE_TAIL_BYTES(uint16_t count) {
@@ -196,7 +242,8 @@ public:
   // Both return the written path, or "" on refusal/failure.
   String writeShot(const ShotResult& r, const String& scale_mac,
                    const MachineContext& mc = MachineContext{},
-                   bool flow_tap = false);
+                   bool flow_tap = false,
+                   const TargetRecord& tr = TargetRecord{});
   String writeWeighing(uint8_t role, const WeighingDetector::Event& ev, const String& scale_mac);
   bool remove(const String& name);
   void list(Stream& out);

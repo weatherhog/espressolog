@@ -131,9 +131,15 @@ func insertShot(tx *sql.Tx, rec *record.Record, scaleID any, startedAt time.Time
 		excluded = 1
 		excludeReason = reason
 	}
-	if h.Fault() {
+	// The yield scale lost mid-pour (fault) is not a shot, whatever else
+	// happened; otherwise the logger's own stop press says who stopped it.
+	switch {
+	case h.Fault():
 		stoppedBy = "fault"
+	case h.StoppedByLogger():
+		stoppedBy = "auto_weight"
 	}
+	targetOutcome, targetG, targetLag, targetDrip, targetAtG, targetPressMs := targetColumns(h)
 	machineID, grinderID, epochID := defaultContext(tx, startedAt)
 	beanID, grindDial, brewTemp, preinfusion := defaultRecipe(tx, epochID, startedAt, h.SetpointTouched())
 	brewTempSource, preinfusionSource := sourceIf(brewTemp, "carried"), sourceIf(preinfusion, "carried")
@@ -252,9 +258,11 @@ func insertShot(tx *sql.Tx, rec *record.Record, scaleID any, startedAt time.Time
 			disturbed, machine_on_s, machine_on_lower_bound, s_since_flush,
 			switch_direction, first_drip_ms, pump_line,
 			pre_pulse_total, pre_pulse_complete,
+			target_outcome, target_g, target_lag_ms, target_drip_g,
+			target_decision_g, target_press_ms,
 			detector_version, firmware_version,
 			excluded, exclude_reason, created_at
-		) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		// .UTC() to match every READ site. Equivalent today only because
 		// Ingest hands this an already-UTC time; the moment anything passes a
 		// zoned one, stored strings gain "+02:00" and MAX(started_at) — which
@@ -271,6 +279,8 @@ func insertShot(tx *sql.Tx, rec *record.Record, scaleID any, startedAt time.Time
 		disturbed, machineOnS, machineOnLB, sinceFlushS,
 		switchDirection, firstDripMs, pumpLine,
 		prePulseTotal, prePulseComplete,
+		targetOutcome, targetG, targetLag, targetDrip,
+		targetAtG, targetPressMs,
 		h.Detector(), h.Firmware(),
 		excluded, excludeReason, now)
 	if err != nil {
@@ -342,6 +352,27 @@ func insertWeighing(tx *sql.Tx, h *record.Header, scaleID any, observedAt time.T
 }
 
 func mg(v int32) float64 { return float64(v) / 1000.0 }
+
+// targetColumns maps a record's `target` fields to migration 018's columns:
+// all NULL before v7; the outcome alone ("off") when the target was off; the
+// decision weight and press time NULL when the record says there were none.
+func targetColumns(h *record.Header) (outcome, targetG, lagMs, dripG, atG, pressMs any) {
+	mgTarget, name, ok := h.Target()
+	if !ok {
+		return nil, nil, nil, nil, nil, nil
+	}
+	if mgTarget == 0 {
+		return name, nil, nil, nil, nil, nil
+	}
+	outcome, targetG, lagMs, dripG = name, mg(mgTarget), int64(h.TargetLagMs), mg(int32(h.TargetDripMg))
+	if h.TargetYieldMg != record.TargetYieldNone {
+		atG = mg(h.TargetYieldMg)
+	}
+	if h.TargetPressMs != record.TargetPressNone {
+		pressMs = int64(h.TargetPressMs)
+	}
+	return
+}
 
 // excludeReasonAtIngest is the one place a record's ingest-time exclusion
 // is decided ("" = not excluded). insertShot stores it and reports whether

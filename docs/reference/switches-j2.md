@@ -205,7 +205,8 @@ left alone and ending by itself by the operator's account:
 - 1Cup free flushes on 2026-12-09 before the program was set ran to 10.6,
   12, 15 and 20.2 s on the timer, with about 199, 226, 309 and 434 counts
   (shots 295, 291, 297, 298). How each ended was not noted, and the
-  record does not say (`stopped_by` is empty on every shot). If they ended
+  record does not say (`stopped_by` is empty on every shot before the
+  logger's own stops, firmware 0.21.0). If they ended
   by themselves they fit neither a time nor a count.
 - A flush five minutes after shot 302 ran 20.2 s with about 432 counts
   (shot 305) and ended by itself, by the operator's account. Which lever

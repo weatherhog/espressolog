@@ -75,9 +75,8 @@ function BeanForm({ bean, prefill, all, onDone, onCancel }) {
     producer: uniq((all || []).map((b) => b.producer)),
   };
 
-  const input = (key, placeholder, type = "text") => (
-    <input type={type} value={f[key]} placeholder={placeholder}
-      step={type === "number" ? "any" : undefined}
+  const input = (key, placeholder, type = "text", step) => (
+    <input type={type} value={f[key]} placeholder={placeholder} step={step}
       list={lists[key] ? `dl-${key}` : undefined}
       onChange={(e) => setF({ ...f, [key]: e.target.value })}
       style={{
@@ -171,7 +170,7 @@ function BeanForm({ bean, prefill, all, onDone, onCancel }) {
         {input("bag_size_g", "Bag g", "number")}
         {input("portion_target_g", "Portion g", "number")}
         {input("dose_count", "Doses", "number")}
-        {input("ratio", "Ratio 1:x — e.g. 2", "number")}
+        {input("ratio", "Ratio 1:x — e.g. 2", "number", "any")}
       </div>
       {input("url", "URL")}
       {input("notes", "Notes")}

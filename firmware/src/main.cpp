@@ -599,8 +599,8 @@ uint16_t saw_ratio_pm = 0;
 static saw::Config saw_shot;
 static saw::Controller saw_ctl;
 TargetRecord saw_rec;
-// The latest plausible dose on the dose scale (saw::isDose), used once.
-static saw::Dose saw_dose;
+// The latest plausible dose on the dose scale, until a real shot uses it.
+static saw::DoseBook saw_doses;
 
 static_assert((uint8_t)saw::Source::FIXED == TARGET_FIXED &&
               (uint8_t)saw::Source::RATIO == TARGET_RATIO &&
@@ -613,9 +613,8 @@ static_assert((uint8_t)saw::Source::FIXED == TARGET_FIXED &&
 // while the detector is pouring or settling or the machine is busy
 // (runTarget), and a ratio from the server waits for the same (loop()).
 static void sawResolveShot(uint32_t pour_start_ms) {
-  const saw::Resolved r = saw::resolve(saw_cfg, saw_ratio_pm, saw_dose, pour_start_ms);
-  saw_shot = r.cfg;
-  if (r.dose_used) saw_dose.have = false;   // one dose, one shot
+  const saw::Resolved r = saw::resolve(saw_cfg, saw_ratio_pm, saw_doses.dose, pour_start_ms);
+  saw_shot = r.cfg;   // the dose is used up when a real shot completes (shotCompleted)
   const bool on = saw_shot.target_mg > 0;
   saw_rec.target_mg = on ? saw_shot.target_mg : 0;
   saw_rec.lag_ms    = on ? (uint16_t)saw_shot.lag_ms : 0;
@@ -654,6 +653,8 @@ static const char* const kStopByHand = "If the display's shot timer is still run
 void printTarget(Stream& out) {
   if (saw_cfg.target_mg <= 0) {
     out.println("# target: off ('target <g>' to stop 2Cup shots at a weight)");
+    if (saw_ratio_pm)
+      out.printf("#   ratio 1:%.2f saved, inactive while the target is off\n", saw_ratio_pm / 1000.0);
     if (saw_rejected.target_mg > 0)
       out.printf("#   the saved %.1f g (drip %.1f g, lag %lu ms) failed this firmware's check at boot\n",
                  saw_rejected.target_mg / 1000.0, saw_rejected.drip_mg / 1000.0,
@@ -668,9 +669,10 @@ void printTarget(Stream& out) {
     out.printf("#   ratio: 1:%.2f x the dose (%ld to %ld g on the dose scale, last %lu min), else the %.1f g above\n",
                saw_ratio_pm / 1000.0, (long)(saw::DOSE_MIN_MG / 1000), (long)(saw::DOSE_MAX_MG / 1000),
                (unsigned long)(saw::DOSE_MAX_AGE_MS / 60000), saw_cfg.target_mg / 1000.0);
-  if (saw_dose.have)
-    out.printf("#   dose waiting: %.1f g, weighed %lu s ago\n", saw_dose.mg / 1000.0,
-               (unsigned long)((millis() - saw_dose.at_ms) / 1000));
+  saw_doses.expire(millis());
+  if (saw_doses.dose.have)
+    out.printf("#   dose waiting: %.1f g, weighed %lu s ago\n", saw_doses.dose.mg / 1000.0,
+               (unsigned long)((millis() - saw_doses.dose.at_ms) / 1000));
   const char* why = pressBlocked(millis());
   out.printf("#   press now: %s%s | taps: display %s, flow %s, switches %s\n",
              why ? "blocked: " : "ready", why ? why : "",
@@ -727,7 +729,7 @@ void runTarget(Stream& out, const String& arg) {
       }
     }
     saveRatio((uint16_t)pm);
-    out.println("# note: the server sends the loaded bag's ratio each time the board connects, replacing this one");
+    out.println("# note: the server sends the loaded bag's ratio when the board connects and when that bag is loaded or its ratio edited, replacing this one");
     printTarget(out);
     return;
   }
@@ -1052,6 +1054,8 @@ static void shotCompleted() {
       machine_ctx.onPourStop(micros(), millis() - (res.started_at_ms + res.stop_ms));
   }
   handleShotComplete(detector.result());
+  saw_doses.shotDone(detector.result().valid, detector.result().placement,
+                     detector.result().yield_final_mg);
   char frame[96];
   snprintf(frame, sizeof(frame),
            "{\"ev\":\"shot\",\"valid\":%d,\"fault\":%d,\"placement\":%d,\"disturbed\":%d}",
@@ -1146,8 +1150,7 @@ void loop() {
       const WeighingDetector::Event& ev = weighing[smp.role].event();
       // A dose for the ratio target: on the dose scale only, so a cup on
       // the cup scale is never taken for one.
-      if (smp.role == (uint8_t)ScaleRole::DOSE && saw::isDose(ev.grams_mg))
-        saw_dose = saw::Dose{true, ev.grams_mg, millis()};
+      saw_doses.weighed(smp.role == (uint8_t)ScaleRole::DOSE, ev.grams_mg, millis());
       queueWeighing(smp.role, ev);
     }
   }
@@ -1233,6 +1236,7 @@ void loop() {
     }
   }
 
+  saw_doses.expire(millis());
   // A ratio the server sent (the loaded bag's): saved only when quiet, a
   // flash write, and never in a pour or settle (the record took the
   // ratio at pour start).

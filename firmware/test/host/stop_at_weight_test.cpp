@@ -591,9 +591,9 @@ int main() {
     r = resolve(c, 2000, d, t0);
     assert(r.source == Source::RATIO && r.cfg.target_mg == 36400 && r.dose_used && r.dose_mg == 18200);
     assert(r.cfg.drip_mg == c.drip_mg && r.cfg.lag_ms == c.lag_ms && r.ratio_pm == 2000);
-    // Rounded to the milligram: 18.333 g x 2.5 = 45.8325 g.
-    d.mg = 18333;
-    assert(resolve(c, 2500, d, t0).cfg.target_mg == 45833);
+    // Rounded to the milligram: 16.333 g x 2.5 = 40.8325 g.
+    d.mg = 16333;
+    assert(resolve(c, 2500, d, t0).cfg.target_mg == 40833);
     d.mg = 18200;
     // Target off: a ratio does nothing, says nothing.
     Config off;
@@ -620,10 +620,12 @@ int main() {
     Dose lo = d; lo.mg = 12000;                 // 12 g x 2 = 24 g < 25 g
     r = resolve(c, 2000, lo, t0);
     assert(r.source == Source::FALLBACK_RANGE && r.cfg.target_mg == 36000 && r.dose_used && r.dose_mg == 12000);
-    Dose hi = d; hi.mg = 20001;                 // x 2.5 = 50.0025 g > 50 g
+    Dose hi = d; hi.mg = 21001;                 // x 2 = 42.002 g > 42 g
+    assert(resolve(c, 2000, hi, t0).source == Source::FALLBACK_RANGE);
+    hi.mg = 21000;                              // exactly 42 g
+    assert(resolve(c, 2000, hi, t0).source == Source::RATIO);
+    hi.mg = 18200;                              // x 2.5 = 45.5 g: over the cap
     assert(resolve(c, 2500, hi, t0).source == Source::FALLBACK_RANGE);
-    hi.mg = 20000;                              // exactly 50 g
-    assert(resolve(c, 2500, hi, t0).source == Source::RATIO);
     // A ratio out of range is no ratio.
     assert(resolve(c, 999, d, t0).source == Source::FIXED);
     assert(resolve(c, 4001, d, t0).source == Source::FIXED);
@@ -635,6 +637,38 @@ int main() {
     assert(resolve(lagged, 2000, mid, t0).source == Source::RATIO);
   }
   printf("23. ratio target OK\n");
+
+  // 24. The dose book: only the dose scale, only a plausible dose; kept
+  // through a fragment, a placement or a reject; used up by a real shot;
+  // forgotten after DOSE_MAX_AGE_MS, also across the millis() wrap.
+  {
+    DoseBook b;
+    b.weighed(false, 18000, 1000);              // the cup scale: never a dose
+    assert(!b.dose.have);
+    b.weighed(true, 30000, 1000);               // not a dose
+    assert(!b.dose.have);
+    b.weighed(true, 18200, 1000);
+    assert(b.dose.have && b.dose.mg == 18200 && b.dose.at_ms == 1000);
+    b.shotDone(true, false, 5200);              // a knock or a split piece
+    b.shotDone(true, true, 36000);              // a cup set down
+    b.shotDone(false, false, 36000);            // a reject or a fault
+    assert(b.dose.have);
+    Config c; c.target_mg = 36000;
+    assert(resolve(c, 2000, b.dose, 9000).source == Source::RATIO);   // the real shot still gets it
+    b.shotDone(true, false, REAL_SHOT_MIN_MG);
+    assert(!b.dose.have);
+    b.weighed(true, 18200, 1000);
+    b.expire(1000 + DOSE_MAX_AGE_MS);
+    assert(b.dose.have);
+    b.expire(1000 + DOSE_MAX_AGE_MS + 1);
+    assert(!b.dose.have);
+    b.weighed(true, 18200, 0xFFFFFFFFu - 1000);  // across the wrap
+    b.expire(5000);
+    assert(b.dose.have);
+    b.expire((uint32_t)(0xFFFFFFFFu - 1000 + DOSE_MAX_AGE_MS + 1));
+    assert(!b.dose.have);
+  }
+  printf("24. dose book OK\n");
 
   printf("stop_at_weight_test: all OK\n");
   return 0;

@@ -29,8 +29,11 @@ static uint16_t ratio_pending_pm = 0;
 // far; anything else is ignored.
 static void onServerFrame(const uint8_t* data, size_t len) {
   JsonDocument doc;
-  if (deserializeJson(doc, data, len)) return;
-  if (doc["ev"] != "config" || !doc["ratio_pm"].is<uint32_t>()) return;
+  if (deserializeJson(doc, data, len) || doc["ev"] != "config" || !doc["ratio_pm"].is<uint32_t>()) {
+    Serial.printf("# net: frame from the server ignored (not a config frame): %.*s\n",
+                  (int)(len > 80 ? 80 : len), (const char*)data);
+    return;
+  }
   const uint32_t pm = doc["ratio_pm"].as<uint32_t>();
   ratio_pending_pm = pm > 0xFFFF ? 0xFFFF : (uint16_t)pm;   // 0xFFFF fails the range check
   ratio_pending = true;

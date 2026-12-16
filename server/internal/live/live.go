@@ -59,8 +59,12 @@ func New(logDir string) *Hub {
 }
 
 // SetDeviceConfig sets what a device is sent on connect and on each
-// NotifyDevices. Call before serving.
-func (h *Hub) SetDeviceConfig(f func() ([]byte, error)) { h.deviceConfig = f }
+// NotifyDevices.
+func (h *Hub) SetDeviceConfig(f func() ([]byte, error)) {
+	h.mu.Lock()
+	h.deviceConfig = f
+	h.mu.Unlock()
+}
 
 // NotifyDevices has every connected device sent its config again, after
 // something it is built from changed (a bag loaded, a ratio edited).
@@ -177,10 +181,13 @@ func (h *Hub) sendConfig(ctx context.Context, c *websocket.Conn, wake <-chan str
 			return
 		case <-wake:
 		}
-		if h.deviceConfig == nil {
+		h.mu.Lock()
+		build := h.deviceConfig
+		h.mu.Unlock()
+		if build == nil {
 			continue
 		}
-		frame, err := h.deviceConfig()
+		frame, err := build()
 		if err != nil {
 			log.Printf("live: device config: %v", err)
 			continue

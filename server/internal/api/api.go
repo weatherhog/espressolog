@@ -46,7 +46,7 @@ func New(st *store.Store, hub *live.Hub) http.Handler {
 	mux.HandleFunc("DELETE /api/v1/shots/{id}", deleteShot(st))
 	mux.HandleFunc("POST /api/v1/shots/{id}/tasting", postTasting(st))
 	mux.HandleFunc("GET /api/v1/beans", listBeans(st))
-	mux.HandleFunc("POST /api/v1/beans", postBean(st, hub))
+	mux.HandleFunc("POST /api/v1/beans", postBean(st))
 	mux.HandleFunc("PATCH /api/v1/beans/{id}", patchBean(st, hub))
 	mux.HandleFunc("POST /api/v1/beans/{id}/load", loadBean(st, hub))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
@@ -312,7 +312,7 @@ func checkRatio(w http.ResponseWriter, fields map[string]any) bool {
 // the loaded bag's brew ratio in thousandths, 0 = none (the board then
 // stops at its fixed target). The board range-checks it again.
 func deviceConfig(st *store.Store) ([]byte, error) {
-	ratio, ok, err := st.LoadedRatio()
+	_, ratio, ok, _, err := st.LoadedBean()
 	if err != nil {
 		return nil, err
 	}
@@ -323,7 +323,8 @@ func deviceConfig(st *store.Store) ([]byte, error) {
 	return json.Marshal(map[string]any{"ev": "config", "ratio_pm": pm})
 }
 
-func postBean(st *store.Store, hub *live.Hub) http.HandlerFunc {
+// A new bag is not loaded, so it changes nothing the board is sent.
+func postBean(st *store.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		fields, ok := readJSONBody(w, r)
 		if !ok || !checkRatio(w, fields) {
@@ -334,7 +335,6 @@ func postBean(st *store.Store, hub *live.Hub) http.HandlerFunc {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		hub.NotifyDevices()
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusCreated)
 		json.NewEncoder(w).Encode(map[string]any{"id": id})
@@ -383,7 +383,13 @@ func patchBean(st *store.Store, hub *live.Hub) http.HandlerFunc {
 			http.Error(w, err.Error(), code)
 			return
 		}
-		hub.NotifyDevices()
+		// Only a ratio edit on the loaded bag changes what the board is
+		// sent: any other push would overwrite a ratio typed at the board.
+		if _, edited := fields["ratio"]; edited {
+			if loadedID, _, _, loaded, err := st.LoadedBean(); err == nil && loaded && loadedID == id {
+				hub.NotifyDevices()
+			}
+		}
 		w.WriteHeader(http.StatusNoContent)
 	}
 }

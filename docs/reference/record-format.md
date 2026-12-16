@@ -514,7 +514,7 @@ nothing (0, 0, `INT32_MIN`), and so does a weighing.
 | 0 | `fixed`: no ratio saved | the fixed `target` |
 | 1 | `ratio` | `target_dose_mg` x `target_ratio_pm` / 1000, rounded to the mg |
 | 2 | `fallback_no_dose`: a ratio saved, no dose of 12 to 24 g on the dose scale in the 10 min before t = 0 | the fixed `target` |
-| 3 | `fallback_range`: the product fell outside 25 to 50 g | the fixed `target` |
+| 3 | `fallback_range`: the product fell outside 25 to 42 g | the fixed `target` |
 
 The numbers are on the wire: firmware only appends.
 

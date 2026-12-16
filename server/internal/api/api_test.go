@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"espressolog/internal/record"
 	"hash/crc32"
@@ -12,10 +13,13 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	espressolog "espressolog"
 	"espressolog/internal/live"
 	"espressolog/internal/store"
+
+	"github.com/coder/websocket"
 )
 
 // What these tests guard against: `mux.Handle("/", web.Handler())` catches
@@ -306,5 +310,62 @@ func TestBeanRatioIsCheckedAndSentToTheDevice(t *testing.T) {
 	}
 	if got := config(); got != `{"ev":"config","ratio_pm":0}` {
 		t.Errorf("ratio cleared: %s", got)
+	}
+}
+
+// The board's socket is sent the config on connect, and again only when the
+// loaded bag's ratio can have changed: loading a bag, or editing the loaded
+// bag's ratio. A new bag or an edit of another bag sends nothing, or the
+// next frame read here would be that one.
+func TestDeviceIsSentTheRatioOnlyWhenItCanChange(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"), espressolog.Migrations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	srv := httptest.NewServer(New(st, live.New("")))
+	t.Cleanup(srv.Close)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	dev, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(srv.URL, "http")+"/api/v1/live/device", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dev.CloseNow()
+	read := func() string {
+		t.Helper()
+		_, b, err := dev.Read(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	call := func(method, path, body string, want int) {
+		t.Helper()
+		req, _ := http.NewRequest(method, srv.URL+path, strings.NewReader(body))
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != want {
+			t.Fatalf("%s %s: %d, want %d", method, path, res.StatusCode, want)
+		}
+	}
+	if got := read(); got != `{"ev":"config","ratio_pm":0}` {
+		t.Fatalf("on connect: %s", got)
+	}
+	call("POST", "/api/v1/beans", `{"roaster":"r","name":"a","ratio":2}`, http.StatusCreated)
+	call("POST", "/api/v1/beans", `{"roaster":"r","name":"b","ratio":2.5}`, http.StatusCreated)
+	call("PATCH", "/api/v1/beans/2", `{"ratio":3}`, http.StatusNoContent) // not loaded: nothing sent
+	call("POST", "/api/v1/beans/1/load", "", http.StatusNoContent)
+	if got := read(); got != `{"ev":"config","ratio_pm":2000}` {
+		t.Fatalf("after loading bag 1: %s", got)
+	}
+	call("PATCH", "/api/v1/beans/2", `{"ratio":2.5}`, http.StatusNoContent) // not loaded: nothing sent
+	call("PATCH", "/api/v1/beans/1", `{"notes":"x"}`, http.StatusNoContent) // no ratio: nothing sent
+	call("PATCH", "/api/v1/beans/1", `{"ratio":2.2}`, http.StatusNoContent)
+	if got := read(); got != `{"ev":"config","ratio_pm":2200}` {
+		t.Fatalf("after editing the loaded bag: %s", got)
 	}
 }

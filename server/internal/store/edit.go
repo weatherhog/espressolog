@@ -64,22 +64,22 @@ func (s *Store) LoadBean(id int64) error {
 	return nil
 }
 
-// LoadedRatio is the brew ratio of the bag in the hopper (the newest
-// loaded_at, as ingest attributes shots): ok false when no bag is loaded
-// or it has no ratio.
-func (s *Store) LoadedRatio() (ratio float64, ok bool, err error) {
+// LoadedBean is the bag in the hopper (the newest loaded_at, as ingest
+// attributes shots) and its brew ratio: loaded false when no bag is
+// loaded, hasRatio false when it has no ratio.
+func (s *Store) LoadedBean() (id int64, ratio float64, hasRatio, loaded bool, err error) {
 	var r sql.NullFloat64
-	err = s.db.QueryRow(`SELECT ratio FROM bean
+	err = s.db.QueryRow(`SELECT id, ratio FROM bean
 	                      WHERE loaded_at IS NOT NULL AND loaded_at <= ?
 	                      ORDER BY loaded_at DESC, id DESC LIMIT 1`,
-		time.Now().UTC().Format(time.RFC3339)).Scan(&r)
+		time.Now().UTC().Format(time.RFC3339)).Scan(&id, &r)
 	if errors.Is(err, sql.ErrNoRows) {
-		return 0, false, nil
+		return 0, 0, false, false, nil
 	}
 	if err != nil {
-		return 0, false, err
+		return 0, 0, false, false, err
 	}
-	return r.Float64, r.Valid, nil
+	return id, r.Float64, r.Valid, true, nil
 }
 
 // UpdateShot patches user-entered columns on one shot. A manual dose entry

@@ -129,7 +129,8 @@ pins and connects to nothing.
   firmware 0.21.0 (format v7) say a shot was stopped by the logger
   (`stopped_by = 'auto_weight'`); earlier ones do not. From firmware
   0.22.0 the server can change the stop weight: it sends the loaded bag's
-  brew ratio, and the board stops at dose × ratio (25 to 50 g), else at
+  brew ratio, and the board stops at dose × ratio (25 to 42 g), else at
+  <!-- fact:ratio-target-range 25 to 42 g -->
   the fixed target (`docs/reference/drive.md`, "A target from a brew
   ratio").
 - **With the 2Cup program at the machine's maximum, a shot the logger

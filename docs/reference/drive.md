@@ -848,27 +848,37 @@ From firmware 0.22.0 a shot's target can be the dose times the bag's
 brew ratio: 18.2 g in at 1:2 stops at 36.4 g. The code is
 `saw::resolve` in `firmware/src/stop_at_weight.h`.
 
-- **The ratio belongs to the bag.** `bean.ratio` (yield over dose, 1 to
-  4) is set in the web app. The server sends the loaded bag's ratio to
+- **The ratio belongs to the bag.** `bean.ratio` (yield over dose,
+  1 to 4) <!-- fact:ratio-bounds 1 to 4 --> is set in the web app. The server sends the loaded bag's ratio to
   the board on the live socket, `{"ev":"config","ratio_pm":2000}`, when
-  the board connects and whenever a bag is loaded or edited; 0 means the
-  loaded bag has none. The board saves it like `target` (a flash write,
+  the board connects, when a bag is loaded and when the loaded bag's ratio
+  is edited; 0 means the loaded bag has none. The board saves it like `target` (a flash write,
   so only when no shot or pump runs) and keeps using it while the server
   is away. `target ratio <r>` and `target ratio off` set it by hand, until
   the server next sends one.
 - **The dose is the board's own reading.** The latest weighing on the
   dose scale (the scale bound to the dose role) of 12 to 24 g, completed
-  at most 10 min before first drip. Each dose serves one shot. A weighing
-  on the cup scale never counts, so a cup set down is not taken for a
-  dose. The server still attributes the shot's dose itself afterwards.
+  at most 10 min before first drip (chosen: weigh, grind and pull in one
+  go; a dose weighed before a long warm-up falls back). The first real
+  shot after it uses it up (valid, not a placement, at least 15 g final,
+  the server's fragment rule), so a knock at the lever press or a piece
+  split off in pre-infusion that reaches the pour first does not take it.
+  A weighing on the cup scale never counts, so a cup set down is not
+  taken for a dose. The server still attributes the shot's dose itself
+  afterwards.
 - **The board computes the target at first drip,** so the stop never
-  waits on the network. The product must lie between 25 and 50 g; every
-  product in that range passes the `target` checks with any `drip` and
-  `lag` they allow.
-- **The fixed `target` is the fallback** (36 g on this machine, the
-  owner's choice): with a ratio saved and no usable dose, or a product
-  out of range, the shot stops at the fixed target, and the serial log
-  says why. With the 2Cup program at the machine's maximum, a shot the
+  waits on the network. The product must lie from 25 to 42 g
+  <!-- fact:ratio-target-range 25 to 42 g -->
+  (1:2 covers doses up to 21 g); every product in that range passes the
+  `target` checks with any `drip` and `lag` they allow. **The upper end
+  is the margin rule above:** the 2Cup program must end at least 6 g
+  above the target, and with a puck its end is known only as "well past
+  42 g" (the owner's statement, not logged). 42 g is the owner's cap
+  until a full 2Cup program run with a puck is logged; a higher limit
+  needs that run's end yield minus 6 g.
+- **The saved `target` is the fallback:** with a ratio saved and no
+  usable dose, or a product out of range, the shot stops at the saved
+  `target`, and the serial log says why. With the 2Cup program at the machine's maximum, a shot the
   logger does not stop runs on, which is why there is always a fallback.
 - **A ratio never turns the stop on.** With `target off` it does nothing,
   and it changes only the weight the stop press aims at, never whether
@@ -877,7 +887,7 @@ brew ratio: 18.2 g in at 1:2 stops at 36.4 g. The code is
   [record format](record-format.md), "Stop at a target weight"). Records
   before 0.22.0 do not.
 - A ratio pushed from the server is an input from the network to the
-  board's stop weight, within 25 to 50 g. The service assumes a trusted
+  board's stop weight, within 25 to 42 g. The service assumes a trusted
   network ([architecture](architecture.md)).
 
 ### Testing it on the machine

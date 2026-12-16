@@ -143,10 +143,8 @@ inline const char* verdictName(Verdict v) {
     case Verdict::ENDED_WITH_GATE: return "FAULT: the gate ended before a drive pulse did";
     case Verdict::TOO_SHORT:       return "FAULT: a drive pulse was shorter than the window";
     case Verdict::TOO_LONG:        return "FAULT: a drive pulse was longer than the window";
-    case Verdict::LINE_EARLY:      return "FAULT: the lever line rose before both relays fired: a relay is shorted."
-                                          " Turn the machine off, take JP1/JP2 off";
-    case Verdict::LINE_HELD:       return "FAULT: the lever line did not fall when the relays opened: a relay is shorted."
-                                          " TURN THE MACHINE OFF NOW, take JP1/JP2 off";
+    case Verdict::LINE_EARLY:      return "FAULT: the lever line rose before both relays fired: a relay may be shorted";
+    case Verdict::LINE_HELD:       return "FAULT: the lever line did not fall when the relays opened: a relay may be shorted";
     case Verdict::OTHER_LEVER:     return "FAULT: another lever line read high during the press";
   }
   return "?";

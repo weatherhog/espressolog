@@ -750,16 +750,20 @@ static void stopAtWeight(const ScaleSample& smp) {
       press::Verdict v;
       bool line_held = false;
       if (!pressLever(SwitchBank::TWO_CUP, Serial, &v, &line_held)) {
-        what = "refused";
-        Serial.printf("# target: the stop press was refused. %s\n", kStopByHand);
+        what = line_held ? "refused_line_high" : "refused";
+        if (line_held)
+          Serial.println("# target: the stop press was refused with a lever line high (see above).");
+        else
+          Serial.printf("# target: the stop press was refused. %s\n", kStopByHand);
       } else {
         what = press::isFault(v) ? "fault" : v == press::Verdict::PRESSED ? "pressed" : "not_seen";
         if (v == press::Verdict::PRESSED) Serial.println("# target: stop press done");
         else if (!press::isFault(v))
           Serial.printf("# target: the stop press was not seen on the lever line. %s\n", kStopByHand);
         else if (line_held)
-          Serial.printf("# target: the stop press FAULTED (%s) with a lever line held: switch the"
-                        " machine off NOW at its power switch (see above), not the lever.\n",
+          Serial.printf("# target: the stop press FAULTED (%s), a relay shorted or a lever line"
+                        " held: switch the machine off NOW at its power switch (see above), not the"
+                        " lever.\n",
                         press::verdictName(v));
         else
           Serial.printf("# target: the stop press FAULTED (%s). %s\n", press::verdictName(v), kStopByHand);

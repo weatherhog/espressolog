@@ -482,10 +482,12 @@ command and says whether a press may go ahead.
 
 **It refuses**, before anything is driven: with a fault latched; under
 3 s after the last press started; with the switch or display tap off; with
-no display frames (machine off); with any lever line already high; when
-the hardware timer below cannot be set up; and with the drive side not
-idle (an `A̅` low, a `Q` high, the arm net high), which also latches a
-fault. The idle check is read last, just before the gate enable rises.
+no display frames (machine off); with any lever line already high; and
+when the hardware timer below cannot be set up. A lever line high at a
+refusal is named, with: if no hand is on a lever, the machine off at its
+power switch, not the lever. A drive side not idle (an `A̅` low, a `Q`
+high, the arm net high) is a fault, NOT IDLE, read last, just before the
+gate enable rises; no relay is driven.
 
 **One press:** raise the gate enable (GPIO38), fire the gate, check its
 `Q` high, fire both triggers of the line, then sample all four `Q`
@@ -532,17 +534,18 @@ it did not fall in time after the first relay to open (LINE HELD): within
 8 ms on 1Cup, 4.5 ms on 2Cup (firmware 0.19.1). The relays are in series,
 so the line must follow the first one to open. A shorted relay pair
 reprograms the machine if the line stays up 2 s: **on LINE HELD turn the
-machine off at once** and take the output jumper off. After a fault past
-the gate the firmware also reads all four lever lines. On LINE HELD,
-LINE EARLY, or any line high then (a backstop or another lever's verdict
-can hide a held line), it names the lines high and says: machine off at
-its power switch, not the lever; with it off, JP1, JP2 and JP3 off, meter
-the relays and the J2 cable (no jumper isolates a bridge there) before
-refitting; a line high over 2 s reprogrammed that direction, so set it
-back and repeat the press test. Other faults on a typed `press` say that
-`target` will not stop the cycle, with the stop-by-hand rule; NOT IDLE
-and GATE NOT FIRED say nothing was driven. On `target`'s stop press they
-print the stop-by-hand rule. A refused press prints only why.
+machine off at once**. After a fault past the gate the firmware also
+reads all four lever lines. On LINE HELD, LINE EARLY, or any line high
+then (a backstop or another lever's verdict can hide a held line), it
+names the lines high, or says a relay may be shorted, and says: machine
+off at its power switch, not the lever; with it off, JP1, JP2 and JP3
+off (JP3 carries the R7/R40 Steam-bridge path), meter the relays and the
+J2 cable (no jumper isolates a bridge there); with the jumpers still off,
+set back the program of any line high over 2 s; refit JP2 and JP3 only
+by repeating the press test, JP1 stays open. Other faults on a typed
+`press` give the stop-by-hand rule for a running cycle (on 2Cup: `target`
+will not stop it); NOT IDLE and GATE NOT FIRED say no relay was driven.
+On `target`'s stop press they print the stop-by-hand rule.
 
 Each line falls a few ms after its relay opens (measured below; why is
 inferred: the machine's input discharging, since the photoMOS turns off
@@ -735,12 +738,12 @@ It acts at most once per shot, and logs each outcome on the serial
 console and as a `target` event on the live stream (a press fault with its
 verdict). Every outcome without a press but `hand` prints the
 stop-by-hand rule below, and so do a press fault and a refused press,
-unless a lever line is held after a fault: then the held-line advice
-under "Pressing a lever" instead (the live `fault` event carries
-`held`). A 1Cup, 2Cup or Water line held by a shorted relay or a cable
-bridge during the pour reads as a hand press (`hand`), with no held-line
-advice; a Steam line held then refuses the stop press, with the
-stop-by-hand rule. Silent: a yield scale lost
+unless a lever line is high: then the advice under "Pressing a lever"
+instead (the live `fault` event carries `held`; a refusal with a line
+high is `refused_line_high`). A 1Cup, 2Cup or Water line held by a
+shorted relay or a cable bridge during the pour reads as a hand press
+(`hand`), with no held-line advice; a Steam line held refuses the stop
+press, and the line is named with the power-switch advice. Silent: a yield scale lost
 mid-pour, the detector ending the pour before a decision (a lift, a
 choked puck ended as flat), and a shot past the target by less than 3 g,
 or for less than 1.5 s, when it ends. If a check fails at the threshold it does not press. **When

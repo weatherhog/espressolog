@@ -598,6 +598,7 @@ static saw::Config saw_rejected{};
 // What a person at the machine does when the logger did not stop a shot.
 // The display keeps its last value ~5 s after the pump stops (display-bus.md),
 // so "running" means the tenths still change.
+static bool saw_passed_noted = false;   // reset with each new shot
 static const char* const kStopByHand = "If the display's shot timer is still running (its tenths changing), stop the shot at the lever; a frozen number means the pump has stopped: do not press.";
 
 void printTarget(Stream& out) {
@@ -707,7 +708,17 @@ static void stopAtWeight(const ScaleSample& smp) {
       if (i != SwitchBank::STEAM && gpio_get_level((gpio_num_t)SW_PINS[i])) in.hand_pressed = true;
 
   const saw::Action act = saw_ctl.step(saw_cfg, in);
-  if (act == saw::Action::NONE) return;
+  if (act == saw::Action::NONE) {
+    // Past the target with no decision (flow out of the band, only stale
+    // samples...): say so once, so the person at the machine knows.
+    if (!saw_passed_noted && in.yield_mg >= saw_cfg.target_mg) {
+      saw_passed_noted = true;
+      Serial.printf("# target: %.1f g is past the target with no stop press. %s\n",
+                    in.yield_mg / 1000.0, kStopByHand);
+      net.sendLive("{\"ev\":\"target\",\"action\":\"passed\"}");
+    }
+    return;
+  }
   const int32_t thr = saw::Controller::threshold(saw_cfg, in.flow_mgps);
   const char* what = "?";
   switch (act) {
@@ -719,7 +730,8 @@ static void stopAtWeight(const ScaleSample& smp) {
     case saw::Action::NOT_PINNED:
       what = "not_pinned";
       Serial.printf("# target: threshold %.1f g reached at %.1f g, but this shot's start press is"
-                    " not a known 2Cup press of this run: no stop press. %s\n", thr / 1000.0,
+                    " not a known 2Cup press of this run (or the display tap lost the run):"
+                    " no stop press. %s\n", thr / 1000.0,
                     in.yield_mg / 1000.0, kStopByHand);
       break;
     case saw::Action::LATE:
@@ -746,8 +758,11 @@ static void stopAtWeight(const ScaleSample& smp) {
       } else {
         what = press::isFault(v) ? "fault" : v == press::Verdict::PRESSED ? "pressed" : "not_seen";
         if (v == press::Verdict::PRESSED) Serial.println("# target: stop press done");
-        else Serial.printf("# target: the stop press did not go through (%s). %s\n",
-                           press::verdictName(v), kStopByHand);
+        else if (!press::isFault(v))
+          Serial.printf("# target: the stop press was not seen on the lever line. %s\n", kStopByHand);
+        else
+          Serial.printf("# target: the stop press FAULTED (%s). Do not press the lever;"
+                        " if the fault says so, switch the machine off now.\n", press::verdictName(v));
         if (press::isFault(v)) {
           char f[256];
           snprintf(f, sizeof f, "{\"ev\":\"target\",\"action\":\"fault\",\"verdict\":\"%s\"}",
@@ -971,6 +986,7 @@ void loop() {
         // before the stop press or a later flush can crowd it out.
         machine_ctx.resolvePump(detector.result().started_at_ms);
         saw_ctl.newShot();
+        saw_passed_noted = false;
         // Latch the tap state for THIS shot. See flow_tap_shot.
         flow_tap_shot = flow_on;
         // And the pulses between the press and first drip, while the log

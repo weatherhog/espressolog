@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cassert>
 #include <initializer_list>
+#include <cstdint>
 
 using namespace saw;
 
@@ -121,7 +122,7 @@ int main() {
     Inputs edge = pour(20000, 34700); edge.now_ms = edge.sample_ms + MAX_SAMPLE_AGE_MS;
     assert(k2.step(c, edge) == Action::NONE);
     assert(k2.step(c, pour(20100, 34800)) == Action::FIRE);
-    printf("8. stale sample resets OK\n");
+    printf("8. stale sample skipped OK\n");
   }
 
   // 9. A new shot re-arms. 2Cup, hot water or no lever: never pressed.
@@ -312,17 +313,21 @@ int main() {
     assert(e2.step(c, pour(20000, 34500)) == Action::NONE);
     assert(e2.step(c, pour(20301, 35400)) == Action::NONE);
     assert(e2.step(c, pour(20400, 35600)) == Action::LATE);
-    // The confirming sample within 300 ms presses; after it, the sample is a
-    // first sample again with no below before it: twice is LATE.
+    // The confirming sample within 600 ms of the last below presses; after
+    // it, the sample is a first sample with no below before it: twice is LATE.
     Controller f; f.newShot();
     assert(f.step(c, pour(19900, 34000)) == Action::NONE);
     assert(f.step(c, pour(20000, 34700)) == Action::NONE);
     assert(f.step(c, pour(20300, 35700)) == Action::FIRE);
+    Controller w0; w0.newShot();            // a 400 ms gap before the confirmation
+    assert(w0.step(c, pour(19900, 34000)) == Action::NONE);
+    assert(w0.step(c, pour(20000, 34700)) == Action::NONE);
+    assert(w0.step(c, pour(20400, 35500)) == Action::FIRE);
     Controller w; w.newShot();
     assert(w.step(c, pour(19900, 34000)) == Action::NONE);
     assert(w.step(c, pour(20000, 34700)) == Action::NONE);
-    assert(w.step(c, pour(20301, 35500)) == Action::NONE);
-    assert(w.step(c, pour(20400, 35700)) == Action::LATE);
+    assert(w.step(c, pour(20501, 35500)) == Action::NONE);
+    assert(w.step(c, pour(20600, 35700)) == Action::LATE);
     // A single spike only resets: the shot still stops.
     Controller sp; sp.newShot();
     assert(sp.step(c, pour(20000, 33000)) == Action::NONE);
@@ -347,11 +352,11 @@ int main() {
     assert(st.step(c, pour(19900, 34000)) == Action::NONE);
     assert(st.step(c, pour(20000, 34700)) == Action::NONE);
     Inputs old = pour(20100, 34800); old.now_ms = old.sample_ms + MAX_SAMPLE_AGE_MS + 1;
-    Inputs old2 = pour(20200, 34900); old2.now_ms = old2.sample_ms + MAX_SAMPLE_AGE_MS + 1;
+    Inputs old2 = pour(20400, 34900); old2.now_ms = old2.sample_ms + MAX_SAMPLE_AGE_MS + 1;
     assert(st.step(c, old) == Action::NONE);
     assert(st.step(c, old2) == Action::NONE);
-    assert(st.step(c, pour(20350, 35000)) == Action::NONE);
-    assert(st.step(c, pour(20450, 35200)) == Action::LATE);
+    assert(st.step(c, pour(20550, 35000)) == Action::NONE);   // 650 ms after the below
+    assert(st.step(c, pour(20650, 35200)) == Action::LATE);
     // A stale sample BELOW the threshold still marks the weight as below:
     // the crossing right after it is in time.
     Controller sb; sb.newShot();
@@ -422,30 +427,45 @@ int main() {
       { reinterpret_cast<const CurvePoint*>(SHOT_346), sizeof(SHOT_346) / sizeof(SHOT_346[0]), "346", 30000, 60000 },
     };
     static_assert(sizeof(CurvePoint) == sizeof(Shot346Point), "same layout");
+    // drop_pct: share of samples dropped (seeded), to see the LATE rate with
+    // Bluetooth loss; 0 = the curve as recorded.
+    uint32_t seed = 12345;
+    auto rnd = [&seed]() { seed = seed * 1103515245u + 12345u; return (seed >> 16) % 100; };
+    for (uint32_t drop_pct : {0u, 5u, 10u}) {
     for (uint32_t lag : {500u, 750u, 1000u, 1500u, 2000u}) {
       for (auto& cv : curves) {
-        int late = 0, total = 0;
+        int late = 0, fired = 0, total = 0; uint32_t worst = 0;
         for (int32_t tg = cv.lo; tg <= cv.hi; tg += 50) {
           Config cc; cc.target_mg = tg; cc.lag_ms = lag;
           if (!configSane(cc)) continue;
           Controller k; k.newShot();
           Action got = Action::NONE;
+          uint32_t last_below = 0, at = 0;
+          size_t prev = SIZE_MAX;
           for (size_t i = 0; i < cv.n && got == Action::NONE; i++) {
+            if (drop_pct && i > 0 && rnd() < drop_pct) continue;
             const uint32_t t = cv.p[i].t_ms; const int32_t w = cv.p[i].weight_mg;
             size_t b = 0;
             for (size_t q = i; q-- > 0;) { b = q; if ((int32_t)(cv.p[q].t_ms - (t - 700)) <= 0) break; }
             const uint32_t dt = t - cv.p[b].t_ms;
             const int32_t flow = (i == 0 || dt == 0) ? 0 : (int32_t)((int64_t)(w - cv.p[b].weight_mg) * 1000 / dt);
-            got = k.step(cc, pour(t, w, flow));
+            if (flow >= MIN_FLOW_MGPS && flow <= MAX_FLOW_MGPS && w < Controller::threshold(cc, flow)) last_below = t;
+            got = k.step(cc, pour(t, w, flow)); at = t; prev = i;
           }
+          (void)prev;
           if (got == Action::NONE) continue;   // never reached: the target is over the shot
           total++;
           if (got == Action::LATE) late++;
+          if (got == Action::FIRE) { fired++; if (at - last_below > worst) worst = at - last_below; }
         }
-        printf("    shot %s lag %u: %d of %d LATE\n", cv.name, (unsigned)lag, late, total);
+        printf("    drop %u%% shot %s lag %u: %d fired, %d LATE of %d, press <= %u ms after the last below\n",
+               (unsigned)drop_pct, cv.name, (unsigned)lag, fired, late, total, (unsigned)worst);
         assert(total > 50);
-        assert(late == 0);
+        assert(worst <= CATCH_MS + CONFIRM_WINDOW_MS);
+        if (drop_pct == 0) assert(late == 0 && fired == total);
+        else assert(late * 100 <= total * (drop_pct >= 10 ? 6 : 2));   // loss makes gaps over CATCH_MS
       }
+    }
     }
   }
   printf("20. real shots caught in time OK\n");

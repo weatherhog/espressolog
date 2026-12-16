@@ -59,13 +59,14 @@ static constexpr int32_t  RUN_MATCH_MS = 1500;
 static constexpr int32_t  MIN_THRESHOLD_MG = 5000;
 // The crossing must be caught in time, judged by time, not weight (the
 // threshold moves with the flow): the first sample over the threshold
-// counts only if the judged sample before it was below its threshold and
-// at most CATCH_MS earlier; the confirming sample must follow within
-// CONFIRM_WINDOW_MS of the first. Otherwise the crossing came too long ago
+// counts only if the last sample below its threshold was at most CATCH_MS
+// earlier; the confirming sample must follow within CATCH_MS +
+// CONFIRM_WINDOW_MS of that below sample. Otherwise the crossing came too long ago
 // (a Bluetooth gap, the first 5 s, a jump hold, a stale sample) and the
 // pump may be near its own end. Two such samples in a row end the shot's
-// watch with no press (LATE). So the press lands at most CATCH_MS +
-// CONFIRM_WINDOW_MS of pour, plus sample age, after the crossing. 240 ms
+// watch with no press (LATE; gated samples between do not break the
+// count, the safe side). So the press lands at most CATCH_MS +
+// CONFIRM_WINDOW_MS of pour, plus sample age, after the last sample below. 240 ms
 // gaps between samples are routine (detector.h); 300 ms keeps them in.
 static constexpr uint32_t CATCH_MS          = 300;
 static constexpr uint32_t CONFIRM_WINDOW_MS = 300;
@@ -166,7 +167,7 @@ public:
     if ((int32_t)(in.now_ms - in.sample_ms) > (int32_t)MAX_SAMPLE_AGE_MS) return Action::NONE;
     if ((int32_t)(in.sample_ms - in.pour_start_ms) < (int32_t)MIN_POUR_MS) { streak = 0; return Action::NONE; }
     // Over the threshold. The confirming sample of a crossing caught in time:
-    if (streak > 0 && (int32_t)(in.sample_ms - first_ms) <= (int32_t)CONFIRM_WINDOW_MS) {
+    if (streak > 0 && (int32_t)(in.sample_ms - cross_ms) <= (int32_t)(CATCH_MS + CONFIRM_WINDOW_MS)) {
       if (++streak < CONFIRM_SAMPLES) return Action::NONE;
       done = true;
       if (!leverIsThisShots(in)) return Action::NOT_PINNED;
@@ -184,7 +185,7 @@ public:
     }
     past = 0;
     streak = 1;
-    first_ms = in.sample_ms;
+    cross_ms = below_ms;
     return Action::NONE;
   }
 
@@ -196,8 +197,8 @@ private:
   }
   bool done = false;
   uint8_t streak = 0;       // samples of the crossing caught in time
-  uint8_t past = 0;         // samples in a row past the late bound
-  uint32_t first_ms = 0;    // the crossing's first sample
+  uint8_t past = 0;         // over-threshold samples not caught in time since the last below
+  uint32_t cross_ms = 0;    // the last sample below, before the crossing
   bool below = false;       // the last judged sample was below its threshold
   uint32_t below_ms = 0;    // and was stamped then
   bool jumped = false;      // hold until jump_ms + JUMP_HOLD_MS

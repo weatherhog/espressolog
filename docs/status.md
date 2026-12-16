@@ -1,7 +1,7 @@
 # Status
 
 What is built, what has been tested and how, what is open, and what comes
-next. As of 2026-12-15.
+next. As of 2026-12-16.
 
 The project logs, and is starting to stop 2Cup shots at a weight
 (`target` stopped two shots at 36 g, 2026-12-16; `press` works on the machine). The logger records each shot of one
@@ -30,11 +30,14 @@ In daily use on one machine:
 The firmware on the board is 0.20.0: the shorted-relay limit per line
 from the presses measured on the machine, and `target` stopping 2Cup, the
 lever in daily use. 0.20.1 counts flow up to 7 g/s (an empty basket's pump
-flow), presses only while the weight is at most a little past the
-threshold, and re-checks the saved target at boot. The 2Cup program is set
-to the machine's maximum since 2026-12-15, for `target`
+flow), presses only on a crossing caught within 300 ms and confirmed
+within 600 ms of the last sample below the threshold, says so on every
+outcome without a press, and re-checks the saved target at boot; it is
+host-tested only. The 2Cup program is set to the machine's maximum, 60 s
+of free flow, since 2026-12-15, for `target`
 ([switches](reference/switches-j2.md)): a 2Cup shot the logger does not
-stop runs until a person stops it.
+stop runs on to that program (with a puck well past 42 g, the owner's
+statement) unless a person stops it.
 
 **The hardware:** a hand-wired prototype carried the sense circuit on the
 machine and logged every shot from 2026-11-13 to 2026-12-14. This repository does
@@ -83,8 +86,8 @@ that each shot arrives.
   weight. `press` is tested on the machine; `target` stopped two 2Cup
   shots at 36 g (0.20.0, 2026-12-16, both about 0.85 g over); an empty
   basket earlier did not press, and 0.20.1 presses on that curve in a
-  host test
-  ([drive](reference/drive.md#pressing-a-lever-press)).
+  host test ([press](reference/drive.md#pressing-a-lever-press),
+  [target](reference/drive.md#stopping-at-a-target-weight-target)).
 - MQTT, over-the-air update, authentication.
 - A way to create a grind epoch (after the burrs have been out) other than
   by hand in the database.

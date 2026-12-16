@@ -688,9 +688,9 @@ same refusals, bounds and fault latch.
   samples, so a target low enough to be reached mid-jump could still fire
   (inferred; a 36 g target is far above where the jump happens);
 - the sample is at most 300 ms old;
-- the weight is at or over the threshold on two fresh samples in a row,
-  the second within 300 ms of the first, where threshold = target −
-  (flow × lag) − drip;
+- the weight is at or over the threshold on two fresh samples, the
+  second within 600 ms of the last sample below it, where threshold =
+  target − (flow × lag) − drip;
 - **the crossing is caught in time: the last sample below the threshold
   was at most 300 ms before the first sample over it.** It is judged by
   time, not weight, because the threshold moves with the flow. A longer
@@ -700,7 +700,9 @@ same refusals, bounds and fault latch.
   over the threshold is skipped; one below it still counts as below.
   Replayed with the detector's flow over shots 205 and 81 (targets 14 to
   36.5 g) and the empty basket 346 (30 to 60 g), at lag 500 to 2000 ms,
-  no crossing ends `late` (host test). A target crossed within the first
+  every target is pressed, within 240 ms of the last sample below. With
+  5 % of samples dropped at random, up to 1.5 % end `late`; with 10 %,
+  up to 4 % (host test; real Bluetooth loss is not measured). A target crossed within the first
   5 s, or carried past by the 2Cup jump, ends as `late`: no stop that
   shot;
 - **the pump is still running on two signals: the display's shot timer
@@ -708,7 +710,10 @@ same refusals, bounds and fault latch.
 
 It acts at most once per shot, and logs each outcome on the serial
 console and as a `target` event on the live stream (a press fault with its
-verdict). If a check fails at the threshold it does not press. **When
+verdict). Every outcome without a press prints the stop-by-hand rule
+below, and so does a shot that passes the target with no decision (flow
+out of the band, only stale samples: event `passed`). A yield scale lost
+mid-pour, or the cup lifted before a decision, is silent. If a check fails at the threshold it does not press. **When
 anything is missing it does nothing, and the machine's own program ends
 the shot**, on this machine at the maximum program: any outcome but a
 stop press gives such a shot.
@@ -725,6 +730,9 @@ the sample's age, up to 300 ms more; the pump then stops `lag` later.
 The program must end that far past the target, plus what `lag` set below
 the true scale lag adds, plus the drip error. At 2.3 g/s, a shot's
 highest flow: 0.9 s × 2.3 ≈ 2.1 g, plus 0.4 g of drip error, about 2.5 g.
+With `lag` at today's 500 ms, about 450 ms short by shots 347 and 349,
+add about 1 g: 3.5 g. The 6 g covers that, a flow rising after its
+estimate, and a `lag` mis-set by a few hundred ms more.
 Not counted: the flow rising after the 700 ms flow estimate, and `lag`
 set below the true lag (each 100 ms short adds 0.23 g at 2.3 g/s). Near
 7 g/s (an empty basket, a flush) the same terms give about 6.7 g plus a
@@ -765,7 +773,11 @@ latched until reboot.
   later and includes the load cell's drift.
 - **lag**, default 500 ms: from the scale reading to the pump stopping
   (Bluetooth, the scale's filter, the loop, the press). Assumed; the first
-  shots tune it. Settings where the threshold could fall under 5 g at
+  shots tune it. A longer `lag` also lowers the threshold further when
+  the flow jumps (lag × the rise), so a knock or nudge that raises the
+  flow can stop a shot early: at lag 1000, target 36, a +3 g nudge at 28 g
+  fires at about 31 g (simulated; the pump is running, so it only stops
+  the shot early). Settings where the threshold could fall under 5 g at
   7 g/s are refused, at `target` and again at boot (a setting saved by
   older firmware that fails is turned off in RAM).
 - Not stored in the shot record: whether the logger stopped a shot, and

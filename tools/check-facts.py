@@ -111,6 +111,8 @@ REQUIRED = {
     # Firmware constant with a known-insufficient value. The header is the
     # source of truth.
     "brew-guard-ms":       {"min_files": 4, "claude_md": True},
+    # Invariant 1's program margin for target: CLAUDE.md, safety, drive.
+    "target-margin":       {"min_files": 3, "claude_md": True},
     # The constant itself, as opposed to the seconds the prose quotes. One
     # file on purpose: `brew-guard-ms` alone cannot guard it, because its
     # needle is the seconds, which the comment above satisfies.

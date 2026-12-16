@@ -117,6 +117,18 @@ enum class Verdict : uint8_t {
 
 inline bool isFault(Verdict v) { return v != Verdict::PRESSED && v != Verdict::NOT_SEEN; }
 
+// After a press: is a lever line held, so the machine must go off at its
+// power switch, not the lever? A shorted-relay verdict, or after any fault a
+// line still high now (`press_line_high`: the pressed line after the tail;
+// `any_line_high`: any of the four read now). Judged by the line, not the
+// verdict alone: a backstop or another lever's verdict can hide a held line.
+// A line that went high and came down (OTHER_LEVER with nothing high now)
+// is not held.
+inline bool lineHeld(Verdict v, bool press_line_high, bool any_line_high) {
+  if (v == Verdict::LINE_EARLY || v == Verdict::LINE_HELD) return true;
+  return isFault(v) && (press_line_high || any_line_high);
+}
+
 inline const char* verdictName(Verdict v) {
   switch (v) {
     case Verdict::PRESSED:         return "PRESSED (the lever line read high)";
@@ -131,10 +143,8 @@ inline const char* verdictName(Verdict v) {
     case Verdict::ENDED_WITH_GATE: return "FAULT: the gate ended before a drive pulse did";
     case Verdict::TOO_SHORT:       return "FAULT: a drive pulse was shorter than the window";
     case Verdict::TOO_LONG:        return "FAULT: a drive pulse was longer than the window";
-    case Verdict::LINE_EARLY:      return "FAULT: the lever line rose before both relays fired: a relay is shorted."
-                                          " Turn the machine off, take JP1/JP2 off";
-    case Verdict::LINE_HELD:       return "FAULT: the lever line did not fall when the relays opened: a relay is shorted."
-                                          " TURN THE MACHINE OFF NOW, take JP1/JP2 off";
+    case Verdict::LINE_EARLY:      return "FAULT: the lever line rose before both relays fired: a relay may be shorted";
+    case Verdict::LINE_HELD:       return "FAULT: the lever line did not fall when the relays opened: a relay may be shorted";
     case Verdict::OTHER_LEVER:     return "FAULT: another lever line read high during the press";
   }
   return "?";

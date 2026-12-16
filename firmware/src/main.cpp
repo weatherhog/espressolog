@@ -13,7 +13,7 @@
 // command reads the 1Cup photoMOS 1 Q on (GPIO1 or GPIO11): `drive status`
 // prints the pin. Earlier builds read GPIO1; 0.15.2 and 0.16.1 onward read
 // GPIO11.
-const char* FIRMWARE_VERSION = "0.20.0";
+const char* FIRMWARE_VERSION = "0.20.1";
 const char* DETECTOR_VERSION = "0a.9";
 
 ScaleManager scales;
@@ -593,9 +593,22 @@ static void pollSwitches() {
 // ---- stop at a target weight (stop_at_weight.h; drive.md) ---------------------
 saw::Config saw_cfg;
 static saw::Controller saw_ctl;
+// A saved setting the boot check turned off, kept to be shown by `target`.
+static saw::Config saw_rejected{};
+// What a person at the machine does when the logger did not stop a shot.
+// The display keeps its last value ~5 s after the pump stops (display-bus.md),
+// so "running" means the tenths still change.
+static const char* const kStopByHand = "If the display's shot timer is still running (its tenths changing) 3 s after the cup passed the target, stop the shot at the lever; a number that stays put means the pump has stopped: do not press.";
 
 void printTarget(Stream& out) {
-  if (saw_cfg.target_mg <= 0) { out.println("# target: off ('target <g>' to stop 2Cup shots at a weight)"); return; }
+  if (saw_cfg.target_mg <= 0) {
+    out.println("# target: off ('target <g>' to stop 2Cup shots at a weight)");
+    if (saw_rejected.target_mg > 0)
+      out.printf("#   the saved %.1f g (drip %.1f g, lag %lu ms) failed this firmware's check at boot\n",
+                 saw_rejected.target_mg / 1000.0, saw_rejected.drip_mg / 1000.0,
+                 (unsigned long)saw_rejected.lag_ms);
+    return;
+  }
   out.printf("# target: %.1f g, 2Cup only (drip %.1f g, lag %lu ms); reaches the machine with JP2 and JP3 fitted\n",
              saw_cfg.target_mg / 1000.0, saw_cfg.drip_mg / 1000.0, (unsigned long)saw_cfg.lag_ms);
   const char* why = pressBlocked(millis());
@@ -626,6 +639,9 @@ void runTarget(Stream& out, const String& arg) {
   String key = sp < 0 ? a : a.substring(0, sp);
   String val = sp < 0 ? "" : a.substring(sp + 1); val.trim();
   saw::Config c = saw_cfg;
+  // After a boot rejection, `target drip` or `target lag` adjusts the
+  // rejected setting rather than saving "off" over it.
+  if (c.target_mg == 0 && saw_rejected.target_mg > 0 && (key == "drip" || key == "lag")) c = saw_rejected;
   float v = 0;
   if (key == "off" && val == "") c.target_mg = 0;
   else if (key == "drip") {
@@ -637,8 +653,9 @@ void runTarget(Stream& out, const String& arg) {
   } else if (val == "" && parseNum(key, v)) c.target_mg = (int32_t)lroundf(v * 1000.0f);
   else { out.println("# target <g> | target off | target drip <g> | target lag <ms>"); return; }
   if (!saw::configSane(c)) {
-    out.println("# target: REFUSED -- target 10 to 100 g, drip 0 to 5 g, lag 0 to 2000 ms,"
-                " and target - drip - 5 g/s x lag at least 5 g");
+    out.printf("# target: REFUSED -- target 10 to 100 g, drip 0 to 5 g, lag 0 to 2000 ms,"
+               " and target - drip - %g g/s x lag at least %g g\n",
+               saw::MAX_FLOW_MGPS / 1000.0, saw::MIN_THRESHOLD_MG / 1000.0);
     return;
   }
   Preferences p;
@@ -648,6 +665,7 @@ void runTarget(Stream& out, const String& arg) {
   p.putUInt("saw_lag", c.lag_ms);
   p.end();
   saw_cfg = c;
+  saw_rejected = saw::Config{};   // a setting made now replaces the rejected one
   printTarget(out);
 }
 
@@ -701,29 +719,58 @@ static void stopAtWeight(const ScaleSample& smp) {
     case saw::Action::NOT_PINNED:
       what = "not_pinned";
       Serial.printf("# target: threshold %.1f g reached at %.1f g, but this shot's start press is"
-                    " not a known 2Cup press of this run: no stop press\n", thr / 1000.0, in.yield_mg / 1000.0);
+                    " not a known 2Cup press of this run (or the display tap lost the run):"
+                    " no stop press. %s\n", thr / 1000.0,
+                    in.yield_mg / 1000.0, kStopByHand);
+      break;
+    case saw::Action::LATE:
+      what = "late";
+      Serial.printf("# target: %.1f g is over the threshold %.1f g, but the crossing was not caught"
+                    " in time (a gap in the samples, a hold): no stop press. %s\n",
+                    in.yield_mg / 1000.0, thr / 1000.0, kStopByHand);
       break;
     case saw::Action::PUMP_STOPPED:
       what = "pump_stopped";
       Serial.printf("# target: threshold %.1f g reached at %.1f g, but the pump was not running on"
-                    " both signals (display %s, flow %s): no stop press\n",
+                    " both signals (display %s, flow %s): no stop press. %s\n",
                     thr / 1000.0, in.yield_mg / 1000.0,
-                    in.display_counting ? "yes" : "no", in.flow_counting ? "yes" : "no");
+                    in.display_counting ? "yes" : "no", in.flow_counting ? "yes" : "no", kStopByHand);
+      break;
+    case saw::Action::PASSED:
+      what = "passed";
+      Serial.printf("# target: %.1f g, at least %.1f g past the target %.1f g for %.1f s with no"
+                    " stop decided (flow out of the band, stale samples): no stop press. %s\n",
+                    in.yield_mg / 1000.0, saw::PASSED_MARGIN_MG / 1000.0,
+                    saw_cfg.target_mg / 1000.0, saw::PASSED_HOLD_MS / 1000.0, kStopByHand);
       break;
     case saw::Action::FIRE: {
-      Serial.printf("# target: stop press at %.1f g, flow %.2f g/s (threshold %.1f g, target %.1f g)\n",
+      Serial.printf("# target: trying the stop press at %.1f g, flow %.2f g/s (threshold %.1f g, target %.1f g)\n",
                     in.yield_mg / 1000.0, in.flow_mgps / 1000.0, thr / 1000.0,
                     saw_cfg.target_mg / 1000.0);
       press::Verdict v;
-      if (!pressLever(SwitchBank::TWO_CUP, Serial, &v)) {
-        what = "refused";
-        Serial.println("# target: the stop press was refused; the machine's own program ends the shot");
+      bool line_held = false;
+      if (!pressLever(SwitchBank::TWO_CUP, Serial, &v, &line_held)) {
+        what = line_held ? "refused_line_high" : "refused";
+        if (line_held)
+          Serial.println("# target: the stop press was refused with a lever line high (see above).");
+        else
+          Serial.printf("# target: the stop press was refused. %s\n", kStopByHand);
       } else {
         what = press::isFault(v) ? "fault" : v == press::Verdict::PRESSED ? "pressed" : "not_seen";
+        if (v == press::Verdict::PRESSED) Serial.println("# target: stop press done");
+        else if (!press::isFault(v))
+          Serial.printf("# target: the stop press was not seen on the lever line. %s\n", kStopByHand);
+        else if (line_held)
+          Serial.printf("# target: the stop press FAULTED (%s), a relay shorted or a lever line"
+                        " held: switch the machine off NOW at its power switch (see above), not the"
+                        " lever.\n",
+                        press::verdictName(v));
+        else
+          Serial.printf("# target: the stop press FAULTED (%s). %s\n", press::verdictName(v), kStopByHand);
         if (press::isFault(v)) {
           char f[256];
-          snprintf(f, sizeof f, "{\"ev\":\"target\",\"action\":\"fault\",\"verdict\":\"%s\"}",
-                   press::verdictName(v));
+          snprintf(f, sizeof f, "{\"ev\":\"target\",\"action\":\"fault\",\"verdict\":\"%s\",\"held\":%d}",
+                   press::verdictName(v), line_held ? 1 : 0);
           net.sendLive(f);
           return;
         }
@@ -821,6 +868,15 @@ void setup() {
     saw_cfg.drip_mg   = p.getInt("saw_drip", saw_cfg.drip_mg);
     saw_cfg.lag_ms    = p.getUInt("saw_lag", saw_cfg.lag_ms);
     p.end();
+    // A setting saved by an older firmware may fail this one's check: off
+    // in RAM (no flash write), and say so.
+    if (!saw::configSane(saw_cfg)) {
+      Serial.printf("# target: saved setting %.1f g (drip %.1f g, lag %lu ms) fails this firmware's"
+                    " check: off until set again\n", saw_cfg.target_mg / 1000.0,
+                    saw_cfg.drip_mg / 1000.0, (unsigned long)saw_cfg.lag_ms);
+      saw_rejected = saw_cfg;
+      saw_cfg.target_mg = 0;
+    }
     // `on` (display) was acted on first thing in setup(); here it is only reported.
     if (fl) flowSetEnabled(true);
     if (sw) switchesSetEnabled(true);

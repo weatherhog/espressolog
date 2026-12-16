@@ -17,8 +17,9 @@ public:
   // How long a press keeps the guard up once the lever has sprung back.
   // Sized from the 2Cup factory default of 60 s plus margin: a guess, not a
   // measurement. The stored brew durations are user-set (on the machine
-  // this project was built on about 10.5 s for 1Cup and 45 s for 2Cup, set
-  // by the operator) and stay inside it in free flow. A cycle against a
+  // this project was built on about 10.5 s for 1Cup; 2Cup is at the
+  // machine's maximum, 60 s of free flow, docs/reference/switches-j2.md,
+  // and with a puck may outlast this guard). A cycle against a
   // choked puck or a blind basket can outlast it (81 s seen, timed by
   // eye), and a hot-water draw does: it is
   // reported to run for "a couple of minutes"

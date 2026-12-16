@@ -1,10 +1,10 @@
 # Status
 
 What is built, what has been tested and how, what is open, and what comes
-next. As of 2026-12-15.
+next. As of 2026-12-16.
 
 The project logs, and is starting to stop 2Cup shots at a weight
-(`target`, untested; `press` works on the machine). The logger records each shot of one
+(`target` stopped two shots at 36 g, 2026-12-16; `press` works on the machine). The logger records each shot of one
 Ascaso Dream PID: the weight curve from a scale under the cup, the dose from
 a second scale, and what the machine itself reports. Every tap is
 read-only; only the drive stage presses a lever. Fitting it has
@@ -27,10 +27,22 @@ In daily use on one machine:
 | Flowmeter pulses | counted and stored | the counting path counts a known pulse train exactly (`selftest`); a real count can miss pulses when the buffer overflows, unflagged, or include edges that are not flow; it counts both edges of each sensor period, about 1.8 per sensor pulse, and **what a count means in a shot is unresolved**, below |
 | Room temperature and humidity from Home Assistant | in use | Go tests |
 
-The firmware on the board is 0.19.0. 0.20.0 sets the shorted-relay limit
-per line from the presses measured on the machine and makes `target` stop
-2Cup, the lever in daily use, instead of 1Cup; it is to be flashed before
-`target` is used.
+The firmware on the board is 0.20.0: the shorted-relay limit per line
+from the presses measured on the machine, and `target` stopping 2Cup, the
+lever in daily use. 0.20.1 counts flow up to 7 g/s (an empty basket's pump
+flow), presses only on a crossing caught within 300 ms and confirmed
+within 600 ms of the last sample below the threshold, ends the watch
+when it has been 3 g past the target for 1.5 s with nothing pending
+(`passed`), prints the
+stop-by-hand rule on every outcome without a press but a hand press
+(power-switch advice instead when a lever line is held after a press
+fault), and
+re-checks the saved target at boot; it is
+host-tested only. The 2Cup program is set to the machine's maximum, 60 s
+of free flow, since 2026-12-15, for `target`
+([switches](reference/switches-j2.md)): a 2Cup shot the logger does not
+stop runs on to that program (with a puck well past 42 g, the owner's
+statement) unless a person stops it.
 
 **The hardware:** a hand-wired prototype carried the sense circuit on the
 machine and logged every shot from 2026-11-13 to 2026-12-14. This repository does
@@ -76,8 +88,11 @@ that each shot arrives.
 
 - Anything that starts a shot by itself. The logger presses a lever only
   for `press`, typed by a person, and to stop a 2Cup shot at a target
-  weight. `press` is tested on the machine, `target` is not
-  ([drive](reference/drive.md#pressing-a-lever-press)).
+  weight. `press` is tested on the machine; `target` stopped two 2Cup
+  shots at 36 g (0.20.0, 2026-12-16, both about 0.85 g over); an empty
+  basket earlier did not press, and 0.20.1 presses on that curve in a
+  host test ([press](reference/drive.md#pressing-a-lever-press),
+  [target](reference/drive.md#stopping-at-a-target-weight-target)).
 - MQTT, over-the-air update, authentication.
 - A way to create a grind epoch (after the burrs have been out) other than
   by hand in the database.
@@ -114,7 +129,7 @@ their own list (open questions, known limits or not known).
 | **What the flowmeter counts are in a shot.** The tap counts both edges <!-- fact:j4-counts-per-pulse both edges --> of each sensor period, and in sensor pulses a free flush comes out within about a quarter of the datasheet figure (calculated). A shot at 9 bar counts more per gram than a shot at 6 bar or a flush, and a blind basket counts with nothing delivered, which favours the over-pressure valve recirculating (inferred) | one shot with the over-pressure valve raised, watching the gauge | [flowmeter](reference/flowmeter-j4.md#experiments-that-would-settle-it) |
 | **What the stored boiler temperature means.** At ` 95` the displayed temperature cannot be told from the setpoint, and during steam, just after it, or after a setpoint change the stored value is unreliable | a capture with the boiler pulled off setpoint and left to recover | [display bus](reference/display-bus.md#what-the-stored-boiler-temperature-means) |
 | **What ends a programmed cycle.** One blind-basket run timed by eye favours a count of flowmeter pulses over a time (inferred) | the same program run in free flow and against the blind basket with the serial console logged | [lever switches](reference/switches-j2.md#what-ends-a-cycle) |
-| **A brew guard that covers a hot-water draw and cannot fail to arm.** Today the firmware can write to flash during one | the time after which the machine stops a draw by itself, then a design | [lever switches](reference/switches-j2.md#the-brew-guard) |
+| **A brew guard that covers a hot-water draw, and a 2Cup shot at the maximum program without a display, and cannot fail to arm.** Today the firmware can write to flash during one | the time after which the machine stops a draw by itself, then a design | [lever switches](reference/switches-j2.md#the-brew-guard) |
 | **The display bus's pull-up value and drive type**, which every J5 figure rests on | one resistance reading, machine unplugged | [taps and dividers](reference/taps-and-dividers.md#two-measurements-worth-taking) |
 | **What `Disp-P4` is** | a meter check with the display board out | [display bus](reference/display-bus.md#what-disp-p4-is) |
 | **Why the first shot of a session is slower** | varying the warm-up time across mornings | [shot detection](reference/shot-detection.md#the-first-shot-of-a-session-is-slower) |
@@ -155,8 +170,10 @@ drop the gate, the gate's timing, the readback resistor value
 calibration is worth fitting.
 
 **4. Stop at a target weight**, by pressing the lever a second time.
-Built (`target`, [drive](reference/drive.md#stopping-at-a-target-weight-target)),
-not tested on the machine. `press` is tested on the machine on both lines
+Built (`target`, [drive](reference/drive.md#stopping-at-a-target-weight-target)).
+On the machine it stopped two 2Cup shots at 36 g (0.20.0, 2026-12-16,
+36.9 and 36.8 g final); `lag` is not yet tuned. An empty basket earlier
+did not press; 0.20.1 presses on that recorded curve in the host test. `press` is tested on the machine on both lines
 ([drive](reference/drive.md#pressing-a-lever-press)). Skipped or accepted before it, by decision:
 
 - an on-machine self-test of the drive stage, which is not built and whose

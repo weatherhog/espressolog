@@ -64,7 +64,7 @@ drive_bench_test: drive_bench_test.cpp ../../src/drive_bench.h .flags
 press_test: press_test.cpp ../../src/press.h ../../src/drive_bench.h .flags
 	$(CXX) $(CXXFLAGS) -o $@ press_test.cpp
 
-stop_at_weight_test: stop_at_weight_test.cpp ../../src/stop_at_weight.h .flags
+stop_at_weight_test: stop_at_weight_test.cpp ../../src/stop_at_weight.h shot_346.h shot_curves.h .flags
 	$(CXX) $(CXXFLAGS) -o $@ stop_at_weight_test.cpp
 
 live_display_test: live_display_test.cpp ../../src/live_display.h ../../src/display.h .flags

@@ -4,7 +4,7 @@ A logger for an Ascaso Dream PID espresso machine and a Eureka Mignon Single
 Dose grinder: an ESP32-S3 reads two Bluetooth scales and three of the
 machine's own signals, and uploads each shot to a Go service with a web app.
 Currently **Phase 0: logging**, with a manual `press` command tested on
-the machine, and stop at a target weight built and not yet tested there. What works and what is open:
+the machine, and stop at a target weight that stopped two 2Cup shots at 36 g on the machine (2026-12-16, firmware 0.20.0; 0.20.1 host-tested only). What works and what is open:
 `docs/status.md`.
 
 This file is loaded into every session. It holds the rules, the conclusions
@@ -32,7 +32,8 @@ Violating any of these is a bug, not a design choice.
    - "While the pump runs" means seen running on the display timer and the
      flowmeter within the last 300 ms. A press can still land just after
      the machine stopped by itself and start a new cycle; only a 2Cup
-     program ending at least 3 g above the target prevents that
+     program ending at least 6 g above the target <!-- fact:target-margin 6 g -->
+     (for shots; an empty basket needs more) prevents that
      (`docs/reference/drive.md`, "Stopping at a target weight").
    - How high-impedance: the J4 tap moves its node by **134 mV (2.9 %)**,
      checked against a meter; J2 by about 1 mV and J5 from 5.0 V to 4.20 V
@@ -98,7 +99,7 @@ pins and connects to nothing.
 | read `boiler_temp_start_c` or `machine_timer_dl` | `docs/reference/display-bus.md` | at ` 95` the display cannot be told from the setpoint; around steam or a setpoint change the value is unreliable; the timer is this shot's pump run or 0 from firmware 0.16.1, with two rare exceptions listed there |
 | work on J4 or believe a pulse count | `docs/reference/flowmeter-j4.md` | datasheet **2382 pulses/L** <!-- fact:digmesa-k-factor 2382 pulses/L -->; the interrupt is FALLING but **the tap counts both edges** <!-- fact:j4-counts-per-pulse both edges -->, about 1.8 counts per sensor pulse (the share varies by run), so never apply 2382 to a raw count. What a count means in a shot is **unresolved**: a shot counts more per gram the higher the pressure, which favours the over-pressure valve recirculating (inferred); next is the valve run; `+` is the MIDDLE conductor |
 | work on J2 or anything that presses a lever | `docs/reference/switches-j2.md`, then `docs/reference/drive.md` | the machine latches a short press and a hold over about 2 s **reprograms** that direction, and a cycle very likely ends on a pulse count, not a time (inferred); position 1 is +5 V, then Steam, 2Cup, 1Cup, Water; J2 has no ground |
-| trust the brew guard | `docs/reference/switches-j2.md`, `firmware/src/brew_guard.h` | `BREW_GUARD_MS` is **75 s** <!-- fact:brew-guard-ms 75 s -->, too short for a hot-water draw or a brew against a choked puck, and the guard can fail to arm at all on a very short press |
+| trust the brew guard | `docs/reference/switches-j2.md`, `firmware/src/brew_guard.h` | `BREW_GUARD_MS` is **75 s** <!-- fact:brew-guard-ms 75 s -->, too short for a hot-water draw, a brew against a choked puck or a 2Cup cycle at the maximum program, and the guard can fail to arm at all on a very short press |
 | write drive or one-shot code | `docs/reference/drive.md`, `docs/build/drive-bench.md` | a **74HC221**, never a '123. Pulse target **250 ms** <!-- fact:oneshot-target 250 ms -->; RC **330 K / 1 µF**, measured **220 ms** <!-- fact:oneshot-rc 330 K / 1 µF|220 ms -->. The proposed gate caps an arm window at **500 ms** <!-- fact:arm-window-cap 500 ms -->, candidate RC **470 K / 1 µF**, measured **315 ms** <!-- fact:gate-rc-candidate 470 K / 1 µF|315 ms -->. A pulse that is too short fails silently. Never subscribe `loopTask` to the task watchdog |
 | pick or check a GPIO | `docs/reference/board.md`, `firmware/src/app.h`, `firmware/src/drive_cmd.cpp`, `firmware/src/selftest.cpp` | sense 4, 5, 6, 7, 15, 16, 17; `selftest` 8; drive 38–42, 10; readbacks 11, 2, 47, 21, 9; NTC 1; LED 48. GPIO33–37 are unusable (octal PSRAM). 5Vin sits beside GND on the header |
 | build, meter or fit the PCB | `docs/build/safety.md`, then `docs/build/hardware.md` | one board is built and reads the machine as a branch; its pass-through and OUT cables are untested, and its drive stage passed the `press` test on the machine, 2026-12-15. A plug pinned for another board can be mirrored on this one: meter every branch plug seated on this board before power (`#` to board ground must not read near 0 Ω). On the PCB J5's pads are numbered the other way round from the machine (pad 1 is `Disp-P4`, pad 4 ground). Never an earthed computer on a board that is on the machine |
@@ -126,6 +127,11 @@ pins and connects to nothing.
 - **`target` is a saved setting.** A board with a target set presses 2Cup
   on every 2Cup shot, for anyone who uses the machine, and nothing in the
   shot record says a shot was stopped by the logger.
+- **With the 2Cup program at the machine's maximum, a shot the logger
+  does not stop runs on.** If the display's shot timer is still running,
+  its tenths changing, 3 s after the cup passed the target, stop it at the
+  lever; a number that stays put has stopped. Never judge by the weight: the cup keeps filling after the pump
+  stops, and a press on a stopped pump starts a new cycle.
 - **`display off`, `switches off` and `flow off` are saved settings.** A
   board left with them off logs shots without machine data, and without
   the display or switch tap the brew guard is weakened: with `switches

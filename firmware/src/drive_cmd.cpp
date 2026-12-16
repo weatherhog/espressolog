@@ -1,4 +1,5 @@
 // The bench `drive` command, and `press`, which presses a lever on the machine.
+#include <string.h>
 #include "app.h"
 #include "press.h"
 
@@ -388,13 +389,51 @@ void runPress(Stream& out, const String& arg) {
   else if (a == "2cup") line = SwitchBank::TWO_CUP;
   else { out.println("# press: REFUSED -- `press 1cup` or `press 2cup`"); return; }
   press::Verdict v;
-  pressLever(line, out, &v);
+  bool held = false;
+  if (!pressLever(line, out, &v, &held) || !press::isFault(v) || held) return;
+  if (v == press::Verdict::NOT_IDLE || v == press::Verdict::GATE_NO_FIRE)
+    out.println("# press: no relay was driven; further presses refused until reboot.");
+  else
+    out.printf("# press: %sIf a cycle is running (the display's shot timer counting, its tenths"
+               " changing), stop it at the lever when you want it to end; a number that stays put"
+               " means the pump has stopped: do not press.%s\n",
+               line == SwitchBank::TWO_CUP ? "`target` will not stop this cycle. " : "",
+               v == press::Verdict::OTHER_LEVER ? " Hot water shows no timer: if it runs, stop it"
+               " at its lever." : "");
+}
+
+static const char* const kLineName[SwitchBank::N_LINES] = { "1Cup", "2Cup", "Steam", "Water" };
+
+// The lever lines high now, as "2Cup, Steam"; empty when none. Valid only
+// with `switches on` (the pins are configured then).
+static void linesHigh(char* buf, size_t n, bool high[SwitchBank::N_LINES]) {
+  buf[0] = 0;
+  for (uint8_t i = 0; i < SwitchBank::N_LINES; i++) {
+    high[i] = fastRead(SW_PINS[i]);
+    if (high[i]) snprintf(buf + strlen(buf), n - strlen(buf), "%s%s", buf[0] ? ", " : "", kLineName[i]);
+  }
+}
+
+// After a fault with a lever line high, or a shorted-relay verdict: the
+// power switch, never the lever. JP3 (the LED supply) is named with the
+// output jumpers: it carries the R7/R40 Steam-bridge path.
+static void printHeldAdvice(Stream& out, const char* lines) {
+  if (lines[0])
+    out.printf("# press: a lever line reads high after the fault (%s)", lines);
+  else
+    out.print("# press: a relay may be shorted (the line rose early or fell late, or a hand was"
+              " on the lever; none is high now)");
+  out.println(". Switch the machine off NOW at its power switch, not the lever. With it off, take"
+              " JP1, JP2 and JP3 off and meter the relays and the J2 cable. With the jumpers still"
+              " off, set back the program of any line that stayed high over 2 s. Refit JP2 and"
+              " JP3 only by repeating the press test; JP1 stays open.");
 }
 
 // One press of `line` (SwitchBank::ONE_CUP or TWO_CUP): `press` and the
 // stop press of `target` (main.cpp). Returns false when it refused and
 // drove nothing; otherwise true with the verdict in *v_out.
-bool pressLever(int line, Stream& out, press::Verdict* v_out) {
+bool pressLever(int line, Stream& out, press::Verdict* v_out, bool* held_out) {
+  if (held_out) *held_out = false;
   const char* lname = line == SwitchBank::ONE_CUP ? "1cup" : "2cup";
   const int ch0 = line == SwitchBank::ONE_CUP ? 0 : 2;   // DRIVE_CH: 1Cup = 0,1; 2Cup = 2,3
   const int oth = line == SwitchBank::ONE_CUP ? 2 : 0;
@@ -403,6 +442,15 @@ bool pressLever(int line, Stream& out, press::Verdict* v_out) {
   const uint32_t now = millis();
   if (const char* why = pressRefusal(now)) {
     out.printf("# press: REFUSED -- %s\n", why);
+    bool high[SwitchBank::N_LINES] = {};
+    char lines[32] = "";
+    if (switches_on) linesHigh(lines, sizeof lines, high);
+    if (lines[0]) {
+      out.printf("# press: %s reads high. If no hand is on a lever, switch the machine off NOW at"
+                 " its power switch, not the lever: a held line reprograms that direction in 2 s.\n",
+                 lines);
+      if (held_out) *held_out = true;
+    }
     return false;
   }
   if (!pressBackstopArm()) {
@@ -510,9 +558,15 @@ bool pressLever(int line, Stream& out, press::Verdict* v_out) {
                lc.odd ? ": delay outside the measured range, look at it" : "");
   for (int i = 0; i < 2; i++)
     if (other[i].edges) printTrace(out, DRIVE_CH[oth + i].name, other[i]);
-  if (press::isFault(v))
-    out.println("# press: further presses refused until reboot. If the machine started a"
-                " cycle, stop it at the lever.");
+  bool high[SwitchBank::N_LINES] = {};
+  char lines[32];
+  linesHigh(lines, sizeof lines, high);
+  const bool line_held = press::lineHeld(v, sense.level, lines[0] != 0);
+  if (line_held) printHeldAdvice(out, lines);
+  else if (press::isFault(v))
+    out.printf("# press: further presses refused until reboot%s.\n",
+               v == press::Verdict::OTHER_LEVER ? " (another lever line went high during the press)" : "");
+  if (held_out) *held_out = line_held;
   noteLoopBlocked();
   *v_out = v;
   return true;

@@ -27,9 +27,9 @@ In daily use on one machine:
 | Flowmeter pulses | counted and stored | the counting path counts a known pulse train exactly (`selftest`); a real count can miss pulses when the buffer overflows, unflagged, or include edges that are not flow; it counts both edges of each sensor period, about 1.8 per sensor pulse, and **what a count means in a shot is unresolved**, below |
 | Room temperature and humidity from Home Assistant | in use | Go tests |
 
-The firmware on the board is 0.20.0: the shorted-relay limit per line
-from the presses measured on the machine, and `target` stopping 2Cup, the
-lever in daily use. 0.20.1 counts flow up to 7 g/s (an empty basket's pump
+The firmware on the board is 0.20.1 (flashed 2026-12-16): the
+shorted-relay limit per line from the presses measured on the machine,
+and `target` stopping 2Cup, the lever in daily use. It counts flow up to 7 g/s (an empty basket's pump
 flow), presses only on a crossing caught within 300 ms and confirmed
 within 600 ms of the last sample below the threshold, ends the watch
 when it has been 3 g past the target for 1.5 s with nothing pending
@@ -37,8 +37,9 @@ when it has been 3 g past the target for 1.5 s with nothing pending
 stop-by-hand rule on every outcome without a press but a hand press
 (power-switch advice instead when a lever line is held after a press
 fault), and
-re-checks the saved target at boot; it is
-host-tested only. The 2Cup program is set to the machine's maximum, 60 s
+re-checks the saved target at boot. On the machine it has stopped one
+empty-basket run, not yet a coffee shot
+([drive](reference/drive.md#stopping-at-a-target-weight-target)). The 2Cup program is set to the machine's maximum, 60 s
 of free flow, since 2026-12-15, for `target`
 ([switches](reference/switches-j2.md)): a 2Cup shot the logger does not
 stop runs on to that program (with a puck well past 42 g, the owner's
@@ -52,8 +53,9 @@ the prototype was: through T-pieces in the machine's harness, whose branch
 plugs go on the PCB's headers. On the machine it read the display, all
 four lever directions and the flowmeter (measured, two sessions on one
 day), first with the drive stage's sockets empty and then with its timer
-chips and relays fitted behind the open jumpers. No shot has been logged
-on it yet.
+chips and relays fitted behind the open jumpers. It has logged the daily
+shots since, and with JP2 fitted made the first `target` stops
+(2026-12-16).
 
 **The logger hung once on the PCB, cause unknown.** On the first power-up
 with the timer chips and relays fitted, its serial console went silent
@@ -89,9 +91,8 @@ that each shot arrives.
 - Anything that starts a shot by itself. The logger presses a lever only
   for `press`, typed by a person, and to stop a 2Cup shot at a target
   weight. `press` is tested on the machine; `target` stopped two 2Cup
-  shots at 36 g (0.20.0, 2026-12-16, both about 0.85 g over); an empty
-  basket earlier did not press, and 0.20.1 presses on that curve in a
-  host test ([press](reference/drive.md#pressing-a-lever-press),
+  shots at 36 g (0.20.0, 2026-12-16, both about 0.85 g over), and on
+  0.20.1 an empty-basket run ([press](reference/drive.md#pressing-a-lever-press),
   [target](reference/drive.md#stopping-at-a-target-weight-target)).
 - MQTT, over-the-air update, authentication.
 - A way to create a grind epoch (after the burrs have been out) other than
@@ -173,7 +174,7 @@ calibration is worth fitting.
 Built (`target`, [drive](reference/drive.md#stopping-at-a-target-weight-target)).
 On the machine it stopped two 2Cup shots at 36 g (0.20.0, 2026-12-16,
 36.9 and 36.8 g final); `lag` is not yet tuned. An empty basket earlier
-did not press; 0.20.1 presses on that recorded curve in the host test. `press` is tested on the machine on both lines
+did not press; 0.20.1 stopped one on the machine. `press` is tested on the machine on both lines
 ([drive](reference/drive.md#pressing-a-lever-press)). Skipped or accepted before it, by decision:
 
 - an on-machine self-test of the drive stage, which is not built and whose

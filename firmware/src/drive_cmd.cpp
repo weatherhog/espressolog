@@ -389,26 +389,36 @@ void runPress(Stream& out, const String& arg) {
   else { out.println("# press: REFUSED -- `press 1cup` or `press 2cup`"); return; }
   press::Verdict v;
   bool held = false;
-  if (pressLever(line, out, &v, &held) && press::isFault(v) && !held)
-    out.println("# press: `target` will not stop this cycle. With the program at the maximum it"
-                " runs on: stop it at the lever when you want it to end.");
+  if (!pressLever(line, out, &v, &held) || !press::isFault(v) || held) return;
+  if (v == press::Verdict::NOT_IDLE || v == press::Verdict::GATE_NO_FIRE)
+    out.println("# press: nothing was driven; further presses refused until reboot.");
+  else
+    out.println("# press: `target` will not stop this cycle. If the display's shot timer is still"
+                " running (its tenths changing), stop it at the lever when you want it to end;"
+                " a number that stays put means the pump has stopped: do not press.");
 }
 
-// A lever line is held: the power switch, never the lever. Names the lines
-// read high and the output jumper of the pressed line; a bridge in the J2
-// cable is behind no jumper.
-static void printHeldAdvice(Stream& out, int line, const bool high[SwitchBank::N_LINES]) {
+// After a fault with a lever line held, or a shorted relay: the power
+// switch, never the lever. Names the lines high now. Every output jumper is
+// named: a high line may come through any of them, or through the J2 cable,
+// which no jumper isolates.
+static void printHeldAdvice(Stream& out, const bool high[SwitchBank::N_LINES]) {
   static const char* const kName[SwitchBank::N_LINES] = { "1Cup", "2Cup", "Steam", "Water" };
-  out.print("# press: a lever line is held (");
-  bool first = true;
-  for (uint8_t i = 0; i < SwitchBank::N_LINES; i++)
-    if (high[i]) { out.printf("%s%s", first ? "" : ", ", kName[i]); first = false; }
-  if (first) out.print("it came down at the end; a shorted relay");
-  out.printf("). Switch the machine off NOW at its power switch, not the lever. With it off,"
-             " take %s off, meter the relays and the J2 cable (a bridge there is behind no"
-             " jumper), set back the program of each line that was high (a hold over 2 s"
-             " reprograms it), and repeat the press test before refitting %s.\n",
-             line == SwitchBank::ONE_CUP ? "JP1" : "JP2", line == SwitchBank::ONE_CUP ? "JP1" : "JP2");
+  bool any = false;
+  for (uint8_t i = 0; i < SwitchBank::N_LINES; i++) any = any || high[i];
+  if (any) {
+    out.print("# press: a lever line reads high after the fault (");
+    bool first = true;
+    for (uint8_t i = 0; i < SwitchBank::N_LINES; i++)
+      if (high[i]) { out.printf("%s%s", first ? "" : ", ", kName[i]); first = false; }
+    out.print(")");
+  } else {
+    out.print("# press: a relay is shorted (the line rose early or fell late; none is high now)");
+  }
+  out.println(". Switch the machine off NOW at its power switch, not the lever. With it off, take"
+              " JP1, JP2 and JP3 off and meter the relays and the J2 cable before refitting. A"
+              " line that stayed high over 2 s reprogrammed that direction: set it back, and"
+              " repeat the press test.");
 }
 
 // One press of `line` (SwitchBank::ONE_CUP or TWO_CUP): `press` and the
@@ -423,12 +433,6 @@ bool pressLever(int line, Stream& out, press::Verdict* v_out, bool* held_out) {
   const uint32_t now = millis();
   if (const char* why = pressRefusal(now)) {
     out.printf("# press: REFUSED -- %s\n", why);
-    bool high[SwitchBank::N_LINES] = {};
-    bool any_high = false;
-    for (uint8_t i = 0; i < SwitchBank::N_LINES; i++)
-      if ((high[i] = fastRead(SW_PINS[i]))) any_high = true;
-    if (any_high) printHeldAdvice(out, line, high);
-    if (held_out) *held_out = any_high;
     return false;
   }
   if (!pressBackstopArm()) {
@@ -541,7 +545,7 @@ bool pressLever(int line, Stream& out, press::Verdict* v_out, bool* held_out) {
   for (uint8_t i = 0; i < SwitchBank::N_LINES; i++)
     if ((high[i] = fastRead(SW_PINS[i]))) any_high = true;
   const bool line_held = press::lineHeld(v, sense.level, any_high);
-  if (line_held) printHeldAdvice(out, line, high);
+  if (line_held) printHeldAdvice(out, high);
   else if (press::isFault(v))
     out.printf("# press: further presses refused until reboot%s.\n",
                v == press::Verdict::OTHER_LEVER ? " (another lever line went high during the press)" : "");

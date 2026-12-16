@@ -172,7 +172,8 @@ public:
       far = true; far_ms = in.sample_ms;
     } else if ((int32_t)(in.sample_ms - far_ms) >= (int32_t)PASSED_HOLD_MS) {
       // No crossing can still be pending: the below sample of a caught one
-      // was under the target, so it cleared `far` after it, and its confirm
+      // was under its threshold, which is at or under the target (drip >= 0
+      // and flow >= 0, configSane and the clamp), so it cleared `far` after it, and its confirm
       // window (CATCH_MS + CONFIRM_WINDOW_MS) closed before PASSED_HOLD_MS.
       done = true;
       return leverIsThisShots(in) ? Action::PASSED : Action::NOT_PINNED;

@@ -738,8 +738,8 @@ static void stopAtWeight(const ScaleSample& smp) {
       break;
     case saw::Action::PASSED:
       what = "passed";
-      Serial.printf("# target: %.1f g has been %.1f g past the target %.1f g for %.1f s with no"
-                    " crossing caught (flow out of the band, stale samples): no stop press. %s\n",
+      Serial.printf("# target: %.1f g, at least %.1f g past the target %.1f g for %.1f s with no"
+                    " stop decided (flow out of the band, stale samples): no stop press. %s\n",
                     in.yield_mg / 1000.0, saw::PASSED_MARGIN_MG / 1000.0,
                     saw_cfg.target_mg / 1000.0, saw::PASSED_HOLD_MS / 1000.0, kStopByHand);
       break;
@@ -751,11 +751,7 @@ static void stopAtWeight(const ScaleSample& smp) {
       bool line_held = false;
       if (!pressLever(SwitchBank::TWO_CUP, Serial, &v, &line_held)) {
         what = "refused";
-        if (line_held)
-          Serial.println("# target: the stop press was refused with a lever line held: switch the"
-                         " machine off NOW at its power switch (see above), not the lever.");
-        else
-          Serial.printf("# target: the stop press was refused. %s\n", kStopByHand);
+        Serial.printf("# target: the stop press was refused. %s\n", kStopByHand);
       } else {
         what = press::isFault(v) ? "fault" : v == press::Verdict::PRESSED ? "pressed" : "not_seen";
         if (v == press::Verdict::PRESSED) Serial.println("# target: stop press done");
@@ -769,8 +765,8 @@ static void stopAtWeight(const ScaleSample& smp) {
           Serial.printf("# target: the stop press FAULTED (%s). %s\n", press::verdictName(v), kStopByHand);
         if (press::isFault(v)) {
           char f[256];
-          snprintf(f, sizeof f, "{\"ev\":\"target\",\"action\":\"fault\",\"verdict\":\"%s\"}",
-                   press::verdictName(v));
+          snprintf(f, sizeof f, "{\"ev\":\"target\",\"action\":\"fault\",\"verdict\":\"%s\",\"held\":%d}",
+                   press::verdictName(v), line_held ? 1 : 0);
           net.sendLive(f);
           return;
         }

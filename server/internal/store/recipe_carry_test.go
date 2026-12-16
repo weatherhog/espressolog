@@ -27,8 +27,9 @@ import (
 func shotAt(t *testing.T, seq uint32, at time.Time, touched bool) (*record.Record, time.Time) {
 	t.Helper()
 	h := record.Header{
-		Magic: record.Magic, FormatVersion: 6, RecordType: record.TypeShot,
-		HeaderLen: 134, SetpointDc: record.TempNone,
+		Magic: record.Magic, FormatVersion: 7, RecordType: record.TypeShot,
+		HeaderLen: 151, SetpointDc: record.TempNone,
+		TargetPressMs: record.TargetPressNone, TargetYieldMg: record.TargetYieldNone,
 		MachineOnMs: record.MachineOnNone, PumpIdleMs: record.PumpIdleNone, BootID: 0xfeed0002, Seq: seq,
 		PumpLine: record.PumpNone, PumpLeadMs: record.PumpLeadNone,
 		PrePulseTotal:   record.PrePulsesNone,
@@ -57,7 +58,7 @@ func shotAt(t *testing.T, seq uint32, at time.Time, touched bool) (*record.Recor
 	for i := 134 - 4; i < 134; i++ {
 		raw[i] = 0
 	}
-	binary.LittleEndian.PutUint32(raw[134-4:], crc32.ChecksumIEEE(raw))
+	binary.LittleEndian.PutUint32(raw[151-4:], crc32.ChecksumIEEE(raw))
 	rec, err := record.Decode(raw)
 	if err != nil {
 		t.Fatalf("built record does not decode: %v", err)

@@ -102,6 +102,7 @@ struct HeldShot {
   ShotResult     r;
   MachineContext mc;
   bool           flow_tap = false;
+  TargetRecord   target;
   String         mac;
   uint32_t       retry_at = 0;        // after a failed write: not before this
   bool           failing = false;     // a write failed; logged once
@@ -125,6 +126,9 @@ namespace press { enum class Verdict : uint8_t; }
 bool pressLever(int line, Stream& out, press::Verdict* v, bool* held_out = nullptr);
 #include "stop_at_weight.h"
 extern saw::Config saw_cfg;
+// What `target` did on the shot in progress (or the last one): main.cpp
+// fills it, the shot's record carries it (format v7).
+extern TargetRecord saw_rec;
 void runTarget(Stream& out, const String& arg);
 void printTarget(Stream& out);
 void sampleSwitches();

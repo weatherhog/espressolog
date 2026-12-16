@@ -132,9 +132,9 @@ func TestDecodeIsUnchanged(t *testing.T) {
 	bad[0] ^= 1
 	add("bad magic", bad)
 
-	// Versions this server does not know. Written with 6 and 7 as numbers,
+	// Versions this server does not know (7 is known from format v7). Written as numbers,
 	// not FormatVersion, so that a format bump adds cases and renames none.
-	for _, v := range []uint8{0, 7, maxPlausibleFormat, maxPlausibleFormat + 1, 200} {
+	for _, v := range []uint8{0, 7, 8, maxPlausibleFormat, maxPlausibleFormat + 1, 200} {
 		raw := patterned(6, 2, 0)
 		raw[4] = v
 		seal(raw, headerLenV6)

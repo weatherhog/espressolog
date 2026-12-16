@@ -13,7 +13,7 @@
 // command reads the 1Cup photoMOS 1 Q on (GPIO1 or GPIO11): `drive status`
 // prints the pin. Earlier builds read GPIO1; 0.15.2 and 0.16.1 onward read
 // GPIO11.
-const char* FIRMWARE_VERSION = "0.20.1";
+const char* FIRMWARE_VERSION = "0.21.0";
 const char* DETECTOR_VERSION = "0a.9";
 
 ScaleManager scales;
@@ -593,6 +593,15 @@ static void pollSwitches() {
 // ---- stop at a target weight (stop_at_weight.h; drive.md) ---------------------
 saw::Config saw_cfg;
 static saw::Controller saw_ctl;
+TargetRecord saw_rec;
+
+// The setting into the record: at pour start, and again at the decision,
+// so a target changed mid-pour is recorded as the one that decided.
+static void sawRecordConfig() {
+  saw_rec.target_mg = saw_cfg.target_mg > 0 ? saw_cfg.target_mg : 0;
+  saw_rec.lag_ms    = saw_rec.target_mg ? (uint16_t)saw_cfg.lag_ms : 0;
+  saw_rec.drip_mg   = saw_rec.target_mg ? (uint16_t)saw_cfg.drip_mg : 0;
+}
 // A saved setting the boot check turned off, kept to be shown by `target`.
 static saw::Config saw_rejected{};
 // What a person at the machine does when the logger did not stop a shot.
@@ -670,6 +679,13 @@ void runTarget(Stream& out, const String& arg) {
 }
 
 // Called for every yield sample while the detector is POURING.
+// The watch's decision into the shot's record (format v7).
+static void noteTargetOutcome(TargetOutcome o, const saw::Inputs& in) {
+  sawRecordConfig();
+  saw_rec.outcome  = o;
+  saw_rec.yield_mg = in.yield_mg;
+}
+
 static void stopAtWeight(const ScaleSample& smp) {
   if (saw_cfg.target_mg <= 0 || saw_ctl.finished()) return;
   saw::Inputs in;
@@ -710,34 +726,35 @@ static void stopAtWeight(const ScaleSample& smp) {
   if (act == saw::Action::NONE) return;
   const int32_t thr = saw::Controller::threshold(saw_cfg, in.flow_mgps);
   const char* what = "?";
+  TargetOutcome outcome = TARGET_NONE;
   switch (act) {
     case saw::Action::NONE: return;
     case saw::Action::HAND:
-      what = "hand";
+      what = "hand"; outcome = TARGET_HAND;
       Serial.println("# target: a lever was pressed during the pour: no stop press this shot");
       break;
     case saw::Action::NOT_PINNED:
-      what = "not_pinned";
+      what = "not_pinned"; outcome = TARGET_NOT_PINNED;
       Serial.printf("# target: threshold %.1f g reached at %.1f g, but this shot's start press is"
                     " not a known 2Cup press of this run (or the display tap lost the run):"
                     " no stop press. %s\n", thr / 1000.0,
                     in.yield_mg / 1000.0, kStopByHand);
       break;
     case saw::Action::LATE:
-      what = "late";
+      what = "late"; outcome = TARGET_LATE;
       Serial.printf("# target: %.1f g is over the threshold %.1f g, but the crossing was not caught"
                     " in time (a gap in the samples, a hold): no stop press. %s\n",
                     in.yield_mg / 1000.0, thr / 1000.0, kStopByHand);
       break;
     case saw::Action::PUMP_STOPPED:
-      what = "pump_stopped";
+      what = "pump_stopped"; outcome = TARGET_PUMP_STOPPED;
       Serial.printf("# target: threshold %.1f g reached at %.1f g, but the pump was not running on"
                     " both signals (display %s, flow %s): no stop press. %s\n",
                     thr / 1000.0, in.yield_mg / 1000.0,
                     in.display_counting ? "yes" : "no", in.flow_counting ? "yes" : "no", kStopByHand);
       break;
     case saw::Action::PASSED:
-      what = "passed";
+      what = "passed"; outcome = TARGET_PASSED;
       Serial.printf("# target: %.1f g, at least %.1f g past the target %.1f g for %.1f s with no"
                     " stop decided (flow out of the band, stale samples): no stop press. %s\n",
                     in.yield_mg / 1000.0, saw::PASSED_MARGIN_MG / 1000.0,
@@ -749,14 +766,18 @@ static void stopAtWeight(const ScaleSample& smp) {
                     saw_cfg.target_mg / 1000.0);
       press::Verdict v;
       bool line_held = false;
+      const uint32_t tried_ms = millis() - in.pour_start_ms;
       if (!pressLever(SwitchBank::TWO_CUP, Serial, &v, &line_held)) {
-        what = line_held ? "refused_line_high" : "refused";
+        what = line_held ? "refused_line_high" : "refused"; outcome = TARGET_REFUSED;
         if (line_held)
           Serial.println("# target: the stop press was refused with a lever line high (see above).");
         else
           Serial.printf("# target: the stop press was refused. %s\n", kStopByHand);
       } else {
         what = press::isFault(v) ? "fault" : v == press::Verdict::PRESSED ? "pressed" : "not_seen";
+        outcome = press::isFault(v) ? TARGET_FAULT
+                : v == press::Verdict::PRESSED ? TARGET_PRESSED : TARGET_NOT_SEEN;
+        saw_rec.press_ms = tried_ms;
         if (v == press::Verdict::PRESSED) Serial.println("# target: stop press done");
         else if (!press::isFault(v))
           Serial.printf("# target: the stop press was not seen on the lever line. %s\n", kStopByHand);
@@ -772,12 +793,14 @@ static void stopAtWeight(const ScaleSample& smp) {
           snprintf(f, sizeof f, "{\"ev\":\"target\",\"action\":\"fault\",\"verdict\":\"%s\",\"held\":%d}",
                    press::verdictName(v), line_held ? 1 : 0);
           net.sendLive(f);
+          noteTargetOutcome(outcome, in);
           return;
         }
       }
       break;
     }
   }
+  noteTargetOutcome(outcome, in);
   char f[96];
   snprintf(f, sizeof f, "{\"ev\":\"target\",\"action\":\"%s\",\"yield_mg\":%ld}", what, (long)in.yield_mg);
   net.sendLive(f);
@@ -990,6 +1013,8 @@ void loop() {
         // before the stop press or a later flush can crowd it out.
         machine_ctx.resolvePump(detector.result().started_at_ms);
         saw_ctl.newShot();
+        saw_rec = TargetRecord{};
+        sawRecordConfig();
         // Latch the tap state for THIS shot. See flow_tap_shot.
         flow_tap_shot = flow_on;
         // And the pulses between the press and first drip, while the log

@@ -6,17 +6,19 @@ the board's flash and the body of the upload. The code is
 `firmware/src/spool.h` (the header struct), `firmware/src/detector.h`
 (`sample_t`), `server/internal/record/record.go` (the decoder) and
 `server/internal/store/ingest.go` (record to database). The current format
-is **v6**, written by firmware 0.15.0 and later.
+is **v7**, written by firmware 0.21.0 and later.
 
-Two v6 records, a shot and a weighing that between them set every header
-field, are in `server/internal/record/testdata/` (`shot-v6-host.bin`,
-`weighing-v6-host.bin`). The firmware's host test writes them with the real
+Two v7 records, a shot and a weighing that between them set every header
+field, are in `server/internal/record/testdata/` (`shot-v7-host.bin`,
+`weighing-v7-host.bin`). The firmware's host test writes them with the real
 `spool.cpp` and must reproduce them byte for byte, and the decoder's tests
 must read every field back, so a field that moves in the struct or in the
-decoder fails a test. After a deliberate change to what a v6 record holds:
+decoder fails a test. After a deliberate change to what a v7 record holds:
 `cd firmware/test/host && make spool_test && ./spool_test --write-golden`,
-then update `TestDecodeHostWrittenShot` and `TestDecodeHostWrittenWeighing`.
-A new format version gets a pair of its own; the v6 pair stays.
+then update `TestDecodeHostWrittenShotV7` and `TestDecodeHostWrittenWeighingV7`.
+A new format version gets a pair of its own; the older pairs stay (the v6
+pair, `shot-v6-host.bin` and `weighing-v6-host.bin`, is read by
+`TestDecodeHostWrittenShot` and `TestDecodeHostWrittenWeighing`).
 
 How a record gets from the board to the database (the hold, the spool, the
 upload and what each HTTP answer does) is in
@@ -40,7 +42,7 @@ arrives at `stop_ms`, the yields and the flow numbers is in
   (`yield_final_g`, `mean_flow_gps`, `weighing.grams` and the like) are
   REAL grams, converted once at ingest.
 - **Every format ever written still decodes** (invariant 6). The server
-  reads v1 to v6.
+  reads v1 to v7.
 - **"Unknown" is never a value that could be a measurement.** Each field
   has a sentinel for "the machine did not say" (0 for `machine_timer_dl`
   and `pump_line`, where no real value is 0), and the server stores NULL
@@ -51,7 +53,7 @@ arrives at `stop_ms`, the yields and the flow numbers is in
 One file per record:
 
 ```
-header (109 to 134 bytes, by version)
+header (109 to 151 bytes, by version)
 sample_count x sample_t (10 bytes each)       shots only
 pre-infusion pulse tail (v4 and later)        shots only, a multiple of 10 bytes
 ```
@@ -64,7 +66,7 @@ tail. Everything is little-endian and packed (no padding).
 | File on the board | `/spool/<s or w>-<boot_id, 8 hex digits>-<seq, 4 digits>.bin` |
 | Identity | (`X-Device-Id` of the upload, `boot_id`, `seq`). `boot_id` is random per boot, `seq` counts up from 0 within it. The server stores a record once per identity and answers 200 to a repeat. |
 | Checksum | CRC-32 (IEEE) over the whole record, header, samples and tail, with the `crc32` field itself set to zero |
-| Largest record | 21,134 bytes: 134 + 2048 samples + 256 pulse offsets. The server accepts up to 64 KiB. |
+| Largest record | 21,151 bytes: 151 + 2048 samples + 256 pulse offsets. The server accepts up to 64 KiB. |
 | Typical shot | 350 samples, about 3.5 KB |
 
 The first eight bytes are the same in every version:
@@ -144,7 +146,7 @@ fields move.
 | 87 | `flow_win_start_ms` | uint32 | shot: the window `mean_flow` covers |
 | 91 | `flow_win_end_ms` | uint32 | shot |
 
-Fields added since, with their offset in the current format (v6):
+Fields added since, with their offset in the current format (v7):
 
 | Offset | Field | Type | Since | Unknown is |
 |---|---|---|---|---|
@@ -159,16 +161,22 @@ Fields added since, with their offset in the current format (v6):
 | 111 | `machine_on_ms` | uint32 | v6 | `0xFFFFFFFF` |
 | 115 | `machine_on_flags` | uint8 | v6 | |
 | 116 | `pump_idle_ms` | uint32 | v6 | `0xFFFFFFFF` |
+| 120 | `target_mg` | int32 | v7 | 0 (off) |
+| 124 | `target_lag_ms` | uint16 | v7 | |
+| 126 | `target_drip_mg` | uint16 | v7 | |
+| 128 | `target_outcome` | uint8 | v7 | 0 |
+| 129 | `target_press_ms` | uint32 | v7 | `0xFFFFFFFF` |
+| 133 | `target_yield_mg` | int32 | v7 | `INT32_MIN` |
 
 The last four fields, by version:
 
-| Field | Type | v1 | v2 | v3 | v4 | v5 | v6 |
-|---|---|---|---|---|---|---|---|
-| `grams_mg` (weighing) | int32 | 95 | 99 | 104 | 109 | 111 | 120 |
-| `stable_ms` (weighing) | uint32 | 99 | 103 | 108 | 113 | 115 | 124 |
-| `sample_count` | uint16 | 103 | 107 | 112 | 117 | 119 | 128 |
-| `crc32` | uint32 | 105 | 109 | 114 | 119 | 121 | 130 |
-| **header length** | | **109** | **113** | **118** | **123** | **125** | **134** |
+| Field | Type | v1 | v2 | v3 | v4 | v5 | v6 | v7 |
+|---|---|---|---|---|---|---|---|---|
+| `grams_mg` (weighing) | int32 | 95 | 99 | 104 | 109 | 111 | 120 | 137 |
+| `stable_ms` (weighing) | uint32 | 99 | 103 | 108 | 113 | 115 | 124 | 141 |
+| `sample_count` | uint16 | 103 | 107 | 112 | 117 | 119 | 128 | 145 |
+| `crc32` | uint32 | 105 | 109 | 114 | 119 | 121 | 130 | 147 |
+| **header length** | | **109** | **113** | **118** | **123** | **125** | **134** | **151** |
 
 `crc32` is the last header field in every version.
 
@@ -190,6 +198,7 @@ recipe carry and dose attribution.
 | v4 | 0.11.0 | 123 | `pre_pulse_total`, `pre_pulse_flags`, `pre_pulse_count`, the pulse tail |
 | v5 | 0.12.0 | 125 | `setpoint_dc`, flag `SETPOINT_PENDING` |
 | v6 | 0.15.0 | 134 | `machine_on_ms`, `machine_on_flags`, `pump_idle_ms` |
+| v7 | 0.21.0 | 151 | `target_mg`, `target_lag_ms`, `target_drip_mg`, `target_outcome`, `target_press_ms`, `target_yield_mg` |
 
 Three flags arrived without a format change, because the layout did not
 move: `FLOW_TAP` (firmware 0.9.0), `PLACEMENT` (0.11.1) and `DISTURBED`
@@ -454,6 +463,39 @@ Known limits:
   was matched. After a manual stop and restart the idle time is the
   pre-infusion pause.
 
+### Stop at a target weight: `target_*`
+
+What `target` was set to for this shot and what its watch did
+([drive](drive.md), "Stopping at a target weight"). The settings are the
+ones in force when the watch decided, or at the start of the pour if it
+never did. With `target_mg` 0 the target was off and the other five say
+nothing.
+
+`target_outcome` is what the watch ended with. The numbers are on the
+wire, so firmware only ever appends to the list:
+
+| Code | Outcome | The shot was stopped by |
+|---|---|---|
+| 0 | `none`: a target was set and the pour ended before the watch decided (a lift, the detector ending it, a lost scale) | the machine or a person |
+| 1 | `pressed`: the stop press went through, the 2Cup line read high | the logger |
+| 2 | `not_seen`: pressed, the lever line never read high | not known |
+| 3 | `fault`: the stop press faulted | not known |
+| 4 | `refused`: the stop press was refused and nothing was driven | the machine or a person |
+| 5 | `hand`: a person pressed a lever during the pour | a person |
+| 6 | `not_pinned`: the pour was not this run's 2Cup press | the machine or a person |
+| 7 | `late`: the crossing was not caught in time | the machine or a person |
+| 8 | `pump_stopped`: the pump was not running on both signals | the machine or a person |
+| 9 | `passed`: well past the target with no stop decided | the machine or a person |
+
+A `refused` with a lever line held high is `refused` here; the serial
+log and the live event tell it apart (`refused_line_high`).
+
+`target_yield_mg` is the cup's yield on the sample the watch decided on,
+`INT32_MIN` with no decision. `target_press_ms` is when the stop press was
+tried, in ms after t = 0 (the time base of the samples and `stop_ms`),
+`0xFFFFFFFF` when it was not. A weighing carries `target_mg` 0 and the two
+sentinels.
+
 ## Weighings
 
 A weighing record uses `grams_mg` (the stable weight) and `stable_ms` (how
@@ -488,6 +530,9 @@ listed under "Versions".
 | `setpoint_dc` | `brew_temp_c`, `brew_temp_source = 'display'` | / 10 |
 | `machine_on_ms`, `machine_on_flags` | `machine_on_s`, `machine_on_lower_bound` | / 1000 |
 | `pump_idle_ms` | `s_since_flush` | / 1000 |
+| `target_outcome` | `target_outcome`; `stopped_by = 'auto_weight'` on `pressed` (a `FAULT` flag keeps `'fault'`) | its name; `'off'` with `target_mg` 0; `'unknown'` for a code this server does not know; NULL before v7 |
+| `target_mg`, `target_lag_ms`, `target_drip_mg` | `target_g`, `target_lag_ms`, `target_drip_g` | / 1000, as is, / 1000; NULL when off |
+| `target_yield_mg`, `target_press_ms` | `target_decision_g`, `target_press_ms` | / 1000, as is; NULL on the sentinel |
 | `detector_version`, `firmware_version` | same names | |
 | samples | `shot_sample` | `inlet_pulses` NULL without `FLOW_TAP`; `temp_dc` NULL |
 | `grams_mg`, `stable_ms` | `weighing.grams`, `weighing.stable_ms` | / 1000, as is |
@@ -586,11 +631,13 @@ Known limits:
   `testdata/decode-golden.txt`. After a deliberate change, regenerate the
   file from `server/` with
   `go test ./internal/record -run TestDecodeIsUnchanged -update` and read
-  its diff: a new version should add lines and change none.
+  its diff. A new version adds its own section and its new fields, at
+  "unknown", to every older version's section; the only lines it changes
+  are the refusals of its own version number, which now decode.
 - **Deploy the server before flashing firmware that writes a new format.**
   A server that does not know the version answers 503 if the record looks
   intact, and the board keeps the record and retries. Intact means:
-  version 7 to 16, `header_len` at least 109 and no longer than the
+  version 8 to 16, `header_len` at least 109 and no longer than the
   record, the rest a multiple of 10 bytes, and a CRC that verifies with
   the header's last four bytes taken as `crc32`. Anything else is treated
   as corruption and answered 422, which the board quarantines: otherwise
@@ -613,7 +660,7 @@ Known limits:
   is refused at storage with a 500, which the board retries for ever, and
   since the board never skips a record it blocks every record behind it.
   No firmware writes one.
-- The serial `dump` command prints v6 records only. An older file on the
+- The serial `dump` command prints v7 records only. An older file on the
   board is intact and uploads; `dump` refuses it instead of misreading it.
 - Nothing in a record says its flow count is bad. The dropped-edge and
   glitch counters are serial output only; `COMPLETE` covers the pulses

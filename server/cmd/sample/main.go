@@ -251,11 +251,11 @@ type morning struct {
 	machineOn time.Time
 }
 
-// header is what every sample record shares: a v6 record from a board with
+// header is what every sample record shares: a v7 record from a board with
 // a set clock in UTC+1.
 func (m *morning) header(recordType uint8, at time.Time, mac byte) record.Header {
 	h := record.Header{
-		Magic: record.Magic, FormatVersion: 6, RecordType: recordType,
+		Magic: record.Magic, FormatVersion: record.FormatVersion, RecordType: recordType,
 		HeaderLen: uint16(binary.Size(record.Header{})),
 		BootID:    m.bootID, Seq: m.seq,
 		StartedAtUnixMs: uint64(at.UnixMilli()), StartedAtMillis: uint32(at.Sub(m.boardOn).Milliseconds()),
@@ -264,10 +264,11 @@ func (m *morning) header(recordType uint8, at time.Time, mac byte) record.Header
 		// "Not known", as the firmware writes it where a field does not apply.
 		PumpLeadMs: record.PumpLeadNone, PrePulseTotal: record.PrePulsesNone,
 		SetpointDc: record.TempNone, MachineOnMs: record.MachineOnNone, PumpIdleMs: record.PumpIdleNone,
+		TargetPressMs: record.TargetPressNone, TargetYieldMg: record.TargetYieldNone,
 	}
 	m.seq++
 	copy(h.DetectorVersion[:], "0a.9")
-	copy(h.FirmwareVersion[:], "0.17.0")
+	copy(h.FirmwareVersion[:], "0.21.0")
 	return h
 }
 

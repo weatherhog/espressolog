@@ -63,12 +63,12 @@ HeldShot held_shots[HOLD_SLOTS];
 
 // True only when the record reached the spool.
 static bool writeShotRecord(const ShotResult& r, const MachineContext& mc,
-                            bool flow_tap, const String& mac) {
+                            bool flow_tap, const String& mac, const TargetRecord& tr) {
   if (!spool_ok) {
     Serial.println("# spool unavailable — record NOT persisted");
     return false;
   }
-  String path = spool.writeShot(r, mac, mc, flow_tap);
+  String path = spool.writeShot(r, mac, mc, flow_tap, tr);
   if (!path.length()) {
     Serial.println("# spool write FAILED — record NOT persisted");
     return false;
@@ -87,7 +87,7 @@ static bool writeHeld(HeldShot& h, const char* why, bool force = false) {
   if (!h.failing)
     Serial.printf("# writing a held shot (%s, held %lu ms)\n", why,
                   (unsigned long)(now - h.at));
-  if (!spool_ok || !writeShotRecord(h.r, h.mc, h.flow_tap, h.mac)) {
+  if (!spool_ok || !writeShotRecord(h.r, h.mc, h.flow_tap, h.mac, h.target)) {
     if (!h.failing)
       Serial.printf("# held shot NOT written (%s) -- kept in RAM, retrying every %lu s\n",
                     spool_ok ? "spool write failed" : "spool unavailable",
@@ -158,7 +158,7 @@ void handleShotComplete(const ShotResult& r) {
   // No PSRAM: nowhere to hold it, so write now, at completion, even with
   // the pump running. Without PSRAM there is no invariant-2 hold.
   if (!held_shots[0].samples) {
-    writeShotRecord(r, machine_ctx.context(), flow_tap_shot, scales.slotMac(ScaleRole::YIELD));
+    writeShotRecord(r, machine_ctx.context(), flow_tap_shot, scales.slotMac(ScaleRole::YIELD), saw_rec);
     Serial.println("# ---- end shot ----");
     return;
   }
@@ -183,6 +183,7 @@ void handleShotComplete(const ShotResult& r) {
   slot->r.sample_count = n;
   slot->mc = machine_ctx.context();
   slot->flow_tap = flow_tap_shot;
+  slot->target = saw_rec;
   slot->mac = scales.slotMac(ScaleRole::YIELD);
   slot->at = millis();
   slot->failing = false;

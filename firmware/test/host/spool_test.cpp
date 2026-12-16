@@ -16,7 +16,7 @@
 // has two tests on the same files (server/internal/record,
 // TestDecodeHostWrittenShot and TestDecodeHostWrittenWeighing): that is the
 // one place the firmware's struct and the server's decoder are held against
-// each other field by field. After a deliberate change to what a v6 record
+// each other field by field. After a deliberate change to what a v7 record
 // holds, run `./spool_test --write-golden` and update those two tests.
 
 const char* FIRMWARE_VERSION = "host-test";
@@ -24,9 +24,9 @@ const char* DETECTOR_VERSION = "0a.9";
 
 // A new format version gets golden files of its own. The v6 pair stays for
 // the Go decoder, which reads v6 for ever, and must not be written over.
-static_assert(SPOOL_FORMAT_VERSION == 6, "name new golden files for the new format");
-static const char* GOLDEN_SHOT     = "../../../server/internal/record/testdata/shot-v6-host.bin";
-static const char* GOLDEN_WEIGHING = "../../../server/internal/record/testdata/weighing-v6-host.bin";
+static_assert(SPOOL_FORMAT_VERSION == 7, "name new golden files for the new format");
+static const char* GOLDEN_SHOT     = "../../../server/internal/record/testdata/shot-v7-host.bin";
+static const char* GOLDEN_WEIGHING = "../../../server/internal/record/testdata/weighing-v7-host.bin";
 static const char* REAL_V1         = "../../../server/internal/record/testdata/shot-fw040-notime.bin";
 
 static const char* MAC = "aa:bb:cc:dd:ee:01";
@@ -133,7 +133,14 @@ static void writeGoldenRecords(std::string& shot_raw, std::string& weighing_raw)
   host::millis_now = 50000;
   ShotResult r = shot(8);
   r.disturbed = true;
-  String sp = s.writeShot(r, MAC, machine(7), true);
+  TargetRecord tr;
+  tr.target_mg = 36000;
+  tr.lag_ms = 500;
+  tr.drip_mg = 400;
+  tr.outcome = TARGET_PRESSED;
+  tr.press_ms = 25100;
+  tr.yield_mg = 33500;
+  String sp = s.writeShot(r, MAC, machine(7), true, tr);
   WeighingDetector::Event ev = {12000, 18040, 2600};
   String wp = s.writeWeighing(1, ev, "aa:bb:cc:dd:ee:02");
   shot_raw = bytes(sp);
@@ -189,10 +196,10 @@ int main(int argc, char** argv) {
     String p = s.writeWeighing(1, ev, MAC);
     assert(p == "/spool/w-0badf00d-0000.bin");
     std::string raw = bytes(p);
-    assert(raw.size() == SPOOL_HEADER_LEN_V6);
+    assert(raw.size() == SPOOL_HEADER_LEN_V7);
     spool_header_t h = header(raw);
-    assert(h.magic == SPOOL_MAGIC && h.format_version == 6 && h.record_type == 2);
-    assert(h.header_len == SPOOL_HEADER_LEN_V6);
+    assert(h.magic == SPOOL_MAGIC && h.format_version == 7 && h.record_type == 2);
+    assert(h.header_len == SPOOL_HEADER_LEN_V7);
     assert(h.boot_id == BOOT && h.seq == 0);
     assert(h.started_at_millis == 12000);
     assert(h.scale_role == 1);
@@ -206,6 +213,9 @@ int main(int argc, char** argv) {
     assert(h.pre_pulse_total == PRE_PULSES_NONE && h.pre_pulse_count == 0);
     assert(h.setpoint_dc == INT16_MIN);
     assert(h.machine_on_ms == MACHINE_ON_NONE && h.pump_idle_ms == PUMP_IDLE_NONE);
+    assert(h.target_mg == 0 && h.target_lag_ms == 0 && h.target_drip_mg == 0);
+    assert(h.target_outcome == TARGET_NONE && h.target_press_ms == TARGET_PRESS_NONE);
+    assert(h.target_yield_mg == TARGET_YIELD_NONE);
     // 0 and not INT16_MIN: docs/reference/record-format.md, "Weighings".
     assert(h.boiler_temp_start_dc == 0 && h.machine_timer_dl == 0);
     assert(h.stop_ms == 0 && h.yield_final_mg == 0);
@@ -222,7 +232,7 @@ int main(int argc, char** argv) {
     String p = s.writeShot(r, MAC, mc, true);
     assert(p == "/spool/s-0badf00d-0000.bin");
     std::string raw = bytes(p);
-    assert(raw.size() == SPOOL_HEADER_LEN_V6 + 8 * sizeof(sample_t) + 20);
+    assert(raw.size() == SPOOL_HEADER_LEN_V7 + 8 * sizeof(sample_t) + 20);
     spool_header_t h = header(raw);
     assert(h.record_type == 1 && h.scale_role == 0 && h.started_at_millis == 20000);
     assert(h.flags == SPOOL_FLAG_FLOW_TAP);
@@ -236,6 +246,9 @@ int main(int argc, char** argv) {
     assert(h.setpoint_dc == 950);
     assert(h.machine_on_ms == 1800000 && h.machine_on_flags == MACHINE_ON_LOWER_BOUND);
     assert(h.pump_idle_ms == 600000);
+    // No target given: the record says "off".
+    assert(h.target_mg == 0 && h.target_outcome == TARGET_NONE);
+    assert(h.target_press_ms == TARGET_PRESS_NONE && h.target_yield_mg == TARGET_YIELD_NONE);
     assert(h.grams_mg == 0 && h.stable_ms == 0);
     assert(h.sample_count == 8);
     assert(memcmp(raw.data() + sizeof(h), g_samples, 8 * sizeof(sample_t)) == 0);
@@ -260,14 +273,14 @@ int main(int argc, char** argv) {
       std::string raw = bytes(s.writeShot(shot(2), MAC, mc));
       spool_header_t h = header(raw);
       assert(h.pre_pulse_total == c.count + 2 && h.pre_pulse_count == c.stored);
-      assert(raw.size() == SPOOL_HEADER_LEN_V6 + 2 * sizeof(sample_t) + c.tail_bytes);
+      assert(raw.size() == SPOOL_HEADER_LEN_V7 + 2 * sizeof(sample_t) + c.tail_bytes);
       assert(crcHolds(raw));
     }
     // No machine data at all (the default argument): no tail, "not known".
     Spool s = fresh();
     std::string raw = bytes(s.writeShot(shot(2), MAC));
     spool_header_t h = header(raw);
-    assert(raw.size() == SPOOL_HEADER_LEN_V6 + 2 * sizeof(sample_t));
+    assert(raw.size() == SPOOL_HEADER_LEN_V7 + 2 * sizeof(sample_t));
     assert(h.flags == 0 && h.pre_pulse_total == PRE_PULSES_NONE);
     assert(h.boiler_temp_start_dc == INT16_MIN && h.setpoint_dc == INT16_MIN);
     assert(h.pump_lead_ms == PUMP_LEAD_NONE && h.machine_on_ms == MACHINE_ON_NONE);
@@ -397,7 +410,7 @@ int main(int argc, char** argv) {
   //     none either. Both return "".
   {
     Spool s = fresh();
-    host::fs.write_budget = SPOOL_HEADER_LEN_V6 + 5;   // dies inside the samples
+    host::fs.write_budget = SPOOL_HEADER_LEN_V7 + 5;   // dies inside the samples
     assert(s.writeShot(shot(4), MAC, machine(3)) == "");
     assert(host::fs.files.empty());
     assert(has(Serial.text, "short write"));
@@ -458,10 +471,10 @@ int main(int argc, char** argv) {
     host::fs.used = 16 * 1024;
     Stream out;
     s.list(out);
-    assert(has(out.text, "# w-0badf00d-0000.bin  134 bytes\n"));
-    assert(has(out.text, "# s-0badf00d-0001.bin  154 bytes\n"));
+    assert(has(out.text, "# w-0badf00d-0000.bin  151 bytes\n"));
+    assert(has(out.text, "# s-0badf00d-0001.bin  171 bytes\n"));
     assert(!has(out.text, "QUARANTINED"));
-    assert(has(out.text, "# 2 record(s), 288 bytes; fs 16/2048 KB\n"));
+    assert(has(out.text, "# 2 record(s), 322 bytes; fs 16/2048 KB\n"));
 
     host::fs.dirs.insert("/spool/bad");
     host::fs.files["/spool/bad/s-00000001-0000.bin"] = "x";
@@ -469,7 +482,7 @@ int main(int argc, char** argv) {
     Stream again;
     s.list(again);
     assert(has(again.text, "# 1 QUARANTINED record(s) in /spool/bad"));
-    assert(has(again.text, "# 2 record(s), 288 bytes"));
+    assert(has(again.text, "# 2 record(s), 322 bytes"));
     printf("13. list shows each record, the quarantine and the totals OK\n");
   }
 
@@ -485,6 +498,7 @@ int main(int argc, char** argv) {
     assert(has(out.text, "# setpoint=95 C"));
     assert(has(out.text, "# machine_on=1800 s (at least)\n"));
     assert(has(out.text, "# pump_idle=600 s\n"));
+    assert(has(out.text, "# target=off\r\n"));
     assert(has(out.text, "# pre_pulses total=9 stored=7 (log overflowed: total is a lower bound)\n"));
     assert(has(out.text, "# t_ms,weight_mg\r\n0,-200\n100,4300\n200,8800\n"));
     assert(has(out.text, "# pre_pulse_ms\r\n100\n111\n122\n133\n144\n155\n166\n# crc ok\n"));
@@ -519,13 +533,13 @@ int main(int argc, char** argv) {
     const std::string whole = bytes(p);
 
     std::string flipped = whole;
-    flipped[SPOOL_HEADER_LEN_V6 + 4] ^= 0x01;
+    flipped[SPOOL_HEADER_LEN_V7 + 4] ^= 0x01;
     host::fs.files[p.c_str()] = flipped;
     Stream a;
     assert(s.dump(p, a));
     assert(has(a.text, "# crc MISMATCH\n"));
 
-    host::fs.files[p.c_str()] = whole.substr(0, SPOOL_HEADER_LEN_V6 + 15);
+    host::fs.files[p.c_str()] = whole.substr(0, SPOOL_HEADER_LEN_V7 + 15);
     Stream b;
     assert(s.dump(p, b));
     assert(has(b.text, "# TRUNCATED FILE\r\n") && has(b.text, "# crc MISMATCH\n"));
@@ -566,6 +580,21 @@ int main(int argc, char** argv) {
     assert(has(c.text, "The record is intact and will upload"));
     assert(!has(c.text, "MISMATCH"));
     printf("16. dump refuses an older format without calling it corrupt OK\n");
+  }
+
+  // 16b. A target record goes into the header as given.
+  {
+    Spool s = fresh();
+    TargetRecord tr;
+    tr.target_mg = 36000; tr.lag_ms = 950; tr.drip_mg = 400;
+    tr.outcome = TARGET_LATE; tr.yield_mg = 35100;
+    String p = s.writeShot(shot(2), MAC, MachineContext{}, false, tr);
+    spool_header_t h = header(bytes(p));
+    assert(h.target_mg == 36000 && h.target_lag_ms == 950 && h.target_drip_mg == 400);
+    assert(h.target_outcome == TARGET_LATE && h.target_press_ms == TARGET_PRESS_NONE);
+    assert(h.target_yield_mg == 35100);
+    assert(crcHolds(bytes(p)));
+    printf("16b. a target record is written as given OK\n");
   }
 
   // 17. The golden records: byte for byte what is committed, which the Go

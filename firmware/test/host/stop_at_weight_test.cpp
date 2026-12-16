@@ -7,6 +7,7 @@
 #include <cassert>
 #include <initializer_list>
 #include <cstdint>
+#include <vector>
 
 using namespace saw;
 
@@ -234,18 +235,25 @@ int main() {
 
   // 15. The 2Cup scale jump: 14 g at ~10 g/s 6 s in, then the flow window
   // falls back while the weight sits at the top. A low target must not fire
-  // on it: the crossing was hidden by the jump, so after the hold it is LATE.
+  // on it: the crossing was hidden by the jump. Past the target by 3 g in the
+  // hold it is PASSED; a target the jump only just carries past is LATE.
   {
     Config low; low.target_mg = 18000;
     Controller k; k.newShot();
     assert(k.step(low, pour(5800, 9000)) == Action::NONE);
     assert(k.step(low, pour(6000, 9000 + 7000, 10000)) == Action::NONE);   // the jump
-    assert(k.step(low, pour(6400, 23000, 4800)) == Action::NONE);         // top, flow back in band
-    assert(k.step(low, pour(6500, 25500, 4500)) == Action::NONE);
-    assert(k.step(low, pour(7000, 25000, 3000)) == Action::NONE);
-    assert(!k.finished());
-    assert(k.step(low, pour(7600, 25000, 1500)) == Action::NONE);         // hold over: past the bound
-    assert(k.step(low, pour(7700, 25100, 1500)) == Action::LATE);         // twice: not caught in time
+    assert(k.step(low, pour(6400, 23000, 4800)) == Action::PASSED);       // top, 5 g past
+    assert(k.finished());
+    Config mid; mid.target_mg = 23000;
+    Controller jm; jm.newShot();
+    assert(jm.step(mid, pour(5800, 9000)) == Action::NONE);
+    assert(jm.step(mid, pour(6000, 9000 + 7000, 10000)) == Action::NONE);
+    assert(jm.step(mid, pour(6400, 23000, 4800)) == Action::NONE);
+    assert(jm.step(mid, pour(6500, 25500, 4500)) == Action::NONE);
+    assert(jm.step(mid, pour(7000, 25000, 3000)) == Action::NONE);
+    assert(!jm.finished());
+    assert(jm.step(mid, pour(7600, 25000, 1500)) == Action::NONE);         // hold over: not caught
+    assert(jm.step(mid, pour(7700, 25100, 1500)) == Action::LATE);         // twice: not caught in time
     // A jump that leaves the weight below the threshold: a real crossing
     // after the hold still fires.
     Config hi; hi.target_mg = 36000;
@@ -262,8 +270,9 @@ int main() {
     assert(j.step(low, pour(6500, 15700, 4500)) == Action::FIRE);
   }
   {
-    // A jump at 4.5 s, before MIN_POUR_MS, is still held off after 5 s.
-    Config low; low.target_mg = 18000;
+    // A jump at 4.5 s, before MIN_POUR_MS, is still held off after 5 s (a
+    // target the jump carries the weight past by under 3 g: no PASSED).
+    Config low; low.target_mg = 24000;
     Controller k; k.newShot();
     assert(k.step(low, pour(4500, 16000, 10000)) == Action::NONE);
     assert(k.step(low, pour(5100, 25500, 4500)) == Action::NONE);
@@ -295,8 +304,8 @@ int main() {
   printf("16. empty basket replay OK\n");
 
   // 17. Caught in time: the first sample over the threshold counts only if
-  // the judged sample before it was below and at most CATCH_MS earlier; the
-  // confirming one must follow within CONFIRM_WINDOW_MS.
+  // the last sample below was at most CATCH_MS earlier; the confirming one
+  // must follow within CATCH_MS + CONFIRM_WINDOW_MS of that below sample.
   {
     // A Bluetooth gap: 34.0 g, 2 s of silence, then 38 g twice. No press.
     Controller k; k.newShot();
@@ -369,12 +378,18 @@ int main() {
     assert(jm.step(c, pour(19900, 34000)) == Action::NONE);
     assert(jm.step(c, pour(20000, 34700)) == Action::NONE);
     assert(jm.step(c, pour(20100, 44000, MAX_FLOW_MGPS + 1)) == Action::NONE);
-    assert(jm.step(c, pour(21600, 45000)) == Action::NONE);
-    assert(jm.step(c, pour(21700, 45200)) == Action::LATE);
+    assert(jm.step(c, pour(21600, 38000)) == Action::NONE);
+    assert(jm.step(c, pour(21700, 38200)) == Action::LATE);
+    // ...or, 3 g past the target after it, PASSED.
+    Controller jp; jp.newShot();
+    assert(jp.step(c, pour(19900, 34000)) == Action::NONE);
+    assert(jp.step(c, pour(20000, 34700)) == Action::NONE);
+    assert(jp.step(c, pour(20100, 44000, MAX_FLOW_MGPS + 1)) == Action::NONE);
+    assert(jp.step(c, pour(21600, 45000)) == Action::PASSED);
     // Not pinned and not in time twice: NOT_PINNED.
     Controller n; n.newShot();
-    Inputs np = pour(20000, 40000); np.lever = 0;
-    Inputs np2 = pour(20100, 40200); np2.lever = 0;
+    Inputs np = pour(20000, 37000); np.lever = 0;
+    Inputs np2 = pour(20100, 37200); np2.lever = 0;
     assert(n.step(c, np) == Action::NONE);
     assert(n.step(c, np2) == Action::NOT_PINNED);
   }
@@ -386,8 +401,8 @@ int main() {
   {
     assert(Controller::threshold(c, -2000) == c.target_mg - c.drip_mg);
     assert(Controller::threshold(c, 50000) == Controller::threshold(c, MAX_FLOW_MGPS));
-    Config t22; t22.target_mg = 22000; t22.lag_ms = 2000;
-    // A jump's sink at -2 g/s, then 25.5 g at 2 g/s: 17.6 g threshold, far
+    Config t22; t22.target_mg = 23000; t22.lag_ms = 2000;
+    // A jump's sink at -2 g/s, then 25.5 g at 2 g/s: 18.6 g threshold, far
     // past it twice: LATE, no press.
     Controller k; k.newShot();
     assert(k.step(t22, pour(20000, 25300, -2000)) == Action::NONE);
@@ -441,18 +456,19 @@ int main() {
           Controller k; k.newShot();
           Action got = Action::NONE;
           uint32_t last_below = 0, at = 0;
-          size_t prev = SIZE_MAX;
+          std::vector<size_t> kept;
           for (size_t i = 0; i < cv.n && got == Action::NONE; i++) {
             if (drop_pct && i > 0 && rnd() < drop_pct) continue;
             const uint32_t t = cv.p[i].t_ms; const int32_t w = cv.p[i].weight_mg;
-            size_t b = 0;
-            for (size_t q = i; q-- > 0;) { b = q; if ((int32_t)(cv.p[q].t_ms - (t - 700)) <= 0) break; }
-            const uint32_t dt = t - cv.p[b].t_ms;
-            const int32_t flow = (i == 0 || dt == 0) ? 0 : (int32_t)((int64_t)(w - cv.p[b].weight_mg) * 1000 / dt);
+            // The detector's flow, over the samples it received.
+            size_t b = SIZE_MAX;
+            for (size_t q = kept.size(); q-- > 0;) { b = kept[q]; if ((int32_t)(cv.p[b].t_ms - (t - 700)) <= 0) break; }
+            kept.push_back(i);
+            const uint32_t dt = b == SIZE_MAX ? 0 : t - cv.p[b].t_ms;
+            const int32_t flow = dt == 0 ? 0 : (int32_t)((int64_t)(w - cv.p[b].weight_mg) * 1000 / dt);
             if (flow >= MIN_FLOW_MGPS && flow <= MAX_FLOW_MGPS && w < Controller::threshold(cc, flow)) last_below = t;
-            got = k.step(cc, pour(t, w, flow)); at = t; prev = i;
+            got = k.step(cc, pour(t, w, flow)); at = t;
           }
-          (void)prev;
           if (got == Action::NONE) continue;   // never reached: the target is over the shot
           total++;
           if (got == Action::LATE) late++;
@@ -470,6 +486,59 @@ int main() {
   }
   printf("20. real shots caught in time OK\n");
 
+
+  // 21. PASSED: only with nothing pending, after 5 s, 3 g past the target;
+  // terminal, so the advice to stop by hand is never followed by a press.
+  {
+    Config c; c.target_mg = 36000; c.lag_ms = 500; c.drip_mg = 0;
+    // A normal crossing: the first sample over the target is not PASSED.
+    Controller n; n.newShot();
+    assert(n.step(c, pour(20000, 34500)) == Action::NONE);
+    assert(n.step(c, pour(20100, 36000)) == Action::NONE);
+    assert(n.step(c, pour(20200, 36400)) == Action::FIRE);
+    // drip 0, lag 0: threshold = target; no PASSED one sample before FIRE.
+    Config z; z.target_mg = 36000; z.lag_ms = 0; z.drip_mg = 0;
+    Controller zz; zz.newShot();
+    assert(zz.step(z, pour(20000, 35800)) == Action::NONE);
+    assert(zz.step(z, pour(20100, 36000)) == Action::NONE);
+    assert(zz.step(z, pour(20200, 36200)) == Action::FIRE);
+    // A crossing pending confirmation, then a stale sample far past: no PASSED.
+    Controller p; p.newShot();
+    assert(p.step(c, pour(20000, 34500)) == Action::NONE);
+    assert(p.step(c, pour(20100, 35000)) == Action::NONE);
+    Inputs st = pour(20150, 39500); st.now_ms = st.sample_ms + MAX_SAMPLE_AGE_MS + 1;
+    assert(p.step(c, st) == Action::NONE);
+    assert(p.step(c, pour(20250, 35400)) == Action::FIRE);
+    // An early knock past the target (before 5 s): no PASSED, the shot goes on.
+    Controller e; e.newShot();
+    assert(e.step(c, pour(2000, 40000, 9000)) == Action::NONE);
+    assert(!e.finished());
+    // Flow above the band all the way past the target: PASSED, then nothing.
+    Controller f; f.newShot();
+    assert(f.step(c, pour(20000, 30000, 9000)) == Action::NONE);
+    assert(f.step(c, pour(20100, 38900, 9000)) == Action::NONE);
+    assert(f.step(c, pour(20200, 39000, 9000)) == Action::PASSED);
+    assert(f.finished());
+    assert(f.step(c, pour(20300, 34000)) == Action::NONE);
+    assert(f.step(c, pour(20400, 36000)) == Action::NONE);
+    assert(f.step(c, pour(20500, 36500)) == Action::NONE);
+  }
+  printf("21. passed only with nothing pending OK\n");
+
+  // 22. The confirmation's bound: exactly CATCH_MS + CONFIRM_WINDOW_MS after
+  // the last below fires; one more is not a confirmation.
+  {
+    Config c; c.target_mg = 36000; c.lag_ms = 500;
+    Controller a; a.newShot();
+    assert(a.step(c, pour(20000, 34000)) == Action::NONE);
+    assert(a.step(c, pour(20300, 34800)) == Action::NONE);
+    assert(a.step(c, pour(20600, 35000)) == Action::FIRE);
+    Controller b; b.newShot();
+    assert(b.step(c, pour(20000, 34000)) == Action::NONE);
+    assert(b.step(c, pour(20300, 34800)) == Action::NONE);
+    assert(b.step(c, pour(20601, 35000)) == Action::NONE);
+  }
+  printf("22. confirmation bound OK\n");
 
   printf("stop_at_weight_test: all OK\n");
   return 0;

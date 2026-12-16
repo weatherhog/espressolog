@@ -700,20 +700,28 @@ same refusals, bounds and fault latch.
   over the threshold is skipped; one below it still counts as below.
   Replayed with the detector's flow over shots 205 and 81 (targets 14 to
   36.5 g) and the empty basket 346 (30 to 60 g), at lag 500 to 2000 ms,
-  every target is pressed, within 240 ms of the last sample below. With
-  5 % of samples dropped at random, up to 1.5 % end `late`; with 10 %,
-  up to 4 % (host test; real Bluetooth loss is not measured). A target crossed within the first
-  5 s, or carried past by the 2Cup jump, ends as `late`: no stop that
-  shot;
+  every target is pressed, within 360 ms of the last sample below. In one
+  seeded run with 5 % of samples dropped at random, up to 1.5 % end
+  `late`; with 10 %, up to 4.7 % (host test; real Bluetooth loss is not
+  measured). A target crossed more than 300 ms before the 5 s mark, or
+  carried past by the 2Cup jump, gives no stop that shot (`late`, or
+  `passed` below);
+- **nothing pending, 3 g past the target, after 5 s: `passed`**, no press
+  and nothing more that shot (flow out of the band, only stale samples, a
+  jump). It ends the watch before it advises a hand stop, so that advice
+  is never followed by a press of the logger's. A crossing's first sample
+  comes at most 300 ms after a sample below, at most 2.1 g past the
+  target at 7 g/s, so `passed` never takes a normal crossing;
 - **the pump is still running on two signals: the display's shot timer
   rose within 300 ms, and a flowmeter edge was stamped within 250 ms.**
 
 It acts at most once per shot, and logs each outcome on the serial
 console and as a `target` event on the live stream (a press fault with its
-verdict). Every outcome without a press prints the stop-by-hand rule
-below, and so does a shot that passes the target with no decision (flow
-out of the band, only stale samples: event `passed`). A yield scale lost
-mid-pour, or the cup lifted before a decision, is silent. If a check fails at the threshold it does not press. **When
+verdict). Every outcome without a press but `hand` prints the
+stop-by-hand rule below, and so does a press fault, except a shorted relay
+(`LINE_HELD`, `LINE_EARLY`), which says to switch the machine off at its
+power switch and take JP2 off. A yield scale lost mid-pour, or the
+detector leaving the pour before a decision (a lift), is silent. If a check fails at the threshold it does not press. **When
 anything is missing it does nothing, and the machine's own program ends
 the shot**, on this machine at the maximum program: any outcome but a
 stop press gives such a shot.
@@ -725,16 +733,16 @@ machine, and the cup gets a second full program. Nothing detects that
 afterwards. Only margin prevents it: **set the 2Cup program to end at
 least 6 g above the target** <!-- fact:target-margin@1 6 g --> (inferred, for shots).
 The press is safe if it lands before pump-off. It lands at most 600 ms
-of pour after the crossing (300 ms to catch it, 300 ms to confirm), plus
-the sample's age, up to 300 ms more; the pump then stops `lag` later.
+of pour after the last sample below the threshold, plus the sample's
+age, up to 300 ms more; the pump then stops `lag` later.
 The program must end that far past the target, plus what `lag` set below
 the true scale lag adds, plus the drip error. At 2.3 g/s, a shot's
 highest flow: 0.9 s × 2.3 ≈ 2.1 g, plus 0.4 g of drip error, about 2.5 g.
 With `lag` at today's 500 ms, about 450 ms short by shots 347 and 349,
-add about 1 g: 3.5 g. The 6 g covers that, a flow rising after its
-estimate, and a `lag` mis-set by a few hundred ms more.
-Not counted: the flow rising after the 700 ms flow estimate, and `lag`
-set below the true lag (each 100 ms short adds 0.23 g at 2.3 g/s). Near
+add about 1 g: 3.5 g. The 6 g covers that, plus the two terms the
+derivation leaves out: the flow rising after the 700 ms flow estimate,
+and `lag` set further below the true lag (each 100 ms short adds 0.23 g
+at 2.3 g/s). Near
 7 g/s (an empty basket, a flush) the same terms give about 6.7 g plus a
 drip of 2 to 3 g beyond the lag term (shot 346 gained about 6 g after its
 hand stop), so 6 g is not enough there. On this machine the 2Cup program

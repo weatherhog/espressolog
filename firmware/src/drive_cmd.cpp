@@ -510,7 +510,10 @@ bool pressLever(int line, Stream& out, press::Verdict* v_out) {
                lc.odd ? ": delay outside the measured range, look at it" : "");
   for (int i = 0; i < 2; i++)
     if (other[i].edges) printTrace(out, DRIVE_CH[oth + i].name, other[i]);
-  if (press::isFault(v))
+  if (v == press::Verdict::LINE_EARLY || v == press::Verdict::LINE_HELD)
+    out.println("# press: further presses refused until reboot. A relay is shorted: the machine"
+                " power switch, not the lever.");
+  else if (press::isFault(v))
     out.println("# press: further presses refused until reboot. If the machine started a"
                 " cycle, stop it at the lever.");
   noteLoopBlocked();

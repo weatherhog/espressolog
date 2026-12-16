@@ -69,7 +69,12 @@ static constexpr int32_t  MIN_THRESHOLD_MG = 5000;
 // CONFIRM_WINDOW_MS of pour, plus sample age, after the last sample below. 240 ms
 // gaps between samples are routine (detector.h); 300 ms keeps them in.
 static constexpr uint32_t CATCH_MS          = 300;
-static constexpr uint32_t CONFIRM_WINDOW_MS = 300;
+static // How far past the target a shot with no crossing pending must be before the
+// watch gives up and says so (PASSED). A crossing's first sample comes at most
+// CATCH_MS after one below a threshold at or under the target: at most 2.1 g
+// past it at MAX_FLOW_MGPS, so PASSED never takes a crossing's first sample.
+constexpr int32_t PASSED_MARGIN_MG = 3000;
+constexpr uint32_t CONFIRM_WINDOW_MS = 300;
 
 // Saved settings. target_mg 0 = off.
 struct Config {
@@ -126,6 +131,10 @@ enum class Action : uint8_t {
                      // is not known to be a 2Cup press of this run: no press
   LATE,              // two samples in a row over the threshold with no crossing
                      // caught in time (CATCH_MS): no press, nothing more
+  PASSED,            // PASSED_MARGIN_MG past the target with no crossing pending
+                     // (flow out of the band, only stale samples): no press,
+                     // nothing more, so the advice to stop by hand can never
+                     // be followed by a press of ours
 };
 
 class Controller {
@@ -147,6 +156,13 @@ public:
   Action step(const Config& c, const Inputs& in) {
     if (done || c.target_mg <= 0 || !in.pouring) { streak = 0; return Action::NONE; }
     if (in.hand_pressed) { done = true; return Action::HAND; }
+    // Well past the target with nothing pending: the watch failed somehow.
+    // Ending it here, before any press, keeps the advice and a press apart.
+    if (streak == 0 && (int32_t)(in.sample_ms - in.pour_start_ms) >= (int32_t)MIN_POUR_MS
+        && in.yield_mg >= c.target_mg + PASSED_MARGIN_MG) {
+      done = true;
+      return Action::PASSED;
+    }
     // A jump is remembered before anything else (age, MIN_POUR_MS), so one
     // just before 5 s, or on a stale sample, is still held off after it.
     // A jump, its hold, or a flow too low to judge: the weight says nothing

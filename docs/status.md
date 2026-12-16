@@ -31,8 +31,10 @@ The firmware on the board is 0.20.0: the shorted-relay limit per line
 from the presses measured on the machine, and `target` stopping 2Cup, the
 lever in daily use. 0.20.1 counts flow up to 7 g/s (an empty basket's pump
 flow), presses only on a crossing caught within 300 ms and confirmed
-within 600 ms of the last sample below the threshold, says so on every
-outcome without a press, and re-checks the saved target at boot; it is
+within 600 ms of the last sample below the threshold, ends the watch
+3 g past the target with nothing pending (`passed`), prints the
+stop-by-hand rule on every outcome without a press but a hand press, and
+re-checks the saved target at boot; it is
 host-tested only. The 2Cup program is set to the machine's maximum, 60 s
 of free flow, since 2026-12-15, for `target`
 ([switches](reference/switches-j2.md)): a 2Cup shot the logger does not

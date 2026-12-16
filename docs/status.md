@@ -38,7 +38,8 @@ stop-by-hand rule on every outcome without a press but a hand press
 (power-switch advice instead when a lever line is held after a press
 fault), and
 re-checks the saved target at boot. On the machine it has stopped one
-empty-basket run (shot 350, 2026-12-16), not yet a coffee shot. The 2Cup program is set to the machine's maximum, 60 s
+empty-basket run, not yet a coffee shot
+([drive](reference/drive.md#stopping-at-a-target-weight-target)). The 2Cup program is set to the machine's maximum, 60 s
 of free flow, since 2026-12-15, for `target`
 ([switches](reference/switches-j2.md)): a 2Cup shot the logger does not
 stop runs on to that program (with a puck well past 42 g, the owner's
@@ -52,8 +53,9 @@ the prototype was: through T-pieces in the machine's harness, whose branch
 plugs go on the PCB's headers. On the machine it read the display, all
 four lever directions and the flowmeter (measured, two sessions on one
 day), first with the drive stage's sockets empty and then with its timer
-chips and relays fitted behind the open jumpers. No shot has been logged
-on it yet.
+chips and relays fitted behind the open jumpers. It has logged the daily
+shots since, and with JP2 fitted made the first `target` stops
+(2026-12-16).
 
 **The logger hung once on the PCB, cause unknown.** On the first power-up
 with the timer chips and relays fitted, its serial console went silent
@@ -90,7 +92,7 @@ that each shot arrives.
   for `press`, typed by a person, and to stop a 2Cup shot at a target
   weight. `press` is tested on the machine; `target` stopped two 2Cup
   shots at 36 g (0.20.0, 2026-12-16, both about 0.85 g over), and on
-  0.20.1 an empty-basket run (40.0 g final at a 36 g target) ([press](reference/drive.md#pressing-a-lever-press),
+  0.20.1 an empty-basket run ([press](reference/drive.md#pressing-a-lever-press),
   [target](reference/drive.md#stopping-at-a-target-weight-target)).
 - MQTT, over-the-air update, authentication.
 - A way to create a grind epoch (after the burrs have been out) other than
@@ -172,8 +174,7 @@ calibration is worth fitting.
 Built (`target`, [drive](reference/drive.md#stopping-at-a-target-weight-target)).
 On the machine it stopped two 2Cup shots at 36 g (0.20.0, 2026-12-16,
 36.9 and 36.8 g final); `lag` is not yet tuned. An empty basket earlier
-did not press; 0.20.1 stopped one on the machine (shot 350), ending
-4 g over, as the margin rule expects for an empty basket. `press` is tested on the machine on both lines
+did not press; 0.20.1 stopped one on the machine. `press` is tested on the machine on both lines
 ([drive](reference/drive.md#pressing-a-lever-press)). Skipped or accepted before it, by decision:
 
 - an on-machine self-test of the drive stage, which is not built and whose

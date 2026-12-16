@@ -827,12 +827,16 @@ latched until reboot.
   no press; stopped by hand at about 14 s and 65 g, ended at 70.7 g. On
   the same curve 0.20.1 presses at 33.9 g in the host test.
 - **On the machine, firmware 0.20.1, `target 36`, empty basket, lag
-  500 ms (shot 350, 2026-12-16): stopped by the logger.** About 6 g/s,
-  threshold about 32.6 g; 36.0 g at 8.4 s into the pour, the flowmeter
-  flat from there, machine timer 10.4 s of a 60 s program, 40.0 g final:
-  4 g over, the water an empty basket still delivers after pump-off. No
-  fault latched. That the logger pressed is inferred from the timer and
-  the flowmeter; the console was not logged.
+  500 ms, drip 0.4 g (shot 350, 2026-12-16): stopped by the logger.** No
+  hand touched the lever (the owner's statement); no fault latched; the
+  console was not logged. Replayed from the record with the detector's
+  flow (calculated, samples about 90 ms apart): the last sample below
+  the threshold 32.3 g at 7.83 s, the crossing caught at 7.92 s (33.0 g,
+  6.4 g/s, threshold 32.4 g), confirmed at 8.04 s (33.5 g), the press
+  there. The flowmeter stopped counting at 8.34 s; the machine timer
+  read 10.4 s of a 60 s program. 40.0 g final: 4.0 g over the target,
+  6.5 g into the cup after the press weight (shot 346 gained about 5.7 g
+  after its hand stop at a similar flow).
 - Not built: a target from a ratio (dose × ratio, e.g. 18 g in, 1:2,
   36 g out), from the dose weighed before the shot.
 

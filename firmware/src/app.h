@@ -127,7 +127,7 @@ bool pressLever(int line, Stream& out, press::Verdict* v, bool* held_out = nullp
 #include "stop_at_weight.h"
 extern saw::Config saw_cfg;
 // What `target` did on the shot in progress (or the last one): main.cpp
-// fills it, the shot's record carries it (format v7).
+// fills it, the shot's record carries it (format v7, the source v8).
 extern TargetRecord saw_rec;
 void runTarget(Stream& out, const String& arg);
 void printTarget(Stream& out);

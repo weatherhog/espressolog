@@ -4,6 +4,7 @@
 #include <WiFi.h>
 #include <HTTPClient.h>
 #include <WebSocketsClient.h>
+#include <ArduinoJson.h>
 #include <LittleFS.h>
 #include <Preferences.h>
 #include <time.h>
@@ -20,6 +21,23 @@
 static Preferences net_prefs;
 static WebSocketsClient ws;
 static bool ws_up = false;
+// A config frame from the server (peekRatio). Set in ws.loop(), on loopTask.
+static bool ratio_pending = false;
+static uint16_t ratio_pending_pm = 0;
+
+// The server's frames to the board. Only {"ev":"config","ratio_pm":N} so
+// far; anything else is ignored.
+static void onServerFrame(const uint8_t* data, size_t len) {
+  JsonDocument doc;
+  if (deserializeJson(doc, data, len) || doc["ev"] != "config" || !doc["ratio_pm"].is<uint32_t>()) {
+    Serial.printf("# net: frame from the server ignored (not a config frame): %.*s\n",
+                  (int)(len > 80 ? 80 : len), (const char*)data);
+    return;
+  }
+  const uint32_t pm = doc["ratio_pm"].as<uint32_t>();
+  ratio_pending_pm = pm > 0xFFFF ? 0xFFFF : (uint16_t)pm;   // 0xFFFF fails the range check
+  ratio_pending = true;
+}
 
 // Pull "espressolog.lan" and 8080 out of "http://espressolog.lan:8080".
 static bool parseEndpoint(const String& url, String& host, uint16_t& port) {
@@ -70,9 +88,10 @@ void Net::begin(Spool* sp) {
   if (parseEndpoint(endpoint, host, port)) {
     ws.begin(host, port, "/api/v1/live/device");
     ws.setReconnectInterval(5000);
-    ws.onEvent([](WStype_t type, uint8_t*, size_t) {
+    ws.onEvent([](WStype_t type, uint8_t* data, size_t len) {
       if (type == WStype_CONNECTED) { ws_up = true; Serial.println("# net: live stream connected"); }
       else if (type == WStype_DISCONNECTED) ws_up = false;
+      else if (type == WStype_TEXT) onServerFrame(data, len);
     });
   }
 }
@@ -86,6 +105,14 @@ bool Net::sendLive(const char* json) {
 }
 
 bool Net::liveUp() const { return ws_up; }
+
+bool Net::peekRatio(uint16_t& pm) const {
+  if (!ratio_pending) return false;
+  pm = ratio_pending_pm;
+  return true;
+}
+
+void Net::clearRatio() { ratio_pending = false; }
 
 void Net::tick(uint32_t now, bool detector_quiet) {
   if (!have_creds) return;

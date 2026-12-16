@@ -26,6 +26,7 @@ function BeanForm({ bean, prefill, all, onDone, onCancel }) {
     bag_size_g: seed?.bag_size_g ?? "",
     url: seed?.url ?? "",
     portion_target_g: seed?.portion_target_g ?? "",
+    ratio: seed?.ratio ?? "",
     dose_count: bean?.dose_count ?? "",
     notes: bean?.notes ?? "",
     frozen: !!bean?.frozen_at,
@@ -58,6 +59,7 @@ function BeanForm({ bean, prefill, all, onDone, onCancel }) {
       bag_size_g: prev.bag_size_g === "" ? match.bag_size_g ?? "" : prev.bag_size_g,
       url: prev.url || match.url || "",
       portion_target_g: prev.portion_target_g === "" ? match.portion_target_g ?? "" : prev.portion_target_g,
+      ratio: prev.ratio === "" ? match.ratio ?? "" : prev.ratio,
     }));
   }, [f.roaster, f.name, all, bean]);
 
@@ -73,8 +75,8 @@ function BeanForm({ bean, prefill, all, onDone, onCancel }) {
     producer: uniq((all || []).map((b) => b.producer)),
   };
 
-  const input = (key, placeholder, type = "text") => (
-    <input type={type} value={f[key]} placeholder={placeholder}
+  const input = (key, placeholder, type = "text", step) => (
+    <input type={type} value={f[key]} placeholder={placeholder} step={step}
       list={lists[key] ? `dl-${key}` : undefined}
       onChange={(e) => setF({ ...f, [key]: e.target.value })}
       style={{
@@ -92,6 +94,12 @@ function BeanForm({ bean, prefill, all, onDone, onCancel }) {
 
   const submit = async () => {
     setError(null);
+    // The board stops 2Cup shots at dose x ratio for the loaded bag; it and
+    // the server accept 1 to 4.
+    if (f.ratio !== "" && !(+f.ratio >= 1 && +f.ratio <= 4)) {
+      setError("Ratio is yield per gram of dose, from 1 to 4 (2 = 1:2)");
+      return;
+    }
     setBusy(true);
     try {
       const body = {
@@ -108,6 +116,7 @@ function BeanForm({ bean, prefill, all, onDone, onCancel }) {
         bag_size_g: f.bag_size_g === "" ? null : +f.bag_size_g,
         url: f.url || null,
         portion_target_g: f.portion_target_g === "" ? null : +f.portion_target_g,
+        ratio: f.ratio === "" ? null : +f.ratio,
         dose_count: f.dose_count === "" ? null : +f.dose_count,
         notes: f.notes || null,
         // keep an existing date when the box stays ticked; stamp today when
@@ -161,6 +170,7 @@ function BeanForm({ bean, prefill, all, onDone, onCancel }) {
         {input("bag_size_g", "Bag g", "number")}
         {input("portion_target_g", "Portion g", "number")}
         {input("dose_count", "Doses", "number")}
+        {input("ratio", "Ratio 1:x — e.g. 2", "number", "any")}
       </div>
       {input("url", "URL")}
       {input("notes", "Notes")}
@@ -222,6 +232,7 @@ function BeanCard({ bean, active, dosesUsed, onSelect, onEdit, onDuplicate }) {
           ["Altitude", bean.altitude],
           ["Processing", bean.process],
           ["Roast", bean.roast_level],
+          ["Ratio", bean.ratio != null ? `1:${bean.ratio}` : null],
         ].filter(([, v]) => v).map(([k, v]) => (
           <div key={k} style={{ display: "contents" }}>
             <span style={{ fontFamily: MONO, fontSize: 10, letterSpacing: "0.1em", textTransform: "uppercase", color: T.inkSoft, paddingTop: 1 }}>{k}</span>

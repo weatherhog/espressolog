@@ -1,6 +1,9 @@
-// Package live fans the device's real-time sample stream out to browsers.
+// Package live fans the device's real-time sample stream out to browsers,
+// and sends the device its config (the loaded bag's brew ratio).
 // Strictly ephemeral: nothing here is stored, and nothing downstream may
-// depend on it — the spool is the record, the tablet is a screen.
+// depend on it — the spool is the record, the tablet is a screen. The
+// device saves the config it is sent and keeps using it while the server
+// is away.
 package live
 
 import (
@@ -19,6 +22,12 @@ import (
 type Hub struct {
 	mu      sync.Mutex
 	clients map[chan []byte]bool
+
+	// Connected devices, each woken to resend its config (NotifyDevices).
+	devices map[chan struct{}]bool
+	// deviceConfig builds the frame a device is sent on connect and on
+	// every NotifyDevices; nil sends nothing (SetDeviceConfig).
+	deviceConfig func() ([]byte, error)
 
 	// Raw-stream journal: every device frame appended to <logDir>/YYYY-MM-DD.ndjson
 	// with a server timestamp. The scales only stream while awake (~30 min a
@@ -45,7 +54,29 @@ func New(logDir string) *Hub {
 			logDir = ""
 		}
 	}
-	return &Hub{clients: make(map[chan []byte]bool), logDir: logDir, now: time.Now}
+	return &Hub{clients: make(map[chan []byte]bool), devices: make(map[chan struct{}]bool),
+		logDir: logDir, now: time.Now}
+}
+
+// SetDeviceConfig sets what a device is sent on connect and on each
+// NotifyDevices.
+func (h *Hub) SetDeviceConfig(f func() ([]byte, error)) {
+	h.mu.Lock()
+	h.deviceConfig = f
+	h.mu.Unlock()
+}
+
+// NotifyDevices has every connected device sent its config again, after
+// something it is built from changed (a bag loaded, a ratio edited).
+func (h *Hub) NotifyDevices() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for ch := range h.devices {
+		select {
+		case ch <- struct{}{}:
+		default: // one resend already pending covers this change too
+		}
+	}
 }
 
 // journal appends one device frame; rotates the file at the day boundary.
@@ -113,14 +144,59 @@ func (h *Hub) DeviceHandler() http.HandlerFunc {
 		defer c.CloseNow()
 		log.Printf("live: device connected from %s", r.RemoteAddr)
 		c.SetReadLimit(1024)
+
+		ctx, cancel := context.WithCancel(r.Context())
+		defer cancel()
+		wake := make(chan struct{}, 1)
+		wake <- struct{}{} // the config once on connect
+		h.mu.Lock()
+		h.devices[wake] = true
+		h.mu.Unlock()
+		defer func() {
+			h.mu.Lock()
+			delete(h.devices, wake)
+			h.mu.Unlock()
+		}()
+		go h.sendConfig(ctx, c, wake)
+
 		for {
-			_, data, err := c.Read(r.Context())
+			_, data, err := c.Read(ctx)
 			if err != nil {
 				log.Printf("live: device disconnected: %v", err)
 				return
 			}
 			h.journal(data)
 			h.Broadcast(data)
+		}
+	}
+}
+
+// sendConfig writes the device's config each time wake fires, until ctx
+// ends. A failed build is logged and skipped: the device keeps the config
+// it saved last.
+func (h *Hub) sendConfig(ctx context.Context, c *websocket.Conn, wake <-chan struct{}) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-wake:
+		}
+		h.mu.Lock()
+		build := h.deviceConfig
+		h.mu.Unlock()
+		if build == nil {
+			continue
+		}
+		frame, err := build()
+		if err != nil {
+			log.Printf("live: device config: %v", err)
+			continue
+		}
+		wctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+		err = c.Write(wctx, websocket.MessageText, frame)
+		cancel()
+		if err != nil {
+			return // the read loop sees the broken connection and ends it
 		}
 	}
 }

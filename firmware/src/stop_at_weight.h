@@ -238,4 +238,100 @@ private:
   uint32_t jump_ms = 0;
 };
 
+// ---- the target from a brew ratio (drive.md, "A target from a brew ratio") ----
+// With a ratio saved, a shot's target is the dose times the ratio: the
+// latest weighing on the dose scale, if it is a plausible dose and recent.
+// Otherwise, or when the product falls outside the range below, the fixed
+// target stands (the fallback). A ratio never turns the stop on: with
+// `target` off it does nothing.
+static constexpr uint16_t RATIO_MIN_PM = 1000;     // 1:1
+static constexpr uint16_t RATIO_MAX_PM = 4000;     // 1:4
+// A dose is a dose-scale weighing of 12 to 24 g (the window the server
+// attributes doses with, architecture.md), at most DOSE_MAX_AGE_MS before
+// first drip (chosen: a dose weighed, ground and pulled in one go; a
+// longer warm-up between weighing and pulling falls back), and used for
+// one real shot only (DoseBook).
+static constexpr int32_t  DOSE_MIN_MG = 12000;
+static constexpr int32_t  DOSE_MAX_MG = 24000;
+static constexpr uint32_t DOSE_MAX_AGE_MS = 600000;
+// The product must land here, and pass configSane with the saved drip and
+// lag, or the fixed target is used. The upper end is the margin rule: the
+// 2Cup program must end at least 6 g above any target (drive.md), and with
+// a puck its end is known only as "well past 42 g" (the owner's
+// statement, not logged). 42 g is the owner's cap until a full program
+// run with a puck is logged (1:2 covers doses up to 21 g).
+static constexpr int32_t  RATIO_TARGET_MIN_MG = 25000;
+static constexpr int32_t  RATIO_TARGET_MAX_MG = 42000;
+static_assert(RATIO_TARGET_MIN_MG - 5000 - MAX_FLOW_MGPS * 2 >= MIN_THRESHOLD_MG,
+              "every product in the range must pass configSane at drip 5 g, lag 2000 ms");
+
+// Where a shot's target came from. The numbers are TargetSource on the wire
+// (spool.h, format v8): append only.
+enum class Source : uint8_t { FIXED = 0, RATIO = 1, FALLBACK_DOSE = 2, FALLBACK_RANGE = 3 };
+
+inline bool ratioSane(uint32_t pm) { return pm == 0 || (pm >= RATIO_MIN_PM && pm <= RATIO_MAX_PM); }
+inline bool isDose(int32_t mg) { return mg >= DOSE_MIN_MG && mg <= DOSE_MAX_MG; }
+
+struct Dose {
+  bool     have = false;
+  int32_t  mg = 0;
+  uint32_t at_ms = 0;      // millis() when the weighing completed
+};
+
+// The dose between weighing and shot. A dose is used up by the first REAL
+// shot after it, not at first drip: a knock at the lever press, a piece
+// split off in pre-infusion or a cup set down can reach POURING before the
+// real shot (shot-detection.md), and must not take its dose. Real is what
+// the server's fragment rule calls one: valid, not a placement, at least
+// REAL_SHOT_MIN_MG final (server/internal/store/dose.go, fragmentMaxG).
+static constexpr int32_t REAL_SHOT_MIN_MG = 15000;
+
+struct DoseBook {
+  Dose dose;
+  // A completed weighing; only the dose scale's count.
+  void weighed(bool dose_scale, int32_t mg, uint32_t now_ms) {
+    if (dose_scale && isDose(mg)) dose = Dose{true, mg, now_ms};
+  }
+  // Forget a dose past DOSE_MAX_AGE_MS, so a stale one is never shown as
+  // waiting nor read as fresh again after the millis() wrap.
+  void expire(uint32_t now_ms) {
+    if (dose.have && (uint32_t)(now_ms - dose.at_ms) > DOSE_MAX_AGE_MS) dose.have = false;
+  }
+  // A shot completed.
+  void shotDone(bool valid, bool placement, int32_t yield_final_mg) {
+    if (valid && !placement && yield_final_mg >= REAL_SHOT_MIN_MG) dose.have = false;
+  }
+};
+
+struct Resolved {
+  Config   cfg;            // the config for this shot: target_mg replaced on RATIO
+  Source   source = Source::FIXED;
+  uint16_t ratio_pm = 0;   // the saved ratio, 0 with target off
+  bool     dose_used = false;  // a recent dose was considered (dose_mg valid)
+  int32_t  dose_mg = 0;
+};
+
+inline Resolved resolve(const Config& c, uint16_t ratio_pm, const Dose& d, uint32_t pour_start_ms) {
+  Resolved r;
+  r.cfg = c;
+  if (c.target_mg <= 0 || ratio_pm == 0 || !ratioSane(ratio_pm)) return r;
+  r.ratio_pm = ratio_pm;
+  const int32_t age = (int32_t)(pour_start_ms - d.at_ms);
+  if (!d.have || !isDose(d.mg) || age < 0 || (uint32_t)age > DOSE_MAX_AGE_MS) {
+    r.source = Source::FALLBACK_DOSE;
+    return r;
+  }
+  r.dose_used = true;
+  r.dose_mg = d.mg;
+  Config t = c;
+  t.target_mg = (int32_t)(((int64_t)d.mg * ratio_pm + 500) / 1000);
+  if (t.target_mg < RATIO_TARGET_MIN_MG || t.target_mg > RATIO_TARGET_MAX_MG || !configSane(t)) {
+    r.source = Source::FALLBACK_RANGE;
+    return r;
+  }
+  r.cfg = t;
+  r.source = Source::RATIO;
+  return r;
+}
+
 }  // namespace saw

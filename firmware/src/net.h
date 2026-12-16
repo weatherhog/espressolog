@@ -20,6 +20,11 @@ public:
   // the spool is the record, this is only the live picture.
   bool sendLive(const char* json);   // false = not sent (link down)
   bool liveUp() const;
+  // The brew ratio (thousandths, 0 = none) the server last sent on the live
+  // socket, {"ev":"config","ratio_pm":N}, until cleared. Unchecked: the
+  // caller range-checks it and saves it only when quiet.
+  bool peekRatio(uint16_t& pm) const;
+  void clearRatio();
 
 private:
   Spool* spool = nullptr;

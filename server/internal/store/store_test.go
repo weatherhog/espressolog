@@ -539,10 +539,11 @@ func TestIngestDoesNotInheritFromTheFuture(t *testing.T) {
 func v2BuildRecord(t *testing.T, boilerDc int16, timerDl uint16, touched bool) ([]byte, *record.Record) {
 	t.Helper()
 	h := record.Header{
-		Magic: record.Magic, FormatVersion: 7, RecordType: record.TypeShot,
-		HeaderLen: 151, SetpointDc: record.TempNone,
+		Magic: record.Magic, FormatVersion: 8, RecordType: record.TypeShot,
+		HeaderLen: 158, SetpointDc: record.TempNone,
 		TargetPressMs: record.TargetPressNone, TargetYieldMg: record.TargetYieldNone,
-		MachineOnMs: record.MachineOnNone, PumpIdleMs: record.PumpIdleNone, BootID: 0xfeed0001, Seq: 1,
+		TargetDoseMg: record.TargetDoseNone,
+		MachineOnMs:  record.MachineOnNone, PumpIdleMs: record.PumpIdleNone, BootID: 0xfeed0001, Seq: 1,
 		PumpLine: record.PumpNone, PumpLeadMs: record.PumpLeadNone,
 		PrePulseTotal:   record.PrePulsesNone,
 		StartedAtUnixMs: uint64(time.Now().UnixMilli()), TimeValid: 1,
@@ -568,7 +569,7 @@ func v2BuildRecord(t *testing.T, boilerDc int16, timerDl uint16, touched bool) (
 		t.Fatal(err)
 	}
 	raw := buf.Bytes()
-	binary.LittleEndian.PutUint32(raw[151-4:], crc32.ChecksumIEEE(raw))
+	binary.LittleEndian.PutUint32(raw[158-4:], crc32.ChecksumIEEE(raw))
 
 	rec, err := record.Decode(raw)
 	if err != nil {
@@ -668,10 +669,11 @@ func TestIngestLeavesMachineSignalsNullWhenUnavailable(t *testing.T) {
 func v2BuildFlowRecord(t *testing.T, seq uint32, flowTap bool, n int) ([]byte, *record.Record) {
 	t.Helper()
 	h := record.Header{
-		Magic: record.Magic, FormatVersion: 7, RecordType: record.TypeShot,
-		HeaderLen: 151, SetpointDc: record.TempNone,
+		Magic: record.Magic, FormatVersion: 8, RecordType: record.TypeShot,
+		HeaderLen: 158, SetpointDc: record.TempNone,
 		TargetPressMs: record.TargetPressNone, TargetYieldMg: record.TargetYieldNone,
-		MachineOnMs: record.MachineOnNone, PumpIdleMs: record.PumpIdleNone, BootID: 0xfeed0002, Seq: seq,
+		TargetDoseMg: record.TargetDoseNone,
+		MachineOnMs:  record.MachineOnNone, PumpIdleMs: record.PumpIdleNone, BootID: 0xfeed0002, Seq: seq,
 		PumpLine: record.PumpNone, PumpLeadMs: record.PumpLeadNone,
 		PrePulseTotal:   record.PrePulsesNone,
 		StartedAtUnixMs: uint64(time.Now().UnixMilli()), TimeValid: 1,
@@ -711,7 +713,7 @@ func v2BuildFlowRecord(t *testing.T, seq uint32, flowTap bool, n int) ([]byte, *
 		t.Fatal(err)
 	}
 	raw := buf.Bytes()
-	binary.LittleEndian.PutUint32(raw[151-4:], crc32.ChecksumIEEE(raw))
+	binary.LittleEndian.PutUint32(raw[158-4:], crc32.ChecksumIEEE(raw))
 
 	rec, err := record.Decode(raw)
 	if err != nil {
@@ -807,10 +809,11 @@ func pumpRecord(t *testing.T, seq uint32, line uint8, leadMs uint32) ([]byte, *r
 func pumpRecordWith(t *testing.T, seq uint32, line uint8, leadMs uint32, mutate func(*record.Header), offsets []uint16) ([]byte, *record.Record) {
 	t.Helper()
 	h := record.Header{
-		Magic: record.Magic, FormatVersion: 7, RecordType: record.TypeShot,
-		HeaderLen: 151, SetpointDc: record.TempNone,
+		Magic: record.Magic, FormatVersion: 8, RecordType: record.TypeShot,
+		HeaderLen: 158, SetpointDc: record.TempNone,
 		TargetPressMs: record.TargetPressNone, TargetYieldMg: record.TargetYieldNone,
-		MachineOnMs: record.MachineOnNone, PumpIdleMs: record.PumpIdleNone, BootID: 0xfeed0003, Seq: seq,
+		TargetDoseMg: record.TargetDoseNone,
+		MachineOnMs:  record.MachineOnNone, PumpIdleMs: record.PumpIdleNone, BootID: 0xfeed0003, Seq: seq,
 		StartedAtUnixMs: uint64(time.Now().UnixMilli()) + uint64(seq), TimeValid: 1,
 		StopMs: 21000, YieldAtStopMg: 35800, YieldFinalMg: 36000,
 		PeakFlowMgps: 2100, MeanFlowMgps: 1710,
@@ -845,7 +848,7 @@ func pumpRecordWith(t *testing.T, seq uint32, line uint8, leadMs uint32, mutate 
 		}
 	}
 	raw := buf.Bytes()
-	binary.LittleEndian.PutUint32(raw[151-4:], crc32.ChecksumIEEE(raw))
+	binary.LittleEndian.PutUint32(raw[158-4:], crc32.ChecksumIEEE(raw))
 	rec, err := record.Decode(raw)
 	if err != nil {
 		t.Fatalf("built record does not decode: %v", err)
@@ -2120,6 +2123,79 @@ func TestIngestTarget(t *testing.T) {
 		}},
 	} {
 		raw, rec := pumpRecordWith(t, uint32(430+i), record.Pump2Cup, 8200, c.mutate, nil)
+		res, err := st.Ingest("aa:bb:cc:dd:ee:03", rec, raw, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := read(res.ShotID); got != c.want {
+			t.Errorf("case %d:\n got %+v\nwant %+v", i, got, c.want)
+		}
+	}
+}
+
+// v8's target origin reaches the shot row (migration 019): the firmware's
+// golden shot computed its target from a ratio; a v7 record and a target
+// off say nothing; a fallback names itself, with the dose NULL when none
+// was weighed and the ratio NULL when none was saved.
+func TestIngestTargetOrigin(t *testing.T) {
+	st := openTestStore(t)
+	type row struct {
+		source       sql.NullString
+		ratio, doseG sql.NullFloat64
+	}
+	read := func(id int64) row {
+		t.Helper()
+		var r row
+		if err := st.db.QueryRow(`SELECT target_source, target_ratio, target_dose_g FROM v_shot WHERE id = ?`, id).
+			Scan(&r.source, &r.ratio, &r.doseG); err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	ingestFile := func(device, name string) int64 {
+		t.Helper()
+		raw, err := os.ReadFile(filepath.Join("..", "record", "testdata", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		rec, err := record.Decode(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res, err := st.Ingest(device, rec, raw, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.ShotID
+	}
+	str := func(s string) sql.NullString { return sql.NullString{String: s, Valid: true} }
+	num := func(f float64) sql.NullFloat64 { return sql.NullFloat64{Float64: f, Valid: true} }
+
+	if got, want := read(ingestFile("aa:bb:cc:dd:ee:08", "shot-v8-host.bin")), (row{str("ratio"), num(2), num(18)}); got != want {
+		t.Errorf("v8 ratio:\n got %+v\nwant %+v", got, want)
+	}
+	if got := read(ingestFile("aa:bb:cc:dd:ee:07", "shot-v7-host.bin")); got != (row{}) {
+		t.Errorf("v7: got %+v, want every column NULL", got)
+	}
+	on := func(h *record.Header) {
+		h.TargetMg, h.TargetLagMs, h.TargetDripMg = 36000, 500, 400
+		h.TargetOutcome, h.TargetYieldMg = record.TargetNone, record.TargetYieldNone
+	}
+	for i, c := range []struct {
+		mutate func(*record.Header)
+		want   row
+	}{
+		{func(h *record.Header) { h.TargetRatioPm = 2000 }, row{}}, // target off
+		{func(h *record.Header) { on(h) }, row{source: str("fixed")}},
+		{func(h *record.Header) { on(h); h.TargetSource, h.TargetRatioPm = record.TargetSourceFallbackDose, 2000 },
+			row{str("fallback_no_dose"), num(2), sql.NullFloat64{}}},
+		{func(h *record.Header) {
+			on(h)
+			h.TargetSource, h.TargetRatioPm, h.TargetDoseMg = record.TargetSourceFallbackRange, 2500, 21000
+		}, row{str("fallback_range"), num(2.5), num(21)}},
+		{func(h *record.Header) { on(h); h.TargetSource = 200 }, row{source: str("unknown")}},
+	} {
+		raw, rec := pumpRecordWith(t, uint32(450+i), record.Pump2Cup, 8200, c.mutate, nil)
 		res, err := st.Ingest("aa:bb:cc:dd:ee:03", rec, raw, time.Now())
 		if err != nil {
 			t.Fatal(err)

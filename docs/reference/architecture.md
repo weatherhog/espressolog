@@ -220,6 +220,9 @@ The flowmeter glitch filter (`flow filter <us>`) is not saved; it is
 2000 µs after every boot.
 
 The current bean and the grind epoch are server state, not device state.
+The loaded bag's brew ratio is both: the server sends it on the live
+socket and the board saves a copy (`target ratio`, [drive](drive.md), "A
+target from a brew ratio").
 
 **A new board needs `format yes` once.** The spool partition is never
 formatted automatically, so on a blank board it does not mount, the boot
@@ -357,7 +360,7 @@ otherwise. `net` shows the same from 5 failures. Someone has to look.
 
 ### On the server
 
-The handler first decodes the record (formats v1 to v7,
+The handler first decodes the record (formats v1 to v8,
 [record format](record-format.md)). One that cannot
 be decoded is answered 422 and stored nowhere. The rest is one transaction:
 
@@ -474,7 +477,10 @@ after cleaning or changing the burrs, have to be written by hand in SQL.
 The board sends one small JSON text frame per event to
 `/api/v1/live/device`. The service passes each frame unchanged to every
 browser on `/api/v1/live`. A slow browser loses frames; nothing waits. A
-frame from the board may be at most 1024 bytes.
+frame from the board may be at most 1024 bytes. The one frame the service
+sends to the board is its config, `{"ev":"config","ratio_pm":…}`: the
+loaded bag's brew ratio in thousandths, 0 for none, on connect and
+whenever a bag is loaded or edited.
 
 | Frame | Meaning |
 |---|---|

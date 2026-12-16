@@ -140,6 +140,7 @@ func insertShot(tx *sql.Tx, rec *record.Record, scaleID any, startedAt time.Time
 		stoppedBy = "auto_weight"
 	}
 	targetOutcome, targetG, targetLag, targetDrip, targetAtG, targetPressMs := targetColumns(h)
+	targetSource, targetRatio, targetDoseG := targetOriginColumns(h)
 	machineID, grinderID, epochID := defaultContext(tx, startedAt)
 	beanID, grindDial, brewTemp, preinfusion := defaultRecipe(tx, epochID, startedAt, h.SetpointTouched())
 	brewTempSource, preinfusionSource := sourceIf(brewTemp, "carried"), sourceIf(preinfusion, "carried")
@@ -260,9 +261,10 @@ func insertShot(tx *sql.Tx, rec *record.Record, scaleID any, startedAt time.Time
 			pre_pulse_total, pre_pulse_complete,
 			target_outcome, target_g, target_lag_ms, target_drip_g,
 			target_decision_g, target_press_ms,
+			target_source, target_ratio, target_dose_g,
 			detector_version, firmware_version,
 			excluded, exclude_reason, created_at
-		) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		// .UTC() to match every READ site. Equivalent today only because
 		// Ingest hands this an already-UTC time; the moment anything passes a
 		// zoned one, stored strings gain "+02:00" and MAX(started_at) — which
@@ -281,6 +283,7 @@ func insertShot(tx *sql.Tx, rec *record.Record, scaleID any, startedAt time.Time
 		prePulseTotal, prePulseComplete,
 		targetOutcome, targetG, targetLag, targetDrip,
 		targetAtG, targetPressMs,
+		targetSource, targetRatio, targetDoseG,
 		h.Detector(), h.Firmware(),
 		excluded, excludeReason, now)
 	if err != nil {
@@ -370,6 +373,24 @@ func targetColumns(h *record.Header) (outcome, targetG, lagMs, dripG, atG, press
 	}
 	if h.TargetPressMs != record.TargetPressNone {
 		pressMs = int64(h.TargetPressMs)
+	}
+	return
+}
+
+// targetOriginColumns is where a shot's target came from (v8, migration
+// 019): NULL on an older record or with the target off; the ratio NULL
+// when none was saved; the dose NULL when no recent dose was weighed.
+func targetOriginColumns(h *record.Header) (source, ratio, doseG any) {
+	src, r, doseMg, doseOK, ok := h.TargetOrigin()
+	if !ok {
+		return nil, nil, nil
+	}
+	source = src
+	if r > 0 {
+		ratio = r
+	}
+	if doseOK {
+		doseG = mg(doseMg)
 	}
 	return
 }

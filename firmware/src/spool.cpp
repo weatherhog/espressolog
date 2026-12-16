@@ -136,6 +136,9 @@ String Spool::writeShot(const ShotResult& r, const String& scale_mac,
   h.target_outcome       = tr.outcome;
   h.target_press_ms      = tr.press_ms;
   h.target_yield_mg      = tr.yield_mg;
+  h.target_source        = tr.source;
+  h.target_ratio_pm      = tr.ratio_pm;
+  h.target_dose_mg       = tr.dose_mg;
   // The tail: the offsets, then 0xFFFF padding to a whole 10 bytes. Static,
   // not on the loop task's stack. Little-endian, like every other field.
   static uint16_t tail[PRE_PULSES_MAX + 4];
@@ -175,6 +178,7 @@ String Spool::writeWeighing(uint8_t role, const WeighingDetector::Event& ev, con
   h.pump_idle_ms  = PUMP_IDLE_NONE;
   h.target_press_ms = TARGET_PRESS_NONE;   // a weighing has no target; never "at 0 ms"
   h.target_yield_mg = TARGET_YIELD_NONE;
+  h.target_dose_mg  = TARGET_DOSE_NONE;
   h.grams_mg = ev.grams_mg;
   h.stable_ms = ev.stable_ms;
   h.sample_count = 0;
@@ -236,7 +240,7 @@ bool Spool::dump(const String& name, Stream& out) {
     out.printf("# %s: not a record\n", path.c_str());
     f.close(); return false;
   }
-  if (p.header_len != SPOOL_HEADER_LEN_V7) {
+  if (p.header_len != SPOOL_HEADER_LEN_V8) {
     // Refuse rather than misread. Parsing an older file with the current
     // struct shifts every field past the first one that moved and reports a
     // CRC mismatch, which looks like corruption and not like a version
@@ -291,6 +295,11 @@ bool Spool::dump(const String& name, Stream& out) {
       out.printf("# target=%ld mg lag=%u ms drip=%u mg outcome=%u%s%s\n", (long)h.target_mg,
                  (unsigned)h.target_lag_ms, (unsigned)h.target_drip_mg,
                  (unsigned)h.target_outcome, at, pr);
+      char dose[24] = "";
+      if (h.target_dose_mg != TARGET_DOSE_NONE)
+        snprintf(dose, sizeof dose, " dose=%ld mg", (long)h.target_dose_mg);
+      out.printf("# target_source=%u ratio=%u.%03u%s\n", (unsigned)h.target_source,
+                 (unsigned)(h.target_ratio_pm / 1000), (unsigned)(h.target_ratio_pm % 1000), dose);
     }
   }
   out.println("# t_ms,weight_mg");

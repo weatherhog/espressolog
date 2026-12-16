@@ -375,10 +375,6 @@ type headerV5 struct {
 	Crc32       uint32
 }
 
-// Header mirrors the CURRENT spool_header_t field-for-field, and is also the
-// canonical in-memory form: an older record decodes into it with the fields
-// it predates left at their "not available" values. binary.Read consumes it
-// sequentially, so Go struct alignment never enters into it.
 // headerV6 is the v6 layout (firmware 0.15.0 to 0.20.x).
 type headerV6 struct {
 	Magic           uint32
@@ -436,6 +432,10 @@ type headerV6 struct {
 	Crc32          uint32
 }
 
+// Header mirrors the CURRENT spool_header_t field-for-field, and is also the
+// canonical in-memory form: an older record decodes into it with the fields
+// it predates left at their "not available" values. binary.Read consumes it
+// sequentially, so Go struct alignment never enters into it.
 type Header struct {
 	Magic           uint32
 	FormatVersion   uint8
@@ -659,12 +659,6 @@ func (r *Record) PrePulses() (ms []uint16, total int, complete bool, ok bool) {
 // beyond it is not a press the firmware would have attributed.
 const PumpLeadMaxMs = 60000
 
-// PumpStart returns the lever press that started the pump for this shot and
-// its lead, in ms, over the detector's t=0 (first drip) — and false when the
-// record does not know: switches off, no press within the firmware's
-// window, a pre-v3 record, or values no firmware writes (a line outside
-// 1-3, a lead beyond the window). The CRC makes those a firmware bug rather
-// than corruption; they are refused rather than stored.
 // targetOutcomeNames maps Target* to what ingest stores.
 var targetOutcomeNames = map[uint8]string{
 	TargetNone: "none", TargetPressed: "pressed", TargetNotSeen: "not_seen",
@@ -691,12 +685,21 @@ func (h *Header) Target() (targetMg int32, outcome string, ok bool) {
 	return h.TargetMg, name, true
 }
 
-// StoppedByLogger says the logger's stop press ended this shot (v7).
+// StoppedByLogger says the logger's stop press went through on this shot
+// (v7): the 2Cup line read high after it. That it stopped the pump is
+// inferred: a press landing just after the machine stopped by itself would
+// read the same (docs/reference/drive.md).
 func (h *Header) StoppedByLogger() bool {
 	_, outcome, ok := h.Target()
 	return ok && outcome == "pressed"
 }
 
+// PumpStart returns the lever press that started the pump for this shot and
+// its lead, in ms, over the detector's t=0 (first drip) — and false when the
+// record does not know: switches off, no press within the firmware's
+// window, a pre-v3 record, or values no firmware writes (a line outside
+// 1-3, a lead beyond the window). The CRC makes those a firmware bug rather
+// than corruption; they are refused rather than stored.
 func (h *Header) PumpStart() (line uint8, leadMs uint32, ok bool) {
 	if h.PumpLine < Pump1Cup || h.PumpLine > PumpWater || h.PumpLeadMs > PumpLeadMaxMs {
 		return PumpNone, 0, false

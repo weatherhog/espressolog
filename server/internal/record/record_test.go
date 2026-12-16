@@ -163,30 +163,57 @@ func TestDecodeHostWrittenWeighing(t *testing.T) {
 }
 
 // The v7 pair: the same shot and weighing as the v6 pair, plus the target
-// fields, written by the firmware's own spool.cpp (spool_test).
+// fields, written by the firmware's own spool.cpp (spool_test). Whole-struct
+// comparisons: v7 reads straight into Header, so these are what hold
+// Header's field order against spool.h.
 func TestDecodeHostWrittenShotV7(t *testing.T) {
 	r, err := Decode(load(t, "shot-v7-host.bin"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := r.Header
-	if h.FormatVersion != 7 || h.HeaderLen != headerLenV7 {
-		t.Fatalf("version %d, header %d, want 7, %d", h.FormatVersion, h.HeaderLen, headerLenV7)
+	var mac [6]byte
+	copy(mac[:], []byte{0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0x01})
+	var det [8]byte
+	copy(det[:], "0a.9")
+	var fw [16]byte
+	copy(fw[:], "host-test")
+	want := Header{
+		Magic: Magic, FormatVersion: 7, RecordType: TypeShot, HeaderLen: headerLenV7,
+		BootID: 0x0badf00d, Seq: 0,
+		StartedAtUnixMs: 1796731200250 - 30000, StartedAtMillis: 20000,
+		TzOffsetMin: 60, TimeValid: 1, ScaleRole: 0, ScaleMac: mac,
+		Flags:           FlagFlowTap | FlagDisturbed,
+		DetectorVersion: det, FirmwareVersion: fw,
+		StopMs: 27300, YieldAtStopMg: 35900, YieldFinalMg: 36800, SettleOffsetMg: 900,
+		PeakFlowMgps: 2100, MeanFlowMgps: 1650, FlowWinStartMs: 6100, FlowWinEndMs: 24000,
+		BoilerTempStartDc: 940, MachineTimerDl: 273,
+		PumpLine: Pump2Cup, PumpLeadMs: 7400,
+		PrePulseTotal: 9, PrePulseFlags: 0, PrePulseCount: 7,
+		SetpointDc:  950,
+		MachineOnMs: 1800000, MachineOnFlags: 1, PumpIdleMs: 600000,
+		TargetMg: 36000, TargetLagMs: 500, TargetDripMg: 400,
+		TargetOutcome: TargetPressed, TargetPressMs: 25100, TargetYieldMg: 33500,
+		SampleCount: 8,
+		Crc32:       r.Header.Crc32, // Decode has checked it
 	}
-	if h.StopMs != 27300 || h.YieldFinalMg != 36800 || h.PumpLine != Pump2Cup ||
-		h.SetpointDc != 950 || h.PumpIdleMs != 600000 || h.SampleCount != 8 {
-		t.Errorf("v6 fields moved: %+v", h)
+	if r.Header != want {
+		t.Errorf("header\n got %+v\nwant %+v", r.Header, want)
 	}
-	if h.TargetMg != 36000 || h.TargetLagMs != 500 || h.TargetDripMg != 400 ||
-		h.TargetOutcome != TargetPressed || h.TargetPressMs != 25100 || h.TargetYieldMg != 33500 {
-		t.Errorf("target fields = %d %d %d %d %d %d", h.TargetMg, h.TargetLagMs,
-			h.TargetDripMg, h.TargetOutcome, h.TargetPressMs, h.TargetYieldMg)
+	if mg, outcome, ok := r.Header.Target(); !ok || mg != 36000 || outcome != "pressed" || !r.Header.StoppedByLogger() {
+		t.Errorf("Target() = %d %q %v, stopped by logger %v", mg, outcome, ok, r.Header.StoppedByLogger())
 	}
-	if mg, outcome, ok := h.Target(); !ok || mg != 36000 || outcome != "pressed" || !h.StoppedByLogger() {
-		t.Errorf("Target() = %d %q %v, stopped by logger %v", mg, outcome, ok, h.StoppedByLogger())
+	if len(r.Samples) != 8 {
+		t.Fatalf("samples = %d, want 8", len(r.Samples))
 	}
-	if len(r.Samples) != 8 || len(r.PrePulseMs) != 7 {
-		t.Errorf("samples %d, pre-pulses %d, want 8, 7", len(r.Samples), len(r.PrePulseMs))
+	for i, smp := range r.Samples {
+		w := Sample{TMs: uint16(i * 100), WeightMg: int32(i*4500 - 200), InletPulses: uint16(i * 3), TempDc: TempNone}
+		if smp != w {
+			t.Errorf("sample %d = %+v, want %+v", i, smp, w)
+		}
+	}
+	wantPulses := []uint16{100, 111, 122, 133, 144, 155, 166}
+	if !slices.Equal(r.PrePulseMs, wantPulses) {
+		t.Errorf("pre-pulses = %v, want %v", r.PrePulseMs, wantPulses)
 	}
 }
 
@@ -199,15 +226,33 @@ func TestDecodeHostWrittenWeighingV7(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := r.Header
-	if h.GramsMg != 18040 || h.StableMs != 2600 || h.RecordType != TypeWeighing {
-		t.Errorf("weighing fields: %+v", h)
+	var mac [6]byte
+	copy(mac[:], []byte{0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0x02})
+	var det [8]byte
+	copy(det[:], "0a.9")
+	var fw [16]byte
+	copy(fw[:], "host-test")
+	want := Header{
+		Magic: Magic, FormatVersion: 7, RecordType: TypeWeighing, HeaderLen: headerLenV7,
+		BootID: 0x0badf00d, Seq: 1,
+		StartedAtUnixMs: 1796731200250 - 38000, StartedAtMillis: 12000,
+		TzOffsetMin: 60, TimeValid: 1, ScaleRole: 1, ScaleMac: mac,
+		DetectorVersion: det, FirmwareVersion: fw,
+		// What the firmware writes for "a weighing has none of this".
+		PumpLeadMs: PumpLeadNone, PrePulseTotal: PrePulsesNone, SetpointDc: TempNone,
+		MachineOnMs: MachineOnNone, PumpIdleMs: PumpIdleNone,
+		TargetPressMs: TargetPressNone, TargetYieldMg: TargetYieldNone,
+		GramsMg: 18040, StableMs: 2600,
+		Crc32: r.Header.Crc32,
 	}
-	if h.TargetMg != 0 || h.TargetPressMs != TargetPressNone || h.TargetYieldMg != TargetYieldNone {
-		t.Errorf("weighing target fields = %d %d %d", h.TargetMg, h.TargetPressMs, h.TargetYieldMg)
+	if r.Header != want {
+		t.Errorf("header\n got %+v\nwant %+v", r.Header, want)
 	}
-	if _, _, ok := h.Target(); ok {
+	if _, _, ok := r.Header.Target(); ok {
 		t.Error("a weighing says something about target")
+	}
+	if len(r.Samples) != 0 || len(r.PrePulseMs) != 0 {
+		t.Errorf("samples = %d, pre-pulses = %d, want none", len(r.Samples), len(r.PrePulseMs))
 	}
 }
 

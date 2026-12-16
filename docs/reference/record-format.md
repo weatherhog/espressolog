@@ -467,8 +467,8 @@ Known limits:
 
 What `target` was set to for this shot and what its watch did
 ([drive](drive.md), "Stopping at a target weight"). The settings are the
-ones in force when the watch decided, or at the start of the pour if it
-never did. With `target_mg` 0 the target was off and the other five say
+ones at the start of the pour; `target` refuses a change while a pour is
+under way. With `target_mg` 0 the target was off and the other five say
 nothing.
 
 `target_outcome` is what the watch ended with. The numbers are on the
@@ -476,8 +476,8 @@ wire, so firmware only ever appends to the list:
 
 | Code | Outcome | The shot was stopped by |
 |---|---|---|
-| 0 | `none`: a target was set and the pour ended before the watch decided (a lift, the detector ending it, a lost scale) | the machine or a person |
-| 1 | `pressed`: the stop press went through, the 2Cup line read high | the logger |
+| 0 | `none`: a target was set and the pour ended before the watch decided. Most often the pump stopped before the yield reached the threshold (a 1Cup shot, a short program); also a lift, the detector ending it, a lost scale | the machine or a person |
+| 1 | `pressed`: the stop press went through, the 2Cup line read high | the logger (inferred: a press that lands just after the machine stopped by itself reads the same, and starts a new cycle) |
 | 2 | `not_seen`: pressed, the lever line never read high | not known |
 | 3 | `fault`: the stop press faulted | not known |
 | 4 | `refused`: the stop press was refused and nothing was driven | the machine or a person |
@@ -491,9 +491,9 @@ A `refused` with a lever line held high is `refused` here; the serial
 log and the live event tell it apart (`refused_line_high`).
 
 `target_yield_mg` is the cup's yield on the sample the watch decided on,
-`INT32_MIN` with no decision. `target_press_ms` is when the stop press was
-tried, in ms after t = 0 (the time base of the samples and `stop_ms`),
-`0xFFFFFFFF` when it was not. A weighing carries `target_mg` 0 and the two
+`INT32_MIN` with no decision. `target_press_ms` is when the stop press
+drove the relay, in ms after t = 0 (the time base of the samples and
+`stop_ms`), `0xFFFFFFFF` when it did not, a refused press included. A weighing carries `target_mg` 0 and the two
 sentinels.
 
 ## Weighings
@@ -632,8 +632,10 @@ Known limits:
   file from `server/` with
   `go test ./internal/record -run TestDecodeIsUnchanged -update` and read
   its diff. A new version adds its own section and its new fields, at
-  "unknown", to every older version's section; the only lines it changes
-  are the refusals of its own version number, which now decode.
+  "unknown", to every older version's section. Its own number leaves the
+  list of unknown versions in `characterise_test.go`, and the "newer"
+  cases move up to the next number; their answers must stay what they
+  were.
 - **Deploy the server before flashing firmware that writes a new format.**
   A server that does not know the version answers 503 if the record looks
   intact, and the board keeps the record and retries. Intact means:

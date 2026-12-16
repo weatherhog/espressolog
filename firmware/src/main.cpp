@@ -595,8 +595,9 @@ saw::Config saw_cfg;
 static saw::Controller saw_ctl;
 TargetRecord saw_rec;
 
-// The setting into the record: at pour start, and again at the decision,
-// so a target changed mid-pour is recorded as the one that decided.
+// The setting into the record, at pour start. It cannot change before the
+// shot is written: `target` refuses while the detector is pouring or
+// settling or the machine is busy (runTarget).
 static void sawRecordConfig() {
   saw_rec.target_mg = saw_cfg.target_mg > 0 ? saw_cfg.target_mg : 0;
   saw_rec.lag_ms    = saw_rec.target_mg ? (uint16_t)saw_cfg.lag_ms : 0;
@@ -678,14 +679,13 @@ void runTarget(Stream& out, const String& arg) {
   printTarget(out);
 }
 
-// Called for every yield sample while the detector is POURING.
 // The watch's decision into the shot's record (format v7).
 static void noteTargetOutcome(TargetOutcome o, const saw::Inputs& in) {
-  sawRecordConfig();
   saw_rec.outcome  = o;
   saw_rec.yield_mg = in.yield_mg;
 }
 
+// Called for every yield sample while the detector is POURING.
 static void stopAtWeight(const ScaleSample& smp) {
   if (saw_cfg.target_mg <= 0 || saw_ctl.finished()) return;
   saw::Inputs in;
@@ -766,7 +766,7 @@ static void stopAtWeight(const ScaleSample& smp) {
                     saw_cfg.target_mg / 1000.0);
       press::Verdict v;
       bool line_held = false;
-      const uint32_t tried_ms = millis() - in.pour_start_ms;
+      const uint32_t drive_ms = millis() - in.pour_start_ms;   // when the relay is driven
       if (!pressLever(SwitchBank::TWO_CUP, Serial, &v, &line_held)) {
         what = line_held ? "refused_line_high" : "refused"; outcome = TARGET_REFUSED;
         if (line_held)
@@ -777,7 +777,7 @@ static void stopAtWeight(const ScaleSample& smp) {
         what = press::isFault(v) ? "fault" : v == press::Verdict::PRESSED ? "pressed" : "not_seen";
         outcome = press::isFault(v) ? TARGET_FAULT
                 : v == press::Verdict::PRESSED ? TARGET_PRESSED : TARGET_NOT_SEEN;
-        saw_rec.press_ms = tried_ms;
+        saw_rec.press_ms = drive_ms;
         if (v == press::Verdict::PRESSED) Serial.println("# target: stop press done");
         else if (!press::isFault(v))
           Serial.printf("# target: the stop press was not seen on the lever line. %s\n", kStopByHand);

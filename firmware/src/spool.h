@@ -112,13 +112,14 @@ typedef struct __attribute__((packed)) {
   // PulseLog::idleBefore).
   uint32_t pump_idle_ms;
   // --- format v7: the stop at a target weight (`target`) ---
-  // The setting as it stood when the watch decided, or at pour start if it
-  // never did: target_mg 0 = `target` off for this shot, and then the rest
-  // say nothing. target_outcome is what the watch ended with
-  // (TargetOutcome); TARGET_NONE with a target set means the pour ended
-  // before a decision (a lift, the detector ending it, a lost scale).
-  // target_press_ms is when the stop press was tried, ms after t = 0;
-  // TARGET_PRESS_NONE when it was not. target_yield_mg is the cup's yield
+  // The setting at pour start (it cannot change during a pour): target_mg
+  // 0 = `target` off for this shot, and then the rest say nothing.
+  // target_outcome is what the watch ended with (TargetOutcome);
+  // TARGET_NONE with a target set means the pour ended before a decision:
+  // most often the pump stopped before the yield reached the threshold (a
+  // 1Cup shot, a short program), else a lift, the detector ending it or a
+  // lost scale. target_press_ms is when the stop press drove the relay, ms
+  // after t = 0; TARGET_PRESS_NONE when it did not (refused included). target_yield_mg is the cup's yield
   // on the sample the watch decided on; TARGET_YIELD_NONE without a
   // decision. A press of the logger's is target_outcome TARGET_PRESSED.
   int32_t  target_mg;
@@ -160,7 +161,8 @@ static_assert(sizeof(spool_header_t) == SPOOL_HEADER_LEN_V7,
 // v7 target_outcome values. The numbers are on the wire: append only.
 enum TargetOutcome : uint8_t {
   TARGET_NONE         = 0,   // target off, or no decision before the pour ended
-  TARGET_PRESSED      = 1,   // the stop press went through (lever line seen)
+  TARGET_PRESSED      = 1,   // the stop press went through (lever line seen);
+                             // that it stopped the pump is inferred
   TARGET_NOT_SEEN     = 2,   // pressed, the lever line never read high
   TARGET_FAULT        = 3,   // the stop press faulted
   TARGET_REFUSED      = 4,   // the stop press was refused, nothing driven

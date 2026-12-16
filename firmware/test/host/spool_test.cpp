@@ -594,6 +594,14 @@ int main(int argc, char** argv) {
     assert(h.target_outcome == TARGET_LATE && h.target_press_ms == TARGET_PRESS_NONE);
     assert(h.target_yield_mg == 35100);
     assert(crcHolds(bytes(p)));
+    Stream out;
+    assert(s.dump(p, out));
+    assert(has(out.text, "# target=36000 mg lag=950 ms drip=400 mg outcome=7 at=35100 mg\n"));
+    tr.outcome = TARGET_PRESSED; tr.press_ms = 25100;
+    String q = s.writeShot(shot(2), MAC, MachineContext{}, false, tr);
+    Stream out2;
+    assert(s.dump(q, out2));
+    assert(has(out2.text, "outcome=1 at=35100 mg press_ms=25100\n"));
     printf("16b. a target record is written as given OK\n");
   }
 

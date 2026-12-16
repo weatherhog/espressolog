@@ -132,9 +132,10 @@ func TestDecodeIsUnchanged(t *testing.T) {
 	bad[0] ^= 1
 	add("bad magic", bad)
 
-	// Versions this server does not know (7 is known from format v7). Written as numbers,
-	// not FormatVersion, so that a format bump adds cases and renames none.
-	for _, v := range []uint8{0, 7, 8, maxPlausibleFormat, maxPlausibleFormat + 1, 200} {
+	// Versions this server does not know. Written as numbers, not
+	// FormatVersion, so that a format bump adds cases and renames none; a
+	// number that becomes known (7, with format v7) leaves the list.
+	for _, v := range []uint8{0, 8, maxPlausibleFormat, maxPlausibleFormat + 1, 200} {
 		raw := patterned(6, 2, 0)
 		raw[4] = v
 		seal(raw, headerLenV6)
@@ -152,7 +153,7 @@ func TestDecodeIsUnchanged(t *testing.T) {
 			raw[i] = byte(i * 5)
 		}
 		binary.LittleEndian.PutUint32(raw[0:], Magic)
-		raw[4] = 7
+		raw[4] = FormatVersion + 1
 		binary.LittleEndian.PutUint16(raw[6:], uint16(hLen))
 		return raw
 	}

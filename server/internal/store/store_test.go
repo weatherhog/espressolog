@@ -568,9 +568,6 @@ func v2BuildRecord(t *testing.T, boilerDc int16, timerDl uint16, touched bool) (
 		t.Fatal(err)
 	}
 	raw := buf.Bytes()
-	for i := 134 - 4; i < 134; i++ {
-		raw[i] = 0
-	}
 	binary.LittleEndian.PutUint32(raw[151-4:], crc32.ChecksumIEEE(raw))
 
 	rec, err := record.Decode(raw)
@@ -714,9 +711,6 @@ func v2BuildFlowRecord(t *testing.T, seq uint32, flowTap bool, n int) ([]byte, *
 		t.Fatal(err)
 	}
 	raw := buf.Bytes()
-	for i := 134 - 4; i < 134; i++ {
-		raw[i] = 0
-	}
 	binary.LittleEndian.PutUint32(raw[151-4:], crc32.ChecksumIEEE(raw))
 
 	rec, err := record.Decode(raw)
@@ -2108,6 +2102,21 @@ func TestIngestTarget(t *testing.T) {
 			dripG:   sql.NullFloat64{Float64: 0, Valid: true},
 			atG:     sql.NullFloat64{Float64: 35.2, Valid: true},
 			lagMs:   sql.NullInt64{Int64: 950, Valid: true},
+		}},
+		// The cup scale lost mid-pour (FAULT) is not a shot: 'fault' wins
+		// over a press that went through.
+		{func(h *record.Header) {
+			h.Flags |= record.FlagFault
+			h.TargetMg, h.TargetLagMs, h.TargetDripMg = 36000, 500, 400
+			h.TargetOutcome, h.TargetYieldMg, h.TargetPressMs = record.TargetPressed, 33500, 25100
+		}, row{
+			stoppedBy: sql.NullString{String: "fault", Valid: true},
+			outcome:   sql.NullString{String: "pressed", Valid: true},
+			targetG:   sql.NullFloat64{Float64: 36, Valid: true},
+			dripG:     sql.NullFloat64{Float64: 0.4, Valid: true},
+			atG:       sql.NullFloat64{Float64: 33.5, Valid: true},
+			lagMs:     sql.NullInt64{Int64: 500, Valid: true},
+			pressMs:   sql.NullInt64{Int64: 25100, Valid: true},
 		}},
 	} {
 		raw, rec := pumpRecordWith(t, uint32(430+i), record.Pump2Cup, 8200, c.mutate, nil)

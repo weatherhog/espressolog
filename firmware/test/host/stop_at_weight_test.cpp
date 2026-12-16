@@ -507,6 +507,18 @@ int main() {
     Inputs st = pour(20150, 39500); st.now_ms = st.sample_ms + MAX_SAMPLE_AGE_MS + 1;
     assert(p.step(c, st) == Action::NONE);
     assert(p.step(c, pour(20250, 35400)) == Action::FIRE);
+    // A caught crossing, then only stale samples far past: PASSED after
+    // 1.5 s, not silence (the pending confirm window closed long before).
+    Controller ps; ps.newShot();
+    assert(ps.step(c, pour(20000, 34500)) == Action::NONE);
+    assert(ps.step(c, pour(20100, 35000)) == Action::NONE);
+    Action pa = Action::NONE;
+    for (uint32_t t = 20200; t <= 21700 && pa == Action::NONE; t += 100) {
+      Inputs sti = pour(t, 39000 + (int32_t)(t - 20200)); sti.now_ms = t + MAX_SAMPLE_AGE_MS + 1;
+      pa = ps.step(c, sti);
+      if (t < 21700) assert(pa == Action::NONE);
+    }
+    assert(pa == Action::PASSED);
     // An early knock past the target (before 5 s): the shot goes on and stops.
     Controller e; e.newShot();
     assert(e.step(c, pour(2000, 40000, 9000)) == Action::NONE);

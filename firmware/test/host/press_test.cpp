@@ -230,6 +230,18 @@ int main() {
   }
   printf("16. line check report OK\n");
 
+  // lineHeld: a shorted-relay verdict always; any fault with a line high
+  // now; never a clean press, and not a line that came down.
+  assert(lineHeld(Verdict::LINE_HELD, false, false));
+  assert(lineHeld(Verdict::LINE_EARLY, false, false));
+  assert(lineHeld(Verdict::BACKSTOP, true, true));
+  assert(lineHeld(Verdict::BACKSTOP, false, true));
+  assert(lineHeld(Verdict::OTHER_LEVER, false, true));
+  assert(!lineHeld(Verdict::OTHER_LEVER, false, false));
+  assert(!lineHeld(Verdict::TOO_LONG, false, false));
+  assert(!lineHeld(Verdict::PRESSED, false, true));
+  assert(!lineHeld(Verdict::NOT_SEEN, false, true));
+  printf("lineHeld OK\n");
   printf("press_test: all OK\n");
   return 0;
 }

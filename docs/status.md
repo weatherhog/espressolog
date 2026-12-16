@@ -34,7 +34,8 @@ flow), presses only on a crossing caught within 300 ms and confirmed
 within 600 ms of the last sample below the threshold, ends the watch
 when it has been 3 g past the target for 1.5 s with nothing pending
 (`passed`), prints the
-stop-by-hand rule on every outcome without a press but a hand press, and
+stop-by-hand rule on every outcome without a press but a hand press
+(power-switch advice instead when a lever line is held), and
 re-checks the saved target at boot; it is
 host-tested only. The 2Cup program is set to the machine's maximum, 60 s
 of free flow, since 2026-12-15, for `target`

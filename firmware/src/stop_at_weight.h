@@ -74,11 +74,13 @@ static constexpr uint32_t CONFIRM_WINDOW_MS = 300;
 // has been PASSED_MARGIN_MG or more past the target with no crossing pending.
 // A fresh sample in the band over the threshold is decided within two
 // samples (FIRE, LATE, ...), so in practice PASSED takes only what the gates
-// hold off: flow out of the band, stale samples. Held as long as a jump, so a
-// knock or the 2Cup jump that sinks back does not end a shot that will still
-// cross (calculated against the controller, host test).
+// hold off: flow out of the band, stale samples (also after a caught
+// crossing). Held as long as a jump, so a knock that falls back under the
+// margin within 1.5 s does not end a shot that will still cross (calculated
+// against the controller, host test).
 static constexpr int32_t PASSED_MARGIN_MG = 3000;
 static constexpr uint32_t PASSED_HOLD_MS = 1500;
+static_assert(PASSED_HOLD_MS > CATCH_MS + CONFIRM_WINDOW_MS, "PASSED must come after any confirm window");
 
 // Saved settings. target_mg 0 = off.
 struct Config {
@@ -168,7 +170,10 @@ public:
       far = false;
     } else if (!far) {
       far = true; far_ms = in.sample_ms;
-    } else if (streak == 0 && (int32_t)(in.sample_ms - far_ms) >= (int32_t)PASSED_HOLD_MS) {
+    } else if ((int32_t)(in.sample_ms - far_ms) >= (int32_t)PASSED_HOLD_MS) {
+      // No crossing can still be pending: the below sample of a caught one
+      // was under the target, so it cleared `far` after it, and its confirm
+      // window (CATCH_MS + CONFIRM_WINDOW_MS) closed before PASSED_HOLD_MS.
       done = true;
       return leverIsThisShots(in) ? Action::PASSED : Action::NOT_PINNED;
     }

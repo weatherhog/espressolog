@@ -738,9 +738,10 @@ static void stopAtWeight(const ScaleSample& smp) {
       break;
     case saw::Action::PASSED:
       what = "passed";
-      Serial.printf("# target: %.1f g has been 3 g past the target %.1f g for 1.5 s with no crossing"
-                    " caught (flow out of the band, stale samples): no stop press. %s\n",
-                    in.yield_mg / 1000.0, saw_cfg.target_mg / 1000.0, kStopByHand);
+      Serial.printf("# target: %.1f g has been %.1f g past the target %.1f g for %.1f s with no"
+                    " crossing caught (flow out of the band, stale samples): no stop press. %s\n",
+                    in.yield_mg / 1000.0, saw::PASSED_MARGIN_MG / 1000.0,
+                    saw_cfg.target_mg / 1000.0, saw::PASSED_HOLD_MS / 1000.0, kStopByHand);
       break;
     case saw::Action::FIRE: {
       Serial.printf("# target: trying the stop press at %.1f g, flow %.2f g/s (threshold %.1f g, target %.1f g)\n",
@@ -750,7 +751,11 @@ static void stopAtWeight(const ScaleSample& smp) {
       bool line_held = false;
       if (!pressLever(SwitchBank::TWO_CUP, Serial, &v, &line_held)) {
         what = "refused";
-        Serial.printf("# target: the stop press was refused. %s\n", kStopByHand);
+        if (line_held)
+          Serial.println("# target: the stop press was refused with a lever line held: switch the"
+                         " machine off NOW at its power switch (see above), not the lever.");
+        else
+          Serial.printf("# target: the stop press was refused. %s\n", kStopByHand);
       } else {
         what = press::isFault(v) ? "fault" : v == press::Verdict::PRESSED ? "pressed" : "not_seen";
         if (v == press::Verdict::PRESSED) Serial.println("# target: stop press done");

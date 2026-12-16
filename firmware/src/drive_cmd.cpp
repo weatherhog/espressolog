@@ -388,7 +388,27 @@ void runPress(Stream& out, const String& arg) {
   else if (a == "2cup") line = SwitchBank::TWO_CUP;
   else { out.println("# press: REFUSED -- `press 1cup` or `press 2cup`"); return; }
   press::Verdict v;
-  pressLever(line, out, &v);
+  bool held = false;
+  if (pressLever(line, out, &v, &held) && press::isFault(v) && !held)
+    out.println("# press: `target` will not stop this cycle. With the program at the maximum it"
+                " runs on: stop it at the lever when you want it to end.");
+}
+
+// A lever line is held: the power switch, never the lever. Names the lines
+// read high and the output jumper of the pressed line; a bridge in the J2
+// cable is behind no jumper.
+static void printHeldAdvice(Stream& out, int line, const bool high[SwitchBank::N_LINES]) {
+  static const char* const kName[SwitchBank::N_LINES] = { "1Cup", "2Cup", "Steam", "Water" };
+  out.print("# press: a lever line is held (");
+  bool first = true;
+  for (uint8_t i = 0; i < SwitchBank::N_LINES; i++)
+    if (high[i]) { out.printf("%s%s", first ? "" : ", ", kName[i]); first = false; }
+  if (first) out.print("it came down at the end; a shorted relay");
+  out.printf("). Switch the machine off NOW at its power switch, not the lever. With it off,"
+             " take %s off, meter the relays and the J2 cable (a bridge there is behind no"
+             " jumper), set back the program of each line that was high (a hold over 2 s"
+             " reprograms it), and repeat the press test before refitting %s.\n",
+             line == SwitchBank::ONE_CUP ? "JP1" : "JP2", line == SwitchBank::ONE_CUP ? "JP1" : "JP2");
 }
 
 // One press of `line` (SwitchBank::ONE_CUP or TWO_CUP): `press` and the
@@ -403,6 +423,12 @@ bool pressLever(int line, Stream& out, press::Verdict* v_out, bool* held_out) {
   const uint32_t now = millis();
   if (const char* why = pressRefusal(now)) {
     out.printf("# press: REFUSED -- %s\n", why);
+    bool high[SwitchBank::N_LINES] = {};
+    bool any_high = false;
+    for (uint8_t i = 0; i < SwitchBank::N_LINES; i++)
+      if ((high[i] = fastRead(SW_PINS[i]))) any_high = true;
+    if (any_high) printHeldAdvice(out, line, high);
+    if (held_out) *held_out = any_high;
     return false;
   }
   if (!pressBackstopArm()) {
@@ -510,20 +536,15 @@ bool pressLever(int line, Stream& out, press::Verdict* v_out, bool* held_out) {
                lc.odd ? ": delay outside the measured range, look at it" : "");
   for (int i = 0; i < 2; i++)
     if (other[i].edges) printTrace(out, DRIVE_CH[oth + i].name, other[i]);
-  // A lever line still high (a shorted relay, a bridge in the J2 cable) is
-  // judged here, not by verdict alone: a backstop or another lever can hide it.
+  bool high[SwitchBank::N_LINES] = {};
   bool any_high = false;
-  for (int i = 0; i < 4; i++) if (fastRead(SW_PINS[i])) any_high = true;
-  const bool line_held = v == press::Verdict::LINE_EARLY || v == press::Verdict::LINE_HELD
-                      || (press::isFault(v) && (sense.level || other_lever || any_high));
-  if (line_held)
-    out.println("# press: a lever line is held. Switch the machine off NOW at its power switch,"
-                " not the lever. Then take JP2 off, meter the J2 cable and the relays, and set"
-                " the 2Cup program back before refitting it (a hold over 2 s reprograms it).");
+  for (uint8_t i = 0; i < SwitchBank::N_LINES; i++)
+    if ((high[i] = fastRead(SW_PINS[i]))) any_high = true;
+  const bool line_held = press::lineHeld(v, sense.level, any_high);
+  if (line_held) printHeldAdvice(out, line, high);
   else if (press::isFault(v))
-    out.println("# press: further presses refused until reboot. Judge by the display's shot"
-                " timer: if its tenths still change 3 s after this press, stop it at the lever;"
-                " a number that stays put: do not press.");
+    out.printf("# press: further presses refused until reboot%s.\n",
+               v == press::Verdict::OTHER_LEVER ? " (another lever line went high during the press)" : "");
   if (held_out) *held_out = line_held;
   noteLoopBlocked();
   *v_out = v;

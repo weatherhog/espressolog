@@ -527,12 +527,20 @@ a reboot, and is never written to flash. **Never reboot the board to clear
 a fault while the machine is brewing**: opening the serial port resets it.
 
 **Two faults mean a relay is shorted**, and they are checked before any
-other: the lever line rose before both relays were driven (LINE EARLY), or
+other except the backstop: the lever line rose before both relays were driven (LINE EARLY), or
 it did not fall in time after the first relay to open (LINE HELD): within
 8 ms on 1Cup, 4.5 ms on 2Cup (firmware 0.19.1). The relays are in series,
 so the line must follow the first one to open. A shorted relay pair
 reprograms the machine if the line stays up 2 s: **on LINE HELD turn the
-machine off at once** and take the output jumper off.
+machine off at once** and take the output jumper off. After any fault, and
+on a press refused because a line reads high, the firmware also reads all
+four lever lines: if one is high it says so, names the lines, and gives
+that advice (machine off at its power switch, not the lever; with it off,
+the pressed line's jumper off, meter the relays and the J2 cable, whose
+bridges no jumper isolates, set back each high line's program, repeat the
+press test before refitting). Other faults on a typed `press` say that
+`target` will not stop the cycle; on `target`'s stop press they print the
+stop-by-hand rule.
 
 Each line falls a few ms after its relay opens (measured below; why is
 inferred: the machine's input discharging, since the photoMOS turns off
@@ -711,23 +719,23 @@ same refusals, bounds and fault latch.
   shot's 2Cup press), no press and nothing more that shot. A fresh sample
   in the band over the threshold is decided within two samples, so in
   practice this takes what the gates hold off: flow out of the band, only
-  stale samples. It ends the watch before it advises a hand stop, so that
-  advice is never followed by a press of the logger's. The 1.5 s, as long
-  as the jump hold, lets a knock or the 2Cup jump sink back: a 14 g knock
-  at 25 g still ends in a stop press on the real crossing (calculated,
-  host test);
+  stale samples, also after a caught crossing (its confirm window has
+  closed by then). It ends the watch before it advises a hand stop, so
+  that advice is never followed by a press of the logger's. The 1.5 s, as
+  long as the jump hold, lets a knock that falls back under target + 3 g
+  within 1.5 s go: a 14 g knock at 25 g still ends in a stop press on the
+  real crossing (calculated, host test). A knock that stays, or two
+  samples 1.5 s apart across a Bluetooth gap, ends it;
 - **the pump is still running on two signals: the display's shot timer
   rose within 300 ms, and a flowmeter edge was stamped within 250 ms.**
 
 It acts at most once per shot, and logs each outcome on the serial
 console and as a `target` event on the live stream (a press fault with its
 verdict). Every outcome without a press but `hand` prints the
-stop-by-hand rule below, and so does a press fault, unless a lever line is
-still high after it (`LINE_HELD`, `LINE_EARLY`, or any lever line read
-high, which a backstop or another lever's verdict can hide): then it says
-to switch the machine off at its power switch, not the lever, and before
-JP2 goes back on to meter the J2 cable and the relays and set the 2Cup
-program back (a hold over 2 s reprograms it). Silent: a yield scale lost
+stop-by-hand rule below, and so do a press fault and a refused press,
+unless a lever line is held: then the held-line advice under "Pressing a
+lever" instead. A line held by a shorted relay or a cable bridge during
+the pour reads as a hand press (`hand`), with no held-line advice. Silent: a yield scale lost
 mid-pour, the detector ending the pour before a decision (a lift, a
 choked puck ended as flat), and a shot past the target by less than 3 g,
 or for less than 1.5 s, when it ends. If a check fails at the threshold it does not press. **When

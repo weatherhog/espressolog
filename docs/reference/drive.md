@@ -706,22 +706,31 @@ same refusals, bounds and fault latch.
   measured). A target crossed more than 300 ms before the 5 s mark, or
   carried past by the 2Cup jump, gives no stop that shot (`late`, or
   `passed` below);
-- **nothing pending, 3 g past the target, after 5 s: `passed`**, no press
-  and nothing more that shot (flow out of the band, only stale samples, a
-  jump). It ends the watch before it advises a hand stop, so that advice
-  is never followed by a press of the logger's. A crossing's first sample
-  comes at most 300 ms after a sample below, at most 2.1 g past the
-  target at 7 g/s, so `passed` never takes a normal crossing;
+- **every sample 3 g or more past the target for 1.5 s, after 5 s, with
+  nothing pending: `passed`** (`not_pinned` if the start was not this
+  shot's 2Cup press), no press and nothing more that shot. A fresh sample
+  in the band over the threshold is decided within two samples, so in
+  practice this takes what the gates hold off: flow out of the band, only
+  stale samples. It ends the watch before it advises a hand stop, so that
+  advice is never followed by a press of the logger's. The 1.5 s, as long
+  as the jump hold, lets a knock or the 2Cup jump sink back: a 14 g knock
+  at 25 g still ends in a stop press on the real crossing (calculated,
+  host test);
 - **the pump is still running on two signals: the display's shot timer
   rose within 300 ms, and a flowmeter edge was stamped within 250 ms.**
 
 It acts at most once per shot, and logs each outcome on the serial
 console and as a `target` event on the live stream (a press fault with its
 verdict). Every outcome without a press but `hand` prints the
-stop-by-hand rule below, and so does a press fault, except a shorted relay
-(`LINE_HELD`, `LINE_EARLY`), which says to switch the machine off at its
-power switch and take JP2 off. A yield scale lost mid-pour, or the
-detector leaving the pour before a decision (a lift), is silent. If a check fails at the threshold it does not press. **When
+stop-by-hand rule below, and so does a press fault, unless a lever line is
+still high after it (`LINE_HELD`, `LINE_EARLY`, or any lever line read
+high, which a backstop or another lever's verdict can hide): then it says
+to switch the machine off at its power switch, not the lever, and before
+JP2 goes back on to meter the J2 cable and the relays and set the 2Cup
+program back (a hold over 2 s reprograms it). Silent: a yield scale lost
+mid-pour, the detector ending the pour before a decision (a lift, a
+choked puck ended as flat), and a shot past the target by less than 3 g,
+or for less than 1.5 s, when it ends. If a check fails at the threshold it does not press. **When
 anything is missing it does nothing, and the machine's own program ends
 the shot**, on this machine at the maximum program: any outcome but a
 stop press gives such a shot.

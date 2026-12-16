@@ -236,14 +236,15 @@ int main() {
   // 15. The 2Cup scale jump: 14 g at ~10 g/s 6 s in, then the flow window
   // falls back while the weight sits at the top. A low target must not fire
   // on it: the crossing was hidden by the jump. Past the target by 3 g in the
-  // hold it is PASSED; a target the jump only just carries past is LATE.
+  // hold, under PASSED_HOLD_MS, it is still LATE after the hold.
   {
     Config low; low.target_mg = 18000;
     Controller k; k.newShot();
     assert(k.step(low, pour(5800, 9000)) == Action::NONE);
     assert(k.step(low, pour(6000, 9000 + 7000, 10000)) == Action::NONE);   // the jump
-    assert(k.step(low, pour(6400, 23000, 4800)) == Action::PASSED);       // top, 5 g past
-    assert(k.finished());
+    assert(k.step(low, pour(6400, 23000, 4800)) == Action::NONE);         // top, 5 g past
+    assert(k.step(low, pour(7600, 25000, 1500)) == Action::NONE);         // hold over: not caught
+    assert(k.step(low, pour(7700, 25100, 1500)) == Action::LATE);
     Config mid; mid.target_mg = 23000;
     Controller jm; jm.newShot();
     assert(jm.step(mid, pour(5800, 9000)) == Action::NONE);
@@ -472,6 +473,7 @@ int main() {
           if (got == Action::NONE) continue;   // never reached: the target is over the shot
           total++;
           if (got == Action::LATE) late++;
+          assert(got != Action::PASSED);
           if (got == Action::FIRE) { fired++; if (at - last_below > worst) worst = at - last_below; }
         }
         printf("    drop %u%% shot %s lag %u: %d fired, %d LATE of %d, press <= %u ms after the last below\n",
@@ -487,21 +489,17 @@ int main() {
   printf("20. real shots caught in time OK\n");
 
 
-  // 21. PASSED: only with nothing pending, after 5 s, 3 g past the target;
-  // terminal, so the advice to stop by hand is never followed by a press.
+  // 21. PASSED: only with nothing pending, after 5 s, 3 g past the target
+  // on every sample for 1.5 s; terminal, so the advice to stop by hand is
+  // never followed by a press.
   {
     Config c; c.target_mg = 36000; c.lag_ms = 500; c.drip_mg = 0;
-    // A normal crossing: the first sample over the target is not PASSED.
-    Controller n; n.newShot();
-    assert(n.step(c, pour(20000, 34500)) == Action::NONE);
-    assert(n.step(c, pour(20100, 36000)) == Action::NONE);
-    assert(n.step(c, pour(20200, 36400)) == Action::FIRE);
-    // drip 0, lag 0: threshold = target; no PASSED one sample before FIRE.
+    // A normal crossing far past the target in one step: decided, no PASSED.
     Config z; z.target_mg = 36000; z.lag_ms = 0; z.drip_mg = 0;
     Controller zz; zz.newShot();
-    assert(zz.step(z, pour(20000, 35800)) == Action::NONE);
-    assert(zz.step(z, pour(20100, 36000)) == Action::NONE);
-    assert(zz.step(z, pour(20200, 36200)) == Action::FIRE);
+    assert(zz.step(z, pour(20000, 35900, 2000)) == Action::NONE);
+    assert(zz.step(z, pour(20100, 39000, 6400)) == Action::NONE);
+    assert(zz.step(z, pour(20200, 39500, 6400)) == Action::FIRE);
     // A crossing pending confirmation, then a stale sample far past: no PASSED.
     Controller p; p.newShot();
     assert(p.step(c, pour(20000, 34500)) == Action::NONE);
@@ -509,19 +507,47 @@ int main() {
     Inputs st = pour(20150, 39500); st.now_ms = st.sample_ms + MAX_SAMPLE_AGE_MS + 1;
     assert(p.step(c, st) == Action::NONE);
     assert(p.step(c, pour(20250, 35400)) == Action::FIRE);
-    // An early knock past the target (before 5 s): no PASSED, the shot goes on.
+    // An early knock past the target (before 5 s): the shot goes on and stops.
     Controller e; e.newShot();
     assert(e.step(c, pour(2000, 40000, 9000)) == Action::NONE);
-    assert(!e.finished());
-    // Flow above the band all the way past the target: PASSED, then nothing.
+    assert(e.step(c, pour(19900, 34000)) == Action::NONE);
+    assert(e.step(c, pour(20000, 35100)) == Action::NONE);
+    assert(e.step(c, pour(20100, 35300)) == Action::FIRE);
+    // A knock after 5 s, 14 g for two samples at 25 g: held, then the real
+    // crossing still fires.
+    Config d; d.target_mg = 36000;
+    Controller k; k.newShot();
+    assert(k.step(d, pour(17300, 25000)) == Action::NONE);
+    assert(k.step(d, pour(17400, 39000, 20000)) == Action::NONE);
+    assert(k.step(d, pour(17500, 39100, 20000)) == Action::NONE);
+    assert(k.step(d, pour(17600, 25300, -15000)) == Action::NONE);
+    uint32_t t = 19200; int32_t w = 28000; Action got = Action::NONE;
+    while (got == Action::NONE && t < 30000) { got = k.step(d, pour(t, w)); t += 100; w += 200; }
+    assert(got == Action::FIRE);
+    // Flow above the band all the way past the target: PASSED after 1.5 s at
+    // 3 g past, then nothing.
     Controller f; f.newShot();
     assert(f.step(c, pour(20000, 30000, 9000)) == Action::NONE);
-    assert(f.step(c, pour(20100, 38900, 9000)) == Action::NONE);
-    assert(f.step(c, pour(20200, 39000, 9000)) == Action::PASSED);
+    assert(f.step(c, pour(20100, 39000, 9000)) == Action::NONE);
+    assert(f.step(c, pour(21000, 45000, 9000)) == Action::NONE);
+    assert(f.step(c, pour(21599, 48000, 9000)) == Action::NONE);
+    assert(f.step(c, pour(21600, 48100, 9000)) == Action::PASSED);
     assert(f.finished());
-    assert(f.step(c, pour(20300, 34000)) == Action::NONE);
-    assert(f.step(c, pour(20400, 36000)) == Action::NONE);
-    assert(f.step(c, pour(20500, 36500)) == Action::NONE);
+    assert(f.step(c, pour(21700, 34000)) == Action::NONE);
+    assert(f.step(c, pour(21800, 36000)) == Action::NONE);
+    // A sample back under the margin restarts the wait.
+    Controller r; r.newShot();
+    assert(r.step(c, pour(20000, 39000, 9000)) == Action::NONE);
+    assert(r.step(c, pour(21000, 38900, 9000)) == Action::NONE);
+    assert(r.step(c, pour(21100, 39000, 9000)) == Action::NONE);
+    assert(r.step(c, pour(22599, 40000, 9000)) == Action::NONE);
+    assert(r.step(c, pour(22600, 40000, 9000)) == Action::PASSED);
+    // Not this shot's 2Cup press: NOT_PINNED instead.
+    Controller q; q.newShot();
+    Inputs q1 = pour(20000, 39000, 9000); q1.lever = 0;
+    Inputs q2 = pour(21500, 39500, 9000); q2.lever = 0;
+    assert(q.step(c, q1) == Action::NONE);
+    assert(q.step(c, q2) == Action::NOT_PINNED);
   }
   printf("21. passed only with nothing pending OK\n");
 

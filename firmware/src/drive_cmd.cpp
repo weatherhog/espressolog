@@ -394,7 +394,7 @@ void runPress(Stream& out, const String& arg) {
 // One press of `line` (SwitchBank::ONE_CUP or TWO_CUP): `press` and the
 // stop press of `target` (main.cpp). Returns false when it refused and
 // drove nothing; otherwise true with the verdict in *v_out.
-bool pressLever(int line, Stream& out, press::Verdict* v_out) {
+bool pressLever(int line, Stream& out, press::Verdict* v_out, bool* held_out) {
   const char* lname = line == SwitchBank::ONE_CUP ? "1cup" : "2cup";
   const int ch0 = line == SwitchBank::ONE_CUP ? 0 : 2;   // DRIVE_CH: 1Cup = 0,1; 2Cup = 2,3
   const int oth = line == SwitchBank::ONE_CUP ? 2 : 0;
@@ -510,12 +510,21 @@ bool pressLever(int line, Stream& out, press::Verdict* v_out) {
                lc.odd ? ": delay outside the measured range, look at it" : "");
   for (int i = 0; i < 2; i++)
     if (other[i].edges) printTrace(out, DRIVE_CH[oth + i].name, other[i]);
-  if (v == press::Verdict::LINE_EARLY || v == press::Verdict::LINE_HELD)
-    out.println("# press: further presses refused until reboot. A relay is shorted: the machine"
-                " power switch, not the lever.");
+  // A lever line still high (a shorted relay, a bridge in the J2 cable) is
+  // judged here, not by verdict alone: a backstop or another lever can hide it.
+  bool any_high = false;
+  for (int i = 0; i < 4; i++) if (fastRead(SW_PINS[i])) any_high = true;
+  const bool line_held = v == press::Verdict::LINE_EARLY || v == press::Verdict::LINE_HELD
+                      || (press::isFault(v) && (sense.level || other_lever || any_high));
+  if (line_held)
+    out.println("# press: a lever line is held. Switch the machine off NOW at its power switch,"
+                " not the lever. Then take JP2 off, meter the J2 cable and the relays, and set"
+                " the 2Cup program back before refitting it (a hold over 2 s reprograms it).");
   else if (press::isFault(v))
-    out.println("# press: further presses refused until reboot. If the machine started a"
-                " cycle, stop it at the lever.");
+    out.println("# press: further presses refused until reboot. Judge by the display's shot"
+                " timer: if its tenths still change 3 s after this press, stop it at the lever;"
+                " a number that stays put: do not press.");
+  if (held_out) *held_out = line_held;
   noteLoopBlocked();
   *v_out = v;
   return true;

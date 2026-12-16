@@ -738,8 +738,8 @@ static void stopAtWeight(const ScaleSample& smp) {
       break;
     case saw::Action::PASSED:
       what = "passed";
-      Serial.printf("# target: %.1f g is past the target %.1f g with no crossing caught (flow out of"
-                    " the band, stale samples): no stop press. %s\n",
+      Serial.printf("# target: %.1f g has been 3 g past the target %.1f g for 1.5 s with no crossing"
+                    " caught (flow out of the band, stale samples): no stop press. %s\n",
                     in.yield_mg / 1000.0, saw_cfg.target_mg / 1000.0, kStopByHand);
       break;
     case saw::Action::FIRE: {
@@ -747,7 +747,8 @@ static void stopAtWeight(const ScaleSample& smp) {
                     in.yield_mg / 1000.0, in.flow_mgps / 1000.0, thr / 1000.0,
                     saw_cfg.target_mg / 1000.0);
       press::Verdict v;
-      if (!pressLever(SwitchBank::TWO_CUP, Serial, &v)) {
+      bool line_held = false;
+      if (!pressLever(SwitchBank::TWO_CUP, Serial, &v, &line_held)) {
         what = "refused";
         Serial.printf("# target: the stop press was refused. %s\n", kStopByHand);
       } else {
@@ -755,9 +756,10 @@ static void stopAtWeight(const ScaleSample& smp) {
         if (v == press::Verdict::PRESSED) Serial.println("# target: stop press done");
         else if (!press::isFault(v))
           Serial.printf("# target: the stop press was not seen on the lever line. %s\n", kStopByHand);
-        else if (v == press::Verdict::LINE_HELD || v == press::Verdict::LINE_EARLY)
-          Serial.printf("# target: the stop press FAULTED (%s). Switch the machine off now at its"
-                        " power switch, then take JP2 off.\n", press::verdictName(v));
+        else if (line_held)
+          Serial.printf("# target: the stop press FAULTED (%s) with a lever line held: switch the"
+                        " machine off NOW at its power switch (see above), not the lever.\n",
+                        press::verdictName(v));
         else
           Serial.printf("# target: the stop press FAULTED (%s). %s\n", press::verdictName(v), kStopByHand);
         if (press::isFault(v)) {

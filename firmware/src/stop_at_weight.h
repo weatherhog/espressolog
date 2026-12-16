@@ -69,12 +69,16 @@ static constexpr int32_t  MIN_THRESHOLD_MG = 5000;
 // CONFIRM_WINDOW_MS of pour, plus sample age, after the last sample below. 240 ms
 // gaps between samples are routine (detector.h); 300 ms keeps them in.
 static constexpr uint32_t CATCH_MS          = 300;
-static // How far past the target a shot with no crossing pending must be before the
-// watch gives up and says so (PASSED). A crossing's first sample comes at most
-// CATCH_MS after one below a threshold at or under the target: at most 2.1 g
-// past it at MAX_FLOW_MGPS, so PASSED never takes a crossing's first sample.
-constexpr int32_t PASSED_MARGIN_MG = 3000;
-constexpr uint32_t CONFIRM_WINDOW_MS = 300;
+static constexpr uint32_t CONFIRM_WINDOW_MS = 300;
+// The watch gives up and says so (PASSED) when every sample for PASSED_HOLD_MS
+// has been PASSED_MARGIN_MG or more past the target with no crossing pending.
+// A fresh sample in the band over the threshold is decided within two
+// samples (FIRE, LATE, ...), so in practice PASSED takes only what the gates
+// hold off: flow out of the band, stale samples. Held as long as a jump, so a
+// knock or the 2Cup jump that sinks back does not end a shot that will still
+// cross (calculated against the controller, host test).
+static constexpr int32_t PASSED_MARGIN_MG = 3000;
+static constexpr uint32_t PASSED_HOLD_MS = 1500;
 
 // Saved settings. target_mg 0 = off.
 struct Config {
@@ -131,8 +135,8 @@ enum class Action : uint8_t {
                      // is not known to be a 2Cup press of this run: no press
   LATE,              // two samples in a row over the threshold with no crossing
                      // caught in time (CATCH_MS): no press, nothing more
-  PASSED,            // PASSED_MARGIN_MG past the target with no crossing pending
-                     // (flow out of the band, only stale samples): no press,
+  PASSED,            // PASSED_MARGIN_MG past the target for PASSED_HOLD_MS with no
+                     // crossing pending (flow out of the band, stale samples): no press,
                      // nothing more, so the advice to stop by hand can never
                      // be followed by a press of ours
 };
@@ -140,7 +144,7 @@ enum class Action : uint8_t {
 class Controller {
 public:
   // Call when a new pour starts (the detector entered POURING).
-  void newShot() { done = false; streak = 0; past = 0; jumped = false; below = false; }
+  void newShot() { done = false; streak = 0; past = 0; jumped = false; below = false; far = false; }
   bool finished() const { return done; }
 
   // The weight at which the stop press goes: the target, less what the lag
@@ -156,12 +160,17 @@ public:
   Action step(const Config& c, const Inputs& in) {
     if (done || c.target_mg <= 0 || !in.pouring) { streak = 0; return Action::NONE; }
     if (in.hand_pressed) { done = true; return Action::HAND; }
-    // Well past the target with nothing pending: the watch failed somehow.
-    // Ending it here, before any press, keeps the advice and a press apart.
-    if (streak == 0 && (int32_t)(in.sample_ms - in.pour_start_ms) >= (int32_t)MIN_POUR_MS
-        && in.yield_mg >= c.target_mg + PASSED_MARGIN_MG) {
+    // Well past the target for a while with nothing pending: the watch
+    // failed somehow. Ending it before any advice keeps the advice and a
+    // press apart. A sample under the margin restarts the wait.
+    if (in.yield_mg < c.target_mg + PASSED_MARGIN_MG
+        || (int32_t)(in.sample_ms - in.pour_start_ms) < (int32_t)MIN_POUR_MS) {
+      far = false;
+    } else if (!far) {
+      far = true; far_ms = in.sample_ms;
+    } else if (streak == 0 && (int32_t)(in.sample_ms - far_ms) >= (int32_t)PASSED_HOLD_MS) {
       done = true;
-      return Action::PASSED;
+      return leverIsThisShots(in) ? Action::PASSED : Action::NOT_PINNED;
     }
     // A jump is remembered before anything else (age, MIN_POUR_MS), so one
     // just before 5 s, or on a stale sample, is still held off after it.
@@ -215,6 +224,8 @@ private:
   uint8_t streak = 0;       // samples of the crossing caught in time
   uint8_t past = 0;         // over-threshold samples not caught in time since the last below
   uint32_t cross_ms = 0;    // the last sample below, before the crossing
+  bool far = false;         // PASSED_MARGIN_MG past the target since far_ms
+  uint32_t far_ms = 0;
   bool below = false;       // the last judged sample was below its threshold
   uint32_t below_ms = 0;    // and was stamped then
   bool jumped = false;      // hold until jump_ms + JUMP_HOLD_MS

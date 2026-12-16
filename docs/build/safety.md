@@ -103,11 +103,13 @@ no shunt, no analyser channel. On the PCB it crosses the board like `+`.
 - **With a target set, do not stop a 2Cup shot at the lever**: if the
   logger has stopped it already, the press starts a new cycle
   ([drive](../reference/drive.md#stopping-at-a-target-weight-target)). And
-  the 2Cup program must end at least 6 g above the target <!-- fact:target-margin 6 g -->.
-  If the display's shot timer is still counting 3 s after the cup passed
-  the target and there was no stop press, stop it at the lever. Never
-  judge by the weight: the cup keeps filling for seconds after the pump
-  stops, and a press on a stopped pump starts a new cycle.
+  the 2Cup program must end at least 6 g above the target <!-- fact:target-margin@1 6 g -->.
+  If the display's shot timer is still running, its tenths changing, 3 s
+  after the cup passed the target, stop it at the lever; a number that
+  stays put has stopped (it is shown for about 5 s after the pump stops).
+  Never judge by the weight: the cup keeps filling for seconds after the
+  pump stops, and a press on a stopped pump starts a new cycle. Test
+  `target` with coffee: at empty-basket flow 6 g is not enough margin.
 - The front buttons have the same kind of hazard for anything that would
   ever press them: holding the right-hand one alone for 3 s is a factory
   reset. Nothing on this board touches them.

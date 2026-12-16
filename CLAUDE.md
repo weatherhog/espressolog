@@ -4,7 +4,7 @@ A logger for an Ascaso Dream PID espresso machine and a Eureka Mignon Single
 Dose grinder: an ESP32-S3 reads two Bluetooth scales and three of the
 machine's own signals, and uploads each shot to a Go service with a web app.
 Currently **Phase 0: logging**, with a manual `press` command tested on
-the machine, and stop at a target weight tried once on the machine, not yet stopping a shot. What works and what is open:
+the machine, and stop at a target weight that stopped two 2Cup shots at 36 g on the machine (2026-12-16). What works and what is open:
 `docs/status.md`.
 
 This file is loaded into every session. It holds the rules, the conclusions
@@ -33,7 +33,7 @@ Violating any of these is a bug, not a design choice.
      flowmeter within the last 300 ms. A press can still land just after
      the machine stopped by itself and start a new cycle; only a 2Cup
      program ending at least 6 g above the target <!-- fact:target-margin 6 g -->
-     prevents that
+     (for shots; an empty basket needs more) prevents that
      (`docs/reference/drive.md`, "Stopping at a target weight").
    - How high-impedance: the J4 tap moves its node by **134 mV (2.9 %)**,
      checked against a meter; J2 by about 1 mV and J5 from 5.0 V to 4.20 V
@@ -128,9 +128,9 @@ pins and connects to nothing.
   on every 2Cup shot, for anyone who uses the machine, and nothing in the
   shot record says a shot was stopped by the logger.
 - **With the 2Cup program at the machine's maximum, a shot the logger
-  does not stop runs on.** If the display's shot timer is still counting
-  3 s after the cup passed the target with no stop press, stop it at the
-  lever. Never judge by the weight: the cup keeps filling after the pump
+  does not stop runs on.** If the display's shot timer is still running,
+  its tenths changing, 3 s after the cup passed the target, stop it at the
+  lever; a number that stays put has stopped. Never judge by the weight: the cup keeps filling after the pump
   stops, and a press on a stopped pump starts a new cycle.
 - **`display off`, `switches off` and `flow off` are saved settings.** A
   board left with them off logs shots without machine data, and without

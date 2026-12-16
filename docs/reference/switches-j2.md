@@ -161,7 +161,7 @@ The programs on the machine this project was built on:
 | Direction | Program |
 |---|---|
 | 1Cup | set on 2026-12-09 by a hold of 12.6 s in free flow with pre-infusion off: 331 counts on this tap, 63.8 g |
-| 2Cup | the machine's maximum, set 2026-12-15 for `target`; its value is not known (an empty basket passed 65 g before a hand stop) |
+| 2Cup | 60 s of free flow through an empty basket, the maximum the machine accepted; set by the owner 2026-12-15 for `target`. With a puck it ends well past 42 g (the owner's statement, not logged) |
 
 On that machine 1Cup cycles in daily use run against the blind basket.
 
@@ -399,7 +399,10 @@ fixed:**
   a count ([what ends a cycle](#what-ends-a-cycle), inferred), its length
   grows with what holds the water back: a 2Cup run against the blind
   basket went on for about 81 s. With a usable display the machine's timer
-  covers a brew; without one the guard drops while the pump runs.
+  covers a brew; without one the guard drops while the pump runs. With
+  2Cup at the maximum program (60 s of free flow) a puck shot that is not
+  stopped very likely runs past 75 s (inferred), so the same holds for an
+  ordinary 2Cup shot when the display is off or lost.
 - **75 s is shorter than a hot-water draw left to run**, which goes on for
   "a couple of minutes". After 75 s the guard reports the pump as stopped
   while it runs.

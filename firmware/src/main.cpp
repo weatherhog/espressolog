@@ -595,6 +595,10 @@ saw::Config saw_cfg;
 static saw::Controller saw_ctl;
 // A saved setting the boot check turned off, kept to be shown by `target`.
 static saw::Config saw_rejected{};
+// What a person at the machine does when the logger did not stop a shot.
+// The display keeps its last value ~5 s after the pump stops (display-bus.md),
+// so "running" means the tenths still change.
+static const char* const kStopByHand = "If the display's shot timer is still running (its tenths changing), stop the shot at the lever; a frozen number means the pump has stopped: do not press.";
 
 void printTarget(Stream& out) {
   if (saw_cfg.target_mg <= 0) {
@@ -635,6 +639,9 @@ void runTarget(Stream& out, const String& arg) {
   String key = sp < 0 ? a : a.substring(0, sp);
   String val = sp < 0 ? "" : a.substring(sp + 1); val.trim();
   saw::Config c = saw_cfg;
+  // After a boot rejection, `target drip` or `target lag` adjusts the
+  // rejected setting rather than saving "off" over it.
+  if (c.target_mg == 0 && saw_rejected.target_mg > 0 && (key == "drip" || key == "lag")) c = saw_rejected;
   float v = 0;
   if (key == "off" && val == "") c.target_mg = 0;
   else if (key == "drip") {
@@ -712,34 +719,35 @@ static void stopAtWeight(const ScaleSample& smp) {
     case saw::Action::NOT_PINNED:
       what = "not_pinned";
       Serial.printf("# target: threshold %.1f g reached at %.1f g, but this shot's start press is"
-                    " not a known 2Cup press of this run: no stop press\n", thr / 1000.0, in.yield_mg / 1000.0);
+                    " not a known 2Cup press of this run: no stop press. %s\n", thr / 1000.0,
+                    in.yield_mg / 1000.0, kStopByHand);
       break;
     case saw::Action::LATE:
       what = "late";
-      Serial.printf("# target: %.1f g is too far past the threshold %.1f g for a prompt press"
-                    " (a gap in the samples, a hold, a fast rise): no stop press. %s\n",
-                    in.yield_mg / 1000.0, thr / 1000.0,
-                    in.display_counting && in.flow_counting
-                      ? "If the display's shot timer is still counting, stop the shot at the lever."
-                      : "The pump looks stopped: do not press.");
+      Serial.printf("# target: %.1f g is over the threshold %.1f g, but the crossing was not caught"
+                    " in time (a gap in the samples, a hold): no stop press. %s\n",
+                    in.yield_mg / 1000.0, thr / 1000.0, kStopByHand);
       break;
     case saw::Action::PUMP_STOPPED:
       what = "pump_stopped";
       Serial.printf("# target: threshold %.1f g reached at %.1f g, but the pump was not running on"
-                    " both signals (display %s, flow %s): no stop press\n",
+                    " both signals (display %s, flow %s): no stop press. %s\n",
                     thr / 1000.0, in.yield_mg / 1000.0,
-                    in.display_counting ? "yes" : "no", in.flow_counting ? "yes" : "no");
+                    in.display_counting ? "yes" : "no", in.flow_counting ? "yes" : "no", kStopByHand);
       break;
     case saw::Action::FIRE: {
-      Serial.printf("# target: stop press at %.1f g, flow %.2f g/s (threshold %.1f g, target %.1f g)\n",
+      Serial.printf("# target: trying the stop press at %.1f g, flow %.2f g/s (threshold %.1f g, target %.1f g)\n",
                     in.yield_mg / 1000.0, in.flow_mgps / 1000.0, thr / 1000.0,
                     saw_cfg.target_mg / 1000.0);
       press::Verdict v;
       if (!pressLever(SwitchBank::TWO_CUP, Serial, &v)) {
         what = "refused";
-        Serial.println("# target: the stop press was refused; the machine's own program ends the shot");
+        Serial.printf("# target: the stop press was refused. %s\n", kStopByHand);
       } else {
         what = press::isFault(v) ? "fault" : v == press::Verdict::PRESSED ? "pressed" : "not_seen";
+        if (v == press::Verdict::PRESSED) Serial.println("# target: stop press done");
+        else Serial.printf("# target: the stop press did not go through (%s). %s\n",
+                           press::verdictName(v), kStopByHand);
         if (press::isFault(v)) {
           char f[256];
           snprintf(f, sizeof f, "{\"ev\":\"target\",\"action\":\"fault\",\"verdict\":\"%s\"}",

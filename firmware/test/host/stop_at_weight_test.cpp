@@ -107,15 +107,15 @@ int main() {
     printf("7. flow band OK\n");
   }
 
-  // 8. A stale sample is skipped and breaks the streak.
+  // 8. A stale sample over the threshold is skipped: the crossing's
+  // confirming sample may still follow within the window.
   {
     Controller k; k.newShot();
     assert(k.step(c, pour(19900, 30000)) == Action::NONE);
     assert(k.step(c, pour(20000, 34700)) == Action::NONE);
     Inputs old = pour(20100, 34800); old.now_ms = old.sample_ms + MAX_SAMPLE_AGE_MS + 1;
     assert(k.step(c, old) == Action::NONE);
-    assert(k.step(c, pour(20200, 34900)) == Action::NONE);   // streak starts again
-    assert(k.step(c, pour(20300, 35000)) == Action::FIRE);
+    assert(k.step(c, pour(20200, 34900)) == Action::FIRE);
     Controller k2; k2.newShot();             // exactly at the age limit is still fresh
     assert(k2.step(c, pour(19900, 30000)) == Action::NONE);
     Inputs edge = pour(20000, 34700); edge.now_ms = edge.sample_ms + MAX_SAMPLE_AGE_MS;
@@ -194,15 +194,22 @@ int main() {
     assert(m.step(c, pour(MIN_POUR_MS, 30000)) == Action::NONE);   // judged from 5 s on
     assert(m.step(c, pour(MIN_POUR_MS + 100, 35000)) == Action::NONE);
     assert(m.step(c, pour(MIN_POUR_MS + 200, 35000)) == Action::FIRE);
-    Controller g; g.newShot();             // far over the threshold when 5 s opens: LATE
-    assert(g.step(c, pour(MIN_POUR_MS - 100, 30000)) == Action::NONE);
-    assert(g.step(c, pour(MIN_POUR_MS, 36000)) == Action::NONE);    // one: a spike?
+    Controller g; g.newShot();             // crossed before 5 s opens: LATE
+    assert(g.step(c, pour(MIN_POUR_MS - 400, 34000)) == Action::NONE);   // last below: 400 ms back
+    assert(g.step(c, pour(MIN_POUR_MS - 200, 35000)) == Action::NONE);   // over, too early
+    assert(g.step(c, pour(MIN_POUR_MS, 36000)) == Action::NONE);        // no below before
     assert(g.step(c, pour(MIN_POUR_MS + 100, 36200)) == Action::LATE);
+    Controller g2; g2.newShot();           // crossed right at 5 s: in time
+    assert(g2.step(c, pour(MIN_POUR_MS - 100, 34000)) == Action::NONE);
+    assert(g2.step(c, pour(MIN_POUR_MS, 34700)) == Action::NONE);
+    assert(g2.step(c, pour(MIN_POUR_MS + 100, 34900)) == Action::FIRE);
     Controller f; f.newShot();
     // Both edges of the flow band count (thresholds 35.5 g and 32.1 g).
+    assert(f.step(c, pour(19900, 35400, MIN_FLOW_MGPS)) == Action::NONE);
     assert(f.step(c, pour(20000, 35600, MIN_FLOW_MGPS)) == Action::NONE);
     assert(f.step(c, pour(20100, 35700, MIN_FLOW_MGPS)) == Action::FIRE);
     Controller h; h.newShot();
+    assert(h.step(c, pour(19900, 32000, MAX_FLOW_MGPS)) == Action::NONE);
     assert(h.step(c, pour(20000, 32500, MAX_FLOW_MGPS)) == Action::NONE);
     assert(h.step(c, pour(20100, 33000, MAX_FLOW_MGPS)) == Action::FIRE);
     printf("13. boundaries OK\n");
@@ -286,58 +293,87 @@ int main() {
   }
   printf("16. empty basket replay OK\n");
 
-  // 17. The late bound: the first sample over the threshold at most
-  // max(0.8 g, flow x 250 ms) past it, the confirming one within 300 ms.
+  // 17. Caught in time: the first sample over the threshold counts only if
+  // the judged sample before it was below and at most CATCH_MS earlier; the
+  // confirming one must follow within CONFIRM_WINDOW_MS.
   {
-    assert(Controller::lateBound(2000) == LATE_MIN_MG);
-    assert(Controller::lateBound(6000) == 1500);
-    assert(Controller::lateBound(-5000) == LATE_MIN_MG);
-    assert(Controller::lateBound(50000) == MAX_FLOW_MGPS * (int32_t)LATE_MS / 1000);
     // A Bluetooth gap: 34.0 g, 2 s of silence, then 38 g twice. No press.
     Controller k; k.newShot();
     assert(k.step(c, pour(20000, 34000)) == Action::NONE);
     assert(k.step(c, pour(22000, 38000)) == Action::NONE);
     assert(k.step(c, pour(22100, 38200)) == Action::LATE);
     assert(k.finished());
-    // First over just inside the bound (34.6 + 0.8 = 35.4 g) presses.
+    // A 300 ms gap at the crossing is still in time; 301 ms is not.
     Controller e; e.newShot();
-    assert(e.step(c, pour(20000, 35400)) == Action::NONE);
-    assert(e.step(c, pour(20240, 35900)) == Action::FIRE);
-    // The confirming sample within 300 ms presses even if it is further past.
+    assert(e.step(c, pour(20000, 34500)) == Action::NONE);
+    assert(e.step(c, pour(20300, 35400)) == Action::NONE);
+    assert(e.step(c, pour(20400, 35600)) == Action::FIRE);
+    Controller e2; e2.newShot();
+    assert(e2.step(c, pour(20000, 34500)) == Action::NONE);
+    assert(e2.step(c, pour(20301, 35400)) == Action::NONE);
+    assert(e2.step(c, pour(20400, 35600)) == Action::LATE);
+    // The confirming sample within 300 ms presses; after it, the sample is a
+    // first sample again with no below before it: twice is LATE.
     Controller f; f.newShot();
+    assert(f.step(c, pour(19900, 34000)) == Action::NONE);
     assert(f.step(c, pour(20000, 34700)) == Action::NONE);
     assert(f.step(c, pour(20300, 35700)) == Action::FIRE);
-    // ...but after 300 ms it is a first sample again, judged on the bound.
     Controller w; w.newShot();
+    assert(w.step(c, pour(19900, 34000)) == Action::NONE);
     assert(w.step(c, pour(20000, 34700)) == Action::NONE);
     assert(w.step(c, pour(20301, 35500)) == Action::NONE);
     assert(w.step(c, pour(20400, 35700)) == Action::LATE);
-    // A single spike past the bound only resets: the shot still stops.
+    // A single spike only resets: the shot still stops.
     Controller sp; sp.newShot();
     assert(sp.step(c, pour(20000, 33000)) == Action::NONE);
-    assert(sp.step(c, pour(20100, 35000 + 2000)) == Action::NONE);   // spike
+    assert(sp.step(c, pour(20100, 37000)) == Action::NONE);   // spike
     assert(sp.step(c, pour(20200, 33400)) == Action::NONE);
     assert(sp.step(c, pour(20300, 34700)) == Action::NONE);
     assert(sp.step(c, pour(20400, 34900)) == Action::FIRE);
-    // Flow rising sharply between the two samples lowers the threshold:
-    // still a press, the confirming sample is within the window.
+    // Flow rising sharply lowers the threshold: judged by time, it is in time.
     Controller fr; fr.newShot();
+    assert(fr.step(c, pour(19900, 34000, 2000)) == Action::NONE);
     assert(fr.step(c, pour(20000, 34700, 2000)) == Action::NONE);
-    assert(fr.step(c, pour(20100, 34900, 4000)) == Action::FIRE);
-    // Not pinned and past the bound twice: NOT_PINNED.
+    assert(fr.step(c, pour(20100, 34900, 6000)) == Action::FIRE);
+    // A rise whose first over-sample lands well past a lowered threshold,
+    // right after a below sample: in time (it was the moving threshold).
+    Controller rr; rr.newShot();
+    assert(rr.step(c, pour(19900, 34000, 2000)) == Action::NONE);    // thr 34.6
+    assert(rr.step(c, pour(20000, 34400, 6000)) == Action::NONE);    // thr 32.6: 1.8 past
+    assert(rr.step(c, pour(20100, 34900, 6000)) == Action::FIRE);
+    // Stale samples over the threshold until the confirm window has passed:
+    // the next fresh one is a first sample with no below before it.
+    Controller st; st.newShot();
+    assert(st.step(c, pour(19900, 34000)) == Action::NONE);
+    assert(st.step(c, pour(20000, 34700)) == Action::NONE);
+    Inputs old = pour(20100, 34800); old.now_ms = old.sample_ms + MAX_SAMPLE_AGE_MS + 1;
+    Inputs old2 = pour(20200, 34900); old2.now_ms = old2.sample_ms + MAX_SAMPLE_AGE_MS + 1;
+    assert(st.step(c, old) == Action::NONE);
+    assert(st.step(c, old2) == Action::NONE);
+    assert(st.step(c, pour(20350, 35000)) == Action::NONE);
+    assert(st.step(c, pour(20450, 35200)) == Action::LATE);
+    // A stale sample BELOW the threshold still marks the weight as below:
+    // the crossing right after it is in time.
+    Controller sb; sb.newShot();
+    Inputs oldb = pour(20000, 34300); oldb.now_ms = oldb.sample_ms + MAX_SAMPLE_AGE_MS + 1;
+    assert(sb.step(c, oldb) == Action::NONE);
+    assert(sb.step(c, pour(20100, 34700)) == Action::NONE);
+    assert(sb.step(c, pour(20200, 34900)) == Action::FIRE);
+    // A jump between them: held, then not in time.
+    Controller jm; jm.newShot();
+    assert(jm.step(c, pour(19900, 34000)) == Action::NONE);
+    assert(jm.step(c, pour(20000, 34700)) == Action::NONE);
+    assert(jm.step(c, pour(20100, 44000, MAX_FLOW_MGPS + 1)) == Action::NONE);
+    assert(jm.step(c, pour(21600, 45000)) == Action::NONE);
+    assert(jm.step(c, pour(21700, 45200)) == Action::LATE);
+    // Not pinned and not in time twice: NOT_PINNED.
     Controller n; n.newShot();
     Inputs np = pour(20000, 40000); np.lever = 0;
     Inputs np2 = pour(20100, 40200); np2.lever = 0;
     assert(n.step(c, np) == Action::NONE);
     assert(n.step(c, np2) == Action::NOT_PINNED);
-    // LATE comes whatever the pump signals say (main.cpp words the message).
-    Controller ps; ps.newShot();
-    Inputs a1 = pour(20000, 40000), a2 = pour(20100, 40200);
-    a1.flow_counting = a2.flow_counting = false;
-    assert(ps.step(c, a1) == Action::NONE);
-    assert(ps.step(c, a2) == Action::LATE);
   }
-  printf("17. late bound OK\n");
+  printf("17. caught in time OK\n");
 
   // 18. The threshold's flow is clamped to the band (defensive: step()
   // gates out-of-band flow first). A low or negative flow sample is gated,
@@ -361,8 +397,9 @@ int main() {
     Controller k; k.newShot();
     assert(k.step(c, pour(20000, 30000, MAX_FLOW_MGPS + 1)) == Action::NONE);
     assert(k.step(c, pour(20000 + JUMP_HOLD_MS - 1, 34700)) == Action::NONE);   // held
-    assert(k.step(c, pour(20000 + JUMP_HOLD_MS, 34700)) == Action::NONE);       // first judged
-    assert(k.step(c, pour(20000 + JUMP_HOLD_MS + 100, 34800)) == Action::FIRE);
+    assert(k.step(c, pour(20000 + JUMP_HOLD_MS, 34400)) == Action::NONE);       // first judged, below
+    assert(k.step(c, pour(20000 + JUMP_HOLD_MS + 100, 34700)) == Action::NONE);
+    assert(k.step(c, pour(20000 + JUMP_HOLD_MS + 200, 34800)) == Action::FIRE);
     Controller s2; s2.newShot();
     Inputs st = pour(20000, 30000, MAX_FLOW_MGPS + 1); st.now_ms = st.sample_ms + MAX_SAMPLE_AGE_MS + 1;
     assert(s2.step(c, st) == Action::NONE);
@@ -375,18 +412,20 @@ int main() {
   }
   printf("19. boundaries of hold and sanity OK\n");
 
-  // 20. Real puck shots 205 and 81, replayed with the detector's flow over a
-  // sweep of targets 14 to 36.5 g: a crossing on a normal shot is caught in
-  // time. LATE at most 0.5 % at lag 500 and 750, 2 % at lag 1000.
+  // 20. Real shots replayed with the detector's flow over a sweep of
+  // targets: puck shots 205 and 81 (14 to 36.5 g) and the empty basket 346
+  // (30 to 60 g), lag 500 to 2000 ms. Count crossings not caught in time.
   {
-    struct C { const CurvePoint* p; size_t n; const char* name; } curves[] = {
-      { SHOT_205, sizeof(SHOT_205) / sizeof(SHOT_205[0]), "205" },
-      { SHOT_81,  sizeof(SHOT_81)  / sizeof(SHOT_81[0]),  "81" },
+    struct C { const CurvePoint* p; size_t n; const char* name; int32_t lo, hi; } curves[] = {
+      { SHOT_205, sizeof(SHOT_205) / sizeof(SHOT_205[0]), "205", 14000, 36500 },
+      { SHOT_81,  sizeof(SHOT_81)  / sizeof(SHOT_81[0]),  "81",  14000, 36500 },
+      { reinterpret_cast<const CurvePoint*>(SHOT_346), sizeof(SHOT_346) / sizeof(SHOT_346[0]), "346", 30000, 60000 },
     };
-    for (uint32_t lag : {500u, 750u, 1000u}) {
+    static_assert(sizeof(CurvePoint) == sizeof(Shot346Point), "same layout");
+    for (uint32_t lag : {500u, 750u, 1000u, 1500u, 2000u}) {
       for (auto& cv : curves) {
-        int late = 0, fired = 0, total = 0;
-        for (int32_t tg = 14000; tg <= 36500; tg += 50) {
+        int late = 0, total = 0;
+        for (int32_t tg = cv.lo; tg <= cv.hi; tg += 50) {
           Config cc; cc.target_mg = tg; cc.lag_ms = lag;
           if (!configSane(cc)) continue;
           Controller k; k.newShot();
@@ -402,12 +441,10 @@ int main() {
           if (got == Action::NONE) continue;   // never reached: the target is over the shot
           total++;
           if (got == Action::LATE) late++;
-          if (got == Action::FIRE) fired++;
         }
         printf("    shot %s lag %u: %d of %d LATE\n", cv.name, (unsigned)lag, late, total);
-        assert(total > 100);
-        assert(late * 1000 <= total * (lag >= 1000 ? 20 : 5));
-        (void)fired;
+        assert(total > 50);
+        assert(late == 0);
       }
     }
   }

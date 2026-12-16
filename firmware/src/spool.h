@@ -18,7 +18,10 @@
 // fields and a tail after the samples, SPOOL_PRE_TAIL_BYTES); v5
 // setpoint_dc (firmware 0.12.0); v6 machine_on_ms, machine_on_flags and
 // pump_idle_ms (firmware 0.15.0); v7 the stop at a target weight
-// (target_*, firmware 0.21.0). Records of every version exist, so the
+// (target_*, firmware 0.21.0); v8 where that target came from, a brew
+// ratio times the weighed dose or the fixed setting (target_source,
+// target_ratio_pm, target_dose_mg, firmware 0.22.0). Records of every
+// version exist, so the
 // server decodes them all (server/internal/record).
 typedef struct __attribute__((packed)) {
   uint32_t magic;              // 'ESPL' = 0x4C505345
@@ -128,6 +131,16 @@ typedef struct __attribute__((packed)) {
   uint8_t  target_outcome;
   uint32_t target_press_ms;
   int32_t  target_yield_mg;
+  // --- format v8: where target_mg came from ---
+  // target_source is a TargetSource. target_ratio_pm is the saved brew
+  // ratio at pour start in thousandths (2000 = 1:2), 0 = none.
+  // target_dose_mg is the dose-scale weighing the target was computed
+  // from, or would have been had it passed the range check;
+  // TARGET_DOSE_NONE when no recent dose was weighed. With `target` off
+  // all three say nothing (TARGET_FIXED, 0, TARGET_DOSE_NONE).
+  uint8_t  target_source;
+  uint16_t target_ratio_pm;
+  int32_t  target_dose_mg;
   // weighing-only (zero for shots):
   int32_t  grams_mg;
   uint32_t stable_ms;
@@ -153,10 +166,11 @@ typedef struct __attribute__((packed)) {
 #define SPOOL_HEADER_LEN_V4  123
 #define SPOOL_HEADER_LEN_V5  125
 #define SPOOL_HEADER_LEN_V6  134
-#define SPOOL_HEADER_LEN_V7  151   // == sizeof(spool_header_t)
-#define SPOOL_FORMAT_VERSION 7
-static_assert(sizeof(spool_header_t) == SPOOL_HEADER_LEN_V7,
-              "spool_header_t drifted from the v7 wire length the server decodes");
+#define SPOOL_HEADER_LEN_V7  151
+#define SPOOL_HEADER_LEN_V8  158   // == sizeof(spool_header_t)
+#define SPOOL_FORMAT_VERSION 8
+static_assert(sizeof(spool_header_t) == SPOOL_HEADER_LEN_V8,
+              "spool_header_t drifted from the v8 wire length the server decodes");
 
 // v7 target_outcome values. The numbers are on the wire: append only.
 enum TargetOutcome : uint8_t {
@@ -175,6 +189,15 @@ enum TargetOutcome : uint8_t {
 #define TARGET_PRESS_NONE 0xFFFFFFFFu
 #define TARGET_YIELD_NONE INT32_MIN
 
+// v8 target_source values. The numbers are on the wire: append only.
+enum TargetSource : uint8_t {
+  TARGET_FIXED         = 0,   // the fixed `target` setting; no ratio saved (or target off)
+  TARGET_RATIO         = 1,   // ratio x the weighed dose
+  TARGET_FALLBACK_DOSE = 2,   // a ratio is saved, no recent dose: the fixed setting
+  TARGET_FALLBACK_RANGE = 3,  // ratio x dose fell outside the allowed range: the fixed setting
+};
+#define TARGET_DOSE_NONE INT32_MIN
+
 // What a shot's record says about `target`; the defaults say "off".
 struct TargetRecord {
   int32_t  target_mg = 0;
@@ -183,6 +206,9 @@ struct TargetRecord {
   uint8_t  outcome = TARGET_NONE;
   uint32_t press_ms = TARGET_PRESS_NONE;
   int32_t  yield_mg = TARGET_YIELD_NONE;
+  uint8_t  source = TARGET_FIXED;
+  uint16_t ratio_pm = 0;
+  int32_t  dose_mg = TARGET_DOSE_NONE;
 };
 // The v4 tail's size in bytes for `count` offsets: rounded up to whole
 // groups of 5 (10 bytes), padding entries 0xFFFF.

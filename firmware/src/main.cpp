@@ -13,7 +13,7 @@
 // command reads the 1Cup photoMOS 1 Q on (GPIO1 or GPIO11): `drive status`
 // prints the pin. Earlier builds read GPIO1; 0.15.2 and 0.16.1 onward read
 // GPIO11.
-const char* FIRMWARE_VERSION = "0.21.0";
+const char* FIRMWARE_VERSION = "0.22.0";
 const char* DETECTOR_VERSION = "0a.9";
 
 ScaleManager scales;
@@ -592,16 +592,57 @@ static void pollSwitches() {
 
 // ---- stop at a target weight (stop_at_weight.h; drive.md) ---------------------
 saw::Config saw_cfg;
+// The saved brew ratio in thousandths, 0 = none (stop_at_weight.h, resolve).
+uint16_t saw_ratio_pm = 0;
+// The config the shot in progress is watched with: saw_cfg, its target
+// replaced by ratio x dose when that applies. Set at pour start.
+static saw::Config saw_shot;
 static saw::Controller saw_ctl;
 TargetRecord saw_rec;
+// The latest plausible dose on the dose scale (saw::isDose), used once.
+static saw::Dose saw_dose;
 
-// The setting into the record, at pour start. It cannot change before the
-// shot is written: `target` refuses while the detector is pouring or
-// settling or the machine is busy (runTarget).
-static void sawRecordConfig() {
-  saw_rec.target_mg = saw_cfg.target_mg > 0 ? saw_cfg.target_mg : 0;
-  saw_rec.lag_ms    = saw_rec.target_mg ? (uint16_t)saw_cfg.lag_ms : 0;
-  saw_rec.drip_mg   = saw_rec.target_mg ? (uint16_t)saw_cfg.drip_mg : 0;
+static_assert((uint8_t)saw::Source::FIXED == TARGET_FIXED &&
+              (uint8_t)saw::Source::RATIO == TARGET_RATIO &&
+              (uint8_t)saw::Source::FALLBACK_DOSE == TARGET_FALLBACK_DOSE &&
+              (uint8_t)saw::Source::FALLBACK_RANGE == TARGET_FALLBACK_RANGE,
+              "saw::Source must match the record's TargetSource");
+
+// This shot's target, at pour start, into saw_shot and the record. The
+// settings cannot change before the shot is written: `target` refuses
+// while the detector is pouring or settling or the machine is busy
+// (runTarget), and a ratio from the server waits for the same (loop()).
+static void sawResolveShot(uint32_t pour_start_ms) {
+  const saw::Resolved r = saw::resolve(saw_cfg, saw_ratio_pm, saw_dose, pour_start_ms);
+  saw_shot = r.cfg;
+  if (r.dose_used) saw_dose.have = false;   // one dose, one shot
+  const bool on = saw_shot.target_mg > 0;
+  saw_rec.target_mg = on ? saw_shot.target_mg : 0;
+  saw_rec.lag_ms    = on ? (uint16_t)saw_shot.lag_ms : 0;
+  saw_rec.drip_mg   = on ? (uint16_t)saw_shot.drip_mg : 0;
+  saw_rec.source    = (uint8_t)r.source;
+  saw_rec.ratio_pm  = r.ratio_pm;
+  saw_rec.dose_mg   = r.dose_used ? r.dose_mg : TARGET_DOSE_NONE;
+  if (!on) return;
+  switch (r.source) {
+    case saw::Source::FIXED: break;
+    case saw::Source::RATIO:
+      Serial.printf("# target this shot: %.1f g = dose %.1f g x %.2f\n", saw_shot.target_mg / 1000.0,
+                    r.dose_mg / 1000.0, r.ratio_pm / 1000.0);
+      break;
+    case saw::Source::FALLBACK_DOSE:
+      Serial.printf("# target this shot: %.1f g, the fixed target: no dose of %ld to %ld g weighed on"
+                    " the dose scale in the last %lu min\n", saw_shot.target_mg / 1000.0,
+                    (long)(saw::DOSE_MIN_MG / 1000), (long)(saw::DOSE_MAX_MG / 1000),
+                    (unsigned long)(saw::DOSE_MAX_AGE_MS / 60000));
+      break;
+    case saw::Source::FALLBACK_RANGE:
+      Serial.printf("# target this shot: %.1f g, the fixed target: dose %.1f g x %.2f is outside"
+                    " %ld to %ld g\n", saw_shot.target_mg / 1000.0, r.dose_mg / 1000.0,
+                    r.ratio_pm / 1000.0, (long)(saw::RATIO_TARGET_MIN_MG / 1000),
+                    (long)(saw::RATIO_TARGET_MAX_MG / 1000));
+      break;
+  }
 }
 // A saved setting the boot check turned off, kept to be shown by `target`.
 static saw::Config saw_rejected{};
@@ -621,6 +662,15 @@ void printTarget(Stream& out) {
   }
   out.printf("# target: %.1f g, 2Cup only (drip %.1f g, lag %lu ms); reaches the machine with JP2 and JP3 fitted\n",
              saw_cfg.target_mg / 1000.0, saw_cfg.drip_mg / 1000.0, (unsigned long)saw_cfg.lag_ms);
+  if (saw_ratio_pm == 0)
+    out.println("#   ratio: none, every shot stops at that target ('target ratio <r>' or a bag's ratio in the web app)");
+  else
+    out.printf("#   ratio: 1:%.2f x the dose (%ld to %ld g on the dose scale, last %lu min), else the %.1f g above\n",
+               saw_ratio_pm / 1000.0, (long)(saw::DOSE_MIN_MG / 1000), (long)(saw::DOSE_MAX_MG / 1000),
+               (unsigned long)(saw::DOSE_MAX_AGE_MS / 60000), saw_cfg.target_mg / 1000.0);
+  if (saw_dose.have)
+    out.printf("#   dose waiting: %.1f g, weighed %lu s ago\n", saw_dose.mg / 1000.0,
+               (unsigned long)((millis() - saw_dose.at_ms) / 1000));
   const char* why = pressBlocked(millis());
   out.printf("#   press now: %s%s | taps: display %s, flow %s, switches %s\n",
              why ? "blocked: " : "ready", why ? why : "",
@@ -636,7 +686,18 @@ static bool parseNum(const String& s, float& v) {
   return end && *end == '\0' && isfinite(v) && v >= 0 && v < 1e6f;
 }
 
+// Save the brew ratio (thousandths, 0 = none). Callers check ratioSane and
+// that no shot or pump is running (a flash write, invariant 2).
+static void saveRatio(uint16_t pm) {
+  Preferences p;
+  p.begin("espl", false);
+  p.putUShort("saw_ratio", pm);
+  p.end();
+  saw_ratio_pm = pm;
+}
+
 // `target` | `target <g>` | `target off` | `target drip <g>` | `target lag <ms>`
+// | `target ratio <r>` | `target ratio off`
 void runTarget(Stream& out, const String& arg) {
   String a = arg; a.trim();
   if (a == "") { printTarget(out); return; }
@@ -653,6 +714,23 @@ void runTarget(Stream& out, const String& arg) {
   // rejected setting rather than saving "off" over it.
   if (c.target_mg == 0 && saw_rejected.target_mg > 0 && (key == "drip" || key == "lag")) c = saw_rejected;
   float v = 0;
+  if (key == "ratio") {
+    uint32_t pm = 0;
+    if (val != "off") {
+      if (!parseNum(val, v)) { out.println("# target ratio <r>, e.g. `target ratio 2` for 1:2, or `target ratio off`"); return; }
+      pm = (uint32_t)lroundf(v * 1000.0f);
+    }
+    if (pm == 0 || !saw::ratioSane(pm)) {
+      if (val != "off") {
+        out.printf("# target: REFUSED -- ratio %.1f to %.1f\n", saw::RATIO_MIN_PM / 1000.0, saw::RATIO_MAX_PM / 1000.0);
+        return;
+      }
+    }
+    saveRatio((uint16_t)pm);
+    out.println("# note: the server sends the loaded bag's ratio each time the board connects, replacing this one");
+    printTarget(out);
+    return;
+  }
   if (key == "off" && val == "") c.target_mg = 0;
   else if (key == "drip") {
     if (!parseNum(val, v)) { out.println("# target drip <g>, e.g. `target drip 0.4`"); return; }
@@ -661,7 +739,7 @@ void runTarget(Stream& out, const String& arg) {
     if (!parseNum(val, v) || !isAllDigits(val)) { out.println("# target lag <ms>, e.g. `target lag 500`"); return; }
     c.lag_ms = (uint32_t)v;
   } else if (val == "" && parseNum(key, v)) c.target_mg = (int32_t)lroundf(v * 1000.0f);
-  else { out.println("# target <g> | target off | target drip <g> | target lag <ms>"); return; }
+  else { out.println("# target <g> | target off | target drip <g> | target lag <ms> | target ratio <r>|off"); return; }
   if (!saw::configSane(c)) {
     out.printf("# target: REFUSED -- target 10 to 100 g, drip 0 to 5 g, lag 0 to 2000 ms,"
                " and target - drip - %g g/s x lag at least %g g\n",
@@ -687,7 +765,7 @@ static void noteTargetOutcome(TargetOutcome o, const saw::Inputs& in) {
 
 // Called for every yield sample while the detector is POURING.
 static void stopAtWeight(const ScaleSample& smp) {
-  if (saw_cfg.target_mg <= 0 || saw_ctl.finished()) return;
+  if (saw_shot.target_mg <= 0 || saw_ctl.finished()) return;
   saw::Inputs in;
   in.now_ms        = millis();
   in.sample_ms     = smp.t_ms;
@@ -722,9 +800,9 @@ static void stopAtWeight(const ScaleSample& smp) {
     for (uint8_t i = 0; i < SwitchBank::N_LINES; i++)
       if (i != SwitchBank::STEAM && gpio_get_level((gpio_num_t)SW_PINS[i])) in.hand_pressed = true;
 
-  const saw::Action act = saw_ctl.step(saw_cfg, in);
+  const saw::Action act = saw_ctl.step(saw_shot, in);
   if (act == saw::Action::NONE) return;
-  const int32_t thr = saw::Controller::threshold(saw_cfg, in.flow_mgps);
+  const int32_t thr = saw::Controller::threshold(saw_shot, in.flow_mgps);
   const char* what = "?";
   TargetOutcome outcome = TARGET_NONE;
   switch (act) {
@@ -758,12 +836,12 @@ static void stopAtWeight(const ScaleSample& smp) {
       Serial.printf("# target: %.1f g, at least %.1f g past the target %.1f g for %.1f s with no"
                     " stop decided (flow out of the band, stale samples): no stop press. %s\n",
                     in.yield_mg / 1000.0, saw::PASSED_MARGIN_MG / 1000.0,
-                    saw_cfg.target_mg / 1000.0, saw::PASSED_HOLD_MS / 1000.0, kStopByHand);
+                    saw_shot.target_mg / 1000.0, saw::PASSED_HOLD_MS / 1000.0, kStopByHand);
       break;
     case saw::Action::FIRE: {
       Serial.printf("# target: trying the stop press at %.1f g, flow %.2f g/s (threshold %.1f g, target %.1f g)\n",
                     in.yield_mg / 1000.0, in.flow_mgps / 1000.0, thr / 1000.0,
-                    saw_cfg.target_mg / 1000.0);
+                    saw_shot.target_mg / 1000.0);
       press::Verdict v;
       bool line_held = false;
       const uint32_t drive_ms = millis() - in.pour_start_ms;   // when the relay is driven
@@ -890,7 +968,13 @@ void setup() {
     saw_cfg.target_mg = p.getInt("saw_target", 0);
     saw_cfg.drip_mg   = p.getInt("saw_drip", saw_cfg.drip_mg);
     saw_cfg.lag_ms    = p.getUInt("saw_lag", saw_cfg.lag_ms);
+    saw_ratio_pm      = p.getUShort("saw_ratio", 0);
     p.end();
+    if (!saw::ratioSane(saw_ratio_pm)) {
+      Serial.printf("# target: saved ratio %u/1000 fails this firmware's check: none until set again\n",
+                    (unsigned)saw_ratio_pm);
+      saw_ratio_pm = 0;
+    }
     // A setting saved by an older firmware may fail this one's check: off
     // in RAM (no flash write), and say so.
     if (!saw::configSane(saw_cfg)) {
@@ -1014,7 +1098,7 @@ void loop() {
         machine_ctx.resolvePump(detector.result().started_at_ms);
         saw_ctl.newShot();
         saw_rec = TargetRecord{};
-        sawRecordConfig();
+        sawResolveShot(detector.result().started_at_ms);
         // Latch the tap state for THIS shot. See flow_tap_shot.
         flow_tap_shot = flow_on;
         // And the pulses between the press and first drip, while the log
@@ -1059,7 +1143,12 @@ void loop() {
     // Every stable reading on any scale becomes an anonymous weighing —
     // attribution is the server's job when a shot closes.
     if (weighing[smp.role].feed(smp.t_ms, smp.weight_mg, shot_active)) {
-      queueWeighing(smp.role, weighing[smp.role].event());
+      const WeighingDetector::Event& ev = weighing[smp.role].event();
+      // A dose for the ratio target: on the dose scale only, so a cup on
+      // the cup scale is never taken for one.
+      if (smp.role == (uint8_t)ScaleRole::DOSE && saw::isDose(ev.grams_mg))
+        saw_dose = saw::Dose{true, ev.grams_mg, millis()};
+      queueWeighing(smp.role, ev);
     }
   }
   // POLL THE MACHINE BEFORE DECIDING WHETHER IT IS QUIET. Polled after the
@@ -1141,6 +1230,23 @@ void loop() {
                                         pending_w[pending_w_n].ev,
                                         scales.slotMac((ScaleRole)pending_w[pending_w_n].role));
       if (path.length()) Serial.printf("# spooled %s\n", path.c_str());
+    }
+  }
+
+  // A ratio the server sent (the loaded bag's): saved only when quiet, a
+  // flash write, and never in a pour or settle (the record took the
+  // ratio at pour start).
+  {
+    uint16_t pm = 0;
+    if (quiet && net.peekRatio(pm)) {
+      net.clearRatio();
+      if (!saw::ratioSane(pm))
+        Serial.printf("# target: ratio %u/1000 from the server is out of range: ignored\n", (unsigned)pm);
+      else if (pm != saw_ratio_pm) {
+        saveRatio(pm);
+        if (pm) Serial.printf("# target: ratio 1:%.2f from the server (the loaded bag)\n", pm / 1000.0);
+        else Serial.println("# target: no ratio from the server (the loaded bag has none): the fixed target");
+      }
     }
   }
 

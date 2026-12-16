@@ -578,6 +578,64 @@ int main() {
   }
   printf("22. confirmation bound OK\n");
 
+  // 23. The target from a brew ratio: dose x ratio when the dose is
+  // plausible and recent, else the fixed target, saying why.
+  {
+    Config c; c.target_mg = 36000;
+    const uint32_t t0 = 1000000;
+    Dose d; d.have = true; d.mg = 18200; d.at_ms = t0 - 60000;
+    // No ratio: the fixed target, nothing about the dose.
+    Resolved r = resolve(c, 0, d, t0);
+    assert(r.source == Source::FIXED && r.cfg.target_mg == 36000 && !r.dose_used && r.ratio_pm == 0);
+    // 18.2 g x 2.0 = 36.4 g; drip and lag carried.
+    r = resolve(c, 2000, d, t0);
+    assert(r.source == Source::RATIO && r.cfg.target_mg == 36400 && r.dose_used && r.dose_mg == 18200);
+    assert(r.cfg.drip_mg == c.drip_mg && r.cfg.lag_ms == c.lag_ms && r.ratio_pm == 2000);
+    // Rounded to the milligram: 18.333 g x 2.5 = 45.8325 g.
+    d.mg = 18333;
+    assert(resolve(c, 2500, d, t0).cfg.target_mg == 45833);
+    d.mg = 18200;
+    // Target off: a ratio does nothing, says nothing.
+    Config off;
+    r = resolve(off, 2000, d, t0);
+    assert(r.source == Source::FIXED && r.cfg.target_mg == 0 && !r.dose_used && r.ratio_pm == 0);
+    // No dose, too old, from the future, or not a dose: the fixed target.
+    Dose none;
+    assert(resolve(c, 2000, none, t0).source == Source::FALLBACK_DOSE);
+    Dose old = d; old.at_ms = t0 - DOSE_MAX_AGE_MS;
+    assert(resolve(c, 2000, old, t0).source == Source::RATIO);       // exactly 10 min: still a dose
+    old.at_ms = t0 - DOSE_MAX_AGE_MS - 1;
+    r = resolve(c, 2000, old, t0);
+    assert(r.source == Source::FALLBACK_DOSE && r.cfg.target_mg == 36000 && !r.dose_used);
+    Dose late = d; late.at_ms = t0 + 1;
+    assert(resolve(c, 2000, late, t0).source == Source::FALLBACK_DOSE);
+    Dose small = d; small.mg = DOSE_MIN_MG - 1;
+    assert(resolve(c, 2000, small, t0).source == Source::FALLBACK_DOSE);
+    Dose big = d; big.mg = DOSE_MAX_MG + 1;
+    assert(resolve(c, 2000, big, t0).source == Source::FALLBACK_DOSE);
+    // Across the millis() wrap.
+    Dose wrap = d; wrap.at_ms = 0xFFFFFFFFu - 1000;
+    assert(resolve(c, 2000, wrap, 5000).source == Source::RATIO);
+    // Out of the range: the fixed target, the dose recorded.
+    Dose lo = d; lo.mg = 12000;                 // 12 g x 2 = 24 g < 25 g
+    r = resolve(c, 2000, lo, t0);
+    assert(r.source == Source::FALLBACK_RANGE && r.cfg.target_mg == 36000 && r.dose_used && r.dose_mg == 12000);
+    Dose hi = d; hi.mg = 20001;                 // x 2.5 = 50.0025 g > 50 g
+    assert(resolve(c, 2500, hi, t0).source == Source::FALLBACK_RANGE);
+    hi.mg = 20000;                              // exactly 50 g
+    assert(resolve(c, 2500, hi, t0).source == Source::RATIO);
+    // A ratio out of range is no ratio.
+    assert(resolve(c, 999, d, t0).source == Source::FIXED);
+    assert(resolve(c, 4001, d, t0).source == Source::FIXED);
+    assert(ratioSane(0) && ratioSane(1000) && ratioSane(4000) && !ratioSane(999) && !ratioSane(4001));
+    // Any product in the range passes configSane with the largest drip and
+    // lag it allows (the static_assert beside RATIO_TARGET_MIN_MG).
+    Config lagged = c; lagged.lag_ms = 2000; lagged.drip_mg = 5000;
+    Dose mid = d; mid.mg = 12500;                // x 2 = 25 g
+    assert(resolve(lagged, 2000, mid, t0).source == Source::RATIO);
+  }
+  printf("23. ratio target OK\n");
+
   printf("stop_at_weight_test: all OK\n");
   return 0;
 }

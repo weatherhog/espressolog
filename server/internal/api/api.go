@@ -6,8 +6,10 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -33,6 +35,7 @@ const maxRecordBytes = 64 << 10 // header + 2048 samples is ~20 KB; 64 KB is gen
 const IngestMarker = "X-Espressolog-Ingest"
 
 func New(st *store.Store, hub *live.Hub) http.Handler {
+	hub.SetDeviceConfig(func() ([]byte, error) { return deviceConfig(st) })
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /api/v1/ingest", ingest(st, hub))
 	mux.HandleFunc("GET /api/v1/live", hub.BrowserHandler())
@@ -43,9 +46,9 @@ func New(st *store.Store, hub *live.Hub) http.Handler {
 	mux.HandleFunc("DELETE /api/v1/shots/{id}", deleteShot(st))
 	mux.HandleFunc("POST /api/v1/shots/{id}/tasting", postTasting(st))
 	mux.HandleFunc("GET /api/v1/beans", listBeans(st))
-	mux.HandleFunc("POST /api/v1/beans", postBean(st))
-	mux.HandleFunc("PATCH /api/v1/beans/{id}", patchBean(st))
-	mux.HandleFunc("POST /api/v1/beans/{id}/load", loadBean(st))
+	mux.HandleFunc("POST /api/v1/beans", postBean(st, hub))
+	mux.HandleFunc("PATCH /api/v1/beans/{id}", patchBean(st, hub))
+	mux.HandleFunc("POST /api/v1/beans/{id}/load", loadBean(st, hub))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		if err := st.Healthy(); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -283,10 +286,47 @@ func listBeans(st *store.Store) http.HandlerFunc {
 	}
 }
 
-func postBean(st *store.Store) http.HandlerFunc {
+// RatioMin / RatioMax bound bean.ratio: what the board accepts
+// (firmware stop_at_weight.h, RATIO_MIN_PM / RATIO_MAX_PM) and what
+// migration 019's CHECK allows.
+const (
+	RatioMin = 1.0
+	RatioMax = 4.0
+)
+
+// checkRatio refuses a bean's ratio that is neither null nor a number in
+// [RatioMin, RatioMax], with a 400 rather than the CHECK's 500.
+func checkRatio(w http.ResponseWriter, fields map[string]any) bool {
+	v, present := fields["ratio"]
+	if !present || v == nil {
+		return true
+	}
+	if f, ok := v.(float64); ok && f >= RatioMin && f <= RatioMax {
+		return true
+	}
+	http.Error(w, fmt.Sprintf("ratio must be null or a number from %g to %g", RatioMin, RatioMax), http.StatusBadRequest)
+	return false
+}
+
+// deviceConfig is the frame the board is sent on the live socket:
+// the loaded bag's brew ratio in thousandths, 0 = none (the board then
+// stops at its fixed target). The board range-checks it again.
+func deviceConfig(st *store.Store) ([]byte, error) {
+	ratio, ok, err := st.LoadedRatio()
+	if err != nil {
+		return nil, err
+	}
+	pm := 0
+	if ok {
+		pm = int(math.Round(ratio * 1000))
+	}
+	return json.Marshal(map[string]any{"ev": "config", "ratio_pm": pm})
+}
+
+func postBean(st *store.Store, hub *live.Hub) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		fields, ok := readJSONBody(w, r)
-		if !ok {
+		if !ok || !checkRatio(w, fields) {
 			return
 		}
 		id, err := st.InsertBean(fields)
@@ -294,6 +334,7 @@ func postBean(st *store.Store) http.HandlerFunc {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
+		hub.NotifyDevices()
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusCreated)
 		json.NewEncoder(w).Encode(map[string]any{"id": id})
@@ -302,7 +343,7 @@ func postBean(st *store.Store) http.HandlerFunc {
 
 // Marks a bag as the one in the hopper. Ingest attributes it to every shot
 // that follows, which is what lets a shot be pulled and simply left alone.
-func loadBean(st *store.Store) http.HandlerFunc {
+func loadBean(st *store.Store, hub *live.Hub) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id, ok := pathID(w, r)
 		if !ok {
@@ -319,18 +360,19 @@ func loadBean(st *store.Store) http.HandlerFunc {
 			http.Error(w, err.Error(), code)
 			return
 		}
+		hub.NotifyDevices()
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
 
-func patchBean(st *store.Store) http.HandlerFunc {
+func patchBean(st *store.Store, hub *live.Hub) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id, ok := pathID(w, r)
 		if !ok {
 			return
 		}
 		fields, ok := readJSONBody(w, r)
-		if !ok {
+		if !ok || !checkRatio(w, fields) {
 			return
 		}
 		if err := st.UpdateBean(id, fields); err != nil {
@@ -341,6 +383,7 @@ func patchBean(st *store.Store) http.HandlerFunc {
 			http.Error(w, err.Error(), code)
 			return
 		}
+		hub.NotifyDevices()
 		w.WriteHeader(http.StatusNoContent)
 	}
 }

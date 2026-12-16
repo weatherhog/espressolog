@@ -671,7 +671,8 @@ logger only stops it. 1Cup is never pressed: it is used for backflush
 cleaning, JP1 is open, and a fault on that line would latch and disable
 the 2Cup stop. (Firmware 0.19.0 and 0.19.1 stopped 1Cup instead.) `target
 off` turns it off; `target drip <g>` and `target lag <ms>` tune it;
-`target` and `status` show it, with whether a press could go ahead now.
+`target ratio <r>` takes the target from a brew ratio (below, "A target
+from a brew ratio"); `target` and `status` show it, with whether a press could go ahead now.
 The settings are saved, and refused while a shot or the pump runs (a
 flash write, invariant 2). **A saved target presses 2Cup on every 2Cup
 shot, for anyone who uses the machine.** The stop press is a `press`: the
@@ -840,8 +841,44 @@ latched until reboot.
   read 10.4 s of a 60 s program. 40.0 g final: 4.0 g over the target,
   6.5 g into the cup after the press weight (shot 346 gained about 5.7 g
   after its hand stop at a similar flow).
-- Not built: a target from a ratio (dose × ratio, e.g. 18 g in, 1:2,
-  36 g out), from the dose weighed before the shot.
+
+### A target from a brew ratio
+
+From firmware 0.22.0 a shot's target can be the dose times the bag's
+brew ratio: 18.2 g in at 1:2 stops at 36.4 g. The code is
+`saw::resolve` in `firmware/src/stop_at_weight.h`.
+
+- **The ratio belongs to the bag.** `bean.ratio` (yield over dose, 1 to
+  4) is set in the web app. The server sends the loaded bag's ratio to
+  the board on the live socket, `{"ev":"config","ratio_pm":2000}`, when
+  the board connects and whenever a bag is loaded or edited; 0 means the
+  loaded bag has none. The board saves it like `target` (a flash write,
+  so only when no shot or pump runs) and keeps using it while the server
+  is away. `target ratio <r>` and `target ratio off` set it by hand, until
+  the server next sends one.
+- **The dose is the board's own reading.** The latest weighing on the
+  dose scale (the scale bound to the dose role) of 12 to 24 g, completed
+  at most 10 min before first drip. Each dose serves one shot. A weighing
+  on the cup scale never counts, so a cup set down is not taken for a
+  dose. The server still attributes the shot's dose itself afterwards.
+- **The board computes the target at first drip,** so the stop never
+  waits on the network. The product must lie between 25 and 50 g; every
+  product in that range passes the `target` checks with any `drip` and
+  `lag` they allow.
+- **The fixed `target` is the fallback** (36 g on this machine, the
+  owner's choice): with a ratio saved and no usable dose, or a product
+  out of range, the shot stops at the fixed target, and the serial log
+  says why. With the 2Cup program at the machine's maximum, a shot the
+  logger does not stop runs on, which is why there is always a fallback.
+- **A ratio never turns the stop on.** With `target off` it does nothing,
+  and it changes only the weight the stop press aims at, never whether
+  the press may fire (the rules above all still apply).
+- The record says which it was, with the ratio and the dose (format v8,
+  [record format](record-format.md), "Stop at a target weight"). Records
+  before 0.22.0 do not.
+- A ratio pushed from the server is an input from the network to the
+  board's stop weight, within 25 to 50 g. The service assumes a trusted
+  network ([architecture](architecture.md)).
 
 ### Testing it on the machine
 

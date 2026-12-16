@@ -2,6 +2,7 @@ package store
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 )
@@ -30,7 +31,7 @@ var beanFields = map[string]bool{
 	"varietal": true, "altitude": true, "process": true, "roast_level": true, "roast_date": true,
 	"bag_size_g": true, "price_cents": true, "currency": true, "opened_at": true,
 	"frozen_at": true, "dose_count": true, "portion_target_g": true,
-	"finished_at": true, "url": true, "notes": true,
+	"finished_at": true, "url": true, "notes": true, "ratio": true,
 }
 
 func filterFields(fields map[string]any, allowed map[string]bool) (cols []string, vals []any) {
@@ -61,6 +62,24 @@ func (s *Store) LoadBean(id int64) error {
 		return fmt.Errorf("%w: %d", ErrNotFound, id)
 	}
 	return nil
+}
+
+// LoadedRatio is the brew ratio of the bag in the hopper (the newest
+// loaded_at, as ingest attributes shots): ok false when no bag is loaded
+// or it has no ratio.
+func (s *Store) LoadedRatio() (ratio float64, ok bool, err error) {
+	var r sql.NullFloat64
+	err = s.db.QueryRow(`SELECT ratio FROM bean
+	                      WHERE loaded_at IS NOT NULL AND loaded_at <= ?
+	                      ORDER BY loaded_at DESC, id DESC LIMIT 1`,
+		time.Now().UTC().Format(time.RFC3339)).Scan(&r)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, false, nil
+	}
+	if err != nil {
+		return 0, false, err
+	}
+	return r.Float64, r.Valid, nil
 }
 
 // UpdateShot patches user-entered columns on one shot. A manual dose entry

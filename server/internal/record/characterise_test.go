@@ -134,8 +134,8 @@ func TestDecodeIsUnchanged(t *testing.T) {
 
 	// Versions this server does not know. Written as numbers, not
 	// FormatVersion, so that a format bump adds cases and renames none; a
-	// number that becomes known (7, with format v7) leaves the list.
-	for _, v := range []uint8{0, 8, maxPlausibleFormat, maxPlausibleFormat + 1, 200} {
+	// number that becomes known (8, with format v8) leaves the list.
+	for _, v := range []uint8{0, 9, maxPlausibleFormat, maxPlausibleFormat + 1, 200} {
 		raw := patterned(6, 2, 0)
 		raw[4] = v
 		seal(raw, headerLenV6)

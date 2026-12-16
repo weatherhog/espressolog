@@ -250,3 +250,61 @@ func TestSuccessfulIngestCarriesTheMarker(t *testing.T) {
 		t.Errorf("a duplicate 200 did not carry %s", IngestMarker)
 	}
 }
+
+// A bean's ratio is null or 1 to 4, refused with a 400 otherwise, and the
+// device's config carries the loaded bag's ratio in thousandths.
+func TestBeanRatioIsCheckedAndSentToTheDevice(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"), espressolog.Migrations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	h := New(st, live.New(""))
+	config := func() string {
+		t.Helper()
+		b, err := deviceConfig(st)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	for _, body := range []string{
+		`{"roaster":"r","name":"n","ratio":5}`,
+		`{"roaster":"r","name":"n","ratio":0.5}`,
+		`{"roaster":"r","name":"n","ratio":"2"}`,
+	} {
+		if w := do(t, h, "POST", "/api/v1/beans", []byte(body)); w.Code != http.StatusBadRequest {
+			t.Errorf("%s: %d, want 400", body, w.Code)
+		}
+	}
+	if got := config(); got != `{"ev":"config","ratio_pm":0}` {
+		t.Errorf("no bag: %s", got)
+	}
+	if w := do(t, h, "POST", "/api/v1/beans", []byte(`{"roaster":"r","name":"n","ratio":2}`)); w.Code != http.StatusCreated {
+		t.Fatalf("post: %d %s", w.Code, w.Body.String())
+	}
+	if got := config(); got != `{"ev":"config","ratio_pm":0}` {
+		t.Errorf("not loaded: %s", got)
+	}
+	if w := do(t, h, "POST", "/api/v1/beans/1/load", nil); w.Code != http.StatusNoContent {
+		t.Fatalf("load: %d", w.Code)
+	}
+	if got := config(); got != `{"ev":"config","ratio_pm":2000}` {
+		t.Errorf("loaded 1:2: %s", got)
+	}
+	if w := do(t, h, "PATCH", "/api/v1/beans/1", []byte(`{"ratio":2.25}`)); w.Code != http.StatusNoContent {
+		t.Fatalf("patch: %d", w.Code)
+	}
+	if got := config(); got != `{"ev":"config","ratio_pm":2250}` {
+		t.Errorf("1:2.25: %s", got)
+	}
+	if w := do(t, h, "PATCH", "/api/v1/beans/1", []byte(`{"ratio":4.5}`)); w.Code != http.StatusBadRequest {
+		t.Errorf("patch 4.5: %d, want 400", w.Code)
+	}
+	if w := do(t, h, "PATCH", "/api/v1/beans/1", []byte(`{"ratio":null}`)); w.Code != http.StatusNoContent {
+		t.Fatalf("patch null: %d", w.Code)
+	}
+	if got := config(); got != `{"ev":"config","ratio_pm":0}` {
+		t.Errorf("ratio cleared: %s", got)
+	}
+}

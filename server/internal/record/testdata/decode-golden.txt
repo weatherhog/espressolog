@@ -39,6 +39,9 @@ TargetDripMg 0
 TargetOutcome 0
 TargetPressMs 4294967295
 TargetYieldMg -2147483648
+TargetSource 0
+TargetRatioPm 0
+TargetDoseMg -2147483648
 GramsMg -1297374051
 StableMs 3469197497
 SampleCount 3
@@ -89,6 +92,9 @@ TargetDripMg 0
 TargetOutcome 0
 TargetPressMs 4294967295
 TargetYieldMg -2147483648
+TargetSource 0
+TargetRatioPm 0
+TargetDoseMg -2147483648
 GramsMg -1297374051
 StableMs 3469197497
 SampleCount 0
@@ -136,6 +142,9 @@ TargetDripMg 0
 TargetOutcome 0
 TargetPressMs 4294967295
 TargetYieldMg -2147483648
+TargetSource 0
+TargetRatioPm 0
+TargetDoseMg -2147483648
 GramsMg -1297374051
 StableMs 3469197497
 SampleCount 1
@@ -196,6 +205,9 @@ TargetDripMg 0
 TargetOutcome 0
 TargetPressMs 4294967295
 TargetYieldMg -2147483648
+TargetSource 0
+TargetRatioPm 0
+TargetDoseMg -2147483648
 GramsMg -808926790
 StableMs 3957644758
 SampleCount 3
@@ -246,6 +258,9 @@ TargetDripMg 0
 TargetOutcome 0
 TargetPressMs 4294967295
 TargetYieldMg -2147483648
+TargetSource 0
+TargetRatioPm 0
+TargetDoseMg -2147483648
 GramsMg -808926790
 StableMs 3957644758
 SampleCount 0
@@ -293,6 +308,9 @@ TargetDripMg 0
 TargetOutcome 0
 TargetPressMs 4294967295
 TargetYieldMg -2147483648
+TargetSource 0
+TargetRatioPm 0
+TargetDoseMg -2147483648
 GramsMg -808926790
 StableMs 3957644758
 SampleCount 1
@@ -353,6 +371,9 @@ TargetDripMg 0
 TargetOutcome 0
 TargetPressMs 4294967295
 TargetYieldMg -2147483648
+TargetSource 0
+TargetRatioPm 0
+TargetDoseMg -2147483648
 GramsMg -202578466
 StableMs 252183034
 SampleCount 3
@@ -403,6 +424,9 @@ TargetDripMg 0
 TargetOutcome 0
 TargetPressMs 4294967295
 TargetYieldMg -2147483648
+TargetSource 0
+TargetRatioPm 0
+TargetDoseMg -2147483648
 GramsMg -202578466
 StableMs 252183034
 SampleCount 0
@@ -450,6 +474,9 @@ TargetDripMg 0
 TargetOutcome 0
 TargetPressMs 4294967295
 TargetYieldMg -2147483648
+TargetSource 0
+TargetRatioPm 0
+TargetDoseMg -2147483648
 GramsMg -202578466
 StableMs 252183034
 SampleCount 1
@@ -510,6 +537,9 @@ TargetDripMg 0
 TargetOutcome 0
 TargetPressMs 4294967295
 TargetYieldMg -2147483648
+TargetSource 0
+TargetRatioPm 0
+TargetDoseMg -2147483648
 GramsMg 386926850
 StableMs 858531102
 SampleCount 3
@@ -561,6 +591,9 @@ TargetDripMg 0
 TargetOutcome 0
 TargetPressMs 4294967295
 TargetYieldMg -2147483648
+TargetSource 0
+TargetRatioPm 0
+TargetDoseMg -2147483648
 GramsMg 386926850
 StableMs 858531102
 SampleCount 0
@@ -608,6 +641,9 @@ TargetDripMg 0
 TargetOutcome 0
 TargetPressMs 4294967295
 TargetYieldMg -2147483648
+TargetSource 0
+TargetRatioPm 0
+TargetDoseMg -2147483648
 GramsMg 386926850
 StableMs 858531102
 SampleCount 1
@@ -668,6 +704,9 @@ TargetDripMg 0
 TargetOutcome 0
 TargetPressMs 4294967295
 TargetYieldMg -2147483648
+TargetSource 0
+TargetRatioPm 0
+TargetDoseMg -2147483648
 GramsMg 386926850
 StableMs 858531102
 SampleCount 2
@@ -718,6 +757,9 @@ TargetDripMg 0
 TargetOutcome 0
 TargetPressMs 4294967295
 TargetYieldMg -2147483648
+TargetSource 0
+TargetRatioPm 0
+TargetDoseMg -2147483648
 GramsMg 386926850
 StableMs 858531102
 SampleCount 1
@@ -786,6 +828,9 @@ TargetDripMg 0
 TargetOutcome 0
 TargetPressMs 4294967295
 TargetYieldMg -2147483648
+TargetSource 0
+TargetRatioPm 0
+TargetDoseMg -2147483648
 GramsMg 639571985
 StableMs 1111176237
 SampleCount 3
@@ -837,6 +882,9 @@ TargetDripMg 0
 TargetOutcome 0
 TargetPressMs 4294967295
 TargetYieldMg -2147483648
+TargetSource 0
+TargetRatioPm 0
+TargetDoseMg -2147483648
 GramsMg 639571985
 StableMs 1111176237
 SampleCount 0
@@ -884,6 +932,9 @@ TargetDripMg 0
 TargetOutcome 0
 TargetPressMs 4294967295
 TargetYieldMg -2147483648
+TargetSource 0
+TargetRatioPm 0
+TargetDoseMg -2147483648
 GramsMg 639571985
 StableMs 1111176237
 SampleCount 1
@@ -944,6 +995,9 @@ TargetDripMg 0
 TargetOutcome 0
 TargetPressMs 4294967295
 TargetYieldMg -2147483648
+TargetSource 0
+TargetRatioPm 0
+TargetDoseMg -2147483648
 GramsMg 639571985
 StableMs 1111176237
 SampleCount 2
@@ -994,6 +1048,9 @@ TargetDripMg 0
 TargetOutcome 0
 TargetPressMs 4294967295
 TargetYieldMg -2147483648
+TargetSource 0
+TargetRatioPm 0
+TargetDoseMg -2147483648
 GramsMg 639571985
 StableMs 1111176237
 SampleCount 1
@@ -1062,6 +1119,9 @@ TargetDripMg 0
 TargetOutcome 0
 TargetPressMs 4294967295
 TargetYieldMg -2147483648
+TargetSource 0
+TargetRatioPm 0
+TargetDoseMg -2147483648
 GramsMg 1717524561
 StableMs 2189128813
 SampleCount 3
@@ -1113,6 +1173,9 @@ TargetDripMg 0
 TargetOutcome 0
 TargetPressMs 4294967295
 TargetYieldMg -2147483648
+TargetSource 0
+TargetRatioPm 0
+TargetDoseMg -2147483648
 GramsMg 1717524561
 StableMs 2189128813
 SampleCount 0
@@ -1160,6 +1223,9 @@ TargetDripMg 0
 TargetOutcome 0
 TargetPressMs 4294967295
 TargetYieldMg -2147483648
+TargetSource 0
+TargetRatioPm 0
+TargetDoseMg -2147483648
 GramsMg 1717524561
 StableMs 2189128813
 SampleCount 1
@@ -1220,6 +1286,9 @@ TargetDripMg 0
 TargetOutcome 0
 TargetPressMs 4294967295
 TargetYieldMg -2147483648
+TargetSource 0
+TargetRatioPm 0
+TargetDoseMg -2147483648
 GramsMg 1717524561
 StableMs 2189128813
 SampleCount 2
@@ -1270,6 +1339,9 @@ TargetDripMg 0
 TargetOutcome 0
 TargetPressMs 4294967295
 TargetYieldMg -2147483648
+TargetSource 0
+TargetRatioPm 0
+TargetDoseMg -2147483648
 GramsMg 1717524561
 StableMs 2189128813
 SampleCount 1
@@ -1338,6 +1410,9 @@ TargetDripMg 33660
 TargetOutcome 138
 TargetPressMs 2795477137
 TargetYieldMg -1027885907
+TargetSource 0
+TargetRatioPm 0
+TargetDoseMg -2147483648
 GramsMg -556281655
 StableMs 4210289893
 SampleCount 3
@@ -1389,6 +1464,9 @@ TargetDripMg 33660
 TargetOutcome 138
 TargetPressMs 2795477137
 TargetYieldMg -1027885907
+TargetSource 0
+TargetRatioPm 0
+TargetDoseMg -2147483648
 GramsMg -556281655
 StableMs 4210289893
 SampleCount 0
@@ -1436,6 +1514,9 @@ TargetDripMg 33660
 TargetOutcome 138
 TargetPressMs 2795477137
 TargetYieldMg -1027885907
+TargetSource 0
+TargetRatioPm 0
+TargetDoseMg -2147483648
 GramsMg -556281655
 StableMs 4210289893
 SampleCount 1
@@ -1496,6 +1577,9 @@ TargetDripMg 33660
 TargetOutcome 138
 TargetPressMs 2795477137
 TargetYieldMg -1027885907
+TargetSource 0
+TargetRatioPm 0
+TargetDoseMg -2147483648
 GramsMg -556281655
 StableMs 4210289893
 SampleCount 2
@@ -1546,6 +1630,9 @@ TargetDripMg 33660
 TargetOutcome 138
 TargetPressMs 2795477137
 TargetYieldMg -1027885907
+TargetSource 0
+TargetRatioPm 0
+TargetDoseMg -2147483648
 GramsMg -556281655
 StableMs 4210289893
 SampleCount 1
@@ -1573,6 +1660,297 @@ PrePulseMs nil=false len=256
 error: pre_pulse_count 300 exceeds 256 (newer format: false)
 == v7, 300 pulse offsets in a record sized for 256
 error: pre_pulse_count 300 exceeds 256 (newer format: false)
+== v8, 3 samples (and 7 pulse offsets from v4)
+Magic 1280332613
+FormatVersion 8
+RecordType 1
+HeaderLen 158
+BootID 1481722435
+Seq 1953326687
+StartedAtUnixMs 12440523919483044475
+StartedAtMillis 3368139443
+TzOffsetMin -10545
+TimeValid 221
+ScaleRole 228
+ScaleMac [235 242 249 0 7 14]
+Flags 21
+DetectorVersion [28 35 42 49 56 63 70 77]
+FirmwareVersion [84 91 98 105 112 119 126 133 140 147 154 161 168 175 182 189]
+StopMs 3654470596
+YieldAtStopMg -168892448
+YieldFinalMg 285869052
+SettleOffsetMg 757473048
+PeakFlowMgps 1229077300
+MeanFlowMgps 1700681552
+FlowWinStartMs 2172285804
+FlowWinEndMs 2643890056
+BoilerTempStartDc -21596
+MachineTimerDl 47538
+PumpLine 192
+PumpLeadMs 3704999623
+PrePulseTotal 60131
+PrePulseFlags 241
+PrePulseCount 7
+SetpointDc 3334
+MachineOnMs 690101012
+MachineOnFlags 48
+PumpIdleMs 1279606327
+TargetMg 1751210579
+TargetLagMs 30319
+TargetDripMg 33917
+TargetOutcome 139
+TargetPressMs 2812320146
+TargetYieldMg -1011042898
+TargetSource 202
+TargetRatioPm 55505
+TargetDoseMg -185735457
+GramsMg 269026043
+StableMs 740630039
+SampleCount 3
+Crc32 2355472617
+Samples nil=false len=3
+  {TMs:25693 WeightMg:-2139524501 InletPulses:36487 TempDc:-25451}
+  {TMs:43683 WeightMg:-960513871 InletPulses:54477 TempDc:-7461}
+  {TMs:61673 WeightMg:201719543 InletPulses:6675 TempDc:10273}
+PrePulseMs nil=false len=7
+  [13871 17469 21067 24665 28263 31861 35459]
+== v8, no samples, no pulse offsets
+Magic 1280332613
+FormatVersion 8
+RecordType 1
+HeaderLen 158
+BootID 1481722435
+Seq 1953326687
+StartedAtUnixMs 12440523919483044475
+StartedAtMillis 3368139443
+TzOffsetMin -10545
+TimeValid 221
+ScaleRole 228
+ScaleMac [235 242 249 0 7 14]
+Flags 21
+DetectorVersion [28 35 42 49 56 63 70 77]
+FirmwareVersion [84 91 98 105 112 119 126 133 140 147 154 161 168 175 182 189]
+StopMs 3654470596
+YieldAtStopMg -168892448
+YieldFinalMg 285869052
+SettleOffsetMg 757473048
+PeakFlowMgps 1229077300
+MeanFlowMgps 1700681552
+FlowWinStartMs 2172285804
+FlowWinEndMs 2643890056
+BoilerTempStartDc -21596
+MachineTimerDl 47538
+PumpLine 192
+PumpLeadMs 3704999623
+PrePulseTotal 60131
+PrePulseFlags 241
+PrePulseCount 0
+SetpointDc 3334
+MachineOnMs 690101012
+MachineOnFlags 48
+PumpIdleMs 1279606327
+TargetMg 1751210579
+TargetLagMs 30319
+TargetDripMg 33917
+TargetOutcome 139
+TargetPressMs 2812320146
+TargetYieldMg -1011042898
+TargetSource 202
+TargetRatioPm 55505
+TargetDoseMg -185735457
+GramsMg 269026043
+StableMs 740630039
+SampleCount 0
+Crc32 3521474508
+Samples nil=false len=0
+PrePulseMs nil=true len=0
+== v8, a weighing
+Magic 1280332613
+FormatVersion 8
+RecordType 2
+HeaderLen 158
+BootID 1481722435
+Seq 1953326687
+StartedAtUnixMs 12440523919483044475
+StartedAtMillis 3368139443
+TzOffsetMin -10545
+TimeValid 221
+ScaleRole 228
+ScaleMac [235 242 249 0 7 14]
+Flags 21
+DetectorVersion [28 35 42 49 56 63 70 77]
+FirmwareVersion [84 91 98 105 112 119 126 133 140 147 154 161 168 175 182 189]
+StopMs 3654470596
+YieldAtStopMg -168892448
+YieldFinalMg 285869052
+SettleOffsetMg 757473048
+PeakFlowMgps 1229077300
+MeanFlowMgps 1700681552
+FlowWinStartMs 2172285804
+FlowWinEndMs 2643890056
+BoilerTempStartDc -21596
+MachineTimerDl 47538
+PumpLine 192
+PumpLeadMs 3704999623
+PrePulseTotal 60131
+PrePulseFlags 241
+PrePulseCount 0
+SetpointDc 3334
+MachineOnMs 690101012
+MachineOnFlags 48
+PumpIdleMs 1279606327
+TargetMg 1751210579
+TargetLagMs 30319
+TargetDripMg 33917
+TargetOutcome 139
+TargetPressMs 2812320146
+TargetYieldMg -1011042898
+TargetSource 202
+TargetRatioPm 55505
+TargetDoseMg -185735457
+GramsMg 269026043
+StableMs 740630039
+SampleCount 1
+Crc32 4073182894
+Samples nil=false len=1
+  {TMs:25693 WeightMg:-2139524501 InletPulses:36487 TempDc:-25451}
+PrePulseMs nil=true len=0
+== v8 cut inside the header
+error: record too short for v8: 157 bytes (newer format: false)
+== v8 one byte short
+error: length mismatch: 207 bytes for 3 samples and 7 pulse offsets (want 208) (newer format: false)
+== v8 ten trailing bytes
+error: length mismatch: 218 bytes for 3 samples and 7 pulse offsets (want 208) (newer format: false)
+== v8 last byte flipped
+error: crc mismatch: got a1674764 want 8c65a8e9 (newer format: false)
+== v8 header_len wrong
+error: unexpected header length 159 for v8 (newer format: false)
+== v8 header_len wrong and one byte short
+error: unexpected header length 159 for v8 (newer format: false)
+== v8, 5 pulse offsets (a full group)
+Magic 1280332613
+FormatVersion 8
+RecordType 1
+HeaderLen 158
+BootID 1481722435
+Seq 1953326687
+StartedAtUnixMs 12440523919483044475
+StartedAtMillis 3368139443
+TzOffsetMin -10545
+TimeValid 221
+ScaleRole 228
+ScaleMac [235 242 249 0 7 14]
+Flags 21
+DetectorVersion [28 35 42 49 56 63 70 77]
+FirmwareVersion [84 91 98 105 112 119 126 133 140 147 154 161 168 175 182 189]
+StopMs 3654470596
+YieldAtStopMg -168892448
+YieldFinalMg 285869052
+SettleOffsetMg 757473048
+PeakFlowMgps 1229077300
+MeanFlowMgps 1700681552
+FlowWinStartMs 2172285804
+FlowWinEndMs 2643890056
+BoilerTempStartDc -21596
+MachineTimerDl 47538
+PumpLine 192
+PumpLeadMs 3704999623
+PrePulseTotal 60131
+PrePulseFlags 241
+PrePulseCount 5
+SetpointDc 3334
+MachineOnMs 690101012
+MachineOnFlags 48
+PumpIdleMs 1279606327
+TargetMg 1751210579
+TargetLagMs 30319
+TargetDripMg 33917
+TargetOutcome 139
+TargetPressMs 2812320146
+TargetYieldMg -1011042898
+TargetSource 202
+TargetRatioPm 55505
+TargetDoseMg -185735457
+GramsMg 269026043
+StableMs 740630039
+SampleCount 2
+Crc32 577884166
+Samples nil=false len=2
+  {TMs:25693 WeightMg:-2139524501 InletPulses:36487 TempDc:-25451}
+  {TMs:43683 WeightMg:-960513871 InletPulses:54477 TempDc:-7461}
+PrePulseMs nil=false len=5
+  [61673 65271 3077 6675 10273]
+== v8, 256 pulse offsets
+Magic 1280332613
+FormatVersion 8
+RecordType 1
+HeaderLen 158
+BootID 1481722435
+Seq 1953326687
+StartedAtUnixMs 12440523919483044475
+StartedAtMillis 3368139443
+TzOffsetMin -10545
+TimeValid 221
+ScaleRole 228
+ScaleMac [235 242 249 0 7 14]
+Flags 21
+DetectorVersion [28 35 42 49 56 63 70 77]
+FirmwareVersion [84 91 98 105 112 119 126 133 140 147 154 161 168 175 182 189]
+StopMs 3654470596
+YieldAtStopMg -168892448
+YieldFinalMg 285869052
+SettleOffsetMg 757473048
+PeakFlowMgps 1229077300
+MeanFlowMgps 1700681552
+FlowWinStartMs 2172285804
+FlowWinEndMs 2643890056
+BoilerTempStartDc -21596
+MachineTimerDl 47538
+PumpLine 192
+PumpLeadMs 3704999623
+PrePulseTotal 60131
+PrePulseFlags 241
+PrePulseCount 256
+SetpointDc 3334
+MachineOnMs 690101012
+MachineOnFlags 48
+PumpIdleMs 1279606327
+TargetMg 1751210579
+TargetLagMs 30319
+TargetDripMg 33917
+TargetOutcome 139
+TargetPressMs 2812320146
+TargetYieldMg -1011042898
+TargetSource 202
+TargetRatioPm 55505
+TargetDoseMg -185735457
+GramsMg 269026043
+StableMs 740630039
+SampleCount 1
+Crc32 1066736738
+Samples nil=false len=1
+  {TMs:25693 WeightMg:-2139524501 InletPulses:36487 TempDc:-25451}
+PrePulseMs nil=false len=256
+  [43683 47281 50879 54477 58075 61673 65271 3077 6675 10273 13871 17469 21067 24665 28263 31861]
+  [35459 39057 42655 46253 49851 53449 57047 60645 64243 2049 5647 9245 12843 16441 20039 23637]
+  [27235 30833 34431 38029 41627 45225 48823 52421 56019 59617 63215 1277 4619 8217 11815 15413]
+  [19011 22609 26207 29805 33403 37001 40599 44197 47795 51393 54991 58589 62187 249 3591 7189]
+  [10787 14385 17983 21581 25179 28777 32375 35973 39571 43169 46767 50365 53963 57561 61159 64757]
+  [2563 6161 9759 13357 16955 20553 24151 27749 31347 34945 38543 42141 45739 49337 52935 56533]
+  [60131 63729 1791 5133 8731 12329 15927 19525 23123 26721 30319 33917 37515 41113 44711 48309]
+  [51907 55505 59103 62701 763 4105 7703 11301 14899 18497 22095 25693 29291 32889 36487 40085]
+  [43683 47281 50879 54477 58075 61673 65271 3077 6675 10273 13871 17469 21067 24665 28263 31861]
+  [35459 39057 42655 46253 49851 53449 57047 60645 64243 2049 5647 9245 12843 16441 20039 23637]
+  [27235 30833 34431 38029 41627 45225 48823 52421 56019 59617 63215 1277 4619 8217 11815 15413]
+  [19011 22609 26207 29805 33403 37001 40599 44197 47795 51393 54991 58589 62187 249 3591 7189]
+  [10787 14385 17983 21581 25179 28777 32375 35973 39571 43169 46767 50365 53963 57561 61159 64757]
+  [2563 6161 9759 13357 16955 20553 24151 27749 31347 34945 38543 42141 45739 49337 52935 56533]
+  [60131 63729 1791 5133 8731 12329 15927 19525 23123 26721 30319 33917 37515 41113 44711 48309]
+  [51907 55505 59103 62701 763 4105 7703 11301 14899 18497 22095 25693 29291 32889 36487 40085]
+== v8, 257 pulse offsets
+error: pre_pulse_count 300 exceeds 256 (newer format: false)
+== v8, 300 pulse offsets in a record sized for 256
+error: pre_pulse_count 300 exceeds 256 (newer format: false)
 == empty
 error: record too short: 0 bytes (newer format: false)
 == five bytes
@@ -1587,12 +1965,12 @@ error: unsupported format version 0 (newer format: false)
 error: unsupported format version 0 (newer format: false)
 == version 0, seven bytes
 error: unsupported format version 0 (newer format: false)
-== version 8, intact
-error: record format newer than this server: version 8 (newer format: true)
-== version 8, corrupt
-error: unsupported format version 8 (newer format: false)
-== version 8, seven bytes
-error: unsupported format version 8 (newer format: false)
+== version 9, intact
+error: record format newer than this server: version 9 (newer format: true)
+== version 9, corrupt
+error: unsupported format version 9 (newer format: false)
+== version 9, seven bytes
+error: unsupported format version 9 (newer format: false)
 == version 16, intact
 error: record format newer than this server: version 16 (newer format: true)
 == version 16, corrupt
@@ -1612,15 +1990,15 @@ error: unsupported format version 200 (newer format: false)
 == version 200, seven bytes
 error: unsupported format version 200 (newer format: false)
 == newer version, longer header, intact
-error: record format newer than this server: version 8 (newer format: true)
+error: record format newer than this server: version 9 (newer format: true)
 == newer version, header_len below any format's
-error: unsupported format version 8 (newer format: false)
+error: unsupported format version 9 (newer format: false)
 == newer version, not a whole number of samples
-error: unsupported format version 8 (newer format: false)
+error: unsupported format version 9 (newer format: false)
 == newer version, header_len beyond the record
-error: unsupported format version 8 (newer format: false)
+error: unsupported format version 9 (newer format: false)
 == newer version, crc wrong
-error: unsupported format version 8 (newer format: false)
+error: unsupported format version 9 (newer format: false)
 == shot-fw040-timevalid.bin
 Magic 1280332613
 FormatVersion 1
@@ -1662,6 +2040,9 @@ TargetDripMg 0
 TargetOutcome 0
 TargetPressMs 4294967295
 TargetYieldMg -2147483648
+TargetSource 0
+TargetRatioPm 0
+TargetDoseMg -2147483648
 GramsMg 0
 StableMs 0
 SampleCount 220
@@ -1929,6 +2310,9 @@ TargetDripMg 0
 TargetOutcome 0
 TargetPressMs 4294967295
 TargetYieldMg -2147483648
+TargetSource 0
+TargetRatioPm 0
+TargetDoseMg -2147483648
 GramsMg 0
 StableMs 0
 SampleCount 220
@@ -2196,6 +2580,9 @@ TargetDripMg 0
 TargetOutcome 0
 TargetPressMs 4294967295
 TargetYieldMg -2147483648
+TargetSource 0
+TargetRatioPm 0
+TargetDoseMg -2147483648
 GramsMg 0
 StableMs 0
 SampleCount 8
@@ -2252,6 +2639,9 @@ TargetDripMg 0
 TargetOutcome 0
 TargetPressMs 4294967295
 TargetYieldMg -2147483648
+TargetSource 0
+TargetRatioPm 0
+TargetDoseMg -2147483648
 GramsMg 18040
 StableMs 2600
 SampleCount 0

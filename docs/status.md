@@ -20,14 +20,14 @@ In daily use on one machine:
 | Part | State | Tested by |
 |---|---|---|
 | Two Bluetooth scales, shot detection from the weight curve (helped by the machine's timer when the display is tapped), dose attribution | in use; detector version 0a.9 | daily shots; host tests replay stored curves ([shot detection](reference/shot-detection.md)) |
-| Flash spool and upload, nothing lost across a server outage or a reboot between shots | in use; record format v6 on the board, v7 from firmware 0.21.0 | daily shots; [architecture](reference/architecture.md) lists the ways a shot can still be lost |
-| Server, database (17 migrations in use, 018 with firmware 0.21.0), web app with a live view | in use | Go tests, and tests of the web app's time rule and API client; daily use ([overview](overview.md)) |
+| Flash spool and upload, nothing lost across a server outage or a reboot between shots | in use; record format v7 on the board, v8 from firmware 0.22.0 | daily shots; [architecture](reference/architecture.md) lists the ways a shot can still be lost |
+| Server, database (18 migrations in use, 019 with firmware 0.22.0), web app with a live view | in use | Go tests, and tests of the web app's time rule and API client; daily use ([overview](overview.md)) |
 | Display bus: boiler temperature before the pour, the machine's own shot timer, setpoint edits | in use | decoded on captures and on the machine ([display bus](reference/display-bus.md)) |
 | Lever switches: which lever started the pump, time from press to first drip | in use | each direction logged its own name on the machine ([lever switches](reference/switches-j2.md)) |
 | Flowmeter pulses | counted and stored | the counting path counts a known pulse train exactly (`selftest`); a real count can miss pulses when the buffer overflows, unflagged, or include edges that are not flow; it counts both edges of each sensor period, about 1.8 per sensor pulse, and **what a count means in a shot is unresolved**, below |
 | Room temperature and humidity from Home Assistant | in use | Go tests |
 
-The firmware on the board is 0.20.1 (flashed 2026-12-16): the
+The firmware on the board is 0.21.0 (flashed 2026-12-16): the
 shorted-relay limit per line from the presses measured on the machine,
 and `target` stopping 2Cup, the lever in daily use. It counts flow up to 7 g/s (an empty basket's pump
 flow), presses only on a crossing caught within 300 ms and confirmed
@@ -37,11 +37,14 @@ when it has been 3 g past the target for 1.5 s with nothing pending
 stop-by-hand rule on every outcome without a press but a hand press
 (power-switch advice instead when a lever line is held after a press
 fault), and
-re-checks the saved target at boot. Firmware 0.21.0, built and not yet
-flashed, adds record format v7: each shot says what `target` did, and the
-server marks a shot the logger stopped (`stopped_by = 'auto_weight'`). The
-server that decodes v7 must be deployed first. On the machine 0.20.1 has stopped one
-empty-basket run, not yet a coffee shot
+re-checks the saved target at boot. Each shot's record says what
+`target` did (format v7), and the server marks a shot the logger stopped
+(`stopped_by = 'auto_weight'`). Firmware 0.22.0, built and not yet
+flashed, takes the target from the loaded bag's brew ratio times the
+dose weighed on the dose scale, with the fixed target as the fallback,
+and records which (format v8); the server that decodes v8 and sends the
+ratio must be deployed first. On the machine 0.20.0 stopped two coffee
+shots and 0.20.1 one empty-basket run
 ([drive](reference/drive.md#stopping-at-a-target-weight-target)). The 2Cup program is set to the machine's maximum, 60 s
 of free flow, since 2026-12-15, for `target`
 ([switches](reference/switches-j2.md)): a 2Cup shot the logger does not

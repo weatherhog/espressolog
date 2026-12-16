@@ -357,3 +357,54 @@ func TestDeviceReadLimit(t *testing.T) {
 		t.Errorf("journal has %d lines, want the two accepted frames", len(lines))
 	}
 }
+
+// A device is sent its config on connect and again on every NotifyDevices;
+// a config that fails to build is skipped and the connection kept.
+func TestDeviceGetsConfigOnConnectAndOnNotify(t *testing.T) {
+	h, url := serve(t, "")
+	var mu sync.Mutex
+	n := 0
+	h.SetDeviceConfig(func() ([]byte, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		n++
+		if n == 2 {
+			return nil, fmt.Errorf("database away")
+		}
+		return []byte(fmt.Sprintf(`{"ev":"config","n":%d}`, n)), nil
+	})
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	dev := dial(t, ctx, url+"/device")
+	read := func() string {
+		t.Helper()
+		_, data, err := dev.Read(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	if got := read(); got != `{"ev":"config","n":1}` {
+		t.Fatalf("on connect: %s", got)
+	}
+	h.NotifyDevices() // n == 2 fails: nothing sent
+	// Wait for the failed build before the next notify, or the two
+	// coalesce into one.
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		mu.Lock()
+		done := n >= 2
+		mu.Unlock()
+		if done {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the second build never ran")
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+	h.NotifyDevices()
+	if got := read(); got != `{"ev":"config","n":3}` {
+		t.Fatalf("after notify: %s", got)
+	}
+}

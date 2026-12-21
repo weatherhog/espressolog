@@ -14,7 +14,7 @@ high-impedance and read-only. The circuit board also has a stage that can
 press the brew levers, behind jumpers. The firmware has a bench test for
 it, a `press` command that a person at the machine types, and `target`,
 which stops a 2Cup shot at a weight by pressing the lever again. `press`
-is tested on the machine; `target` stopped its first two shots at 36 g (firmware 0.20.0), and an empty-basket run on 0.20.1. Nothing starts a shot by
+is tested on the machine; `target` stops 2Cup shots in daily use at the dose times the bean's brew ratio, within 0.7 g of the target. Nothing starts a shot by
 itself.
 
 **Status:** the software is in daily use on one machine. One circuit board

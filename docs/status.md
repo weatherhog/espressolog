@@ -3,9 +3,8 @@
 What is built, what has been tested and how, what is open, and what comes
 next. As of 2026-12-21.
 
-The project logs, and is starting to stop 2Cup shots at a weight
-(`target` stops them at the dose times the bean's brew ratio, within 0.7 g on
-11 shots, 2026-12-18 to 12-21; `press` works on the machine). The logger records each shot of one
+The project logs, and stops 2Cup shots at a weight (`target`, below;
+`press` works on the machine). The logger records each shot of one
 Ascaso Dream PID: the weight curve from a scale under the cup, the dose from
 a second scale, and what the machine itself reports. Every tap is
 read-only; only the drive stage presses a lever. Fitting it has
@@ -27,6 +26,7 @@ In daily use on one machine:
 | Lever switches: which lever started the pump, time from press to first drip | in use | each direction logged its own name on the machine ([lever switches](reference/switches-j2.md)) |
 | Flowmeter pulses | counted and stored | the counting path counts a known pulse train exactly (`selftest`); a real count can miss pulses when the buffer overflows, unflagged, or include edges that are not flow; it counts both edges of each sensor period, about 1.8 per sensor pulse, and **what a count means in a shot is unresolved**, below |
 | Room temperature and humidity from Home Assistant | in use | Go tests |
+| Stop at a target weight (`target`, 2Cup only), at the dose times the loaded bag's brew ratio | in use; `lag` set to 950 ms on this board | 11 of 11 2Cup shots stopped by the logger, −0.44 to +0.68 g from the target, mean −0.02 g (2026-12-18 to 12-21, [drive](reference/drive.md#stopping-at-a-target-weight-target)) |
 
 The firmware on the board is 0.22.0 (flashed 2026-12-16): the
 shorted-relay limit per line from the presses measured on the machine,
@@ -38,14 +38,11 @@ when it has been 3 g past the target for 1.5 s with nothing pending
 stop-by-hand rule on every outcome without a press but a hand press
 (power-switch advice instead when a lever line is held after a press
 fault), and
-re-checks the saved target at boot. Each shot's record says what
-`target` did (format v7), and the server marks a shot the logger stopped
-(`stopped_by = 'auto_weight'`). The target is the loaded bag's brew
-ratio times the dose weighed on the dose scale, with the fixed target
-as the fallback, and the record says which (format v8). On the machine,
-at `lag` 950 ms, 11 coffee shots stopped by the logger ended between
-0.44 g under and 0.68 g over their target, 0.03 g under on average
-(2026-12-18 to 12-21,
+re-checks the saved target at boot. The target is the loaded bag's
+brew ratio times the dose weighed on the dose scale, with the fixed
+target as the fallback. Each shot's record says what `target` did and
+where the target came from (format v8), and the server marks a shot the
+logger stopped (`stopped_by = 'auto_weight'`,
 [drive](reference/drive.md#stopping-at-a-target-weight-target)). The 2Cup program is set to the machine's maximum, 60 s
 of free flow, since 2026-12-15, for `target`
 ([switches](reference/switches-j2.md)): a 2Cup shot the logger does not
@@ -97,9 +94,7 @@ that each shot arrives.
 
 - Anything that starts a shot by itself. The logger presses a lever only
   for `press`, typed by a person, and to stop a 2Cup shot at a target
-  weight. `press` is tested on the machine; `target` stops 2Cup shots
-  within 0.7 g of a target of about 36 g (11 shots at lag 950 ms, 2026-12-18 to
-  12-21) and stopped an empty-basket run ([press](reference/drive.md#pressing-a-lever-press),
+  weight ([press](reference/drive.md#pressing-a-lever-press),
   [target](reference/drive.md#stopping-at-a-target-weight-target)).
 - MQTT, over-the-air update, authentication.
 - A way to create a grind epoch (after the burrs have been out) other than
@@ -178,14 +173,13 @@ drop the gate, the gate's timing, the readback resistor value
 calibration is worth fitting.
 
 **4. Stop at a target weight**, by pressing the lever a second time.
-Built (`target`, [drive](reference/drive.md#stopping-at-a-target-weight-target)).
-In daily use since 2026-12-16, and from 2026-12-17 (firmware 0.22.0)
-at the dose times the bean's brew ratio. With `lag` at 950 ms, 11 shots ended within
-0.7 g of the target, 0.03 g under on average; the shot-to-shot spread
-(σ about 0.36 g) follows the flow (inferred) and no `lag` setting
-removes it.
-0.20.1 also stopped an empty basket on the machine. `press` is tested on the machine on both lines
-([drive](reference/drive.md#pressing-a-lever-press)). Skipped or accepted before it, by decision:
+Built and in daily use (above, and
+[drive](reference/drive.md#stopping-at-a-target-weight-target)): the
+first stops on 2026-12-16, and since 2026-12-17 at the dose times the
+loaded bag's brew ratio (firmware 0.22.0, flashed 2026-12-16). `press`
+is tested on the machine on both lines
+([drive](reference/drive.md#pressing-a-lever-press)). Skipped or
+accepted before it, by decision:
 
 - an on-machine self-test of the drive stage, which is not built and whose
   present design has known defects ([drive](reference/drive.md#not-built));

@@ -17,14 +17,22 @@ bool BrewGuard::pressGuard(uint8_t line, uint32_t now_ms) const {
 }
 
 void BrewGuard::onFlowPulse(uint32_t at_ms) {
+  if (have_flow && (int32_t)(at_ms - flow_last_ms) < 0) return;
   if (!have_flow || (uint32_t)(at_ms - flow_last_ms) >= FLOW_RECENT_MS)
     flow_run_start_ms = at_ms;
   flow_last_ms = at_ms;
   have_flow = true;
 }
 
+void BrewGuard::onFlowOverflow(uint32_t now_ms) {
+  if (!have_flow) { onFlowPulse(now_ms); return; }
+  if ((int32_t)(now_ms - flow_last_ms) > 0) flow_last_ms = now_ms;
+}
+
 // Like the press timestamps, flow_last_ms is never cleared and re-enters
-// the window once every 49.7 days, for FLOW_RECENT_MS.
+// the window once every 49.7 days, for FLOW_RECENT_MS. The run length
+// wraps the same way: a run unbroken for 49.7 days is believed again for
+// FLOW_RUN_MAX_MS.
 bool BrewGuard::flowRecent(uint32_t now_ms) const {
   return have_flow && (uint32_t)(now_ms - flow_last_ms) < FLOW_RECENT_MS;
 }
@@ -42,8 +50,7 @@ bool BrewGuard::busy(uint32_t now_ms, const Inputs& in) const {
   //    silent proves nothing (tap off, a choked puck), so the branches
   //    below are unchanged. Bounded by FLOW_RUN_MAX_MS, or a floating J4
   //    input would latch busy for ever.
-  if (in.flow_on && flowRecent(now_ms) && !flowIgnored(now_ms)) return true;
-
+  if (in.flow_on && flowBusy(now_ms)) return true;
 
   // 1. A lever held right now. SwitchBank emits an Event only on release,
   //    so during the press itself the pump runs and the event path knows

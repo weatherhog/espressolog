@@ -181,14 +181,14 @@ ARMED most of the day. The brew guard separates "armed and idle" from
 "armed and pumping":
 
 - a pump lever held right now counts as pumping;
-- while the display is being decoded, its timer alone decides for a brew;
+- while the display is being decoded, its timer decides for a brew;
 - while it is not, a 1Cup or 2Cup press counts for 75 s;
 - from firmware 0.23.2, with the flow tap on, a flowmeter pulse in the
-  last 2 s counts, for at most 10 minutes of unbroken counting;
+  last 5 s counts, for at most 10 minutes of unbroken counting;
 - a hot-water press always counts for 75 s, because the display runs no
   timer for it.
 
-With both taps switched off it always says "not running", so rule 2 then
+With all three taps switched off it always says "not running", so rule 2 then
 rests on the detector alone. Its known gaps are in
 [switches](switches-j2.md).
 
@@ -200,7 +200,8 @@ Flash writes that do not wait for quiet:
 - the serial commands marked "no check" in the command table, and `reboot`;
 - the settings write of `display`, `flow` and `switches` given with
   `force` (from firmware 0.23.1). It skips the guard's 75 s window after
-  a lever press and nothing else: it is still refused while pouring or
+  a lever press and, from 0.23.2, its flowmeter signal, and nothing else:
+  it is still refused while pouring or
   settling, while the display shows the shot timer and just after a
   `press`. The window is a guess, and a lever line that chatters would
   renew it for as long as it does (inferred, not seen), so without
@@ -295,10 +296,10 @@ is in use.
 | `tare`, `t` | tare the cup scale | |
 | `raw`, `r` | toggle the raw sample stream (on by default) | |
 | `verbose`, `v` | toggle BLE library log lines | |
-| `display [on\|off [force]]` | J5 display tap | pouring or settling, or the pump seen running; from firmware 0.23.1 also for 75 s after a lever press with nothing showing the pump stopped, unless `force` |
-| `flow [on\|off [force]]` | J4 flowmeter tap | pouring or settling, or the pump seen running; from firmware 0.23.1 also for 75 s after a lever press with nothing showing the pump stopped, unless `force` |
+| `display [on\|off [force]]` | J5 display tap | pouring or settling, or the pump seen running; from firmware 0.23.1 also for 75 s after a lever press with nothing showing the pump stopped and (0.23.2) for 5 s after a flowmeter pulse, unless `force` |
+| `flow [on\|off [force]]` | J4 flowmeter tap | pouring or settling, or the pump seen running; from firmware 0.23.1 also for 75 s after a lever press with nothing showing the pump stopped and (0.23.2) for 5 s after a flowmeter pulse, unless `force` |
 | `flow filter [<us>]` | read or set the glitch filter | setting it while pouring or settling |
-| `switches [on\|off [force]]` | J2 lever tap | pouring or settling, or the pump seen running; from firmware 0.23.1 also for 75 s after a lever press with nothing showing the pump stopped, unless `force` |
+| `switches [on\|off [force]]` | J2 lever tap | pouring or settling, or the pump seen running; from firmware 0.23.1 also for 75 s after a lever press with nothing showing the pump stopped and (0.23.2) for 5 s after a flowmeter pulse, unless `force` |
 | `pins` | print the tap pin levels | |
 | `ntc` | print the J3 NTC tap's voltage on GPIO1, in the millivolts the ADC driver reports, whether recording it is on, and the display line after it. It stores nothing itself. Above 3100 mV (a cold boiler) the line says so. It cannot tell a board without the tap, or without the machine's ground on J4 or J5, from a real reading ([PCB README](../../hardware/pcb/README.md#the-j3-ntc-tap)). | |
 | `ntc on\|off` | record the tap with every shot (format v9): each sample's reading and, when the display tap gave a boiler temperature, the one at the start. Saved, off by default. Switch it on only on a board with the J3 tap fitted: a floating pin reads as a voltage too ([record format](record-format.md#boiler-sensor-ntc_start_mv-ntc_mv)). | pouring, settling or the pump running |

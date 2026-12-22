@@ -85,6 +85,11 @@ int16_t ntcNow();
 bool machineBusy();
 bool pumpSeenRunning();
 bool flowGuardIgnored();
+bool flowGuardBusy();
+void flowGuardForget();
+// Appended to a refusal when the flowmeter is why the guard is busy.
+static const char* const FLOW_BUSY_HINT =
+    ". The flowmeter counted in the last 5 s; if J4 is unplugged it counts by itself: 'flow off force'";
 extern uint32_t flow_last_ms;
 extern PulseLog pulse_log;
 extern bool flow_ever;

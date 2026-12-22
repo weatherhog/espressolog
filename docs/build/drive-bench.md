@@ -150,7 +150,8 @@ loupe before the board goes back.
 Every `drive` summary ends with this reminder, because the board boots with
 whatever was saved. A board back on the machine with both off logs shots
 with no flow count, no boiler temperature and no setpoint, silently — and
-**with the display off the brew guard loses its display-timer branch**, so
+**with the display and the flow tap off the brew guard loses its
+display-timer and flowmeter branches**, so
 a 1Cup or 2Cup shot whose press the poller missed is unguarded and flash
 can be written during it
 ([lever switches](../reference/switches-j2.md#the-brew-guard)).

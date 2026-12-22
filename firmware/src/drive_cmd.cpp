@@ -293,11 +293,11 @@ void runDrive(Stream& out, const String& arg) {
     out.printf("# %s%d of %d runs, no good runs (%u bad)\n", ab, done, n, (unsigned)bad);
   // The sweep needed `display off` and `flow off`, and both are SAVED. A board
   // back on the machine with them off logs no flow, boiler temperature or
-  // setpoint -- and with the display off the brew guard loses its TIMER
-  // branch, so a 1Cup/2Cup shot whose press the poller missed is unguarded
+  // setpoint -- and with both off the brew guard loses its TIMER
+  // and flowmeter branches, so a 1Cup/2Cup shot whose press the poller missed is unguarded
   // and flash can be written mid-shot (invariant 2).
   out.println("# REMINDER: `display on` and `flow on` before this board goes back on the"
-              " machine. Display off also weakens the brew guard: a missed 1Cup/2Cup press"
+              " machine. With both off the brew guard is weakened: a missed 1Cup/2Cup press"
               " goes unguarded (invariant 2).");
   noteLoopBlocked();
 }

@@ -37,17 +37,20 @@ public:
 
   // The flowmeter counted a pulse within this long: the pump runs. Brews,
   // flushes and hot-water draws all move the meter
-  // (docs/reference/flowmeter-j4.md, "What moves the meter"). Sized like
-  // the display's freshness: long against the gap between two pulses of a
-  // slow pour, short against what an upload may wait. Against a blind
-  // basket or a choked puck the pulses can come slower than this (not
-  // measured); the other two signals still apply there.
-  static constexpr uint32_t FLOW_RECENT_MS = 2000;
+  // (docs/reference/flowmeter-j4.md, "What moves the meter"). While the
+  // pump moves water the counts come 40 to 70 ms apart, the blind basket
+  // included (measured, same document). What sizes this is the machine's
+  // own pause in pre-infusion, about 3 s with the pump off and hardly a
+  // count (docs/reference/switches-j2.md, "What ends a cycle"): the guard
+  // must not drop in it. A pump that draws no water counts too slowly for
+  // this (11 counts in 16.7 s seen) and is not covered.
+  static constexpr uint32_t FLOW_RECENT_MS = 5000;
   // The longest unbroken run of pulses that is believed. An input with
-  // nothing plugged into J4 fires for ever; without this bound it would
-  // hold busy for ever. A guess: longer than any draw the tank can feed
-  // has been seen to last, not a measurement. Once a run passes it the
-  // meter is ignored until it has paused for FLOW_RECENT_MS.
+  // nothing plugged into J4 counts for ever, and without a bound it would
+  // hold busy for ever. 10 minutes is a guess, not a measurement: a
+  // hot-water draw is said to stop by itself after a couple of minutes.
+  // A run that passes it is ignored until the meter has paused for
+  // FLOW_RECENT_MS; a real draw that long loses this signal.
   static constexpr uint32_t FLOW_RUN_MAX_MS = 600000;
 
   // Everything main.cpp knows, passed in. Nothing is read from a global.
@@ -68,13 +71,23 @@ public:
 
   // The flowmeter counted a pulse (after the glitch filter), at this time
   // on the millis() base. A pulse more than FLOW_RECENT_MS after the last
-  // one starts a new run.
+  // one starts a new run. A time before the last pulse's is dropped: the
+  // caller builds it from two clocks, and going backwards would read as a
+  // gap of 49 days and restart the run.
   void onFlowPulse(uint32_t at_ms);
+  // The interrupt's ring overflowed: pulses were lost, so the newest one in
+  // it is older than the newest one there was. The meter is counting now,
+  // in the same run -- or a floating input would get a fresh
+  // FLOW_RUN_MAX_MS out of every stall of loop().
+  void onFlowOverflow(uint32_t now_ms);
   // The tap was switched: pulses from before describe another tap state.
   void forgetFlow() { have_flow = false; }
   // The meter is counting and is not believed (FLOW_RUN_MAX_MS), for
   // `status`.
   bool flowIgnored(uint32_t now_ms) const;
+  // The meter is why busy() says yes, or one of the reasons, for `status`
+  // and the refusals.
+  bool flowBusy(uint32_t now_ms) const { return flowRecent(now_ms) && !flowIgnored(now_ms); }
 
   // Const on purpose: asking must not change the answer. A guard cleared
   // as a side effect of one call on a momentary input (a stale display

@@ -314,13 +314,15 @@ Source: `firmware/src/machine_io.{h,cpp}`, `firmware/src/main.cpp`,
   press the poller never confirmed is not counted anywhere. Zero dropped
   does not mean nothing was missed.
 - **A missed press is not invisible for a brew**: the display's timer still
-  shows the pump running. For a hot-water draw nothing else shows it.
+  shows the pump running. For a hot-water draw only the flowmeter does
+  ([the brew guard](#the-brew-guard)).
 - **`switches on` / `switches off`** enable the tap; the setting is stored.
   `switches on` also resets the debounce state and the worst-gap figure,
   and clears the presses remembered for the next shot. To
   attribute a gap figure to a run, issue `switches on` just before and read
   `status` just after. From firmware 0.23.1 both are refused while the
   pump may be running, which includes the 75 s after a hot-water press
+  and, from 0.23.2, the 5 s after a flowmeter pulse
   ([commands](architecture.md#serial-commands)).
 - **What is stored:** presses go to the serial log and the live stream.
   Each shot stores the lever that started its pump and the time from that
@@ -382,13 +384,18 @@ be running, from four things:
 3. **Hot water:** the display does not time it, so a hot-water press always
    counts for `BREW_GUARD_MS` after the press.
 4. **The flowmeter**, from firmware 0.23.2 and with `flow on`: a counted
-   pulse within the last 2 s (`FLOW_RECENT_MS`) means the pump runs,
+   pulse within the last 5 s (`FLOW_RECENT_MS`) means the pump runs,
    whatever started it and however long it lasts. It only adds: a silent
-   meter proves nothing. An unbroken run of pulses longer than 10 minutes
-   (`FLOW_RUN_MAX_MS`, a guess) is not believed until the meter has paused
-   for 2 s, because an input with nothing plugged into J4 counts for
-   ever; `status` says when that is the case. Host-tested; not yet tried
-   on the machine.
+   meter proves nothing. 5 s is sized to hold through the machine's pause
+   in pre-infusion, about 3 s with hardly a count
+   ([what ends a cycle](#what-ends-a-cycle)); while the pump moves water
+   the counts come 40 to 70 ms apart, the blind basket included
+   ([flowmeter](flowmeter-j4.md), measured). An unbroken run of pulses
+   longer than 10 minutes (`FLOW_RUN_MAX_MS`, a guess) is not believed
+   until the meter has paused for 5 s, because an input with nothing
+   plugged into J4 counts for ever; `status` says when the meter holds the
+   guard and when it is being ignored. Host-tested; not yet tried on the
+   machine.
 
 <!-- fact:brew-guard-ms@1 75 s -->
 `BREW_GUARD_MS` is **75 s**: the 2Cup factory default of 60 s plus margin.
@@ -405,9 +412,9 @@ draw.
 
 **Known gaps without the flowmeter signal** (`flow off`, or firmware
 before 0.23.2), all for hot water unless the display is missing too. With
-it, the first three are covered as long as the meter keeps pulsing at
-least every 2 s, which is assumed for a draw and a normal shot and not
-measured against a blind basket or a choked puck:
+it they are covered for as long as water moves through the meter; that
+has not been checked on the machine, and the pulse rate of a hot-water
+draw is not recorded:
 
 - **A brew against a restriction can outlast 75 s.** If a cycle ends on
   a count ([what ends a cycle](#what-ends-a-cycle), inferred), its length
@@ -440,11 +447,21 @@ measured against a blind basket or a choked puck:
   settings are stored). With neither, the guard never reports the pump as
   running. Enable both on a board that is on the machine.
 
-**Still open with the flowmeter signal:** with `flow off` nothing changed;
-a pump that runs with the meter silent for more than 2 s is not seen
-(whether steam moves the meter is not established); and the guard still
-answers from the last poll, so a long blocking call in `loop()` hides the
-first pulses of a draw.
+**Still open with the flowmeter signal:**
+
+- With `flow off` nothing changed, and `flow off` now weakens the guard
+  like `display off` and `switches off` do.
+- A pump that runs without moving water counts too slowly (11 counts in
+  16.7 s, [flowmeter](flowmeter-j4.md)): a dry draw past 75 s is not
+  covered. Whether steam moves the meter is not established.
+- A real draw longer than 10 minutes without a pause loses the signal.
+- A draw that starts while `loop()` is blocked is seen when the block
+  ends, not before.
+- With nothing plugged into J4 and `flow on`, the input counts by itself
+  and holds the guard for up to 10 minutes after each boot or `flow on`:
+  uploads, the clock sync and the server's brew ratio wait, a ninth
+  weighing in that time is dropped, and `ntc` and `target` settings are
+  refused. `flow off force` ends it.
 
 ---
 
@@ -518,8 +535,8 @@ part that comes from the levers.
 - The shortest press the machine latches. A logic analyser on a tap
   junction would measure it.
 - How long a hot-water or steam draw runs before the machine stops it.
-- A brew guard that covers a hot-water draw, and one that cannot fail to
-  arm.
+- Whether the brew guard's flowmeter signal (firmware 0.23.2) covers a
+  hot-water draw and a missed press on the machine: host-tested only.
 - Whether a cycle ends on a count, and whether the machine's count is the
   tap's ([what ends a cycle](#what-ends-a-cycle)).
 - The machine board's pull-down on the lever lines.

@@ -16,7 +16,8 @@ static void runNtc(Stream& out, const String& arg) {
     // detector is still IDLE or ARMED while the pump runs.
     ShotState st_now = detector.state();
     if (st_now == ShotState::POURING || st_now == ShotState::SETTLING || machineBusy()) {
-      out.println("# refused — not while a shot or the pump runs (a flash write)");
+      out.printf("# refused — not while a shot or the pump runs (a flash write)%s\n",
+                 flowGuardBusy() ? FLOW_BUSY_HINT : "");
       return;
     }
     bool on = (arg == "on");
@@ -75,13 +76,13 @@ static const char* tapWriteRefusal(bool force) {
   if (pumpSeenRunning())
     return "the pump runs (the display's shot timer, or a press just ended); 'force' does not override this";
   if (!force && machineBusy())
-    return "the pump may be running: the flowmeter counted in the last 2 s, or a lever was"
+    return "the pump may be running: the flowmeter counted in the last 5 s, or a lever was"
            " pressed in the last 75 s and nothing shows the pump has stopped."
            " Wait for it; only if you can see the pump is off, repeat with 'force'";
   return nullptr;
 }
-static_assert(BrewGuard::BREW_GUARD_MS == 75000 && BrewGuard::FLOW_RECENT_MS == 2000,
-              "the refusal text above says 75 s and 2 s");
+static_assert(BrewGuard::BREW_GUARD_MS == 75000 && BrewGuard::FLOW_RECENT_MS == 5000,
+              "the refusal texts (here and FLOW_BUSY_HINT) say 75 s and 5 s");
 
 // Strips a trailing `force` from `on force` / `off force` and nothing else.
 static bool takeForce(String& arg) {

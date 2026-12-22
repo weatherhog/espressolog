@@ -506,6 +506,7 @@ void pollFlow() {
   if (dropped_now != flow_dropped_seen) {
     flow_dropped_seen = dropped_now;
     pulse_log.markGap(millis());
+    brew_guard.onFlowOverflow(millis());
   }
   while (flow_tail != flow_head) {
     uint32_t raw = flow_ring[flow_tail];
@@ -588,6 +589,10 @@ static void reportSwitch(const SwitchBank::Event& e) {
 
 // For `status`: the meter counts and the guard has stopped believing it.
 bool flowGuardIgnored() { return flow_on && brew_guard.flowIgnored(millis()); }
+// For `status` and the refusals: the meter is a reason the guard is busy.
+bool flowGuardBusy() { return flow_on && brew_guard.flowBusy(millis()); }
+// Pulses that were not a pump run (selftest).
+void flowGuardForget() { brew_guard.forgetFlow(); }
 
 // Gather what the guard needs and ask it. main.cpp owns the pin reads, the
 // clock and the NVS tap flags; brew_guard.h owns the decision (see the
@@ -597,6 +602,10 @@ bool machineBusy() {
   // of that time were dropped, so until fresh frames are decoded the guard
   // could read an old non-timer frame as "idle" while the pump starts.
   if (pressRecent(millis())) return true;
+  // The levers and the display are polled just before `quiet` is decided;
+  // the flowmeter only at the top of loop(), and a serial command arrives
+  // after net.tick(), which can have blocked for seconds.
+  pollFlow();
   BrewGuard::Inputs in;
   in.flow_on = flow_on;
   in.switches_on = switches_on;
@@ -615,9 +624,11 @@ bool machineBusy() {
   return brew_guard.busy(now, in);
 }
 
-// The part of machineBusy() that is evidence and not a time window: the
-// display, freshly decoded, shows the shot timer, or a `press` just ended.
-// `force` on a tap command overrides the window, never this.
+// The part of machineBusy() that `force` on a tap command never overrides:
+// the display, freshly decoded, shows the shot timer, or a `press` just
+// ended. The flowmeter is evidence too and is left out on purpose: a
+// floating J4 input counts with no pump, and `flow off force` is the way
+// out of that.
 bool pumpSeenRunning() {
   if (pressRecent(millis())) return true;
   return display_on && !display_bus.stale(micros(), DISPLAY_FRESH_US)
@@ -791,7 +802,8 @@ void runTarget(Stream& out, const String& arg) {
   if (a == "") { printTarget(out); return; }
   // A setting is a flash write: never during a shot (invariant 2).
   if (detector.state() == ShotState::POURING || detector.state() == ShotState::SETTLING || machineBusy()) {
-    out.println("# target: REFUSED -- not while a shot or the pump runs (a flash write)");
+    out.printf("# target: REFUSED -- not while a shot or the pump runs (a flash write)%s\n",
+               flowGuardBusy() ? FLOW_BUSY_HINT : "");
     return;
   }
   int sp = a.indexOf(' ');
@@ -1305,8 +1317,8 @@ void loop() {
   // `ARMED` IS DELIBERATELY STILL IN `quiet` BELOW. Removing it would block
   // every upload for as long as a cup sits on the scale, which is most of
   // the day. machineBusy() is what separates "armed and idle" from "armed
-  // and the pump is running". With NO tap enabled (display_on and
-  // switches_on both default false and are NVS-persisted) it returns false
+  // and the pump is running". With NO tap enabled (display_on,
+  // switches_on and flow_on all default false and are NVS-persisted) it returns false
   // and nothing separates the two: invariant 2 then holds only as far as
   // the detector's state goes. With no machine signal there is nothing to
   // distinguish them with.

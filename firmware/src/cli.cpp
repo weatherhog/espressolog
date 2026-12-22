@@ -1,6 +1,32 @@
 // The serial commands.
 #include "app.h"
 
+// `ntc`: the J3 tap's voltage on GPIO1, in the millivolts the ADC driver
+// reports (analogReadMilliVolts applies the chip's eFuse calibration). Not a
+// temperature: what a value means is worked out in analysis from pairs of
+// this line and the display. Nothing is stored. The pin is only ever an
+// analog input; no pull is enabled on it. Not timed. It cannot tell a board
+// without the tap, or without the machine's ground on J4 or J5, from a real
+// reading.
+static void runNtc(Stream& out) {
+  static constexpr int N = 16;
+  // The ADC's range at the default attenuation (Espressif, ESP32-S3). A
+  // cold boiler puts the node above it.
+  static constexpr uint32_t RANGE_MV = 3100;
+  uint32_t sum = 0, lo = UINT32_MAX, hi = 0;
+  for (int i = 0; i < N; i++) {
+    uint32_t mv = analogReadMilliVolts(NTC_ADC_PIN);
+    sum += mv;
+    if (mv < lo) lo = mv;
+    if (mv > hi) hi = mv;
+  }
+  out.printf("# ntc=%lu mV (min %lu, max %lu, %d samples) GPIO%u%s\n",
+             (unsigned long)((sum + N / 2) / N), (unsigned long)lo,
+             (unsigned long)hi, N, (unsigned)NTC_ADC_PIN,
+             hi > RANGE_MV ? "  ABOVE THE ADC RANGE (3100 mV): not a valid reading" : "");
+  printDisplay(out);
+}
+
 static void handleCommand(String line, Stream& out) {
   line.trim();
   if (line.isEmpty()) return;
@@ -9,7 +35,7 @@ static void handleCommand(String line, Stream& out) {
   String arg = sp < 0 ? "" : line.substring(sp + 1);
 
   if (cmd == "help" || cmd == "h") {
-    out.println("# status|s  tare|t  raw|r  verbose|v  display [on|off]  flow [on|off|filter <us>]  switches [on|off]  pins  selftest [n] [hz]  drive [status|gate|fire|direct]  press <1cup|2cup|status>  target [<g>|off|drip <g>|lag <ms>|ratio <r>|ratio off]  ls  dump <file>  rm <file>  format  fake  net  scales  assign <yield|dose> <mac|last>  set <ssid|pass|endpoint> <val>  reboot [force]");
+    out.println("# status|s  tare|t  raw|r  verbose|v  display [on|off]  flow [on|off|filter <us>]  switches [on|off]  pins  ntc  selftest [n] [hz]  drive [status|gate|fire|direct]  press <1cup|2cup|status>  target [<g>|off|drip <g>|lag <ms>|ratio <r>|ratio off]  ls  dump <file>  rm <file>  format  fake  net  scales  assign <yield|dose> <mac|last>  set <ssid|pass|endpoint> <val>  reboot [force]");
   } else if (cmd == "status" || cmd == "s") {
     out.printf("# yield: state=%d mac=%s | dose: state=%d mac=%s\n",
                (int)scales.slotState(ScaleRole::YIELD), scales.slotMac(ScaleRole::YIELD).c_str(),
@@ -125,6 +151,8 @@ static void handleCommand(String line, Stream& out) {
     printMachine(out);
   } else if (cmd == "pins") {
     printPins(out);
+  } else if (cmd == "ntc") {
+    runNtc(out);
   } else if (cmd == "drive") {
     runDrive(out, arg);
   } else if (cmd == "press") {

@@ -26,7 +26,7 @@ PCB).
 | 1 | 3V3 | drive logic, photoMOS LED supply, NTC buffer | GND | ground |
 | 2 | 3V3 | same | GPIO43 / TX | UART0: log, commands, fallback flashing port |
 | 3 | RST | | GPIO44 / RX | UART0 |
-| 4 | GPIO4 | display clock (`ESD4`) | GPIO1 | J3 NTC input (proposed) |
+| 4 | GPIO4 | display clock (`ESD4`) | GPIO1 | J3 NTC input (analog) |
 | 5 | GPIO5 | display data (`ESD1`) | GPIO2 | readback, 1Cup photoMOS 2 |
 | 6 | GPIO6 | flowmeter `#` | GPIO42 | trigger, 1Cup photoMOS 1 |
 | 7 | GPIO7 | 1Cup lever line | GPIO41 | trigger, 1Cup photoMOS 2 |
@@ -118,7 +118,7 @@ command, with the gate chip and its readback resistor fitted
 | GPIO | Use |
 |---|---|
 | 8 | **The only pin the firmware drives on a machine-facing net.** `selftest` makes it an output to feed a known pulse train into GPIO6 through jumper JP4, and returns it to an input when the run ends. JP4 is never fitted in service. Before `selftest` runs, unplug the J24 OUT cable (the one to the machine's board). Pulling only the flowmeter's own plug from the IN header is not enough: it leaves GPIO8 on the machine's `#` line through 100 K. |
-| 1 | input for the J3 boiler NTC tap. Proposed: the footprints are on the PCB and nothing is fitted. It is an ADC1 pin, which works while Wi-Fi is up. |
+| 1 | analog input for the J3 boiler NTC tap, behind the follower U8 ([PCB README](../../hardware/pcb/README.md#the-j3-ntc-tap)). Read only by the `ntc` command (from firmware 0.22.1); no record carries it. It is an ADC1 pin, which works while Wi-Fi is up. |
 | 48 | the onboard RGB LED (status) |
 | 43, 44 | UART0: debug log and serial commands; also the fallback flashing port |
 

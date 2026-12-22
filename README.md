@@ -19,7 +19,7 @@ dose times the loaded bag's brew ratio. Nothing starts a shot by itself.
 
 **Status:** the software is in daily use on one machine. One circuit board
 from this repository is built and reads the machine's signals in place of
-the hand-wired prototype; **its pass-through is untested**, and its drive
+the hand-wired prototype; **its pass-through is untested except for the boiler sensor**, and its drive
 stage has pressed both levers on the machine. What works, what is untested and what
 is open is in [docs/status.md](docs/status.md).
 

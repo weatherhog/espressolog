@@ -25,8 +25,8 @@ are listed under [What has gone wrong](#what-has-gone-wrong).
   plug in the low-voltage harness or on the logger board.
 - The three connectors the logger uses (J2, J4, J5) carry 5 V logic from an
   isolated supply on the machine's board (IRM-03-5, 3 W). None is mains.
-  J3, the boiler sensor, is presumed to be the same; its voltage has not
-  been measured.
+  J3, the boiler sensor, reads 0 V on one pin and 1.86 to 3.18 V on the
+  other (measured); which rail feeds it is not measured.
 - The logger lives outside the machine. Inside is hot and damp.
 
 ## Power and ground
@@ -43,7 +43,9 @@ J5 and J4. That is safe only because both supplies are isolated.
   same as an earthed computer; the ordinary two-pin kind does not.
 - **To reflash:** machine off, then the OUT cables off the machine (on a
   [branch fit](hardware.md#fitted-as-a-branch-board), the branch plugs off
-  the board).
+  the board). With J3 run through the board, see
+  [the boiler sensor](#the-boiler-sensor) before the machine is switched
+  on again.
 - A charger without an earth pin leaves the logger's ground, and with it
   the machine's logic ground, floating at a fraction of mains voltage
   through its interference capacitor, with a very small current available.
@@ -135,6 +137,8 @@ the machine and the board.
   ground; on J5 it puts ground on `Disp-P4`. Wire colour proves nothing.
   **Meter every cable before it touches the machine**
   ([metering](hardware.md#metering-before-the-first-fit)).
+- **An open conductor in the J23 cable, or an unseated NTC plug, is an
+  open boiler sensor** ([below](#the-boiler-sensor)).
 - The four connectors have different pin counts, and a smaller harness plug
   does not seat in a larger header. Whether a hand-made cable can be forced
   into a wrong header has not been tried.
@@ -142,12 +146,24 @@ the machine and the board.
 ## The boiler sensor
 
 J3 is the temperature sensor the machine regulates the boiler on. An open
-or resistive connection reads as a cold boiler and keeps the heater on. The
-board has headers for it and a tap that is not fitted. **Leave the J3 plug
-on the machine.** The one planned use, a measuring run, is described in the
-[PCB README](../../hardware/pcb/README.md#the-j3-ntc-tap-all-dnp-values-not-final);
-what the machine does with J3 unplugged is not known and has to be found
-out cold before it.
+or resistive connection reads as a cold boiler and keeps the heater on:
+**with J3 unplugged the machine reports no fault and heats until its
+thermal cutout opens** (observed once, by accident; how long it took and
+how the cutout was reset are not recorded).
+
+The board has headers for J3 and a tap. On the one board built the tap is
+fitted and J3 runs through the board.
+
+- **The NTC plug leaves the machine's own J3 only by the procedure in the
+  [PCB README](../../hardware/pcb/README.md#the-j3-ntc-tap)**, which meters
+  the closed loop before power.
+- **Whenever the board comes off the machine, or the J23 cable or the NTC
+  plug comes off the board, the NTC plug goes back on the machine's own J3
+  before the machine is switched on**: for a reflash, a bench run, or a
+  coffee while the board is away.
+- Machine unplugged for every J3 plug change, like every other plug.
+- Stay at the machine and watch the display on every first heat-up after a
+  J3 plug was moved.
 
 ## Soldering
 
@@ -173,8 +189,9 @@ out cold before it.
 - **Do not plug or unplug the harness plugs or OUT cables while the
   machine is on.** A precaution, not a tested limit: replugging the display
   data wire has marked a shot as "setpoint touched", the machine is
-  reported not to run without its display, and a flowmeter line pulled
-  during a cycle is the `E01` fault. The USB cable is not meant.
+  reported not to run without its display, a flowmeter line pulled
+  during a cycle is the `E01` fault, and an open J3 is a boiler heated
+  without regulation. The USB cable is not meant.
 - **`selftest` drives a pin.** While JP1 and JP2 are open it is the only
   firmware command that can put a signal on a machine line, through JP4.
   With one of them and JP3 fitted, `press` and the stop press of

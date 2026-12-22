@@ -4,10 +4,11 @@ What can go wrong when a logger is attached to an Ascaso Dream PID, and the
 rules that keep it from happening. Read it before
 [building the board](hardware.md).
 
-The logger is meant to listen only. **It must never change what the machine
-does**: nothing it adds drives a machine signal, and nothing it adds joins
-two machine signals except through a high-impedance divider to ground.
-Every tap is a resistor divider on a logic line. Four fits of a tap have
+The logger listens, and presses a brew lever in two cases only
+([the levers](#the-levers)). **Otherwise it must never change what the
+machine does**: nothing else it adds drives a machine signal, and nothing
+else joins two machine signals except through a high-impedance divider to
+ground. Every tap is a resistor divider on a logic line. Four fits of a tap have
 disturbed the machine all the same, each through a mistake in fitting; they
 are listed under [What has gone wrong](#what-has-gone-wrong).
 

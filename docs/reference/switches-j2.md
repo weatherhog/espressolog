@@ -2,9 +2,9 @@
 
 The machine has two front levers. Their harness plugs into **J2** on the
 machine's control board. The logger senses all four lever directions, which
-gives it the moment the pump was started and which function ran. A later
-phase is meant to press the brew lever electrically; the part of that design
-that follows from how the levers behave is here too.
+gives it the moment the pump was started and which function ran. The
+drive stage presses the brew lever electrically ([drive](drive.md)); the
+part of its design that follows from how the levers behave is here too.
 
 **What works:** sensing. All four lines are tapped, polled and logged, and
 each shot stores which lever started the pump and how long before the first

@@ -46,7 +46,7 @@ Decisions behind this shape:
 |---|---|
 | MQTT summary entities for Home Assistant | Planned: four or five summary entities by MQTT discovery, together with a command path for actuation. No code, no broker, no topics defined. |
 | Firmware update over the air | The partition table has two app slots for it. There is no OTA code; flash over USB. |
-| Actuation (pressing a lever) | `press`, typed by a person, and the stop press of `target` on 2Cup, through the drive stage's jumpers ([drive](drive.md#jumpers)). The bench `drive` command is not for the machine. |
+| Actuation beyond a lever press | Nothing starts a shot or drives any other machine signal. Built: `press`, typed by a person, and the stop press of `target` on 2Cup, through the drive stage's jumpers ([drive](drive.md#jumpers)). The bench `drive` command is not for the machine. |
 | Authentication | None. No login on any route, and the WebSocket origin check is off. Run it on a trusted network. |
 | Offline web UI | There is a web manifest but no service worker. |
 

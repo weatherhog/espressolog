@@ -48,7 +48,9 @@ func newerLooksIntact(raw []byte) bool {
 
 const (
 	Magic = 0x4C505345 // 'ESPL'
-	// FormatVersion is what the firmware writes TODAY. Decode accepts every
+	// FormatVersion is the newest format this server decodes. The firmware
+	// writes it or, between a server deploy and the firmware that follows
+	// (v9 today), the one before. Decode accepts every
 	// version in formats, because v1 records exist both spooled on
 	// devices and as fixtures, and a format bump must never strand a shot
 	// (invariant 6).
@@ -593,7 +595,8 @@ type headerV8 struct {
 	Crc32         uint32
 }
 
-// Header mirrors the CURRENT spool_header_t field-for-field, and is also the
+// Header mirrors spool_header_t of the newest format field-for-field (v9,
+// which firmware/src/spool.h does not have yet), and is also the
 // canonical in-memory form: an older record decodes into it with the fields
 // it predates left at their "not available" values. binary.Read consumes it
 // sequentially, so Go struct alignment never enters into it.

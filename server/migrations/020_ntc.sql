@@ -5,9 +5,10 @@
 --
 -- Both columns are millivolts as the board's ADC driver reports them, not a
 -- temperature: the voltage falls as the boiler heats, and what a value
--- means in degrees is worked out from pairs with boiler_temp_start_c, not
--- stored. NULL = no reading: before v9, the tap off, and in shot_sample
--- the samples from before the pour was confirmed. A reading above 3100 is
+-- means in degrees is worked out afterwards (record-format.md says from
+-- what), not stored. NULL = no reading: before v9, the tap off, in shot a shot with
+-- no boiler_temp_start_c to pair with, and in shot_sample the samples from
+-- before the pour was confirmed. A reading above 3100 is
 -- beyond the ADC's range (a cold boiler) and not a measurement.
 --
 -- shot.ntc_start_mv is the reading taken with the display frame

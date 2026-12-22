@@ -91,7 +91,11 @@ that each shot arrives.
   ([drive](reference/drive.md#the-gate-proposed)). The warm run and the
   readback-value test are not done. The board on the machine keeps its
   gate chip fitted.
-- **The boiler-sensor tap** on the PCB: fitted and read by `ntc` (above); no record carries it, and its reading is not converted to a temperature.
+- **The boiler-sensor tap** on the PCB: fitted and read by `ntc` (above).
+  Record format v9 is defined for its reading and the server decodes and
+  stores it ([record format](reference/record-format.md)); no firmware
+  writes v9, so no record carries it, and the reading is not converted to
+  a temperature.
 - **The case**: a draft; only its rail clip has been printed.
 
 ## What does not exist

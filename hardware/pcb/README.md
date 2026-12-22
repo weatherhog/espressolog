@@ -230,8 +230,9 @@ pin 2 tests nothing off the machine, because pin 2 floats there.
 
 `ntc` (from firmware 0.22.1) prints GPIO1 in the millivolts the ADC driver
 reports, which the chip's eFuse values calibrate, and stores nothing.
-Whether a record will carry those millivolts or the ADC's count is open;
-invariant 3 asks for the rawer one, with the conversion in analysis.
+Record format v9 carries those millivolts, not the ADC's count
+([record format](../../docs/reference/record-format.md#boiler-sensor-ntc_start_mv-ntc_mv)
+has the reason); no firmware writes it yet.
 
 ## Generating the board
 

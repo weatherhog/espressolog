@@ -570,7 +570,7 @@ short:
 | Table or view | Holds | State |
 |---|---|---|
 | `shot` | one row per shot: measured summary, context, recipe values with their source, machine facts, exclusion | in use |
-| `shot_sample` | the curve: time, weight in mg, raw pulses, temperature | in use |
+| `shot_sample` | the curve: time, weight in mg, raw pulses, the boiler sensor in mV (`ntc_mv`, from format v9); `temp_dc` is NULL in every row | in use |
 | `shot_pre_pulse` | flowmeter pulses from the lever press to the pour | in use |
 | `weighing` | every stable scale reading; one of 12 to 24 g can be attributed to a shot afterwards | in use |
 | `ingest_record` | every uploaded record that could be decoded, raw bytes included | in use |

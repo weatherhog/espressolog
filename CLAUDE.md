@@ -69,7 +69,11 @@ Violating any of these is a bug, not a design choice.
    stalls BLE and puts gaps in the curve. Buffer in RAM, write when the pump
    has stopped.
 3. **Store raw sensor values, never derived ones.** Flowmeter pulses, not
-   millilitres: the calibration will be revised.
+   millilitres: the calibration will be revised. One exception: the
+   boiler NTC is stored in the ADC driver's calibrated millivolts, not
+   counts, because a count means nothing without that chip's calibration
+   (`docs/reference/record-format.md`, "Boiler sensor"). Still never a
+   temperature.
 4. **Weights are integer milligrams** on the wire and in the samples.
 5. **Grind settings are meaningless without their epoch.** Never compare or
    fit across `grind_epoch` boundaries.

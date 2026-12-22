@@ -307,11 +307,23 @@ logger's follower
 sensor the machine regulates on, so it is a boiler temperature and not the
 water at the puck. The voltage **falls** as the boiler heats.
 
+This section is the specification for the firmware that will write v9.
+No firmware does yet: today's has the `ntc` command, which prints the
+reading and stores nothing, and no setting that switches the tap on or
+off. The host-written pair of v9 test records (`shot-v9-host.bin`,
+`weighing-v9-host.bin`) comes with that firmware; until then the server's
+v9 tests read records the Go tests build themselves.
+
 - **Millivolts, not a temperature.** What a value means in degrees depends
-  on the NTC and the machine's pull-up, which are not known well enough to
-  store a conversion; it is worked out afterwards from pairs of
-  `ntc_start_mv` and `boiler_temp_start_dc`.
-- **Millivolts, not ADC counts.** The value is what the ESP32's ADC driver
+  on the NTC and on what the machine puts on its other side (most likely a
+  pull-up, inferred), which are not known well enough to store a
+  conversion. It is worked out afterwards, and no conversion exists yet.
+  The pairs of `ntc_start_mv` and `boiler_temp_start_dc` are not enough
+  for it by themselves: nearly every shot starts at a display of 95, so
+  they give one point, and at that point the tap moves by about 90 mV as
+  the heater cycles (measured, PCB README). The slope needs readings
+  across a heat-up, and how far the display lags the sensor is not known.
+- **Millivolts, not ADC counts**, the one exception to invariant 3. The value is what the ESP32's ADC driver
   reports after applying the calibration burnt into that chip. The count
   is the rawer value, but it can only be turned into a voltage with that
   chip's calibration, which the server does not have. A change of the
@@ -325,8 +337,10 @@ water at the puck. The voltage **falls** as the boiler heats.
   display temperature and millivolts. It is "no reading" when that field
   is, and with the tap off.
 - **`ntc_mv`** is the reading at each sample. The samples before the pour
-  was confirmed are "no reading", like `inlet_pulses`: they are replayed
-  from the detector's ring, which holds weights only.
+  was confirmed are replayed from the detector's ring, which holds weights
+  only, and carry `INT16_MIN`. That is unlike `inlet_pulses`, which is 0
+  there: a 0 in this field would be stored as 0 mV, a boiler hotter than
+  any real one.
 - A board without the tap fitted reads a floating input. Nothing in the
   record tells that from a reading, so the firmware must store "no
   reading" unless the tap is switched on.

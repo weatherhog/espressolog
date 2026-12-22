@@ -472,6 +472,9 @@ func TestHeaderLengths(t *testing.T) {
 	if got := binary.Size(Header{}); got != headerLenV9 {
 		t.Fatalf("binary.Size(Header) = %d, want %d", got, headerLenV9)
 	}
+	if got := binary.Size(headerV8{}); got != headerLenV8 {
+		t.Fatalf("binary.Size(headerV8) = %d, want %d", got, headerLenV8)
+	}
 	if got := binary.Size(headerV7{}); got != headerLenV7 {
 		t.Fatalf("binary.Size(headerV7) = %d, want %d", got, headerLenV7)
 	}

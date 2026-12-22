@@ -2,7 +2,7 @@
 // analysis scripts have something to show without a board or a machine.
 //
 // Everything goes in through the server's own handlers: the records are
-// packed v6 binaries posted to the ingest endpoint, and the bean, each
+// packed binaries in the newest format (record.FormatVersion) posted to the ingest endpoint, and the bean, each
 // shot's grind setting and the tastings go through the API endpoints the
 // web app uses. Nothing is written to the database directly, so what comes
 // out is what the server makes of such records.
@@ -251,8 +251,10 @@ type morning struct {
 	machineOn time.Time
 }
 
-// header is what every sample record shares: a v8 record from a board with
-// a set clock in UTC+1.
+// header is what every sample record shares: a record in the newest format
+// the server decodes, with the NTC tap off, from a board with a set clock
+// in UTC+1. Format v9 has no firmware yet; the version string below is
+// the release planned to write it.
 func (m *morning) header(recordType uint8, at time.Time, mac byte) record.Header {
 	h := record.Header{
 		Magic: record.Magic, FormatVersion: record.FormatVersion, RecordType: recordType,
@@ -265,11 +267,11 @@ func (m *morning) header(recordType uint8, at time.Time, mac byte) record.Header
 		PumpLeadMs: record.PumpLeadNone, PrePulseTotal: record.PrePulsesNone,
 		SetpointDc: record.TempNone, MachineOnMs: record.MachineOnNone, PumpIdleMs: record.PumpIdleNone,
 		TargetPressMs: record.TargetPressNone, TargetYieldMg: record.TargetYieldNone,
-		TargetDoseMg: record.TargetDoseNone,
+		TargetDoseMg: record.TargetDoseNone, NtcStartMv: record.NtcNone,
 	}
 	m.seq++
 	copy(h.DetectorVersion[:], "0a.9")
-	copy(h.FirmwareVersion[:], "0.22.0")
+	copy(h.FirmwareVersion[:], "0.23.0")
 	return h
 }
 

@@ -246,6 +246,13 @@ func insertShot(tx *sql.Tx, rec *record.Record, scaleID any, startedAt time.Time
 		firstDripMs = lead
 	}
 
+	// The J3 tap's reading that pairs with boiler_temp_start_c (v9), in
+	// millivolts as recorded; NULL when the record has none.
+	var ntcStartMv any
+	if mv, ok := h.NtcStart(); ok {
+		ntcStartMv = mv
+	}
+
 	r, err := tx.Exec(`
 		INSERT INTO shot (
 			started_at, tz_offset_min, scale_id,
@@ -262,9 +269,10 @@ func insertShot(tx *sql.Tx, rec *record.Record, scaleID any, startedAt time.Time
 			target_outcome, target_g, target_lag_ms, target_drip_g,
 			target_decision_g, target_press_ms,
 			target_source, target_ratio, target_dose_g,
+			ntc_start_mv,
 			detector_version, firmware_version,
 			excluded, exclude_reason, created_at
-		) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		// .UTC() to match every READ site. Equivalent today only because
 		// Ingest hands this an already-UTC time; the moment anything passes a
 		// zoned one, stored strings gain "+02:00" and MAX(started_at) — which
@@ -284,6 +292,7 @@ func insertShot(tx *sql.Tx, rec *record.Record, scaleID any, startedAt time.Time
 		targetOutcome, targetG, targetLag, targetDrip,
 		targetAtG, targetPressMs,
 		targetSource, targetRatio, targetDoseG,
+		ntcStartMv,
 		h.Detector(), h.Firmware(),
 		excluded, excludeReason, now)
 	if err != nil {
@@ -312,20 +321,24 @@ func insertShot(tx *sql.Tx, rec *record.Record, scaleID any, startedAt time.Time
 	// flow tap — every v1 record, and a later record without FLOW_TAP
 	// (firmware before 0.9.0, or the tap off) — so a stored 0 would be indistinguishable from "no water moved". The
 	// header flag is the only thing that separates them, which is why this
-	// is keyed on FlowTap() and not on the format version. temp_dc draws the
-	// same distinction with INT16_MIN.
+	// is keyed on FlowTap() and not on the format version. temp_dc and
+	// ntc_mv draw the same distinction with INT16_MIN; ntc_mv exists from
+	// v9, where Decode fills rec.NtcMv.
 	// OR REPLACE: BLE notifications can arrive in a same-millisecond burst,
 	// producing two samples with equal t_ms — the later reading wins rather
 	// than failing the whole ingest (the raw record keeps both regardless).
-	stmt, err := tx.Prepare(`INSERT OR REPLACE INTO shot_sample (shot_id, t_ms, weight_mg, inlet_pulses, temp_dc) VALUES (?,?,?,?,?)`)
+	stmt, err := tx.Prepare(`INSERT OR REPLACE INTO shot_sample (shot_id, t_ms, weight_mg, inlet_pulses, temp_dc, ntc_mv) VALUES (?,?,?,?,?,?)`)
 	if err != nil {
 		return 0, false, err
 	}
 	defer stmt.Close()
-	for _, smp := range samples {
-		var temp any
+	for i, smp := range samples {
+		var temp, ntc any
 		if smp.TempDc != record.TempNone {
 			temp = smp.TempDc
+		}
+		if i < len(rec.NtcMv) && rec.NtcMv[i] != record.NtcNone {
+			ntc = rec.NtcMv[i]
 		}
 		var pulses any
 		// Version-guarded for the same reason setpoint_touched is above: bit 4
@@ -337,7 +350,7 @@ func insertShot(tx *sql.Tx, rec *record.Record, scaleID any, startedAt time.Time
 		if h.FormatVersion >= 2 && h.FlowTap() {
 			pulses = smp.InletPulses
 		}
-		if _, err := stmt.Exec(shotID, smp.TMs, smp.WeightMg, pulses, temp); err != nil {
+		if _, err := stmt.Exec(shotID, smp.TMs, smp.WeightMg, pulses, temp, ntc); err != nil {
 			return 0, false, err
 		}
 	}

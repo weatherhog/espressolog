@@ -21,7 +21,7 @@ In daily use on one machine:
 |---|---|---|
 | Two Bluetooth scales, shot detection from the weight curve (helped by the machine's timer when the display is tapped), dose attribution | in use; detector version 0a.9 | daily shots; host tests replay stored curves ([shot detection](reference/shot-detection.md)) |
 | Flash spool and upload, nothing lost across a server outage or a reboot between shots | in use; record format v8 | daily shots; [architecture](reference/architecture.md) lists the ways a shot can still be lost |
-| Server, database (19 migrations), web app with a live view | in use | Go tests, and tests of the web app's time rule and API client; daily use ([overview](overview.md)) |
+| Server, database (20 migrations), web app with a live view | in use | Go tests, and tests of the web app's time rule and API client; daily use ([overview](overview.md)) |
 | Display bus: boiler temperature before the pour, the machine's own shot timer, setpoint edits | in use | decoded on captures and on the machine ([display bus](reference/display-bus.md)) |
 | Lever switches: which lever started the pump, time from press to first drip | in use | each direction logged its own name on the machine ([lever switches](reference/switches-j2.md)) |
 | Flowmeter pulses | counted and stored | the counting path counts a known pulse train exactly (`selftest`); a real count can miss pulses when the buffer overflows, unflagged, or include edges that are not flow; it counts both edges of each sensor period, about 1.8 per sensor pulse, and **what a count means in a shot is unresolved**, below |
@@ -91,7 +91,11 @@ that each shot arrives.
   ([drive](reference/drive.md#the-gate-proposed)). The warm run and the
   readback-value test are not done. The board on the machine keeps its
   gate chip fitted.
-- **The boiler-sensor tap** on the PCB: fitted and read by `ntc` (above); no record carries it, and its reading is not converted to a temperature.
+- **The boiler-sensor tap** on the PCB: fitted and read by `ntc` (above).
+  Record format v9 is defined for its reading and the server decodes and
+  stores it ([record format](reference/record-format.md)); no firmware
+  writes v9, so no record carries it, and the reading is not converted to
+  a temperature.
 - **The case**: a draft; only its rail clip has been printed.
 
 ## What does not exist

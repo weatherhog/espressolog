@@ -8,6 +8,7 @@ import (
 	"hash/crc32"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -539,11 +540,11 @@ func TestIngestDoesNotInheritFromTheFuture(t *testing.T) {
 func v2BuildRecord(t *testing.T, boilerDc int16, timerDl uint16, touched bool) ([]byte, *record.Record) {
 	t.Helper()
 	h := record.Header{
-		Magic: record.Magic, FormatVersion: 8, RecordType: record.TypeShot,
-		HeaderLen: 158, SetpointDc: record.TempNone,
+		Magic: record.Magic, FormatVersion: 9, RecordType: record.TypeShot,
+		HeaderLen: 160, SetpointDc: record.TempNone,
 		TargetPressMs: record.TargetPressNone, TargetYieldMg: record.TargetYieldNone,
-		TargetDoseMg: record.TargetDoseNone,
-		MachineOnMs:  record.MachineOnNone, PumpIdleMs: record.PumpIdleNone, BootID: 0xfeed0001, Seq: 1,
+		TargetDoseMg: record.TargetDoseNone, NtcStartMv: record.NtcNone,
+		MachineOnMs: record.MachineOnNone, PumpIdleMs: record.PumpIdleNone, BootID: 0xfeed0001, Seq: 1,
 		PumpLine: record.PumpNone, PumpLeadMs: record.PumpLeadNone,
 		PrePulseTotal:   record.PrePulsesNone,
 		StartedAtUnixMs: uint64(time.Now().UnixMilli()), TimeValid: 1,
@@ -569,7 +570,7 @@ func v2BuildRecord(t *testing.T, boilerDc int16, timerDl uint16, touched bool) (
 		t.Fatal(err)
 	}
 	raw := buf.Bytes()
-	binary.LittleEndian.PutUint32(raw[158-4:], crc32.ChecksumIEEE(raw))
+	binary.LittleEndian.PutUint32(raw[160-4:], crc32.ChecksumIEEE(raw))
 
 	rec, err := record.Decode(raw)
 	if err != nil {
@@ -669,11 +670,11 @@ func TestIngestLeavesMachineSignalsNullWhenUnavailable(t *testing.T) {
 func v2BuildFlowRecord(t *testing.T, seq uint32, flowTap bool, n int) ([]byte, *record.Record) {
 	t.Helper()
 	h := record.Header{
-		Magic: record.Magic, FormatVersion: 8, RecordType: record.TypeShot,
-		HeaderLen: 158, SetpointDc: record.TempNone,
+		Magic: record.Magic, FormatVersion: 9, RecordType: record.TypeShot,
+		HeaderLen: 160, SetpointDc: record.TempNone,
 		TargetPressMs: record.TargetPressNone, TargetYieldMg: record.TargetYieldNone,
-		TargetDoseMg: record.TargetDoseNone,
-		MachineOnMs:  record.MachineOnNone, PumpIdleMs: record.PumpIdleNone, BootID: 0xfeed0002, Seq: seq,
+		TargetDoseMg: record.TargetDoseNone, NtcStartMv: record.NtcNone,
+		MachineOnMs: record.MachineOnNone, PumpIdleMs: record.PumpIdleNone, BootID: 0xfeed0002, Seq: seq,
 		PumpLine: record.PumpNone, PumpLeadMs: record.PumpLeadNone,
 		PrePulseTotal:   record.PrePulsesNone,
 		StartedAtUnixMs: uint64(time.Now().UnixMilli()), TimeValid: 1,
@@ -713,7 +714,7 @@ func v2BuildFlowRecord(t *testing.T, seq uint32, flowTap bool, n int) ([]byte, *
 		t.Fatal(err)
 	}
 	raw := buf.Bytes()
-	binary.LittleEndian.PutUint32(raw[158-4:], crc32.ChecksumIEEE(raw))
+	binary.LittleEndian.PutUint32(raw[160-4:], crc32.ChecksumIEEE(raw))
 
 	rec, err := record.Decode(raw)
 	if err != nil {
@@ -809,11 +810,11 @@ func pumpRecord(t *testing.T, seq uint32, line uint8, leadMs uint32) ([]byte, *r
 func pumpRecordWith(t *testing.T, seq uint32, line uint8, leadMs uint32, mutate func(*record.Header), offsets []uint16) ([]byte, *record.Record) {
 	t.Helper()
 	h := record.Header{
-		Magic: record.Magic, FormatVersion: 8, RecordType: record.TypeShot,
-		HeaderLen: 158, SetpointDc: record.TempNone,
+		Magic: record.Magic, FormatVersion: 9, RecordType: record.TypeShot,
+		HeaderLen: 160, SetpointDc: record.TempNone,
 		TargetPressMs: record.TargetPressNone, TargetYieldMg: record.TargetYieldNone,
-		TargetDoseMg: record.TargetDoseNone,
-		MachineOnMs:  record.MachineOnNone, PumpIdleMs: record.PumpIdleNone, BootID: 0xfeed0003, Seq: seq,
+		TargetDoseMg: record.TargetDoseNone, NtcStartMv: record.NtcNone,
+		MachineOnMs: record.MachineOnNone, PumpIdleMs: record.PumpIdleNone, BootID: 0xfeed0003, Seq: seq,
 		StartedAtUnixMs: uint64(time.Now().UnixMilli()) + uint64(seq), TimeValid: 1,
 		StopMs: 21000, YieldAtStopMg: 35800, YieldFinalMg: 36000,
 		PeakFlowMgps: 2100, MeanFlowMgps: 1710,
@@ -848,7 +849,7 @@ func pumpRecordWith(t *testing.T, seq uint32, line uint8, leadMs uint32, mutate 
 		}
 	}
 	raw := buf.Bytes()
-	binary.LittleEndian.PutUint32(raw[158-4:], crc32.ChecksumIEEE(raw))
+	binary.LittleEndian.PutUint32(raw[160-4:], crc32.ChecksumIEEE(raw))
 	rec, err := record.Decode(raw)
 	if err != nil {
 		t.Fatalf("built record does not decode: %v", err)
@@ -2202,6 +2203,119 @@ func TestIngestTargetOrigin(t *testing.T) {
 		}
 		if got := read(res.ShotID); got != c.want {
 			t.Errorf("case %d:\n got %+v\nwant %+v", i, got, c.want)
+		}
+	}
+}
+
+// v9's boiler-NTC readings reach the database as raw millivolts (migration
+// 020): the start reading on the shot row, the curve on the samples, NULL
+// where the record has no reading, and nothing on an older record.
+func TestIngestNtc(t *testing.T) {
+	st := openTestStore(t)
+	build := func(seq uint32, startMv int16, slot []int16) ([]byte, *record.Record) {
+		t.Helper()
+		h := record.Header{
+			Magic: record.Magic, FormatVersion: 9, RecordType: record.TypeShot,
+			HeaderLen: 160, SetpointDc: record.TempNone,
+			TargetPressMs: record.TargetPressNone, TargetYieldMg: record.TargetYieldNone,
+			TargetDoseMg: record.TargetDoseNone, NtcStartMv: startMv,
+			MachineOnMs: record.MachineOnNone, PumpIdleMs: record.PumpIdleNone, BootID: 0xfeed0009, Seq: seq,
+			StartedAtUnixMs: uint64(time.Now().UnixMilli()) + uint64(seq), TimeValid: 1,
+			StopMs: 21000, YieldAtStopMg: 35800, YieldFinalMg: 36000,
+			PeakFlowMgps: 2100, MeanFlowMgps: 1710,
+			BoilerTempStartDc: 950, PumpLeadMs: record.PumpLeadNone,
+			PrePulseTotal: record.PrePulsesNone, SampleCount: uint16(len(slot)),
+		}
+		copy(h.DetectorVersion[:], "0a.9")
+		copy(h.FirmwareVersion[:], "0.23.0")
+		var buf bytes.Buffer
+		if err := binary.Write(&buf, binary.LittleEndian, &h); err != nil {
+			t.Fatal(err)
+		}
+		for i, v := range slot {
+			if err := binary.Write(&buf, binary.LittleEndian, record.Sample{TMs: uint16(i * 100), WeightMg: int32(i * 1500), TempDc: v}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		raw := buf.Bytes()
+		binary.LittleEndian.PutUint32(raw[160-4:], crc32.ChecksumIEEE(raw))
+		rec, err := record.Decode(raw)
+		if err != nil {
+			t.Fatalf("built record does not decode: %v", err)
+		}
+		return raw, rec
+	}
+	type sample struct{ temp, ntc sql.NullInt64 }
+	read := func(id int64) (sql.NullInt64, []sample) {
+		t.Helper()
+		var start sql.NullInt64
+		if err := st.db.QueryRow(`SELECT ntc_start_mv FROM v_shot WHERE id = ?`, id).Scan(&start); err != nil {
+			t.Fatal(err)
+		}
+		rows, err := st.db.Query(`SELECT temp_dc, ntc_mv FROM shot_sample WHERE shot_id = ? ORDER BY t_ms`, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rows.Close()
+		var out []sample
+		for rows.Next() {
+			var s sample
+			if err := rows.Scan(&s.temp, &s.ntc); err != nil {
+				t.Fatal(err)
+			}
+			out = append(out, s)
+		}
+		return start, out
+	}
+	mv := func(v int64) sql.NullInt64 { return sql.NullInt64{Int64: v, Valid: true} }
+
+	raw, rec := build(1, 1893, []int16{record.NtcNone, 1890, 1874})
+	res, err := st.Ingest("aa:bb:cc:dd:ee:09", rec, raw, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	start, samples := read(res.ShotID)
+	if start != mv(1893) {
+		t.Errorf("ntc_start_mv = %+v, want 1893", start)
+	}
+	want := []sample{{}, {ntc: mv(1890)}, {ntc: mv(1874)}}
+	if !reflect.DeepEqual(samples, want) {
+		t.Errorf("samples:\n got %+v\nwant %+v", samples, want)
+	}
+	// The API's sample rows carry the column.
+	if _, rowsJSON, err := st.Shot(res.ShotID); err != nil || len(rowsJSON) != 3 {
+		t.Fatalf("Shot: %v, %d samples", err, len(rowsJSON))
+	} else if _, ok := rowsJSON[1]["ntc_mv"]; !ok {
+		t.Error("Shot's samples have no ntc_mv")
+	}
+
+	// The tap off: every reading NULL.
+	raw, rec = build(2, record.NtcNone, []int16{record.NtcNone})
+	if res, err = st.Ingest("aa:bb:cc:dd:ee:09", rec, raw, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if start, samples = read(res.ShotID); start.Valid || len(samples) != 1 || samples[0] != (sample{}) {
+		t.Errorf("tap off: start %+v samples %+v, want NULLs", start, samples)
+	}
+
+	// A v8 record cannot say.
+	raw, err = os.ReadFile(filepath.Join("..", "record", "testdata", "shot-v8-host.bin"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rec, err = record.Decode(raw); err != nil {
+		t.Fatal(err)
+	}
+	if res, err = st.Ingest("aa:bb:cc:dd:ee:08", rec, raw, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	start, samples = read(res.ShotID)
+	if start.Valid {
+		t.Errorf("v8: ntc_start_mv = %+v, want NULL", start)
+	}
+	for i, s := range samples {
+		if s.ntc.Valid {
+			t.Errorf("v8 sample %d: ntc_mv = %+v, want NULL", i, s.ntc)
 		}
 	}
 }

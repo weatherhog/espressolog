@@ -48,11 +48,13 @@ func newerLooksIntact(raw []byte) bool {
 
 const (
 	Magic = 0x4C505345 // 'ESPL'
-	// FormatVersion is what the firmware writes TODAY. Decode accepts every
+	// FormatVersion is the newest format this server decodes. The firmware
+	// writes it or, between a server deploy and the firmware that follows
+	// (v9 today), the one before. Decode accepts every
 	// version in formats, because v1 records exist both spooled on
 	// devices and as fixtures, and a format bump must never strand a shot
 	// (invariant 6).
-	FormatVersion = 8
+	FormatVersion = 9
 
 	TypeShot     = 1
 	TypeWeighing = 2
@@ -104,6 +106,7 @@ const (
 	headerLenV6 = 134 // v5 + machine_on_ms (u32) + machine_on_flags (u8) + pump_idle_ms (u32)
 	headerLenV7 = 151 // v6 + target (i32) + lag (u16) + drip (u16) + outcome (u8) + press_ms (u32) + yield (i32)
 	headerLenV8 = 158 // v7 + target_source (u8) + target_ratio_pm (u16) + target_dose_mg (i32)
+	headerLenV9 = 160 // v8 + ntc_start_mv (i16); the samples' int16 becomes ntc_mv
 
 	// TargetPressNone / TargetYieldNone: no stop press tried / no decision
 	// (v7), and what an older record decodes to.
@@ -165,6 +168,9 @@ const (
 
 	// TempNone is INT16_MIN in the firmware: "no reading".
 	TempNone = -32768
+	// NtcNone is INT16_MIN too: no reading from the J3 boiler-NTC tap (v9),
+	// and what an older record decodes to.
+	NtcNone = -32768
 )
 
 // format is what Decode needs to know about one format version.
@@ -188,6 +194,7 @@ var formats = map[uint8]format{
 	6: {headerLenV6, decodeHeaderV6},
 	7: {headerLenV7, decodeHeaderV7},
 	8: {headerLenV8, decodeHeaderV8},
+	9: {headerLenV9, decodeHeaderV9},
 }
 
 // headerV1 is the v1 layout, kept verbatim so old records still decode.
@@ -512,11 +519,8 @@ type headerV7 struct {
 	Crc32         uint32
 }
 
-// Header mirrors the CURRENT spool_header_t field-for-field, and is also the
-// canonical in-memory form: an older record decodes into it with the fields
-// it predates left at their "not available" values. binary.Read consumes it
-// sequentially, so Go struct alignment never enters into it.
-type Header struct {
+// headerV8 is the v8 layout (firmware 0.22.x).
+type headerV8 struct {
 	Magic           uint32
 	FormatVersion   uint8
 	RecordType      uint8
@@ -591,7 +595,95 @@ type Header struct {
 	Crc32         uint32
 }
 
-// Sample mirrors sample_t.
+// Header mirrors spool_header_t of the newest format field-for-field (v9,
+// which firmware/src/spool.h does not have yet), and is also the
+// canonical in-memory form: an older record decodes into it with the fields
+// it predates left at their "not available" values. binary.Read consumes it
+// sequentially, so Go struct alignment never enters into it.
+type Header struct {
+	Magic           uint32
+	FormatVersion   uint8
+	RecordType      uint8
+	HeaderLen       uint16
+	BootID          uint32
+	Seq             uint32
+	StartedAtUnixMs uint64
+	StartedAtMillis uint32
+	TzOffsetMin     int16
+	TimeValid       uint8
+	ScaleRole       uint8
+	ScaleMac        [6]byte
+	Flags           uint8
+	DetectorVersion [8]byte
+	FirmwareVersion [16]byte
+	StopMs          uint32
+	YieldAtStopMg   int32
+	YieldFinalMg    int32
+	SettleOffsetMg  int32
+	PeakFlowMgps    int32
+	MeanFlowMgps    int32
+	FlowWinStartMs  uint32
+	FlowWinEndMs    uint32
+	// v2. BoilerTempStartDc is TempNone and MachineTimerDl is 0 on a v1
+	// record — the same values the firmware writes when the display bus is
+	// off, so a consumer needs no version check of its own.
+	BoilerTempStartDc int16
+	MachineTimerDl    uint16
+	// v3. PumpLine is PumpNone and PumpLeadMs is PumpLeadNone on a v1 or v2
+	// record — the same values the firmware writes when it saw no press.
+	PumpLine   uint8
+	PumpLeadMs uint32
+	// v4. PrePulseTotal is PrePulsesNone on an older record — "not
+	// captured", the same thing a v4 record says with no press or the flow
+	// tap off.
+	PrePulseTotal uint16
+	PrePulseFlags uint8
+	PrePulseCount uint16 // offsets in the record's tail, after the samples
+	// v5. The brew setpoint last dialled in on the display, decidegrees;
+	// TempNone on an older record or when the record does not say (Setpoint).
+	SetpointDc int16
+	// v6 (firmware 0.15.0): ms from the machine's first counted display frame
+	// -- raw; it was powered ~4.1 s before that -- to this shot's pump press,
+	// flags (MachineOnLowerBound), and ms the pump had
+	// stood idle before it. MachineOnNone / PumpIdleNone on an older record
+	// or when the board could not say (MachineOn, PumpIdle).
+	MachineOnMs    uint32
+	MachineOnFlags uint8
+	PumpIdleMs     uint32
+	// v7 (firmware 0.21.0): the stop at a target weight. TargetMg 0 =
+	// `target` off for the shot, or an older record (FormatVersion says
+	// which). TargetOutcome is a Target* value; TargetPressMs is
+	// TargetPressNone when no stop press was tried, TargetYieldMg
+	// TargetYieldNone without a decision (Target()).
+	TargetMg      int32
+	TargetLagMs   uint16
+	TargetDripMg  uint16
+	TargetOutcome uint8
+	TargetPressMs uint32
+	TargetYieldMg int32
+	// v8 (firmware 0.22.0): where TargetMg came from. TargetSource is a
+	// TargetSource* value, TargetRatioPm the saved brew ratio in
+	// thousandths (0 = none), TargetDoseMg the dose-scale weighing used or
+	// considered, TargetDoseNone when none (TargetOrigin()). An older
+	// record decodes to TargetSourceFixed, 0, TargetDoseNone.
+	TargetSource  uint8
+	TargetRatioPm uint16
+	TargetDoseMg  int32
+	// v9: the J3 boiler-NTC tap's reading, in the millivolts the board's
+	// ADC driver reports, taken with the display frame BoilerTempStartDc
+	// comes from, so the two are a pair. NtcNone when the tap is off, when
+	// there is no such frame, and on an older record (NtcStart()).
+	NtcStartMv  int16
+	GramsMg     int32
+	StableMs    uint32
+	SampleCount uint16
+	Crc32       uint32
+}
+
+// Sample mirrors sample_t on the wire. Its last field is one int16 slot
+// with two meanings: `temp_dc` up to v8, which every record left at
+// TempNone, and `ntc_mv` from v9. Decode moves a v9 value to Record.NtcMv
+// and leaves TempNone here, so TempDc is never millivolts after Decode.
 type Sample struct {
 	TMs         uint16
 	WeightMg    int32
@@ -605,6 +697,11 @@ type Record struct {
 	// v4: the pulse offsets from the record's tail (ms after the press),
 	// PrePulseCount of them, padding dropped. Empty for older records.
 	PrePulseMs []uint16
+	// v9: the J3 boiler-NTC tap's reading at each sample, in millivolts,
+	// one per sample; NtcNone where there was none (the tap off, or a
+	// sample replayed from before the pour was confirmed). Nil on an older
+	// record.
+	NtcMv []int16
 }
 
 // preTailBytes is the v4 tail's size for count offsets: whole groups of 5
@@ -647,6 +744,16 @@ func (h *Header) BoilerTempStartC() (int, bool) {
 	return int(h.BoilerTempStartDc) / 10, true
 }
 func (h *Header) Reject() bool { return h.Flags&FlagReject != 0 }
+
+// NtcStart is the J3 tap's reading that belongs to BoilerTempStartDc, in
+// millivolts (v9). ok is false on an older record, on a weighing, and when
+// the record has no reading.
+func (h *Header) NtcStart() (mv int, ok bool) {
+	if h.FormatVersion < 9 || h.RecordType != TypeShot || h.NtcStartMv == NtcNone {
+		return 0, false
+	}
+	return int(h.NtcStartMv), true
+}
 
 // SetpointPending reports a brew-temperature edit begun and not confirmed
 // before this pour (v5); see FlagSetpointPending.
@@ -869,6 +976,13 @@ func Decode(raw []byte) (*Record, error) {
 			return nil, fmt.Errorf("samples: %w", err)
 		}
 	}
+	if version >= 9 {
+		r.NtcMv = make([]int16, len(r.Samples))
+		for i := range r.Samples {
+			r.NtcMv[i] = r.Samples[i].TempDc
+			r.Samples[i].TempDc = TempNone
+		}
+	}
 	if tail > 0 {
 		off := hLen + int(h.SampleCount)*sampleLen
 		r.PrePulseMs = make([]uint16, h.PrePulseCount)
@@ -921,6 +1035,7 @@ func decodeHeaderV1(raw []byte) (Header, error) {
 		MachineOnMs:       MachineOnNone, PumpIdleMs: PumpIdleNone,
 		TargetPressMs: TargetPressNone, TargetYieldMg: TargetYieldNone,
 		TargetDoseMg: TargetDoseNone,
+		NtcStartMv:   NtcNone,
 		GramsMg:      v1.GramsMg, StableMs: v1.StableMs,
 		SampleCount: v1.SampleCount, Crc32: v1.Crc32,
 	}, nil
@@ -951,6 +1066,7 @@ func decodeHeaderV2(raw []byte) (Header, error) {
 		MachineOnMs:   MachineOnNone, PumpIdleMs: PumpIdleNone,
 		TargetPressMs: TargetPressNone, TargetYieldMg: TargetYieldNone,
 		TargetDoseMg: TargetDoseNone,
+		NtcStartMv:   NtcNone,
 		GramsMg:      v2.GramsMg, StableMs: v2.StableMs,
 		SampleCount: v2.SampleCount, Crc32: v2.Crc32,
 	}, nil
@@ -980,6 +1096,7 @@ func decodeHeaderV3(raw []byte) (Header, error) {
 		MachineOnMs:   MachineOnNone, PumpIdleMs: PumpIdleNone,
 		TargetPressMs: TargetPressNone, TargetYieldMg: TargetYieldNone,
 		TargetDoseMg: TargetDoseNone,
+		NtcStartMv:   NtcNone,
 		GramsMg:      v3.GramsMg, StableMs: v3.StableMs,
 		SampleCount: v3.SampleCount, Crc32: v3.Crc32,
 	}, nil
@@ -1010,6 +1127,7 @@ func decodeHeaderV4(raw []byte) (Header, error) {
 		MachineOnMs: MachineOnNone, PumpIdleMs: PumpIdleNone,
 		TargetPressMs: TargetPressNone, TargetYieldMg: TargetYieldNone,
 		TargetDoseMg: TargetDoseNone,
+		NtcStartMv:   NtcNone,
 		GramsMg:      v4.GramsMg, StableMs: v4.StableMs,
 		SampleCount: v4.SampleCount, Crc32: v4.Crc32,
 	}, nil
@@ -1039,6 +1157,7 @@ func decodeHeaderV5(raw []byte) (Header, error) {
 		MachineOnMs: MachineOnNone, PumpIdleMs: PumpIdleNone,
 		TargetPressMs: TargetPressNone, TargetYieldMg: TargetYieldNone,
 		TargetDoseMg: TargetDoseNone,
+		NtcStartMv:   NtcNone,
 		GramsMg:      v5.GramsMg, StableMs: v5.StableMs,
 		SampleCount: v5.SampleCount, Crc32: v5.Crc32,
 	}, nil
@@ -1068,6 +1187,7 @@ func decodeHeaderV6(raw []byte) (Header, error) {
 		// v6 predates the target fields: "not recorded".
 		TargetPressMs: TargetPressNone, TargetYieldMg: TargetYieldNone,
 		TargetDoseMg: TargetDoseNone,
+		NtcStartMv:   NtcNone,
 		GramsMg:      v6.GramsMg, StableMs: v6.StableMs,
 		SampleCount: v6.SampleCount, Crc32: v6.Crc32,
 	}, nil
@@ -1099,15 +1219,49 @@ func decodeHeaderV7(raw []byte) (Header, error) {
 		TargetYieldMg: v7.TargetYieldMg,
 		// v7 predates the target's source: the fixed target, no dose.
 		TargetDoseMg: TargetDoseNone,
+		NtcStartMv:   NtcNone,
 		GramsMg:      v7.GramsMg, StableMs: v7.StableMs,
 		SampleCount: v7.SampleCount, Crc32: v7.Crc32,
 	}, nil
 }
 
-// Header is the v8 layout, so v8 is read straight into it. Before a v9
-// changes Header, copy today's Header to a headerV8 and map from it here,
-// as the older versions do: read into a longer Header, a v8 record would
-// take its last fields from its samples without an error.
 func decodeHeaderV8(raw []byte) (Header, error) {
+	v8, err := readHeader[headerV8](raw)
+	if err != nil {
+		return Header{}, err
+	}
+	return Header{
+		Magic: v8.Magic, FormatVersion: v8.FormatVersion, RecordType: v8.RecordType,
+		HeaderLen: v8.HeaderLen, BootID: v8.BootID, Seq: v8.Seq,
+		StartedAtUnixMs: v8.StartedAtUnixMs, StartedAtMillis: v8.StartedAtMillis,
+		TzOffsetMin: v8.TzOffsetMin, TimeValid: v8.TimeValid, ScaleRole: v8.ScaleRole,
+		ScaleMac: v8.ScaleMac, Flags: v8.Flags,
+		DetectorVersion: v8.DetectorVersion, FirmwareVersion: v8.FirmwareVersion,
+		StopMs: v8.StopMs, YieldAtStopMg: v8.YieldAtStopMg, YieldFinalMg: v8.YieldFinalMg,
+		SettleOffsetMg: v8.SettleOffsetMg, PeakFlowMgps: v8.PeakFlowMgps,
+		MeanFlowMgps: v8.MeanFlowMgps, FlowWinStartMs: v8.FlowWinStartMs,
+		FlowWinEndMs:      v8.FlowWinEndMs,
+		BoilerTempStartDc: v8.BoilerTempStartDc, MachineTimerDl: v8.MachineTimerDl,
+		PumpLine: v8.PumpLine, PumpLeadMs: v8.PumpLeadMs,
+		PrePulseTotal: v8.PrePulseTotal, PrePulseFlags: v8.PrePulseFlags,
+		PrePulseCount: v8.PrePulseCount, SetpointDc: v8.SetpointDc,
+		MachineOnMs: v8.MachineOnMs, MachineOnFlags: v8.MachineOnFlags, PumpIdleMs: v8.PumpIdleMs,
+		TargetMg: v8.TargetMg, TargetLagMs: v8.TargetLagMs, TargetDripMg: v8.TargetDripMg,
+		TargetOutcome: v8.TargetOutcome, TargetPressMs: v8.TargetPressMs,
+		TargetYieldMg: v8.TargetYieldMg,
+		TargetSource:  v8.TargetSource, TargetRatioPm: v8.TargetRatioPm,
+		TargetDoseMg: v8.TargetDoseMg,
+		// v8 predates the NTC tap: "no reading".
+		NtcStartMv: NtcNone,
+		GramsMg:    v8.GramsMg, StableMs: v8.StableMs,
+		SampleCount: v8.SampleCount, Crc32: v8.Crc32,
+	}, nil
+}
+
+// Header is the v9 layout, so v9 is read straight into it. Before a v10
+// changes Header, copy today's Header to a headerV9 and map from it here,
+// as the older versions do: read into a longer Header, a v9 record would
+// take its last fields from its samples without an error.
+func decodeHeaderV9(raw []byte) (Header, error) {
 	return readHeader[Header](raw)
 }

@@ -63,6 +63,7 @@ func describe(raw []byte) string {
 	for _, s := range r.Samples {
 		fmt.Fprintf(&b, "  %+v\n", s)
 	}
+	fmt.Fprintf(&b, "NtcMv nil=%v len=%d %v\n", r.NtcMv == nil, len(r.NtcMv), r.NtcMv)
 	fmt.Fprintf(&b, "PrePulseMs nil=%v len=%d\n", r.PrePulseMs == nil, len(r.PrePulseMs))
 	for i := 0; i < len(r.PrePulseMs); i += 16 {
 		fmt.Fprintf(&b, "  %v\n", r.PrePulseMs[i:min(i+16, len(r.PrePulseMs))])
@@ -134,8 +135,8 @@ func TestDecodeIsUnchanged(t *testing.T) {
 
 	// Versions this server does not know. Written as numbers, not
 	// FormatVersion, so that a format bump adds cases and renames none; a
-	// number that becomes known (8, with format v8) leaves the list.
-	for _, v := range []uint8{0, 9, maxPlausibleFormat, maxPlausibleFormat + 1, 200} {
+	// number that becomes known (9, with format v9) leaves the list.
+	for _, v := range []uint8{0, maxPlausibleFormat, maxPlausibleFormat + 1, 200} {
 		raw := patterned(6, 2, 0)
 		raw[4] = v
 		seal(raw, headerLenV6)
@@ -157,21 +158,21 @@ func TestDecodeIsUnchanged(t *testing.T) {
 		binary.LittleEndian.PutUint16(raw[6:], uint16(hLen))
 		return raw
 	}
-	raw := newer(150, 150+2*sampleLen)
-	seal(raw, 150)
+	raw := newer(200, 200+2*sampleLen)
+	seal(raw, 200)
 	add("newer version, longer header, intact", raw)
 	raw = newer(headerLenV1-9, headerLenV1-9+2*sampleLen)
 	seal(raw, headerLenV1-9)
 	add("newer version, header_len below any format's", raw)
-	raw = newer(150, 150+2*sampleLen+3)
-	seal(raw, 150)
+	raw = newer(200, 200+2*sampleLen+3)
+	seal(raw, 200)
 	add("newer version, not a whole number of samples", raw)
-	raw = newer(150, 150+2*sampleLen)
-	seal(raw, 150)
+	raw = newer(200, 200+2*sampleLen)
+	seal(raw, 200)
 	binary.LittleEndian.PutUint16(raw[6:], uint16(len(raw)+10))
 	add("newer version, header_len beyond the record", raw)
-	raw = newer(150, 150+2*sampleLen)
-	seal(raw, 150)
+	raw = newer(200, 200+2*sampleLen)
+	seal(raw, 200)
 	raw[len(raw)-1] ^= 0xFF
 	add("newer version, crc wrong", raw)
 

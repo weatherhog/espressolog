@@ -27,11 +27,11 @@ import (
 func shotAt(t *testing.T, seq uint32, at time.Time, touched bool) (*record.Record, time.Time) {
 	t.Helper()
 	h := record.Header{
-		Magic: record.Magic, FormatVersion: 8, RecordType: record.TypeShot,
-		HeaderLen: 158, SetpointDc: record.TempNone,
+		Magic: record.Magic, FormatVersion: 9, RecordType: record.TypeShot,
+		HeaderLen: 160, SetpointDc: record.TempNone,
 		TargetPressMs: record.TargetPressNone, TargetYieldMg: record.TargetYieldNone,
-		TargetDoseMg: record.TargetDoseNone,
-		MachineOnMs:  record.MachineOnNone, PumpIdleMs: record.PumpIdleNone, BootID: 0xfeed0002, Seq: seq,
+		TargetDoseMg: record.TargetDoseNone, NtcStartMv: record.NtcNone,
+		MachineOnMs: record.MachineOnNone, PumpIdleMs: record.PumpIdleNone, BootID: 0xfeed0002, Seq: seq,
 		PumpLine: record.PumpNone, PumpLeadMs: record.PumpLeadNone,
 		PrePulseTotal:   record.PrePulsesNone,
 		StartedAtUnixMs: uint64(at.UnixMilli()), TimeValid: 1,
@@ -56,7 +56,7 @@ func shotAt(t *testing.T, seq uint32, at time.Time, touched bool) (*record.Recor
 		t.Fatal(err)
 	}
 	raw := buf.Bytes()
-	binary.LittleEndian.PutUint32(raw[158-4:], crc32.ChecksumIEEE(raw))
+	binary.LittleEndian.PutUint32(raw[160-4:], crc32.ChecksumIEEE(raw))
 	rec, err := record.Decode(raw)
 	if err != nil {
 		t.Fatalf("built record does not decode: %v", err)

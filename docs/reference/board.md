@@ -32,13 +32,13 @@ PCB).
 | 7 | GPIO7 | 1Cup lever line | GPIO41 | trigger, 1Cup photoMOS 2 |
 | 8 | GPIO15 | 2Cup lever line | GPIO40 | trigger, 2Cup photoMOS 1 |
 | 9 | GPIO16 | Steam lever line | GPIO39 | trigger, 2Cup photoMOS 2 |
-| 10 | GPIO17 | Hot Water lever line | GPIO38 | gate enable (proposed) |
+| 10 | GPIO17 | Hot Water lever line | GPIO38 | gate enable |
 | 11 | GPIO18 | free | GPIO37 | **PSRAM, do not use** |
 | 12 | GPIO8 | `selftest` output | GPIO36 | **PSRAM, do not use** |
 | 13 | GPIO3 | strapping | GPIO35 | **PSRAM, do not use** |
 | 14 | GPIO46 | strapping | GPIO0 | strapping |
-| 15 | GPIO9 | readback, gate (proposed) | GPIO45 | strapping |
-| 16 | GPIO10 | gate trigger (proposed) | GPIO48 | onboard RGB LED |
+| 15 | GPIO9 | readback, gate | GPIO45 | strapping |
+| 16 | GPIO10 | gate trigger | GPIO48 | onboard RGB LED |
 | 17 | GPIO11 | readback, 1Cup photoMOS 1 | GPIO47 | readback, 2Cup photoMOS 1 |
 | 18 | GPIO12 | free | GPIO21 | readback, 2Cup photoMOS 2 |
 | 19 | GPIO13 | free | GPIO20 | native USB |
@@ -90,11 +90,11 @@ command, with the gate chip and its readback resistor fitted
 |---|---|---|
 | 42, 41 | trigger, 1Cup photoMOS 1 and 2 | 10 K up to 3V3 |
 | 40, 39 | trigger, 2Cup photoMOS 1 and 2 | 10 K up to 3V3 |
-| 38 | gate enable (proposed) | 10 K down |
-| 10 | gate trigger (proposed) | 10 K up to 3V3 |
-| 11, 2 | readback of the 1Cup one-shot outputs | 1 K in series (value not final) |
-| 47, 21 | readback of the 2Cup one-shot outputs | 1 K in series (value not final) |
-| 9 | readback of the gate output (proposed) | 1 K in series, fitted only with the gate chip |
+| 38 | gate enable | 10 K down |
+| 10 | gate trigger | 10 K up to 3V3 |
+| 11, 2 | readback of the 1Cup one-shot outputs | 1 K in series |
+| 47, 21 | readback of the 2Cup one-shot outputs | 1 K in series |
+| 9 | readback of the gate output | 1 K in series, fitted only with the gate chip |
 
 - A trigger idles HIGH and fires on a low pulse. **The pulls are
   external because the chip cannot hold these pins during reset:**
@@ -110,8 +110,9 @@ command, with the gate chip and its readback resistor fitted
   defaults (nothing here burns them) they are plain GPIO and nothing
   drives them at boot.
 - The gate (a third one-shot that limits how long the drive channels are
-  armed) is proposed, not decided: its socket is on the PCB, and the chip
-  goes in with R36 or neither.
+  armed) is decided and fitted on the board built
+  ([drive](drive.md#the-gate-decided)): its socket is on the PCB, and the
+  chip goes in with R36 or neither.
 
 ### Other
 

@@ -19,7 +19,7 @@ board's pass-through, with its tap fitted
 and J2 the pass-through (the machine's own
 signals running through the board), the OUT cables and steps 1, 6 and 7 of
 the metering are untried. The drive stage passed its bench test once, cold, off the machine
-([drive](../reference/drive.md#the-gate-proposed)); on the machine it sits
+([drive](../reference/drive.md#the-gate-decided)); on the machine it sits
 with JP1 open and JP2 and JP3 fitted for good, since the `press` test passed
 on the machine ([drive](../reference/drive.md#jumpers)). Soldering,
 inspection and metering steps 0 and 2 to 5 have been done once; treat
@@ -189,9 +189,10 @@ fitted, because it is on the board that was built, but it goes in last
 and only by the
 [PCB README](../../hardware/pcb/README.md#the-j3-ntc-tap)**: its checks
 on J3 need the tap parts out, and they decide between R60 and R61. U3's socket is fitted;
-its chip and R36 are optional and go in or stay out together. The silk says out; both are
-allowed on the machine
-([drive](../reference/drive.md#the-gate-proposed) gives the cost of each).
+its chip and R36 go in or stay out together. `press` and `target` need
+both in, and the board built has them; the silk says out, and a board
+that only logs may leave them out
+([drive](../reference/drive.md#the-gate-decided) gives the cost of each).
 
 ## Tools
 
@@ -513,7 +514,7 @@ and JP3 stay fitted ([drive](../reference/drive.md#jumpers)).
 
 - The bench test needs U3 and R36 fitted, together. On the machine they
   may stay or come out, but together
-  ([drive](../reference/drive.md#the-gate-proposed)); `press` needs them
+  ([drive](../reference/drive.md#the-gate-decided)); `press` needs them
   in. JP3 stays fitted with JP2.
 - The `drive` command refuses to run with the display or flow tap on.
   Turn both back on afterwards and check with `status`.
@@ -556,9 +557,9 @@ has been printed. What any case has to respect:
 - The OUT cables in wrong headers.
 - The J4 check without access to the machine's pins.
 - The temperature where the cables run.
-- The drive stage's warm run and the readback-value test, and the
-  decisions that depend on them
-  ([`drive-bench.md`](drive-bench.md)).
+- The drive stage's warm run and the readback-value test. Both were
+  dropped by decision and are not owed
+  ([drive](../reference/drive.md#the-gate-decided)).
 - The NTC tap on any board but the one built, and a record that carries
   its reading.
 - The case base and lid.

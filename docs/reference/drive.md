@@ -11,7 +11,7 @@ stops 2Cup shots there in daily use.
 The PCB carries the circuit
 ([`hardware/pcb/README.md`](../../hardware/pcb/README.md)). One board has
 all of it fitted, gate included; it was bench-tested cold off the machine
-([the gate](#the-gate-proposed)) and passed the `press` test on the
+([the gate](#the-gate-decided)) and passed the `press` test on the
 machine on 2026-12-15 ([below](#pressing-a-lever-press)). On the machine
 its 2Cup output jumper (JP2) and LED jumper (JP3) are fitted for good
 since that test, so it can press 2Cup, the lever every shot is pulled on;
@@ -22,8 +22,9 @@ from the machine, is in [switches](switches-j2.md), "Pressing a lever
 electrically"; the pins are in [board](board.md).
 
 In this doc **decided** means the design is settled and on the PCB,
-**proposed** means the PCB has the footprint but the choice is open, and
-**not built** means no hardware or firmware exists.
+and **not built** means no hardware or firmware exists. The board's silk,
+the schematic's notes and the parts list still call the gate "proposed"
+and its readback value open; both are decided, below.
 
 ## What it does
 
@@ -207,9 +208,9 @@ disarms every time: arm, trigger, wait, drop the arm net.
 
 It does not bound a `Q` that is stuck high inside the chip.
 
-### The gate (proposed)
+### The gate (decided)
 
-A stuck or crashed firmware could leave the arm net high. The proposal is
+A stuck or crashed firmware could leave the arm net high. The gate is
 a third '221 whose `Q` drives the arm net, so that each arm window ends by
 itself:
 
@@ -219,7 +220,7 @@ itself:
 | `B` | 3V3 |
 | `R̅` | gate enable, GPIO38, 10 kΩ down |
 | `Q` | the arm net |
-| timing | 470 kΩ and 1 µF (candidate) |
+| timing | 470 kΩ and 1 µF |
 
 The unused second channel is held in reset (pins 9, 10 and 11 to ground).
 
@@ -233,8 +234,8 @@ high.**
 
 - The gate pulse must be at most 500 ms at its worst tolerance corner, and
   longer than the drive pulses. <!-- fact:arm-window-cap 500 ms -->
-- 470 K / 1 µF measured 315 ms at 3.3 V on a breadboard. <!-- fact:gate-rc-candidate 470 K / 1 µF|315 ms --> It is a
-  candidate. Both measured pairs used the same 1 µF capacitor, so the 0.67
+- 470 K / 1 µF measured 315 ms at 3.3 V on a breadboard. <!-- fact:gate-rc-candidate 470 K / 1 µF|315 ms --> It is the
+  pair fitted. Both measured pairs used the same 1 µF capacitor, so the 0.67
   factor may belong to that capacitor as much as to the chip.
 - **The gate bounds each window, not the gap between windows.** Firmware
   that re-fires the gate the moment it ends produces back-to-back windows
@@ -247,10 +248,35 @@ high.**
   faults at once. Such a fault would also stay hidden in normal use,
   because every normal press ends the gate pulse early.
 
-**Whether to keep the gate is undecided.** The rule proposed for it: keep
-the gate if its shortest pulse is clearly longer than every drive
-channel's longest and its longest is at most 500 ms. The cold bench run
-meets it; the warm run is not done.
+**The gate stays, with 470 kΩ and 1 µF** (decided 2026-12-22). The rule
+it was held to: its shortest pulse clearly longer than every drive
+channel's longest, and its longest at most 500 ms. The 20 cold runs
+below meet it on the one board built. Daily use adds nothing to that:
+firmware ends every normal arm window early, so the gate's own width is
+never exercised (above).
+
+**The warm bench run was dropped, by decision, and the widths are known
+cold only.** What that leaves, from the table below (calculated):
+
+- The ordering holds unless the gate shortens by 29 % against the drive
+  pulses, or lengthens by 53 % to pass 500 ms. All five timing capacitors
+  are the same film type, so gate and drive should drift together
+  (inferred). `press` on the machine, 2026-12-15, with the machine warm
+  and the board's temperature not recorded, read the drive pulses at
+  219.4 to 227.4 ms, 0.4 ms past the bench maximum on two channels.
+- **The check that drift can defeat is the 2Cup shorted-relay check**
+  ([below](#pressing-a-lever-press)): it needs the two pulses of the pair
+  to end more than about 1.5 ms apart, and a relative drift of about
+  0.5 % between the two channels can remove that. A warm run would have
+  measured it. Metering the relay outputs open at rest stays the check
+  that settles a 2Cup relay.
+- The decision also accepts that a gate `Q` stuck high arms all four
+  channels (above).
+
+This is a decision for the board built. Another board needs at least the
+cold sweep before a jumper is fitted, wherever it stands: the 500 ms
+bound is for the worst tolerance corner, and the measured widths are one
+set of parts ([`drive-bench.md`](../build/drive-bench.md)).
 
 **On the PCB, measured cold** (20 runs each, firmware 0.17.1, 3.3 V, every
 run "ok", no channel moved during another's run):
@@ -287,15 +313,16 @@ firmware change, and removing the gate's readback resistor. Fitting a
 gate chip again later means removing that wire first, or GPIO38 fights
 the gate's output.
 
-### Readback (proposed)
+### Readback (decided)
 
 Each `Q`, and the gate's, goes back to a GPIO through a series resistor so
 firmware can see every pulse. Each channel needs its own, because the
 machine sees only the overlap of a pair's two pulses, which hides one
-channel's pulse running long. The value is open: 1 kΩ is on the BOM. A
-larger one would limit what a readback pin wrongly set as an output could
-do; 10 kΩ against the pin's internal pull-down gives about 2.7 V, only
-0.2 V above the input threshold.
+channel's pulse running long. **The value is 1 kΩ** (decided 2026-12-22),
+as built and as every width measured on the PCB was read through. A larger one would
+limit what a readback pin wrongly set as an output could do, but 10 kΩ
+against the pin's internal pull-down gives about 2.7 V, only 0.2 V above
+the input threshold (calculated); it was not tried.
 
 ## Jumpers
 
@@ -992,15 +1019,13 @@ After the `press` test has passed and JP2 and JP3 are fitted:
 
 ## Open questions
 
-- Keep the gate or drop it.
 - Why each lever line takes 3 to 4 ms to fall after its relay opens, and
   how that changes cold, hot and from board to board. The shorted-relay
   limits rest on it.
 - The one-shot argument was derived for one lever. Nobody has walked it
   through two levers on a shared common. The conclusions look unaffected.
-- The readback resistor value.
-- The gate's timing parts, and the sample points and firmware limit that
-  depend on the measured widths. The order to keep: longest drive pulse,
+- The widths warm: not measured, the run dropped by decision
+  ([the gate](#the-gate-decided)). The order the built limits keep: longest drive pulse,
   then shortest gate pulse, then longest gate pulse (at most 500 ms), then
   the firmware limit, then 2 s.
 - The shortest press the machine latches ([switches](switches-j2.md)). A

@@ -8,8 +8,7 @@ disturbed the machine.
 **Status: one board is built, and its sense side reads the machine; the
 rest is not validated.** One board was populated from the files in
 `hardware/pcb/fab/` following "Soldering" below, and passed steps 0 and 2
-to 5 of the metering, except J3's pass-through (its IN header is not
-fitted). On the machine it read the display, the four lever directions
+to 5 of the metering. On the machine it read the display, the four lever directions
 and the flowmeter, connected as a branch through T-pieces in the harness
 and not through its own pass-through, first without and then with the
 timer chips (U1, U2) and relays (U4 to U7) fitted. It hung once
@@ -68,11 +67,13 @@ the taps branch off the OUT pins. What follows from that:
   driver chip is itself inferred).
   Nobody has measured it or seen what the display does in that state. If it
   misreads, pull the devkit or go back to the original plugs.
-- **J3, the boiler's temperature sensor, has headers too. Leave its plug on
-  the machine.** The machine regulates the boiler on that sensor, and a bad
-  joint in the pass-through reads as a cold boiler and keeps the heater on.
-  The tap for it is not fitted and its values are not final
-  ([PCB README](../../hardware/pcb/README.md#the-j3-ntc-tap-all-dnp-values-not-final)).
+- **J3, the boiler's temperature sensor, has headers and a tap too. Leave
+  its plug on the machine until you have done what the
+  [PCB README](../../hardware/pcb/README.md#the-j3-ntc-tap) asks.** The
+  machine regulates the boiler on that sensor, and an open joint in the
+  pass-through reads as a cold boiler: the machine reports no fault and
+  heats until its thermal cutout opens. On the one board built, J3 runs
+  through the board and the tap is fitted.
 
 ### Connector pin map
 
@@ -171,7 +172,7 @@ Notes on the parts list:
 | ESP32-S3-DevKitC-1 clone, N16R8 | sits in J11 / J12 |
 | DIP-16 sockets, turned-pin, × 3 | U1 to U3 |
 | DIP-8 sockets, turned-pin, × 4, **uncut** | U4 to U7. The footprint is a DIP-8 with the relay at the pin-1 end; pads 3 to 6 are unconnected |
-| `XHP-3`, `XHP-4`, `XHP-5` housings, two of each, and `SXH-001T-P0.6` contacts | the OUT cables. `XHP-2` only for the J3 measuring run |
+| `XHP-3`, `XHP-4`, `XHP-5` housings, two of each, and `SXH-001T-P0.6` contacts | the OUT cables. `XHP-2` for the J23 cable |
 | 26 AWG silicone wire | the OUT cables |
 | jumper shunts × 3 | two fitted for good (JP2, JP3); the third for the bench and supervised tests, kept outside the box |
 | nylon M3 screw, nut and wide washer | mounting hole H2 |
@@ -524,7 +525,6 @@ has been printed. What any case has to respect:
   everything from "The OUT cables" on is the intended procedure, not a
   record. First power was done on a branch fit only.
 - The branch-plug check under "Fitted as a branch board", as written.
-- The J3 IN header on the one board built.
 - Why the PCB rejects more flowmeter edges than the prototype did, and
   why its two sessions differ (2.0 and 3.9 per count)
   ([flowmeter](../reference/flowmeter-j4.md#on-the-pcb-2026-12-14)).
@@ -537,7 +537,8 @@ has been printed. What any case has to respect:
 - The drive stage's warm run and the readback-value test, and the
   decisions that depend on them
   ([`drive-bench.md`](drive-bench.md)).
-- The NTC tap: its measurements and values.
+- The NTC tap on any board but the one built, and a record that carries
+  its reading.
 - The case base and lid.
 - The antenna end of the devkit sits about 10 mm above board copper (a
   ground track, one resistor, the 3.3 V trunk). Whether that costs range

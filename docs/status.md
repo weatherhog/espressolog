@@ -28,7 +28,8 @@ In daily use on one machine:
 | Room temperature and humidity from Home Assistant | in use | Go tests |
 | Stop at a target weight (`target`, 2Cup only), at the dose times the loaded bag's brew ratio | in use; `lag` set to 950 ms on this board | 11 of 11 2Cup shots stopped by the logger, −0.44 to +0.68 g from the target, mean −0.02 g (2026-12-18 to 12-21, [drive](reference/drive.md#stopping-at-a-target-weight-target)) |
 
-The firmware on the board is 0.22.0 (flashed 2026-12-16): the
+The firmware on the board is 0.22.1 (flashed 2026-12-22; 0.22.0 plus the
+`ntc` command, which stores nothing): the
 shorted-relay limit per line from the presses measured on the machine,
 and `target` stopping 2Cup, the lever in daily use. It counts flow up to 7 g/s (an empty basket's pump
 flow), presses only on a crossing caught within 300 ms and confirmed
@@ -76,8 +77,11 @@ that each shot arrives.
   board is populated, metered and reading the machine as a branch. Running
   the machine's own signals across the board, with the harness plug on
   the IN header and an OUT cable to the machine's header, is new and
-  untried: the OUT cables are not made. The J3 IN
-  header is not fitted.
+  untried for J5, J4 and J2: their OUT cables are not made. J3, the boiler
+  sensor, does run across the board, with the NTC tap fitted and read by
+  the `ntc` command (firmware 0.22.1, flashed 2026-12-22); no record
+  carries its reading yet
+  ([PCB README](../hardware/pcb/README.md#the-j3-ntc-tap)).
 - **The drive stage** ([drive](reference/drive.md)), which presses the
   1Cup and 2Cup levers. On the PCB, behind jumpers; JP2 and JP3 are fitted
   for good since `press` passed on the machine on both lines, 2026-12-15

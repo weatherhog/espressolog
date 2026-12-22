@@ -143,11 +143,13 @@ the machine and the board.
 
 J3 is the temperature sensor the machine regulates the boiler on. An open
 or resistive connection reads as a cold boiler and keeps the heater on. The
-board has headers for it and a tap that is not fitted. **Leave the J3 plug
-on the machine.** The one planned use, a measuring run, is described in the
-[PCB README](../../hardware/pcb/README.md#the-j3-ntc-tap-all-dnp-values-not-final);
-what the machine does with J3 unplugged is not known and has to be found
-out cold before it.
+board has headers for it and a tap, fitted on the one board built. **Leave
+the J3 plug on the machine** until the checks in the
+[PCB README](../../hardware/pcb/README.md#the-j3-ntc-tap) are done:
+**with J3 unplugged the machine reports no fault and heats until its
+thermal cutout opens** (observed once, by accident; how long it took and
+how the cutout was reset are not recorded). Stay at the machine and watch
+the display on every first heat-up after a J3 plug was moved.
 
 ## Soldering
 

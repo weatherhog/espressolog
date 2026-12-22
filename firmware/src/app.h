@@ -43,6 +43,10 @@ static constexpr uint8_t FLOW_PIN = 6;                      // J4 `#`, via 100K 
 // +5V, Steam, 2Cup, 1Cup, Water — note 2Cup sits BEFORE 1Cup).
 static constexpr uint8_t SW_PINS[SwitchBank::N_LINES] = { 7, 15, 16, 17 };
 
+// J3 boiler NTC, behind the op-amp follower U8 (hardware/pcb/README.md).
+// Not a TAP_PINS entry: it is an analog input and never a digital one.
+static constexpr uint8_t NTC_ADC_PIN = 1;
+
 struct TapPin { const char* name; uint8_t pin; bool display; char group; };
 // Every machine-facing sense pin, once: `pins` prints them, makeTapPinsReadable
 // configures them, and the `drive` refusal watches them. A new tap pin goes

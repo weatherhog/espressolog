@@ -370,7 +370,7 @@ All by hand on the levers, as logged by the firmware.
 
 The firmware must not write flash while the pump runs (invariant 2 in
 [`CLAUDE.md`](../../CLAUDE.md), "never write flash during a shot"). `firmware/src/brew_guard.{h,cpp}` decides whether the pump may
-be running, from three things:
+be running, from four things:
 
 1. **A pump lever held right now** (1Cup, 2Cup, hot water), for at most
    `BREW_GUARD_MS`.
@@ -381,6 +381,14 @@ be running, from three things:
    2 s (`DISPLAY_FRESH_US` in `main.cpp`).
 3. **Hot water:** the display does not time it, so a hot-water press always
    counts for `BREW_GUARD_MS` after the press.
+4. **The flowmeter**, from firmware 0.23.2 and with `flow on`: a counted
+   pulse within the last 2 s (`FLOW_RECENT_MS`) means the pump runs,
+   whatever started it and however long it lasts. It only adds: a silent
+   meter proves nothing. An unbroken run of pulses longer than 10 minutes
+   (`FLOW_RUN_MAX_MS`, a guess) is not believed until the meter has paused
+   for 2 s, because an input with nothing plugged into J4 counts for
+   ever; `status` says when that is the case. Host-tested; not yet tried
+   on the machine.
 
 <!-- fact:brew-guard-ms@1 75 s -->
 `BREW_GUARD_MS` is **75 s**: the 2Cup factory default of 60 s plus margin.
@@ -395,8 +403,11 @@ clock sync wait, and the live stream keeps running (the exceptions are in
 therefore holds all of that back for the full 75 s, however short the
 draw.
 
-**Known gaps, all for hot water unless the display is missing too, none
-fixed:**
+**Known gaps without the flowmeter signal** (`flow off`, or firmware
+before 0.23.2), all for hot water unless the display is missing too. With
+it, the first three are covered as long as the meter keeps pulsing at
+least every 2 s, which is assumed for a draw and a normal shot and not
+measured against a blind basket or a choked puck:
 
 - **A brew against a restriction can outlast 75 s.** If a cycle ends on
   a count ([what ends a cycle](#what-ends-a-cycle), inferred), its length
@@ -429,10 +440,11 @@ fixed:**
   settings are stored). With neither, the guard never reports the pump as
   running. Enable both on a board that is on the machine.
 
-An obvious fix does not work alone: treating the time from one press to the
-next as "pump running" would never clear when the machine stops a draw by
-itself. Any such design needs an upper bound, and the bound needs the real
-self-stop time, which is not measured.
+**Still open with the flowmeter signal:** with `flow off` nothing changed;
+a pump that runs with the meter silent for more than 2 s is not seen
+(whether steam moves the meter is not established); and the guard still
+answers from the last poll, so a long blocking call in `loop()` hides the
+first pulses of a draw.
 
 ---
 

@@ -84,6 +84,7 @@ extern bool ntc_on;
 int16_t ntcNow();
 bool machineBusy();
 bool pumpSeenRunning();
+bool flowGuardIgnored();
 extern uint32_t flow_last_ms;
 extern PulseLog pulse_log;
 extern bool flow_ever;

@@ -56,13 +56,15 @@ static void runNtc(Stream& out, const String& arg) {
 //  1. the detector is POURING or SETTLING;
 //  2. the pump is SEEN running (pumpSeenRunning(): the display's timer, or
 //     a `press` just ended);
-//  3. the brew guard's window: a lever was pressed within BREW_GUARD_MS and
+//  3. the rest of the brew guard: the flowmeter counted within
+//     FLOW_RECENT_MS, or a lever was pressed within BREW_GUARD_MS and
 //     nothing shows the pump stopped -- a hot-water press always, a brew
 //     press when the display is not decoding. From the lever press through
 //     pre-infusion the detector is still IDLE or ARMED, so 2 and 3 are what
 //     cover that time.
 // `on force` / `off force` skips 3 only. The window is a guess at how long
-// the pump may run, and a lever line that chatters would renew it for as
+// the pump may run, a floating flowmeter input counts with no pump at all,
+// and a lever line that chatters would renew the window for as
 // long as it does (a line stuck high does not: the guard ignores a hold
 // past the window): without a way past it, such a tap could not be
 // switched off.
@@ -73,11 +75,13 @@ static const char* tapWriteRefusal(bool force) {
   if (pumpSeenRunning())
     return "the pump runs (the display's shot timer, or a press just ended); 'force' does not override this";
   if (!force && machineBusy())
-    return "a lever was pressed in the last 75 s and nothing shows the pump has stopped."
+    return "the pump may be running: the flowmeter counted in the last 2 s, or a lever was"
+           " pressed in the last 75 s and nothing shows the pump has stopped."
            " Wait for it; only if you can see the pump is off, repeat with 'force'";
   return nullptr;
 }
-static_assert(BrewGuard::BREW_GUARD_MS == 75000, "the refusal text above says 75 s");
+static_assert(BrewGuard::BREW_GUARD_MS == 75000 && BrewGuard::FLOW_RECENT_MS == 2000,
+              "the refusal text above says 75 s and 2 s");
 
 // Strips a trailing `force` from `on force` / `off force` and nothing else.
 static bool takeForce(String& arg) {

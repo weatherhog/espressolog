@@ -183,6 +183,8 @@ ARMED most of the day. The brew guard separates "armed and idle" from
 - a pump lever held right now counts as pumping;
 - while the display is being decoded, its timer alone decides for a brew;
 - while it is not, a 1Cup or 2Cup press counts for 75 s;
+- from firmware 0.23.2, with the flow tap on, a flowmeter pulse in the
+  last 2 s counts, for at most 10 minutes of unbroken counting;
 - a hot-water press always counts for 75 s, because the display runs no
   timer for it.
 

@@ -13,7 +13,7 @@
 // command reads the 1Cup photoMOS 1 Q on (GPIO1 or GPIO11): `drive status`
 // prints the pin. Earlier builds read GPIO1; 0.15.2 and 0.16.1 onward read
 // GPIO11.
-const char* FIRMWARE_VERSION = "0.23.1";
+const char* FIRMWARE_VERSION = "0.23.2";
 const char* DETECTOR_VERSION = "0a.9";
 
 ScaleManager scales;
@@ -370,6 +370,9 @@ int16_t ntcNow() {
   return last;
 }
 
+// Is the pump running? Asked by machineBusy() below; fed by pollFlow().
+static BrewGuard brew_guard;
+
 // Staleness on millis(), not micros(). PulseCounter::sinceLastUs is exact but
 // wraps at ~71 min, so an overnight idle on a dead tap would report a few
 // minutes and read as healthy. millis() wraps at ~49.7 days, which covers
@@ -431,6 +434,7 @@ static void IRAM_ATTR flowIsr() {
 // case.
 void flowSetEnabled(bool on) {
   if (flow_on) detachInterrupt(digitalPinToInterrupt(FLOW_PIN));
+  brew_guard.forgetFlow();
   if (on) {
     pinMode(FLOW_PIN, INPUT);
     flow_head = flow_tail = 0;
@@ -516,6 +520,7 @@ void pollFlow() {
       // micros() wraps every 71.6 min and millis() does not wrap with it.
       flow_last_edge_ms = flow_last_ms - (uint32_t)(micros() - t_us) / 1000;
       pulse_log.push(flow_last_edge_ms);
+      brew_guard.onFlowPulse(flow_last_edge_ms);
     }
   }
   // The level between pulses. Read after the drain, and thrown away if an
@@ -551,7 +556,7 @@ static void reportSwitch(const SwitchBank::Event& e) {
 // ------------------------------------------------------- is the pump running?
 // The detector cannot answer this. It is scale-driven, so it says IDLE from
 // pump-on until first drip plus POUR_HOLD_MS, which is exactly the window
-// invariant 2 cares about. The machine itself answers it two ways.
+// invariant 2 cares about. The machine itself answers it three ways.
 //
 // PREFERRED: the display shows its brew timer. Mode::TIMER is the machine's
 // own pump-on to pump-off measurement (docs/reference/display-bus.md): it
@@ -571,14 +576,18 @@ static void reportSwitch(const SwitchBank::Event& e) {
 // BREW_GUARD_MS (75 s) CAN EXPIRE WITH THE PUMP STILL RUNNING. See
 // brew_guard.h.
 //
-// So the guard is generous for the stored 1Cup/2Cup durations and
+// So the press guard is generous for the stored 1Cup/2Cup durations and
 // INSUFFICIENT for a lever-B draw. It is still deliberately long: the cost of
 // expiring early is a flash write during a pour, the cost of being long is
-// only that an upload waits a minute. Fixing the lever-B case needs an
-// edge-driven guard WITH an upper bound -- see the latched-busy-forever
-// comment in brew_guard.cpp for why the bound is not optional -- and the
-// self-terminate period measured first.
-static BrewGuard brew_guard;
+// only that an upload waits a minute.
+//
+// THE FLOWMETER covers what those two cannot: while it counts, the pump
+// runs, whatever started it and however long it lasts (pollFlow() feeds
+// brew_guard.onFlowPulse()). Only with `flow on`, and bounded, because a
+// floating J4 input counts for ever (brew_guard.h, FLOW_RUN_MAX_MS).
+
+// For `status`: the meter counts and the guard has stopped believing it.
+bool flowGuardIgnored() { return flow_on && brew_guard.flowIgnored(millis()); }
 
 // Gather what the guard needs and ask it. main.cpp owns the pin reads, the
 // clock and the NVS tap flags; brew_guard.h owns the decision (see the
@@ -589,6 +598,7 @@ bool machineBusy() {
   // could read an old non-timer frame as "idle" while the pump starts.
   if (pressRecent(millis())) return true;
   BrewGuard::Inputs in;
+  in.flow_on = flow_on;
   in.switches_on = switches_on;
   in.display_usable =
       display_on && !display_bus.stale(micros(), DISPLAY_FRESH_US);

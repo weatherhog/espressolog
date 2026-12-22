@@ -11,7 +11,7 @@
 // matters. It is driven by the scale, so it reads IDLE or ARMED from pump-on
 // until first drip plus POUR_HOLD_MS: all of pre-infusion, with the pump
 // running and the flow and display interrupts busy. So the machine is asked
-// instead, by two signals that are not interchangeable (busy()).
+// instead, by three signals that are not interchangeable (busy()).
 class BrewGuard {
 public:
   // How long a press keeps the guard up once the lever has sprung back.
@@ -35,8 +35,24 @@ public:
   // fact:brew-guard-ms-const@1 75000
   static constexpr uint32_t BREW_GUARD_MS = 75000;
 
+  // The flowmeter counted a pulse within this long: the pump runs. Brews,
+  // flushes and hot-water draws all move the meter
+  // (docs/reference/flowmeter-j4.md, "What moves the meter"). Sized like
+  // the display's freshness: long against the gap between two pulses of a
+  // slow pour, short against what an upload may wait. Against a blind
+  // basket or a choked puck the pulses can come slower than this (not
+  // measured); the other two signals still apply there.
+  static constexpr uint32_t FLOW_RECENT_MS = 2000;
+  // The longest unbroken run of pulses that is believed. An input with
+  // nothing plugged into J4 fires for ever; without this bound it would
+  // hold busy for ever. A guess: longer than any draw the tank can feed
+  // has been seen to last, not a measurement. Once a run passes it the
+  // meter is ignored until it has paused for FLOW_RECENT_MS.
+  static constexpr uint32_t FLOW_RUN_MAX_MS = 600000;
+
   // Everything main.cpp knows, passed in. Nothing is read from a global.
   struct Inputs {
+    bool flow_on       = false;  // the J4 tap is enabled
     bool switches_on   = false;  // the J2 tap is enabled
     bool display_usable = false; // the J5 tap is enabled AND a frame is fresh
     bool display_timer  = false; // ...and that frame is Mode::TIMER
@@ -50,6 +66,16 @@ public:
   // STEAM before calling this; busy() does not depend on that filtering.
   void onRelease(uint8_t line, uint32_t pressed_at_ms);
 
+  // The flowmeter counted a pulse (after the glitch filter), at this time
+  // on the millis() base. A pulse more than FLOW_RECENT_MS after the last
+  // one starts a new run.
+  void onFlowPulse(uint32_t at_ms);
+  // The tap was switched: pulses from before describe another tap state.
+  void forgetFlow() { have_flow = false; }
+  // The meter is counting and is not believed (FLOW_RUN_MAX_MS), for
+  // `status`.
+  bool flowIgnored(uint32_t now_ms) const;
+
   // Const on purpose: asking must not change the answer. A guard cleared
   // as a side effect of one call on a momentary input (a stale display
   // reads fresh for 2 s in every 71.58 min, main.cpp DISPLAY_FRESH_US)
@@ -62,5 +88,9 @@ private:
   // millisecond after boot.
   bool     have_press[SwitchBank::N_LINES] = {};
 
+  uint32_t flow_last_ms = 0, flow_run_start_ms = 0;
+  bool     have_flow = false;
+
   bool pressGuard(uint8_t line, uint32_t now_ms) const;
+  bool flowRecent(uint32_t now_ms) const;
 };

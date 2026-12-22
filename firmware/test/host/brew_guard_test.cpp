@@ -245,6 +245,84 @@ int main() {
     printf("19. onRelease ignores an out-of-range line OK\n");
   }
 
+  // 20. THE FLOWMETER COVERS A LONG HOT-WATER DRAW. The press guard has
+  //     expired, the display shows a temperature, and the pump still runs.
+  {
+    BrewGuard g;
+    g.onRelease(L::HOT_WATER, 1000);
+    auto in = bothTapsIdle();
+    in.flow_on = true;
+    uint32_t t = 1000;
+    for (; t < 200000; t += 100) g.onFlowPulse(t);      // a 200 s draw
+    assert(g.busy(t, in));
+    assert(g.busy(t - 100 + BrewGuard::FLOW_RECENT_MS - 1, in));
+    assert(!g.busy(t - 100 + BrewGuard::FLOW_RECENT_MS, in));   // and it ends with the pulses
+    printf("20. a draw past BREW_GUARD_MS is busy while the meter counts, and clears after OK\n");
+  }
+
+  // 21. ...with no press seen at all (the poller missed it), and with no
+  //     switch or display tap.
+  {
+    BrewGuard g;
+    BrewGuard::Inputs in;
+    in.flow_on = true;
+    g.onFlowPulse(5000);
+    assert(g.busy(5500, in));
+    printf("21. pulses alone make the guard busy OK\n");
+  }
+
+  // 22. With the tap off the pulses are not believed: flowSetEnabled()
+  //     forgets them, and flow_on gates the branch.
+  {
+    BrewGuard g;
+    BrewGuard::Inputs in;
+    g.onFlowPulse(5000);
+    assert(!g.busy(5500, in));
+    in.flow_on = true;
+    g.forgetFlow();
+    assert(!g.busy(5500, in));
+    printf("22. flow off, or forgotten pulses, do not make the guard busy OK\n");
+  }
+
+  // 23. A FLOATING J4 MUST NOT LATCH BUSY FOR EVER: nothing would reach
+  //     flash or upload. Past FLOW_RUN_MAX_MS of unbroken counting the meter
+  //     is ignored, until it has paused.
+  {
+    BrewGuard g;
+    BrewGuard::Inputs in;
+    in.flow_on = true;
+    uint32_t t = 0;
+    for (; t < BrewGuard::FLOW_RUN_MAX_MS; t += 500) g.onFlowPulse(t);
+    assert(g.busy(t - 400, in));                 // still believed just under the bound
+    assert(!g.flowIgnored(t - 400));
+    g.onFlowPulse(t);                            // the run reaches the bound
+    assert(!g.busy(t + 1, in));
+    assert(g.flowIgnored(t + 1));
+    for (uint32_t u = t; u < t + 60000; u += 500) g.onFlowPulse(u);
+    assert(!g.busy(t + 60000, in));              // and stays ignored while it goes on
+    uint32_t later = t + 60000 + BrewGuard::FLOW_RECENT_MS;
+    g.onFlowPulse(later);                        // a pause, then a new run is believed
+    assert(g.busy(later + 1, in));
+    assert(!g.flowIgnored(later + 1));
+    printf("23. an unbroken run past FLOW_RUN_MAX_MS is ignored until the meter pauses OK\n");
+  }
+
+  // 24. The first pulse at millis()==0 counts, and a run across the
+  //     millis() wrap stays one run.
+  {
+    BrewGuard g;
+    BrewGuard::Inputs in;
+    in.flow_on = true;
+    g.onFlowPulse(0);
+    assert(g.busy(1, in));
+    BrewGuard w;
+    w.onFlowPulse(0xFFFFFF00u);
+    w.onFlowPulse(0x00000010u);
+    assert(w.busy(0x00000020u, in));
+    assert(!w.flowIgnored(0x00000020u));
+    printf("24. a pulse at 0 and a run across the millis() wrap OK\n");
+  }
+
   printf("\nall brew guard tests passed\n");
   return 0;
 }

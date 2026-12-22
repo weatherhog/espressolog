@@ -16,7 +16,35 @@ bool BrewGuard::pressGuard(uint8_t line, uint32_t now_ms) const {
   return (now_ms - last_press_ms[line]) < BREW_GUARD_MS;
 }
 
+void BrewGuard::onFlowPulse(uint32_t at_ms) {
+  if (!have_flow || (uint32_t)(at_ms - flow_last_ms) >= FLOW_RECENT_MS)
+    flow_run_start_ms = at_ms;
+  flow_last_ms = at_ms;
+  have_flow = true;
+}
+
+// Like the press timestamps, flow_last_ms is never cleared and re-enters
+// the window once every 49.7 days, for FLOW_RECENT_MS.
+bool BrewGuard::flowRecent(uint32_t now_ms) const {
+  return have_flow && (uint32_t)(now_ms - flow_last_ms) < FLOW_RECENT_MS;
+}
+
+bool BrewGuard::flowIgnored(uint32_t now_ms) const {
+  return flowRecent(now_ms)
+      && (uint32_t)(flow_last_ms - flow_run_start_ms) >= FLOW_RUN_MAX_MS;
+}
+
 bool BrewGuard::busy(uint32_t now_ms, const Inputs& in) const {
+  // 0. The flowmeter is counting. The only signal that follows the pump
+  //    itself and not a lever or the display: it covers a hot-water draw
+  //    of any length, a brew past BREW_GUARD_MS without a display, and a
+  //    press the poller missed. It only ever adds busy: a meter that is
+  //    silent proves nothing (tap off, a choked puck), so the branches
+  //    below are unchanged. Bounded by FLOW_RUN_MAX_MS, or a floating J4
+  //    input would latch busy for ever.
+  if (in.flow_on && flowRecent(now_ms) && !flowIgnored(now_ms)) return true;
+
+
   // 1. A lever held right now. SwitchBank emits an Event only on release,
   //    so during the press itself the pump runs and the event path knows
   //    nothing yet.
@@ -55,8 +83,8 @@ bool BrewGuard::busy(uint32_t now_ms, const Inputs& in) const {
   //    draw, so a fresh display says nothing here and this guard applies
   //    whether or not the display is usable. The draw runs the pump and
   //    pulses the flowmeter, so a flash stall during it loses pulses.
-  //    Known gaps: a draw outlasts BREW_GUARD_MS, and a press too short for
-  //    SwitchBank to confirm never arms this at all
-  //    (docs/reference/switches-j2.md, "The brew guard").
+  //    With the flow tap on, branch 0 covers a draw past BREW_GUARD_MS and
+  //    a press too short for SwitchBank to confirm; with it off both are
+  //    gaps (docs/reference/switches-j2.md, "The brew guard").
   return pressGuard(SwitchBank::HOT_WATER, now_ms);
 }

@@ -166,6 +166,9 @@ void printMachine(Stream& out) {
                (unsigned long)flow_dropped, (unsigned long)flow.minPeriodUs());
     if (!flow_ever) out.println("NEVER (nothing has pulsed since boot)");
     else out.printf("%lu ms ago\n", (unsigned long)(millis() - flow_last_ms));
+    if (flowGuardIgnored())
+      out.println("#   !! counting for over 10 min without a 2 s pause: the brew guard ignores the"
+                  " flowmeter until it pauses. A floating J4 input does this");
     out.printf("# flow edges: at edge low=%lu high=%lu | low share per interval:"
                " 0-10%%=%lu 10-40%%=%lu 40-60%%=%lu 60-90%%=%lu 90-100%%=%lu unusable=%lu\n",
                (unsigned long)edge_levels.edgeLow(), (unsigned long)edge_levels.edgeHigh(),

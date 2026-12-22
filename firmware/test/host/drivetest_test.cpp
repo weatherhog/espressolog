@@ -21,17 +21,38 @@ static QTrace gateFrom0(int64_t fall) {
   return g;
 }
 
-// Drive a sequence to the point where `want` is asked for, with the cycle
-// counting throughout. Returns the time.
-static uint32_t runTo(Sequence& s, Action want, uint32_t t) {
+static const Cycle C = Cycle::COUNTING, S = Cycle::STOPPED, U = Cycle::UNKNOWN;
+
+// Tick every 10 ms with one reading until `want` is asked for.
+static uint32_t runTo(Sequence& s, Action want, uint32_t t, Cycle c = C) {
   for (int i = 0; i < 100000; i++, t += 10) {
-    Action a = s.step(t, true);
+    Action a = s.step(t, c);
     if (a == want) return t;
     assert(a == Action::NONE);
     assert(s.active());
   }
   assert(!"action never asked for");
   return 0;
+}
+// Tick every 10 ms with one reading until the sequence ends, or `ms` pass.
+static uint32_t runFor(Sequence& s, uint32_t t, uint32_t ms, Cycle c) {
+  for (uint32_t e = t + ms; t < e && s.active(); t += 10) assert(s.step(t, c) == Action::NONE);
+  return t;
+}
+// begin() and a start press seen, ending at `at`.
+static void started(Sequence& s, uint32_t at = 300) {
+  s.begin();
+  assert(s.step(at - 300, S) == Action::PRESS_START);
+  s.onStartPress(Verdict::PRESSED, at);
+}
+// Through both lone fires, quiet, to the stop press being asked for.
+static uint32_t toStop(Sequence& s) {
+  started(s);
+  uint32_t t = runTo(s, Action::FIRE_1, 300);
+  s.onLone(Lone::QUIET, t + 300);
+  t = runTo(s, Action::FIRE_2, t + 300);
+  s.onLone(Lone::QUIET, t + 300);
+  return runTo(s, Action::PRESS_STOP, t + 300);
 }
 
 int main() {
@@ -45,35 +66,53 @@ int main() {
   assert(!loneFault(Lone::QUIET) && !loneFault(Lone::LINE_SEEN));
   printf("1. a quiet lone fire OK\n");
 
-  // 2. THE FINDING: the line read high. It must not hide behind any lesser
-  //    verdict -- the caller disarms at once, so the pulse is cut short
-  //    (a width fault), and the line may still be high (never fell).
+  // 2. THE FINDING: the line read high as the relay closed. It must not hide
+  //    behind any lesser verdict -- the caller disarms, so the pulse is cut
+  //    short (a width fault), and the line may still be high (never fell).
   {
-    QTrace cut = pulse(10, 3000);
-    QTrace line = pulse(900, 3100);
+    QTrace cut = pulse(10, 3400);
+    QTrace line = pulse(3000, 3500);
     assert(judgeLone(cut, still, quiet2, gate, line, false, false, false) == Lone::LINE_SEEN);
-    QTrace up = pulse(900, -1);
+    QTrace up = pulse(3000, -1);
     assert(judgeLone(good, still, quiet2, gate, up, true, false, false) == Lone::LINE_SEEN);
-    QTrace none;                                  // the channel itself never fired
-    assert(judgeLone(none, still, quiet2, gate, line, false, false, false) == Lone::LINE_SEEN);
     QTrace partner = pulse(15, 220000);
     assert(judgeLone(good, partner, quiet2, gate, line, false, false, true) == Lone::LINE_SEEN);
+    QTrace edge = pulse(10 + LINE_RISE_MAX_US, -1);          // the latest rise still the relay's
+    assert(judgeLone(good, still, quiet2, gate, edge, false, false, false) == Lone::LINE_SEEN);
+    QTrace just = pulse(3000, 3000 + LINE_MIN_US);            // exactly long enough
+    assert(judgeLone(cut, still, quiet2, gate, just, false, false, false) == Lone::LINE_SEEN);
     printf("2. a line seen high beats every lesser verdict OK\n");
   }
 
   // 3. Only the backstop comes first: then nothing about the line is trusted.
   {
-    QTrace line = pulse(900, 3100);
+    QTrace line = pulse(3000, 3500);
     assert(judgeLone(good, still, quiet2, gate, line, false, true, false) == Lone::BACKSTOP);
     printf("3. the backstop beats the line OK\n");
   }
 
-  // 4. The fire went wrong: nothing is known, and none of it reads as QUIET.
+  // 4. NOT A FINDING: a hand on the lever late in the window, or one stray
+  //    sample. Both are faults (nothing learned), never LINE_SEEN and never
+  //    QUIET.
+  {
+    QTrace late = pulse(10 + LINE_RISE_MAX_US + 1, -1);
+    assert(judgeLone(good, still, quiet2, gate, late, false, false, false) == Lone::LINE_LATE);
+    QTrace hand = pulse(150000, 150400);
+    assert(judgeLone(pulse(10, 150400), still, quiet2, gate, hand, false, false, false) == Lone::LINE_LATE);
+    QTrace blip = pulse(3000, 3000 + LINE_MIN_US - 1);
+    assert(judgeLone(good, still, quiet2, gate, blip, false, false, false) == Lone::LINE_GLITCH);
+    assert(loneFault(Lone::LINE_LATE) && loneFault(Lone::LINE_GLITCH));
+    printf("4. a late rise and a stray sample are not a relay finding OK\n");
+  }
+
+  // 5. The fire went wrong: nothing is known, and none of it reads as QUIET.
   {
     QTrace partner = pulse(15, 220000);
     assert(judgeLone(good, partner, quiet2, gate, dark, false, false, false) == Lone::PARTNER_MOVED);
-    QTrace o[2] = { QTrace(), pulse(5, 100000) };
-    assert(judgeLone(good, still, o, gate, dark, false, false, false) == Lone::OTHER_MOVED);
+    QTrace o1[2] = { QTrace(), pulse(5, 100000) };
+    QTrace o0[2] = { pulse(5, 100000), QTrace() };
+    assert(judgeLone(good, still, o1, gate, dark, false, false, false) == Lone::OTHER_MOVED);
+    assert(judgeLone(good, still, o0, gate, dark, false, false, false) == Lone::OTHER_MOVED);
     assert(judgeLone(good, still, quiet2, gate, dark, false, false, true) == Lone::OTHER_LEVER);
     assert(judgeLone(QTrace(), still, quiet2, gate, dark, false, false, false) == Lone::NO_RISE);
     assert(judgeLone(pulse(press::RISE_MAX_US + 1, 220000), still, quiet2, gate, dark, false, false, false) == Lone::NO_RISE);
@@ -82,164 +121,245 @@ int main() {
     QTrace twice = pulse(10, 100000); twice.feed(true, 110000); twice.feed(false, 220000);
     assert(judgeLone(twice, still, quiet2, gate, dark, false, false, false) == Lone::RETRIGGERED);
     assert(judgeLone(good, still, quiet2, gateFrom0(220000), dark, false, false, false) == Lone::ENDED_WITH_GATE);
+    assert(judgeLone(good, still, quiet2, gateFrom0(220000 + GATE_END_TOLERANCE_US), dark, false, false, false) == Lone::ENDED_WITH_GATE);
+    assert(judgeLone(good, still, quiet2, gateFrom0(220000 + GATE_END_TOLERANCE_US + 1), dark, false, false, false) == Lone::QUIET);
     assert(judgeLone(pulse(10, 10 + press::WIDTH_MIN_US - 1), still, quiet2, gate, dark, false, false, false) == Lone::WIDTH);
     assert(judgeLone(pulse(10, 10 + press::WIDTH_MAX_US + 1), still, quiet2, gate, dark, false, false, false) == Lone::WIDTH);
     for (Lone v : {Lone::BACKSTOP, Lone::OTHER_LEVER, Lone::PARTNER_MOVED, Lone::OTHER_MOVED, Lone::NO_RISE,
-                   Lone::HELD, Lone::RETRIGGERED, Lone::ENDED_WITH_GATE, Lone::WIDTH})
+                   Lone::HELD, Lone::RETRIGGERED, Lone::ENDED_WITH_GATE, Lone::WIDTH, Lone::NOT_IDLE,
+                   Lone::GATE_NO_FIRE})
       assert(loneFault(v));
-    printf("4. a fire that went wrong is a fault, never quiet OK\n");
+    printf("5. a fire that went wrong is a fault, never quiet OK\n");
   }
 
-  // 5. THE WHOLE SEQUENCE, sound relays: press, lone 1, lone 2, press, PASS.
+  // 6. THE WHOLE SEQUENCE, sound relays: press, lone 1, lone 2, press, PASS.
+  //    Every step waits STEP_GAP_MS from the end of the window before it.
   {
     Sequence s;
-    assert(!s.active() && s.step(0, true) == Action::NONE);     // nothing before begin()
+    assert(!s.active() && s.step(0, S) == Action::NONE);         // nothing before begin()
     s.begin();
-    assert(s.step(1000, false) == Action::PRESS_START);
+    assert(s.step(1000, S) == Action::PRESS_START);
     s.onStartPress(Verdict::PRESSED, 1300);
-    uint32_t t = runTo(s, Action::FIRE_1, 1300);
-    assert(t - 1300 >= STEP_GAP_MS);
-    s.onLone(Lone::QUIET, t + 300);
-    uint32_t t2 = runTo(s, Action::FIRE_2, t + 300);
-    assert(t2 - (t + 300) >= STEP_GAP_MS);
-    s.onLone(Lone::QUIET, t2 + 300);
-    uint32_t t3 = runTo(s, Action::PRESS_STOP, t2 + 300);
-    assert(t3 - (t2 + 300) >= STEP_GAP_MS);
-    s.onStopPress(Verdict::PRESSED, t3 + 300);
-    assert(s.step(t3 + 300 + SETTLE_MS - 1, false) == Action::NONE && s.active());  // not believed yet
-    assert(s.step(t3 + 300 + SETTLE_MS, false) == Action::NONE);
+    assert(s.step(1300 + STEP_GAP_MS - 1, C) == Action::NONE);
+    assert(s.step(1300 + STEP_GAP_MS, C) == Action::FIRE_1);
+    uint32_t t = 1300 + STEP_GAP_MS + 300;
+    s.onLone(Lone::QUIET, t);
+    assert(s.step(t + STEP_GAP_MS - 1, C) == Action::NONE);
+    assert(s.step(t + STEP_GAP_MS, C) == Action::FIRE_2);
+    t += STEP_GAP_MS + 300;
+    s.onLone(Lone::QUIET, t);
+    assert(s.step(t + STEP_GAP_MS - 1, C) == Action::NONE);
+    assert(s.step(t + STEP_GAP_MS, C) == Action::PRESS_STOP);
+    t += STEP_GAP_MS + 300;
+    s.onStopPress(Verdict::PRESSED, t);
+    runFor(s, t, 60000, S);
     assert(s.result() == Result::PASS && !s.active());
     assert(!mayStillRun(Result::PASS) && !relayFinding(Result::PASS));
-    printf("5. sound relays: four steps at least %u ms apart, PASS OK\n", (unsigned)STEP_GAP_MS);
+    printf("6. sound relays: four steps exactly %u ms apart, PASS OK\n", (unsigned)STEP_GAP_MS);
   }
 
-  // 6. A SHORTED PARTNER SEEN ON THE LINE. Lone 1 names relay 2, lone 2
-  //    names relay 1, and nothing further is fired.
+  // 7. A SHORTED PARTNER SEEN ON THE LINE. Lone 1 names relay 2, lone 2
+  //    names relay 1, and nothing further is fired. The flush may still
+  //    run: the lone fire was cut short, and the finding may be false.
   {
-    Sequence s; s.begin(); s.step(0, false);
-    s.onStartPress(Verdict::PRESSED, 300);
+    Sequence s; started(s);
     uint32_t t = runTo(s, Action::FIRE_1, 300);
     s.onLone(Lone::LINE_SEEN, t + 5);
     assert(s.result() == Result::RELAY_2_CONDUCTS && !s.stoppedQuiet());
-    assert(s.step(t + 10000, true) == Action::NONE);
+    assert(s.step(t + 10000, C) == Action::NONE);
 
-    Sequence u; u.begin(); u.step(0, false);
-    u.onStartPress(Verdict::PRESSED, 300);
+    Sequence u; started(u);
     t = runTo(u, Action::FIRE_1, 300);
     u.onLone(Lone::QUIET, t + 300);
     t = runTo(u, Action::FIRE_2, t + 300);
     u.onLone(Lone::LINE_SEEN, t + 5);
     assert(u.result() == Result::RELAY_1_CONDUCTS);
-    assert(relayFinding(u.result()) && !mayStillRun(u.result()));
-    printf("6. a line seen on a lone fire names the OTHER relay, and ends the test OK\n");
+    assert(relayFinding(u.result()) && mayStillRun(u.result()));
+    u.onLone(Lone::QUIET, t + 400);                          // a late report changes nothing
+    u.cancel();
+    assert(u.result() == Result::RELAY_1_CONDUCTS);
+    printf("7. a line seen on a lone fire names the OTHER relay, and ends the test OK\n");
   }
 
-  // 7. THE MACHINE AS DETECTOR. The tap read quiet, but the cycle stopped:
-  //    a relay that conducts only partly pressed all the same. Not believed
-  //    inside SETTLE_MS (the frames of the arm window are dropped).
+  // 8. THE MACHINE AS DETECTOR. The tap read quiet, but the cycle stopped
+  //    right after: a relay that conducts only partly pressed all the same.
+  //    Believed only once STOPPED has been read for STOP_HOLD_MS without a
+  //    break, and not inside SETTLE_MS.
   {
-    Sequence s; s.begin(); s.step(0, false);
-    s.onStartPress(Verdict::PRESSED, 300);
-    uint32_t t = runTo(s, Action::FIRE_1, 300);
-    s.onLone(Lone::QUIET, t + 300);
-    assert(s.step(t + 300 + SETTLE_MS - 1, false) == Action::NONE && s.active());
-    assert(s.step(t + 300 + SETTLE_MS, false) == Action::NONE);
+    Sequence s; started(s);
+    uint32_t t = runTo(s, Action::FIRE_1, 300) + 300;
+    s.onLone(Lone::QUIET, t);
+    uint32_t e = runFor(s, t, 60000, S);
     assert(s.result() == Result::RELAY_2_CONDUCTS && s.stoppedQuiet());
+    assert(e - t >= SETTLE_MS + STOP_HOLD_MS && e - t < SETTLE_MS + STOP_HOLD_MS + 30);
 
-    Sequence u; u.begin(); u.step(0, false);
-    u.onStartPress(Verdict::PRESSED, 300);
-    t = runTo(u, Action::FIRE_1, 300);
-    u.onLone(Lone::QUIET, t + 300);
-    t = runTo(u, Action::FIRE_2, t + 300);
-    u.onLone(Lone::QUIET, t + 300);
-    assert(u.step(t + 300 + 2000, false) == Action::NONE);
+    Sequence u; started(u);
+    t = runTo(u, Action::FIRE_1, 300) + 300;
+    u.onLone(Lone::QUIET, t);
+    t = runTo(u, Action::FIRE_2, t) + 300;
+    u.onLone(Lone::QUIET, t);
+    runFor(u, t, 60000, S);
     assert(u.result() == Result::RELAY_1_CONDUCTS && u.stoppedQuiet());
-    printf("7. a cycle that stops after a quiet lone fire is a finding too OK\n");
+    printf("8. a cycle that stops right after a quiet lone fire is a finding too OK\n");
   }
 
-  // 8. THE POSITIVE CONTROL. No verdict on the relays without a press seen
-  //    on the line AND a cycle seen counting.
+  // 9. ...BUT A PROGRAM THAT ENDS BY ITSELF IS NOT. A press stops the cycle
+  //    at once; a cycle seen counting after the settle time and stopping
+  //    later ended by itself. No relay is blamed, nothing is latched.
   {
-    Sequence a; a.begin(); a.step(0, false);
+    Sequence s; started(s);
+    uint32_t t = runTo(s, Action::FIRE_1, 300) + 300;
+    s.onLone(Lone::QUIET, t);
+    t = runFor(s, t, SETTLE_MS + 200, C);
+    runFor(s, t, 60000, S);
+    assert(s.result() == Result::ENDED_EARLY && !relayFinding(s.result()));
+
+    Sequence u; started(u);                                   // before the first lone fire
+    t = runFor(u, 300, 1500, C);
+    runFor(u, t, 60000, S);
+    assert(u.result() == Result::ENDED_EARLY);
+    printf("9. a cycle that ran on and then ended by itself blames no relay OK\n");
+  }
+
+  // 10. A DROPOUT IS NOT A STOP. One STOPPED pass, a stall of loop() between
+  //     two STOPPED passes, or the display saying nothing must not end the
+  //     test as a finding or as a PASS.
+  {
+    Sequence s; started(s);
+    uint32_t t = runTo(s, Action::FIRE_1, 300) + 300;
+    s.onLone(Lone::QUIET, t);
+    t += SETTLE_MS;
+    for (int i = 0; i < 20; i++) {                            // STOPPED, never STOP_HOLD_MS in a row
+      t = runFor(s, t, STOP_HOLD_MS - 20, S);
+      assert(s.step(t, C) == Action::NONE || s.step(t, C) == Action::FIRE_2);
+      t += 10;
+      if (!s.active()) break;
+    }
+    assert(s.active());
+    Sequence g; started(g);                                   // a stall: two STOPPED passes 2 s apart
+    t = runTo(g, Action::FIRE_1, 300) + 300;
+    g.onLone(Lone::QUIET, t);
+    assert(g.step(t + SETTLE_MS, S) == Action::NONE);
+    assert(g.step(t + SETTLE_MS + 2000, S) == Action::NONE);
+    assert(g.active());
+    Sequence p; t = toStop(p) + 300;                          // after the stop press
+    p.onStopPress(Verdict::PRESSED, t);
+    assert(p.step(t + SETTLE_MS, S) == Action::NONE && p.active());       // one pass: not a PASS
+    assert(p.step(t + SETTLE_MS + 10, U) == Action::NONE && p.active());
+    Sequence q; started(q);                                   // the display gone for good
+    t = runFor(q, 300, 1000, C);
+    uint32_t e = runFor(q, t, 60000, U);
+    assert(q.result() == Result::DISPLAY_LOST && mayStillRun(q.result()));
+    assert(e - t >= UNKNOWN_MAX_MS && e - t < UNKNOWN_MAX_MS + 30);
+    printf("10. a dropout, a stall and a dead display are not a stop OK\n");
+  }
+
+  // 11. NO STEP WITHOUT A CYCLE SEEN COUNTING ON THAT PASS: a lone fire into
+  //     an idle machine would START a cycle if the partner conducts, and a
+  //     stop press into one starts a cycle nobody stops.
+  {
+    Sequence s; started(s);
+    uint32_t t = runFor(s, 300, 1000, C);
+    for (uint32_t e = 300 + STEP_GAP_MS + 500; t < e; t += 10) {        // due, the display silent
+      Action a = s.step(t, U);
+      assert(a == Action::NONE);
+    }
+    assert(s.active());
+    assert(s.step(t, C) == Action::FIRE_1);                   // and it goes on when it counts again
+    Sequence u; u.begin();                                    // the start press needs a stopped machine
+    assert(u.step(0, C) == Action::NONE && u.step(10, U) == Action::NONE);
+    assert(u.step(20, S) == Action::PRESS_START);
+    printf("11. no lone fire and no stop press unless the cycle counts on that pass OK\n");
+  }
+
+  // 12. THE POSITIVE CONTROL. No verdict on the relays without a press seen
+  //     on the line AND a cycle seen counting.
+  {
+    Sequence a; a.begin(); a.step(0, S);
     a.onStartPress(Verdict::NOT_SEEN, 300);
-    assert(a.result() == Result::START_NOT_SEEN && !mayStillRun(a.result()));
-
-    Sequence b; b.begin(); b.step(0, false);
+    assert(a.result() == Result::START_NOT_SEEN && mayStillRun(a.result()));
+    Sequence b; b.begin(); b.step(0, S);
     b.onStartPress(Verdict::LINE_HELD, 300);
-    assert(b.result() == Result::START_FAULT);
-
-    Sequence c; c.begin(); c.step(0, false);
-    c.onStartPress(Verdict::PRESSED, 300);
-    assert(c.step(300 + RUN_CONFIRM_MS - 1, false) == Action::NONE && c.active());
-    assert(c.step(300 + RUN_CONFIRM_MS, false) == Action::NONE);
+    assert(b.result() == Result::START_FAULT && mayStillRun(b.result()));
+    Sequence c; started(c);
+    uint32_t e = runFor(c, 300, 60000, S);
     assert(c.result() == Result::NO_CYCLE && mayStillRun(c.result()));
-
-    Sequence d; d.begin(); d.step(0, false);                 // counted, then stopped by itself
-    d.onStartPress(Verdict::PRESSED, 300);
-    assert(d.step(1500, true) == Action::NONE);
-    assert(d.step(300 + STEP_GAP_MS, false) == Action::NONE);
-    assert(d.result() == Result::ENDED_EARLY);
-    printf("8. no press seen, a press fault, no cycle, a cycle that ended: no relay verdict OK\n");
+    assert(e - 300 >= RUN_CONFIRM_MS && e - 300 < RUN_CONFIRM_MS + 30);
+    Sequence d; started(d);                                   // counting only shows after 3.5 s
+    uint32_t t = runFor(d, 300, 3500, S);
+    assert(d.active());
+    assert(d.step(t, C) == Action::FIRE_1);
+    printf("12. no press seen, a press fault, no cycle: no relay verdict; a late first count is accepted OK\n");
   }
 
-  // 9. A lone fire that went wrong ends the test with nothing fired after.
+  // 13. A lone fire that went wrong ends the test with nothing fired after.
   {
-    Sequence s; s.begin(); s.step(0, false);
-    s.onStartPress(Verdict::PRESSED, 300);
-    uint32_t t = runTo(s, Action::FIRE_1, 300);
-    s.onLone(Lone::PARTNER_MOVED, t + 300);
-    assert(s.result() == Result::LONE_FAULT && mayStillRun(s.result()) && !relayFinding(s.result()));
-    assert(s.step(t + 20000, true) == Action::NONE);
-    printf("9. a lone-fire fault is inconclusive and ends the test OK\n");
-  }
-
-  // 10. The stop press: not seen, or seen and the timer goes on.
-  {
-    auto toStop = [](Sequence& s) {
-      s.begin(); s.step(0, false);
-      s.onStartPress(Verdict::PRESSED, 300);
+    for (Lone v : {Lone::PARTNER_MOVED, Lone::LINE_LATE, Lone::LINE_GLITCH, Lone::NOT_IDLE, Lone::GATE_NO_FIRE}) {
+      Sequence s; started(s);
       uint32_t t = runTo(s, Action::FIRE_1, 300);
-      s.onLone(Lone::QUIET, t + 300);
-      t = runTo(s, Action::FIRE_2, t + 300);
-      s.onLone(Lone::QUIET, t + 300);
-      return runTo(s, Action::PRESS_STOP, t + 300);
-    };
+      s.onLone(v, t + 300);
+      assert(s.result() == Result::LONE_FAULT && mayStillRun(s.result()) && !relayFinding(s.result()));
+      assert(s.step(t + 20000, C) == Action::NONE);
+    }
+    printf("13. a lone-fire fault is inconclusive and ends the test OK\n");
+  }
+
+  // 14. The stop press: not seen, a fault, or seen and the timer goes on
+  //     (also what a stop press into an ended cycle gives: a new cycle).
+  {
     Sequence a; uint32_t t = toStop(a);
     a.onStopPress(Verdict::NOT_SEEN, t + 300);
     assert(a.result() == Result::STOP_NOT_SEEN && mayStillRun(a.result()));
-    Sequence b; t = toStop(b);
-    b.onStopPress(Verdict::PRESSED, t + 300);
-    assert(b.step(t + 300 + STOP_CONFIRM_MS - 1, true) == Action::NONE && b.active());
-    assert(b.step(t + 300 + STOP_CONFIRM_MS, true) == Action::NONE);
+    Sequence f; t = toStop(f);
+    f.onStopPress(Verdict::LINE_HELD, t + 300);
+    assert(f.result() == Result::STOP_NOT_SEEN);
+    Sequence b; t = toStop(b) + 300;
+    b.onStopPress(Verdict::PRESSED, t);
+    uint32_t e = runFor(b, t, 60000, C);
     assert(b.result() == Result::STOP_FAILED && mayStillRun(b.result()));
-    printf("10. a stop press not seen, or one the machine ignored OK\n");
+    assert(e - t >= STOP_CONFIRM_MS && e - t < STOP_CONFIRM_MS + 30);
+    printf("14. a stop press not seen, faulted, or one the machine ignored OK\n");
   }
 
-  // 11. Cancel and refusal mid-sequence; reports out of order are ignored.
+  // 15. Cancel and refusal; reports in the wrong state are ignored; a
+  //     finished result is not overwritten; begin() starts afresh.
   {
-    Sequence s; s.begin(); s.step(0, false);
+    Sequence s; s.begin(); s.step(0, S);
     s.onLone(Lone::LINE_SEEN, 100);                       // no start press reported yet
+    s.onStopPress(Verdict::PRESSED, 100);
     assert(s.active());
     s.onStartPress(Verdict::PRESSED, 300);
+    s.onStartPress(Verdict::NOT_SEEN, 310);               // a second start report
     s.onStopPress(Verdict::PRESSED, 400);                 // not at the stop step
     assert(s.active());
     s.cancel();
     assert(s.result() == Result::CANCELLED && mayStillRun(s.result()));
-    Sequence r; r.begin(); r.step(0, false);
-    r.onStartPress(Verdict::PRESSED, 300);
+    s.onRefused();
+    assert(s.result() == Result::CANCELLED);
+    Sequence r; started(r);
     runTo(r, Action::FIRE_1, 300);
     r.onRefused();
-    assert(r.result() == Result::REFUSED);
-    printf("11. cancel, a refused step, and out-of-order reports OK\n");
+    assert(r.result() == Result::REFUSED && mayStillRun(r.result()));
+    Sequence p; uint32_t t = toStop(p) + 300;
+    p.onLone(Lone::LINE_SEEN, t);                         // a third lone report, after the second
+    assert(p.active());
+    p.onStopPress(Verdict::PRESSED, t);
+    runFor(p, t, 60000, S);
+    assert(p.result() == Result::PASS);
+    p.cancel(); p.onRefused();
+    assert(p.result() == Result::PASS);
+    p.begin();
+    assert(p.active() && p.result() == Result::RUNNING && p.step(0, S) == Action::PRESS_START);
+    printf("15. cancel, refusal, out-of-order reports, and begin() again OK\n");
   }
 
-  // 12. Across the millis() wrap.
+  // 16. Across the millis() wrap.
   {
-    Sequence s; s.begin(); s.step(0xFFFFF000u, false);
+    Sequence s; s.begin(); s.step(0xFFFFF000u, S);
     s.onStartPress(Verdict::PRESSED, 0xFFFFF800u);
     uint32_t t = runTo(s, Action::FIRE_1, 0xFFFFF800u);
     assert((uint32_t)(t - 0xFFFFF800u) >= STEP_GAP_MS && (uint32_t)(t - 0xFFFFF800u) < STEP_GAP_MS + 20);
-    printf("12. the step gap across the millis() wrap OK\n");
+    printf("16. the step gap across the millis() wrap OK\n");
   }
 
   printf("\nall drivetest tests passed\n");

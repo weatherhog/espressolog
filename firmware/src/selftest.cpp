@@ -52,7 +52,8 @@ void runSelfTest(Stream& out, uint32_t pulses, uint32_t hz) {
   out.println("# ***********************************************************");
   out.printf("# * SELFTEST DRIVES GPIO%u AS AN OUTPUT.\n", SELFTEST_PIN);
   out.println("# * UNPLUG THE J4 LEAD FIRST. Hard invariant 1 says nothing");
-  out.println("# * drives a machine line but `press`, and this command can");
+  out.println("# * drives a machine line but `press`, `drivetest` and the");
+  out.println("# * stop press of `target`, and this command can");
   out.println("# * break it. Bench only: jumper GPIO8 to GPIO6, nothing");
   out.println("# * else connected. BLE stalls for the duration.");
   out.println("# ***********************************************************");

@@ -220,8 +220,9 @@ is tested on the machine on both lines
 ([drive](reference/drive.md#pressing-a-lever-press)). Skipped or
 accepted before it, by decision:
 
-- an on-machine self-test of the drive stage, which is not built and whose
-  present design has known defects ([drive](reference/drive.md#not-built));
+- a run of the drive stage's self-test, `drivetest`, which is built since
+  and not yet run on the machine
+  ([drive](reference/drive.md#testing-the-relays-drivetest));
 - a bench test of a relay pair against a load like the machine's;
 - the measurement of the shortest press the machine latches, and a warm
   bench run of the drive stage;

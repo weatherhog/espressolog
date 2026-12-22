@@ -500,8 +500,9 @@ find an armed net or a one-shot that would hold.
 
 `press 1cup` and `press 2cup` (firmware 0.18.0) press one lever line once.
 They are typed on the serial console by a person at the machine. Nothing
-calls them by itself: no schedule, nothing at boot. The one caller
-besides the person is the stop press of [`target`](#stopping-at-a-target-weight-target). A press
+calls them by itself: no schedule, nothing at boot. The callers
+besides the person are the stop press of [`target`](#stopping-at-a-target-weight-target)
+and the two presses of [`drivetest`](#testing-the-relays-drivetest), itself typed by a person. A press
 reaches the machine only with that line's output jumper (JP1 for 1Cup, JP2
 for 2Cup) and JP3 fitted; with them open the command runs the same and
 reports NOT SEEN. `press status` runs the same refusal checks as the
@@ -958,69 +959,120 @@ the 2Cup pair shorted? The two are in series, so one that has failed
 short leaves every press working and its partner as the only barrier,
 and the press check finds only some of those
 ([above](#two-relays-in-series)). **Built and host-tested; not yet run on
-a board or on the machine.**
+a board or on the machine.** It does not time the gate.
 
 It is typed by a person standing at the machine, and nothing calls it by
 itself: no schedule, nothing at boot, no first-press hook. It actuates
-the machine: it starts a 2Cup flush and stops it, about 10 s of water, so
-a jug goes under the group. An agent never sends it.
+the machine: it starts a 2Cup flush and stops it, about 10 s of water
+(calculated: three gaps of 3.2 s and four windows). A jug goes under the
+group, **not standing on the cup scale**: a flush that the scale sees is
+recorded as a 2Cup shot like any other and can use up a weighed dose.
+An agent never sends it.
 
-**What it does**, about 3.2 s apart (the press guard's 3 s gap holds
-between any two arm windows):
+**What it does**, 3.2 s apart from the end of one arm window to the start
+of the next (the press guard's 3 s gap holds between any two):
 
 1. **A normal press starts the flush.** The lever line must read high and
-   the machine's shot timer must be counting within 2.5 s. This is the
+   the machine's shot timer must be seen counting within 4 s. This is the
    positive control: no verdict on the relays without a press seen on
    the tap and a cycle seen on the display.
 2. **Relay 1 fired alone**, through the same arm window, bounds and µs
    sampling as a press. With a sound partner the line stays open. With
-   relay 2 shorted the lone fire is a press: the line reads high, the
-   window is disarmed at once, and the flush stops.
+   relay 2 shorted the lone fire closes the line: the window is disarmed
+   300 µs after the line reads high, so the press is as short as it can
+   be made. Whether the machine takes so short a press, and so whether
+   the flush stops, is not known.
 3. **Relay 2 fired alone**, the same for relay 1.
 4. **A normal press stops the flush**, and the timer must stop counting
-   within 2.5 s.
+   within 4 s.
 
-**PASS** needs both lone fires quiet on the line, the timer still
-counting 1.2 s after each and when the next step is due, and the stop.
-The timer counts through the pre-infusion pause, so the pause is not
-taken for a stop ([display bus](display-bus.md)).
+A lone fire or the stop press is only ever sent on a pass of `loop()`
+that reads the timer counting. Into an idle machine a lone fire through
+a shorted partner would start a cycle, and a stop press would start one
+that nobody stops. The timer reads "counting" for up to 0.5 s after it
+stopped, so a cycle that ends by itself in that half second is not
+covered; with the 2Cup program at its maximum that does not arise.
 
-**A finding** is the line read high on a lone fire, or the cycle
-stopping after one that read quiet. The second is the machine as
-detector: a relay that conducts only partly could press while the tap
-reads low (inferred; never seen). Either names the *other* relay of the
-pair, latches a drive fault (no `press`, no `target` stop until a
+**PASS** needs both lone fires quiet on the line, the timer counting
+after each, and the timer stopped after the stop press. The timer counts
+through the pre-infusion pause, so the pause is not taken for a stop
+(observed by the operator on the glass, not captured:
+[display bus](display-bus.md)).
+
+**A finding** names the *other* relay of the pair. It is one of:
+
+- the lever line read high within 20 ms of the fired relay closing and
+  stayed high for 300 µs. In a press the line rises a few ms after the
+  triggers (measured); a rise later in the window is taken for a hand on
+  the lever and is no finding, and neither is a shorter blip;
+- the line read low, but the timer stopped right after the lone fire and
+  never counted again: the machine as detector. A relay that conducts
+  only partly could press while the tap reads low (inferred; never
+  seen). A cycle seen counting again after the fire and stopping later
+  has ended by itself and is no finding.
+
+A finding latches a drive fault (no `press`, no `target` stop until a
 reboot) and prints: machine off at its power switch, JP1 to JP3 off,
 meter the relay outputs open at rest.
 
-**No verdict** (printed as NOT RUN or INCONCLUSIVE) when: the start press
-never showed on the line (jumpers open); the timer never counted; the
-cycle was no longer counting when a step was due; a lone fire went wrong
-(its partner or the other line's channels moved, a pulse outside the
-window, the backstop: latched too); the stop press did not show or the
-timer went on; a lever line read high outside the test's own windows (a
-hand on a lever: the test stops, since a hand's press would read as a
-finding); or `drivetest stop`. Whenever the flush may still be running
-it says so: stop it at the lever.
+**"Stopped" and "counting" come from the display**, and the display can
+drop out: frames are lost during each arm window, and bursts of dropped
+edges at pump start have cost about 2 s of traffic
+([display bus](display-bus.md)). So the test reads three states. With no
+fresh frame it concludes nothing and fires nothing; after 3 s of that it
+ends as INCONCLUSIVE. "Stopped" is believed only when read without a
+break for 0.7 s by passes of `loop()` no more than 250 ms apart, and
+never inside the 1.2 s after an arm window.
 
-**While it runs** `target` does not press and `press` is refused. It
-refuses to start with a drive fault latched, the display or switch tap
-off, no display frames, a lever line high, a shot in progress, or the
-brew guard saying the pump may run.
+**No verdict** (NOT RUN or INCONCLUSIVE) when: the start press never
+showed on the line; the timer never counted; the cycle ended by itself;
+a lone fire went wrong (latched too); the stop press did not show, or
+the timer went on; the display stopped decoding; or `drivetest stop`.
+The test also ends when a lever line reads high outside its own windows.
+That is a hand on a lever, whose press would read as a finding, or a
+line held high: the output says to switch off at the power switch unless
+a hand was on the lever.
+
+**Every ending but PASS says the flush may still be running**: stop it at
+the lever if the shot timer is counting. Where a lever line is or was
+held high it says the power switch instead, and never both.
+
+**While it runs** every other serial command is refused (a blocking
+`selftest`, a tap switched off or a `reboot` would each read as a
+finding or leave the flush running), and `target` does not press. The
+hold on `target` lasts past the end of the test, whatever ended it,
+until the timer has stopped, the brew guard is clear and the pour has
+left the detector: the flush is not a shot a person started at the
+lever. The result is printed where the command was typed.
+
+It refuses to start with a drive fault latched, the display or switch
+tap off, no display frames, a lever line high, a shot in progress, or
+the brew guard saying the pump may run. The same is checked again on the
+pass that sends the start press.
 
 Limits:
 
-- **2Cup only.** JP1 is open, and the 1Cup program (about 10 s on this
-  machine) can end before the test does.
-- A press by hand shorter than one pass of `loop()` is not seen and would
-  read as a finding.
+- **2Cup only.** JP1 is open, and the test needs a program longer than
+  itself: the 1Cup program here was set by a 12.6 s hold
+  ([switches](switches-j2.md)).
+- **Whether the machine takes a press during the pre-infusion pause is
+  not known.** The first lone fire comes about 3.5 s after the start
+  press and may fall in the pause. If the machine ignores presses there,
+  the machine-as-detector check sees nothing for that relay, and a
+  partly conducting partner passes.
+- A short that shows only at another temperature is not found.
+- A press by hand shorter than one pass of `loop()`, between windows, is
+  not seen. Its stop reads as a finding.
+- A stop that is not a press, within 1.9 s of a quiet lone fire, reads
+  as a finding: a program that ends just then, or the machine switched
+  off.
 - Both relays shorted is not a case for this test: the line is high at
   rest and every press is refused.
-- It is as periodic as the person running it. Nothing records when it
-  last ran; the result goes to the serial console only.
-- The 2Cup program is at the machine's maximum here. On a machine with a
-  2Cup program under about 12 s the flush ends by itself first and the
-  test reads INCONCLUSIVE.
+- It is as periodic as the person running it. Nothing records a run; the
+  result goes to the console, and `drivetest` shows the last one since
+  boot.
+- A flush seen by the cup scale is recorded as a shot with nothing
+  marking it as a test: exclude it by hand.
 - The logic is host-tested (`firmware/test/host/drivetest_test.cpp`). A
   run on the bench with one relay bridged needs a stand-in for the
   machine's timer and has not been done; neither has a run on the
@@ -1063,8 +1115,8 @@ Limits:
   obvious part; on the PCB its inputs are tied off, so using it is a
   rework.
 - **Re-timing the gate while idle.** Every normal arm ends the gate early,
-  so a gate timing resistor that fails in service stays hidden until the
-  next self-test. Timing the gate alone on a schedule, with the machine
+  so a gate timing resistor that fails in service stays hidden;
+  `drivetest` does not time the gate either. Timing the gate alone on a schedule, with the machine
   idle, would find it.
 - **A loaded bench test of the output**: 5 V through 100 Ω and the relay
   pair into a resistor to ground standing in for the pull-down (50 kΩ, and

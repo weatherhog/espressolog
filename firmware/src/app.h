@@ -139,7 +139,8 @@ void runDrive(Stream& out, const String& arg);
 void runPress(Stream& out, const String& arg);
 void runDrivetest(Stream& out, const String& arg);
 void drivetestTick();
-bool drivetestActive();
+bool drivetestActive();    // `target` must not press
+bool drivetestRunning();   // other commands are refused
 bool pressRecent(uint32_t now_ms);
 const char* pressBlocked(uint32_t now_ms);   // nullptr = a press may go ahead
 namespace press { enum class Verdict : uint8_t; }

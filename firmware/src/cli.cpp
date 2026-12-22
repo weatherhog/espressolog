@@ -98,6 +98,13 @@ static void handleCommand(String line, Stream& out) {
   String cmd = sp < 0 ? line : line.substring(0, sp);
   String arg = sp < 0 ? "" : line.substring(sp + 1);
 
+  // While `drivetest` runs nothing else may block loop(), switch a tap or
+  // reboot: each would read as a relay finding or leave its flush running.
+  if (drivetestRunning() && cmd != "drivetest") {
+    out.println("# refused — `drivetest` is running (about 10 s); `drivetest stop` ends it");
+    return;
+  }
+
   if (cmd == "help" || cmd == "h") {
     out.println("# status|s  tare|t  raw|r  verbose|v  display [on|off [force]]  flow [on|off [force]|filter <us>]  switches [on|off [force]]  pins  ntc [on|off]  selftest [n] [hz]  drive [status|gate|fire|direct]  press <1cup|2cup|status>  drivetest [2cup|stop]  target [<g>|off|drip <g>|lag <ms>|ratio <r>|ratio off]  ls  dump <file>  rm <file>  format  fake  net  scales  assign <yield|dose> <mac|last>  set <ssid|pass|endpoint> <val>  reboot [force]");
   } else if (cmd == "status" || cmd == "s") {

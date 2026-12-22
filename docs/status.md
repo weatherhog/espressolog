@@ -1,10 +1,10 @@
 # Status
 
 What is built, what has been tested and how, what is open, and what comes
-next. As of 2026-12-16.
+next. As of 2026-12-21.
 
-The project logs, and is starting to stop 2Cup shots at a weight
-(`target` stopped two shots at 36 g, 2026-12-16; `press` works on the machine). The logger records each shot of one
+The project logs, and stops 2Cup shots at a weight (`target`, below;
+`press` works on the machine). The logger records each shot of one
 Ascaso Dream PID: the weight curve from a scale under the cup, the dose from
 a second scale, and what the machine itself reports. Every tap is
 read-only; only the drive stage presses a lever. Fitting it has
@@ -20,14 +20,15 @@ In daily use on one machine:
 | Part | State | Tested by |
 |---|---|---|
 | Two Bluetooth scales, shot detection from the weight curve (helped by the machine's timer when the display is tapped), dose attribution | in use; detector version 0a.9 | daily shots; host tests replay stored curves ([shot detection](reference/shot-detection.md)) |
-| Flash spool and upload, nothing lost across a server outage or a reboot between shots | in use; record format v7 on the board, v8 from firmware 0.22.0 | daily shots; [architecture](reference/architecture.md) lists the ways a shot can still be lost |
-| Server, database (18 migrations in use, 019 with firmware 0.22.0), web app with a live view | in use | Go tests, and tests of the web app's time rule and API client; daily use ([overview](overview.md)) |
+| Flash spool and upload, nothing lost across a server outage or a reboot between shots | in use; record format v8 | daily shots; [architecture](reference/architecture.md) lists the ways a shot can still be lost |
+| Server, database (19 migrations), web app with a live view | in use | Go tests, and tests of the web app's time rule and API client; daily use ([overview](overview.md)) |
 | Display bus: boiler temperature before the pour, the machine's own shot timer, setpoint edits | in use | decoded on captures and on the machine ([display bus](reference/display-bus.md)) |
 | Lever switches: which lever started the pump, time from press to first drip | in use | each direction logged its own name on the machine ([lever switches](reference/switches-j2.md)) |
 | Flowmeter pulses | counted and stored | the counting path counts a known pulse train exactly (`selftest`); a real count can miss pulses when the buffer overflows, unflagged, or include edges that are not flow; it counts both edges of each sensor period, about 1.8 per sensor pulse, and **what a count means in a shot is unresolved**, below |
 | Room temperature and humidity from Home Assistant | in use | Go tests |
+| Stop at a target weight (`target`, 2Cup only), at the dose times the loaded bag's brew ratio | in use; `lag` set to 950 ms on this board | 11 of 11 2Cup shots stopped by the logger, −0.44 to +0.68 g from the target, mean −0.02 g (2026-12-18 to 12-21, [drive](reference/drive.md#stopping-at-a-target-weight-target)) |
 
-The firmware on the board is 0.21.0 (flashed 2026-12-16): the
+The firmware on the board is 0.22.0 (flashed 2026-12-16): the
 shorted-relay limit per line from the presses measured on the machine,
 and `target` stopping 2Cup, the lever in daily use. It counts flow up to 7 g/s (an empty basket's pump
 flow), presses only on a crossing caught within 300 ms and confirmed
@@ -37,15 +38,12 @@ when it has been 3 g past the target for 1.5 s with nothing pending
 stop-by-hand rule on every outcome without a press but a hand press
 (power-switch advice instead when a lever line is held after a press
 fault), and
-re-checks the saved target at boot. Each shot's record says what
-`target` did (format v7), and the server marks a shot the logger stopped
-(`stopped_by = 'auto_weight'`). Firmware 0.22.0, built and not yet
-flashed, takes the target from the loaded bag's brew ratio times the
-dose weighed on the dose scale, with the fixed target as the fallback,
-and records which (format v8); the server that decodes v8 and sends the
-ratio must be deployed first. On the machine 0.20.0 stopped two coffee
-shots and 0.20.1 one empty-basket run
-([drive](reference/drive.md#stopping-at-a-target-weight-target)). The 2Cup program is set to the machine's maximum, 60 s
+re-checks the saved target at boot. The target is the loaded bag's
+brew ratio times the dose weighed on the dose scale, with the fixed
+target as the fallback. Each shot's record says what `target` did and
+where the target came from (format v8), and the server marks a shot the
+logger stopped (`stopped_by = 'auto_weight'`,
+[drive](reference/drive.md#stopping-at-a-target-weight-target)). The 2Cup program is set to the machine's maximum, 60 s
 of free flow, since 2026-12-15, for `target`
 ([switches](reference/switches-j2.md)): a 2Cup shot the logger does not
 stop runs on to that program (with a puck well past 42 g, the owner's
@@ -96,9 +94,7 @@ that each shot arrives.
 
 - Anything that starts a shot by itself. The logger presses a lever only
   for `press`, typed by a person, and to stop a 2Cup shot at a target
-  weight. `press` is tested on the machine; `target` stopped two 2Cup
-  shots at 36 g (0.20.0, 2026-12-16, both about 0.85 g over), and on
-  0.20.1 an empty-basket run ([press](reference/drive.md#pressing-a-lever-press),
+  weight ([press](reference/drive.md#pressing-a-lever-press),
   [target](reference/drive.md#stopping-at-a-target-weight-target)).
 - MQTT, over-the-air update, authentication.
 - A way to create a grind epoch (after the burrs have been out) other than
@@ -177,11 +173,13 @@ drop the gate, the gate's timing, the readback resistor value
 calibration is worth fitting.
 
 **4. Stop at a target weight**, by pressing the lever a second time.
-Built (`target`, [drive](reference/drive.md#stopping-at-a-target-weight-target)).
-On the machine it stopped two 2Cup shots at 36 g (0.20.0, 2026-12-16,
-36.9 and 36.8 g final); `lag` is not yet tuned. An empty basket earlier
-did not press; 0.20.1 stopped one on the machine. `press` is tested on the machine on both lines
-([drive](reference/drive.md#pressing-a-lever-press)). Skipped or accepted before it, by decision:
+Built and in daily use (above, and
+[drive](reference/drive.md#stopping-at-a-target-weight-target)): the
+first stops on 2026-12-16, and since 2026-12-17 at the dose times the
+loaded bag's brew ratio (firmware 0.22.0, flashed 2026-12-16). `press`
+is tested on the machine on both lines
+([drive](reference/drive.md#pressing-a-lever-press)). Skipped or
+accepted before it, by decision:
 
 - an on-machine self-test of the drive stage, which is not built and whose
   present design has known defects ([drive](reference/drive.md#not-built));

@@ -6,7 +6,7 @@ from acting, and how it can fail. It is the hardware for stopping a shot
 at a target weight. [Pressing a lever](#pressing-a-lever-press) by
 command is built and tested on the machine;
 [stopping at a target weight](#stopping-at-a-target-weight-target)
-stopped two 2Cup shots at 36 g there (2026-12-16).
+stops 2Cup shots there in daily use.
 
 The PCB carries the circuit
 ([`hardware/pcb/README.md`](../../hardware/pcb/README.md)). One board has
@@ -764,8 +764,9 @@ age, up to 300 ms more; the pump then stops `lag` later.
 The program must end that far past the target, plus what `lag` set below
 the true scale lag adds, plus the drip error. At 2.3 g/s, a shot's
 highest flow: 0.9 s × 2.3 ≈ 2.1 g, plus 0.4 g of drip error, about 2.5 g.
-With `lag` at today's 500 ms, about 450 ms short by shots 347 and 349,
-add about 1 g: 3.5 g. The 6 g covers that, plus the two terms the
+That holds with `lag` at 950 ms, where shots 354 to 377 show no
+shortfall. At the default 500 ms, about 450 ms short by shots 347 and
+349, add about 1 g: 3.5 g. The 6 g covers either, plus the two terms the
 derivation leaves out: the flow rising after the 700 ms flow estimate,
 and `lag` set further below the true lag (each 100 ms short adds 0.23 g
 at 2.3 g/s). Near
@@ -806,8 +807,10 @@ latched until reboot.
   seconds after the flat stop, on another set of shots; the 0.4 g reads
   later and includes the load cell's drift.
 - **lag**, default 500 ms: from the scale reading to the pump stopping
-  (Bluetooth, the scale's filter, the loop, the press). Assumed; the first
-  shots tune it. A longer `lag` also lowers the threshold further when
+  (Bluetooth, the scale's filter, the loop, the press). The default is
+  assumed. This board runs at 950 ms since 2026-12-17: 500 ms plus the
+  0.45 s of flow that shots 347 to 352 ran over (calculated; results
+  below). A longer `lag` also lowers the threshold further when
   the flow jumps (lag × the rise), so a knock or nudge that raises the
   flow can stop a shot early: at lag 1000, target 36, a +3 g nudge at 28 g
   fires at about 31 g (simulated; the pump is running, so it only stops
@@ -825,8 +828,20 @@ latched until reboot.
 - **On the machine, firmware 0.20.0, `target 36`, coffee, lag 500 ms
   (2026-12-16): shots 347 and 349 stopped by the logger**, 36.6 and
   36.3 g at the stop, 36.9 and 36.8 g final, at 1.8 and 1.9 g/s. Both
-  about 0.85 g over: about 0.45 s of flow, so `lag` may belong nearer
-  950 ms (two shots, not yet tuned).
+  about 0.85 g over: about 0.45 s of flow. On 0.22.0 at lag 500 ms,
+  shots 351 and 352 (ratio target 36.0 g) ended 0.8 and 1.0 g over, so
+  `lag` was set to 950 ms (2026-12-17).
+- **On the machine, firmware 0.22.0, ratio target 35.85 to 36.43 g,
+  coffee, lag 950 ms, drip 0.4 g (shots 354 to 377, 2026-12-18 to
+  12-21): every 2Cup shot, 11 of 11, stopped by the logger.** The other
+  records in that range are two steam draws and pours with no lever
+  press matched (rinses, scale fragments); none pressed. Final weight
+  minus target: −0.44 to +0.68 g, mean −0.02 g, σ about 0.36 g, at a
+  mean flow of 1.7 to 2.3 g/s (measured, from the server). The error
+  barely follows the mean flow (r = 0.22 on 11 shots, calculated), so
+  the spread is not a `lag` mismatch; its cause is unresolved. With the
+  mean this close to zero, `lag` stays at 950 ms (the owner's
+  decision).
 - An empty basket (shot 346), on firmware whose flow ceiling was 5 g/s:
   no press; stopped by hand at about 14 s and 65 g, ended at 70.7 g. On
   the same curve 0.20.1 presses at 33.9 g in the host test.

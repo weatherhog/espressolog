@@ -90,7 +90,8 @@ weeks, the spread would be burr wear or a dosing change rather than shot-to-shot
 noise, and pooling the shots would be invalid. It isn't drifting, so they pool.
 
 The right panel explains part of the time spread: shot time tracks yield,
-because the shot is stopped by hand when the scale reads target. That makes flow
+because each shot of this set was stopped by hand when the scale read the
+target. That makes flow
 the cleaner repeatability metric — it's a rate, independent of where you stopped.
 
 Why it matters: any closed-loop controller trying to resolve differences smaller

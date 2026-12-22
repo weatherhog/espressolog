@@ -3,13 +3,27 @@
 What is built, what has been tested and how, what is open, and what comes
 next. As of 2026-12-22.
 
-The project logs, and stops 2Cup shots at a weight (`target`, below;
-`press` works on the machine). The logger records each shot of one
+The project is in **Phase 1**: it logs, and stops 2Cup shots at a weight
+(`target`, below; `press` works on the machine). The logger records each shot of one
 Ascaso Dream PID: the weight curve from a scale under the cup, the dose from
 a second scale, and what the machine itself reports. Every tap is
 read-only; only the drive stage presses a lever. Fitting it has
 nonetheless disturbed the machine four times, and its cables are not
 protected against a fault ([safety](build/safety.md)).
+
+The phases, as the project's plan numbered them:
+
+| Phase | What | State |
+|---|---|---|
+| 0 | log everything, actuate nothing | done |
+| 1 | press the levers | here: `press`, and the stop at a target weight |
+| 2 | a stepper motor on the grinder's adjustment | an idea; the database has an unused `grind_steps` column for it |
+| 3 | closed-loop control from the logged shots | an idea; the noise floor below says how little room it has |
+| 5 | pressure and flow profiling | an idea; it needs a pressure sensor in the water circuit and control of the pump |
+
+No Phase 4 was ever defined. The board's silk and the schematic's notes
+still say "OPEN in Phase 0" at the drive jumpers; JP2 and JP3 are fitted
+([drive](reference/drive.md#jumpers)).
 
 ---
 

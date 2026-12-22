@@ -178,7 +178,10 @@ void printMachine(Stream& out) {
                   " the counted figure is suspect too.");
   }
   if (!ntc_on) out.println("# ntc: off — 'ntc on' once the J3 tap is fitted");
-  else out.printf("# ntc: on, %d mV\n", (int)ntcNow());
+  else {
+    const int mv = (int)ntcNow();
+    out.printf("# ntc: on, %d mV%s\n", mv, mv > (int)NTC_RANGE_MV ? NTC_ABOVE_RANGE : "");
+  }
   if (!switches_on) {
     out.println("# switches: off — 'switches on' once the J2 tap is wired");
   } else {

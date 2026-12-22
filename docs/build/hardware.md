@@ -440,6 +440,7 @@ before relying on it.
    |---|---|
    | `display on` | `status` shows frames counting and the temperature the machine shows. `frames=0` with both lines high in `pins` is clock and data exchanged ([display bus](../reference/display-bus.md#tapping-it)) |
    | `switches on` | press each lever direction briefly: the log names `1cup`, `2cup`, `water`, `steam`. **Each press starts a cycle that keeps running; press the same direction again to stop it.** Have a cup under the group and the wand in a jug. A hold of 2 s reprograms the machine |
+   | `ntc on` | only with the J3 tap fitted: `ntc` prints a voltage that falls as the boiler heats, about 1.9 V at a display of 95 ([PCB README](../../hardware/pcb/README.md#the-j3-ntc-tap)). Without the tap the pin floats and its reading would be recorded as if real |
    | `flow on` | run a flush: `status` shows pulses counting. What the count means is unresolved ([flowmeter](../reference/flowmeter-j4.md)) |
 
    Enable the display and switch taps together. The firmware uses them to

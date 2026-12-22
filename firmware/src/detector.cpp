@@ -127,7 +127,8 @@ void ShotDetector::appendSample(uint32_t t, int32_t w) {
   uint32_t rel = t - t0;
   if (rel > UINT16_MAX || buf_count >= MAX_SAMPLES) return;  // final weight still tracked via last_w
   // BLE can deliver a burst of notifications stamped in the same
-  // millisecond; t_ms is the record's key, so the later reading wins.
+  // millisecond; t_ms is the record's key, so the later reading wins. Its
+  // pulse count and boiler-sensor reading stay the earlier sample's.
   if (buf_count > 0 && buf[buf_count - 1].t_ms == (uint16_t)rel) {
     buf[buf_count - 1].weight_mg = w;
     return;

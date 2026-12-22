@@ -1533,6 +1533,14 @@ int main() {
     m.onReading(setpoint(120, u + 1000000), false, 1899);
     m.onPourStart(u + 2000000);
     assert(m.context().boiler_temp_start_dc == INT16_MIN && m.context().ntc_start_mv == INT16_MIN);
+    // `ntc` switched after the last temperature frame (the display shows
+    // the timer while the pump runs): the kept reading goes, the
+    // temperature stays.
+    uint32_t w = u + 100000000;
+    m.onReading(temp(95, w), false, 1899);
+    m.forgetNtc();
+    m.onPourStart(w + 500000);
+    assert(m.context().boiler_temp_start_dc == 950 && m.context().ntc_start_mv == INT16_MIN);
     printf("the tap's start reading is paired with the stored temperature OK\n");
   }
 

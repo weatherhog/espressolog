@@ -50,6 +50,7 @@ static constexpr uint8_t NTC_ADC_PIN = 1;
 // boiler puts the tap above it; such a reading is stored and is not a
 // measurement.
 static constexpr uint32_t NTC_RANGE_MV = 3100;
+static constexpr char NTC_ABOVE_RANGE[] = "  ABOVE THE ADC RANGE (3100 mV): not a valid reading";
 
 struct TapPin { const char* name; uint8_t pin; bool display; char group; };
 // Every machine-facing sense pin, once: `pins` prints them, makeTapPinsReadable
@@ -81,6 +82,7 @@ extern bool flow_on, switches_on;
 extern bool flow_tap_shot;
 extern bool ntc_on;
 int16_t ntcNow();
+bool machineBusy();
 extern uint32_t flow_last_ms;
 extern PulseLog pulse_log;
 extern bool flow_ever;

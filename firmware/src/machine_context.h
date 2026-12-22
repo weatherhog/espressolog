@@ -386,6 +386,10 @@ public:
     return (d < 0 ? -d : d) <= (int32_t)RUN_AGREE_US;
   }
 
+  // `ntc` was switched: the reading kept with the last temperature frame
+  // was taken under the other setting. The next new frame brings its own.
+  void forgetNtc() { last_boiler_ntc_mv = INT16_MIN; }
+
   // The display tap was switched off or on, or re-attached: a setpoint seen
   // before it may no longer be the machine's, because it could have been
   // edited while nothing watched. An edit already pending STAYS pending:

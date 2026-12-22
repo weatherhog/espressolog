@@ -78,8 +78,14 @@ static volatile DbusEdge dbus_ring[DBUS_RING];
 static volatile uint16_t dbus_head = 0, dbus_tail = 0;
 static volatile uint32_t dbus_dropped = 0;
 static uint32_t dbus_frames = 0;
+// micros() of the newest clock edge, for ntcNow(): it converts only while
+// the bus is between frames.
+static volatile uint32_t dbus_last_edge_us = 0;
+static volatile bool     dbus_any_edge = false;
 
 static void IRAM_ATTR dbusIsr() {
+  dbus_last_edge_us = micros();
+  dbus_any_edge = true;
   uint16_t h = dbus_head;
   uint16_t nxt = (uint16_t)((h + 1) % DBUS_RING);
   if (nxt == dbus_tail) { dbus_dropped++; return; }   // consumer stalled
@@ -309,22 +315,56 @@ bool flow_tap_shot = false;
 // record says "no reading" (INT16_MIN).
 //
 // ntcNow() is the latest reading in the ADC driver's millivolts, the mean
-// of NTC_READS conversions, taken at most every NTC_PERIOD_MS: the scale
-// delivers a sample about every 100 ms, so each sample gets a reading of
-// its own without converting on every loop() pass. The pin is only ever an
-// analog input and no pull is enabled on it.
+// of NTC_READS conversions, taken at most every NTC_PERIOD_MS. The scale
+// delivers a sample about every 100 ms, so a sample normally gets a
+// reading of its own; after a stalled loop() (the stop press blocks it)
+// the queued samples share the one taken when they are drained. The pin is
+// only ever an analog input and no pull is enabled on it.
+//
+// NOT WHILE A DISPLAY FRAME IS ON THE BUS. The ADC driver converts with
+// interrupts masked on this core, and dbusIsr() reads the data pin when it
+// runs, not at the clock edge: a conversion that delays it past the 35 us
+// the clock is high reads the next bit, and a misread temperature frame
+// before a pour is stored. So with the display tap on a conversion starts
+// only in the gap between frames: NTC_QUIET_US after the last clock edge
+// (a bit is 101 us, so the frame is over) and no later than NTC_GAP_US
+// after it (the gap is 20 ms or more: display-bus.md, "Cadence"; the
+// conversions are expected to take well under 1 ms, not measured), or
+// with the bus silent for NTC_SILENT_US (machine off). Outside those the
+// last reading is returned, for at most NTC_STALE_MS; then the bus is not
+// behaving as described and a reading matters more than a frame. How long
+// one conversion masks interrupts is not measured: compare `status`
+// frames= with `ntc` on and off.
 bool ntc_on = false;
 static constexpr uint32_t NTC_PERIOD_MS = 50;
 static constexpr int      NTC_READS = 8;
+static constexpr uint32_t NTC_QUIET_US  = 2000;
+static constexpr uint32_t NTC_GAP_US    = 10000;
+static constexpr uint32_t NTC_SILENT_US = 100000;
+static constexpr uint32_t NTC_STALE_MS  = 1000;
+static bool ntcBusClear() {
+  if (!display_on || !dbus_any_edge) return true;
+  const uint32_t idle = micros() - dbus_last_edge_us;
+  return (idle >= NTC_QUIET_US && idle <= NTC_GAP_US) || idle >= NTC_SILENT_US;
+}
 int16_t ntcNow() {
   static uint32_t at = 0;
   static int16_t  last = INT16_MIN;
   if (!ntc_on) { last = INT16_MIN; return INT16_MIN; }
   const uint32_t now = millis();
-  if (last != INT16_MIN && now - at < NTC_PERIOD_MS) return last;
-  uint32_t sum = 0;
-  for (int i = 0; i < NTC_READS; i++) sum += analogReadMilliVolts(NTC_ADC_PIN);
-  const uint32_t mv = (sum + NTC_READS / 2) / NTC_READS;
+  if (last != INT16_MIN) {
+    if (now - at < NTC_PERIOD_MS) return last;
+    if (!ntcBusClear() && now - at < NTC_STALE_MS) return last;
+  }
+  uint32_t sum = 0, hi = 0;
+  for (int i = 0; i < NTC_READS; i++) {
+    const uint32_t mv = analogReadMilliVolts(NTC_ADC_PIN);
+    sum += mv;
+    if (mv > hi) hi = mv;
+  }
+  // One conversion beyond the ADC's range and the mean is not a
+  // measurement either: store the largest, which says so by its value.
+  const uint32_t mv = hi > NTC_RANGE_MV ? hi : (sum + NTC_READS / 2) / NTC_READS;
   last = mv > INT16_MAX ? INT16_MAX : (int16_t)mv;   // the driver tops out near 3200
   at = now;
   return last;
@@ -543,7 +583,7 @@ static BrewGuard brew_guard;
 // Gather what the guard needs and ask it. main.cpp owns the pin reads, the
 // clock and the NVS tap flags; brew_guard.h owns the decision (see the
 // header for why that split exists).
-static bool machineBusy() {
+bool machineBusy() {
   // A press just ended: loop() was blocked through it and the display frames
   // of that time were dropped, so until fresh frames are decoded the guard
   // could read an old non-timer frame as "idle" while the pump starts.
@@ -1020,6 +1060,8 @@ void setup() {
     Serial.printf("# display bus %s (clk=GPIO%u data=GPIO%u)\n",
                   on ? "on" : "off (see 'display on')",
                   DISPLAY_CLK_PIN, DISPLAY_DATA_PIN);
+    Serial.printf("# ntc %s (GPIO%u)\n", ntc_on ? "on: shots record the boiler sensor tap"
+                                                 : "off (see 'ntc on')", NTC_ADC_PIN);
     Serial.printf("# flow %s (GPIO%u) | switches %s (1cup=GPIO%u 2cup=GPIO%u steam=GPIO%u water=GPIO%u)\n",
                   fl ? "on" : "off", FLOW_PIN, sw ? "on" : "off",
                   SW_PINS[0], SW_PINS[1], SW_PINS[2], SW_PINS[3]);

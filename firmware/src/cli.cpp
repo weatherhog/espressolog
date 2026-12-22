@@ -10,11 +10,13 @@
 // prints a reading either way and stores nothing.
 static void runNtc(Stream& out, const String& arg) {
   if (arg == "on" || arg == "off") {
-    // The same guard as `flow`: an NVS write is a flash write (invariant
-    // 2), and a record must not change what its samples carry halfway.
+    // An NVS write is a flash write (invariant 2), and a record must not
+    // change what it carries halfway. machineBusy() as well as the
+    // detector's state: from the lever press through pre-infusion the
+    // detector is still IDLE or ARMED while the pump runs.
     ShotState st_now = detector.state();
-    if (st_now == ShotState::POURING || st_now == ShotState::SETTLING) {
-      out.println("# refused — a shot is in progress");
+    if (st_now == ShotState::POURING || st_now == ShotState::SETTLING || machineBusy()) {
+      out.println("# refused — not while a shot or the pump runs (a flash write)");
       return;
     }
     bool on = (arg == "on");
@@ -23,6 +25,8 @@ static void runNtc(Stream& out, const String& arg) {
     p.putBool("ntc", on);
     p.end();
     ntc_on = on;
+    // A reading kept from before the change is not the next shot's.
+    machine_ctx.forgetNtc();
   } else if (arg.length()) {
     out.println("# usage: ntc [on|off]");
     return;
@@ -39,9 +43,9 @@ static void runNtc(Stream& out, const String& arg) {
   out.printf("# ntc=%lu mV (min %lu, max %lu, %d samples) GPIO%u%s\n",
              (unsigned long)((sum + N / 2) / N), (unsigned long)lo,
              (unsigned long)hi, N, (unsigned)NTC_ADC_PIN,
-             hi > RANGE_MV ? "  ABOVE THE ADC RANGE (3100 mV): not a valid reading" : "");
+             hi > RANGE_MV ? NTC_ABOVE_RANGE : "");
   out.println(ntc_on
-    ? "# ntc: on (saved) — every shot records this reading per sample and at its start"
+    ? "# ntc: on (saved) — shots record this reading per sample, and at the start when the display tap gave a temperature"
     : "# ntc: off (saved) — shots record no boiler sensor reading. 'ntc on' only on a board with the J3 tap fitted.");
   printDisplay(out);
 }

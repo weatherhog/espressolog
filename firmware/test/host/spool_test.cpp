@@ -14,7 +14,7 @@
 //
 // Two records written here are also committed as files, and the Go decoder
 // has two tests on the same files (server/internal/record,
-// TestDecodeHostWrittenShot and TestDecodeHostWrittenWeighing): that is the
+// TestDecodeHostWrittenShotV9 and TestDecodeHostWrittenWeighingV9): that is the
 // one place the firmware's struct and the server's decoder are held against
 // each other field by field. After a deliberate change to what a v9 record
 // holds, run `./spool_test --write-golden` and update those two tests.
@@ -513,7 +513,7 @@ int main(int argc, char** argv) {
     assert(has(out.text, "# pump_idle=600 s\n"));
     assert(has(out.text, "# target=off\r\n"));
     assert(has(out.text, "# pre_pulses total=9 stored=7 (log overflowed: total is a lower bound)\n"));
-    assert(has(out.text, "# t_ms,weight_mg\r\n0,-200\n100,4300\n200,8800\n"));
+    assert(has(out.text, "# t_ms,weight_mg,ntc_mv\r\n0,-200,\n100,4300,1896\n200,8800,1892\n"));
     assert(has(out.text, "# pre_pulse_ms\r\n100\n111\n122\n133\n144\n155\n166\n# crc ok\n"));
     assert(!has(out.text, "65535"));   // the padding is not listed
 
@@ -593,6 +593,14 @@ int main(int argc, char** argv) {
     assert(has(c.text, "format v1, header 109 bytes"));
     assert(has(c.text, "The record is intact and will upload"));
     assert(!has(c.text, "MISMATCH"));
+    // And the format the board wrote until this firmware: a v8 record left
+    // in the spool at the flash.
+    host::fs.files["/spool/v8.bin"] = readHostFile("../../../server/internal/record/testdata/shot-v8-host.bin");
+    Stream c8;
+    assert(!s.dump("v8.bin", c8));
+    assert(has(c8.text, "format v8, header 158 bytes"));
+    assert(has(c8.text, "The record is intact and will upload"));
+    assert(!has(c8.text, "MISMATCH"));
     printf("16. dump refuses an older format without calling it corrupt OK\n");
   }
 
@@ -651,7 +659,7 @@ int main(int argc, char** argv) {
     if (a != readHostFile(GOLDEN_SHOT) || b != readHostFile(GOLDEN_WEIGHING)) {
       fprintf(stderr, "the records differ from the committed golden files.\n"
                       "If the layout changed on purpose: ./spool_test --write-golden,\n"
-                      "then update TestDecodeHostWrittenShot and ...Weighing in\n"
+                      "then update TestDecodeHostWrittenShotV9 and ...WeighingV9 in\n"
                       "server/internal/record.\n");
       assert(false);
     }

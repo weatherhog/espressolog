@@ -8,11 +8,15 @@ disturbed the machine.
 **Status: one board is built, and its sense side reads the machine; the
 rest is not validated.** One board was populated from the files in
 `hardware/pcb/fab/` following "Soldering" below, and passed steps 0 and 2
-to 5 of the metering. On the machine it read the display, the four lever directions
+to 5 of the metering; J3's rows are not in that record. On the machine it
+read the display, the four lever directions
 and the flowmeter, connected as a branch through T-pieces in the harness
 and not through its own pass-through, first without and then with the
 timer chips (U1, U2) and relays (U4 to U7) fitted. It hung once
-([status](../status.md)). The pass-through (the machine's own
+([status](../status.md)). Only J3, the boiler sensor, runs through the
+board's pass-through, with its tap fitted
+([PCB README](../../hardware/pcb/README.md#the-j3-ntc-tap)). For J5, J4
+and J2 the pass-through (the machine's own
 signals running through the board), the OUT cables and steps 1, 6 and 7 of
 the metering are untried. The drive stage passed its bench test once, cold, off the machine
 ([drive](../reference/drive.md#the-gate-proposed)); on the machine it sits
@@ -28,7 +32,7 @@ The firmware, server and web app are in
 
 ## What the board does
 
-The logger listens to three of the machine's low-voltage connectors:
+The logger listens to three of the machine's low-voltage connectors (and to a fourth, J3, where its tap is fitted: below):
 
 | Machine connector | Carries | Reference |
 |---|---|---|
@@ -55,7 +59,7 @@ headers on the board's top edge:
 IN pin k is joined to OUT pin k by one straight track, for every line, and
 the taps branch off the OUT pins. What follows from that:
 
-- **The machine's levers, display and flowmeter run through this board.**
+- **The machine's levers, display and flowmeter run through this board**, and the boiler sensor where J3 is run through it.
   Without the board, the machine runs only with its original plugs back on
   its own headers. Putting them back restores the machine's own wiring. It
   does not undo a reprogrammed lever.
@@ -67,12 +71,12 @@ the taps branch off the OUT pins. What follows from that:
   driver chip is itself inferred).
   Nobody has measured it or seen what the display does in that state. If it
   misreads, pull the devkit or go back to the original plugs.
-- **J3, the boiler's temperature sensor, has headers and a tap too. Leave
-  its plug on the machine until you have done what the
-  [PCB README](../../hardware/pcb/README.md#the-j3-ntc-tap) asks.** The
+- **J3, the boiler's temperature sensor, has headers and a tap too. Its
+  plug leaves the machine's own header only by the procedure in the
+  [PCB README](../../hardware/pcb/README.md#the-j3-ntc-tap).** The
   machine regulates the boiler on that sensor, and an open joint in the
-  pass-through reads as a cold boiler: the machine reports no fault and
-  heats until its thermal cutout opens. On the one board built, J3 runs
+  pass-through heats the boiler without regulation
+  ([safety](safety.md#the-boiler-sensor)). On the one board built, J3 runs
   through the board and the tap is fitted.
 
 ### Connector pin map
@@ -85,7 +89,7 @@ same pin in the same column.
 |---|---|---|---|---|---|
 | J5 / J25 | `Disp-P4` (P4) | clock `ESD4` (CK) | data `ESD1` (DA) | ground `VSS` (0V) | |
 | J4 / J24 | signal `#` | **`+`** (green) | ground `T` | | |
-| J3 / J23 | NTC | NTC | | | |
+| J3 / J23 | NTC, the divider node on the one board built | NTC, ground through the machine | | | |
 | J2 / J22 | +5 V common | steam | 2Cup | 1Cup | hot water |
 
 - **J5 is numbered the other way round from the reference docs.** In
@@ -171,15 +175,17 @@ Notes on the parts list:
 |---|---|
 | ESP32-S3-DevKitC-1 clone, N16R8 | sits in J11 / J12 |
 | DIP-16 sockets, turned-pin, × 3 | U1 to U3 |
-| DIP-8 sockets, turned-pin, × 4, **uncut** | U4 to U7. The footprint is a DIP-8 with the relay at the pin-1 end; pads 3 to 6 are unconnected |
-| `XHP-3`, `XHP-4`, `XHP-5` housings, two of each, and `SXH-001T-P0.6` contacts | the OUT cables. `XHP-2` for the J23 cable |
+| DIP-8 sockets, turned-pin, × 4, **uncut** (a fifth for U8 if the J3 tap is fitted) | U4 to U7. The footprint is a DIP-8 with the relay at the pin-1 end; pads 3 to 6 are unconnected |
+| `XHP-3`, `XHP-4`, `XHP-5` housings, two of each, and `SXH-001T-P0.6` contacts | the OUT cables. Two `XHP-2` for the J23 cable, if J3 is run through the board |
 | 26 AWG silicone wire | the OUT cables |
 | jumper shunts × 3 | two fitted for good (JP2, JP3); the third for the bench and supervised tests, kept outside the box |
 | nylon M3 screw, nut and wide washer | mounting hole H2 |
 | USB-C cable and a USB charger | power |
 
 **Not fitted** (the silk does not mark them, and the render shows them
-fitted): C1 to C3, C20 to C22, R60 to R68, U8. U3's socket is fitted;
+fitted): C1 to C3, C20 to C22, R60 to R68, U8 (the last three groups are
+the J3 tap, fitted only by the
+[PCB README](../../hardware/pcb/README.md#the-j3-ntc-tap)). U3's socket is fitted;
 its chip and R36 are optional and go in or stay out together. The silk says out; both are
 allowed on the machine
 ([drive](../reference/drive.md#the-gate-proposed) gives the cost of each).
@@ -279,7 +285,7 @@ Under the loupe, before any meter work:
 
 ## The OUT cables
 
-Three cables, 3, 4 and 5 conductors, with an XH housing at each end.
+Three cables, 3, 4 and 5 conductors, with an XH housing at each end, and a fourth with 2 conductors for J23 if J3 is run through the board.
 
 - **Pin 1 to pin 1.** Parallel wires with both latches on the same face
   when the cable lies flat map pin 1 to pin n: that is a mirrored cable. A
@@ -393,7 +399,9 @@ confirm that the flowmeter's own plug is off: no reading reliably shows it.
 - J22 pin 1 reads about 0 Ω to the machine's J2 common, the pin that is in
   every lever's continuity pair.
 
-This confirms the orientation of J5, J4 and J2 on your machine.
+This confirms the orientation of J5, J4 and J2 on your machine. J3 has
+its own checks in the
+[PCB README](../../hardware/pcb/README.md#the-j3-ntc-tap).
 
 If the pins of the machine's headers cannot be reached with a probe
 (back-probing J4 gave no reading on the machine this was built for), there
@@ -407,7 +415,7 @@ tells the two apart if the machine's unpowered 5 V supply reads well above 10 k�
 `+` to `T` once on the machine's own J4 plug, with no board attached,
 before relying on it.
 
-**7.** Only now do the harness plugs go on the IN headers. Not the NTC's.
+**7.** Only now do the harness plugs go on the IN headers. The NTC's only by the procedure in the PCB README.
 
 ---
 
@@ -451,7 +459,7 @@ before relying on it.
 ## Fitted as a branch board
 
 The one board built is on the machine this way, not through its own
-pass-through. The machine's harness stays plugged into the machine; a
+pass-through, except for J3. The machine's harness stays plugged into the machine; a
 T-piece in each harness carries a branch cable to the logger, and the
 branch plug sits on one header of the matching pair (IN and OUT are the
 same nets). The branches carry: display, three wires (ground, clock, data;
@@ -477,7 +485,9 @@ described in this repository.
   bridge there starts a cycle.
 - **Wherever this guide or [safety](safety.md) says to take an OUT cable
   off the machine, take the branch plug off the board instead**, machine
-  off: before `selftest`, a reflash or a drive bench run.
+  off: before `selftest`, a reflash or a drive bench run. With J3 run
+  through the board, the NTC plug goes back on the machine's own J3 before
+  the machine is switched on again ([safety](safety.md#the-boiler-sensor)).
 
 ## The drive stage
 
@@ -521,7 +531,7 @@ has been printed. What any case has to respect:
 ## Not done
 
 - The OUT cables, metering steps 1, 6 and 7, and a fit with the harness
-  plugs on the IN headers. Apart from metering steps 0 and 2 to 5,
+  plugs on the IN headers (J3 excepted). Apart from metering steps 0 and 2 to 5,
   everything from "The OUT cables" on is the intended procedure, not a
   record. First power was done on a branch fit only.
 - The branch-plug check under "Fitted as a branch board", as written.

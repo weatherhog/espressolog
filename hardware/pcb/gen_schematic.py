@@ -136,8 +136,8 @@ def C(ref, value, a, b, fp, dnp=False):
 #       docs/reference/flowmeter-j4.md).
 #       T (yellow) and # (black) are the outer pins: # on pad 1, T on pad 3
 #       (J4_T_PIN below).
-#   J3  1 NTC P1 · 2 NTC P2   -- 109 k between them (measured); which is
-#       the divider node is unmeasured; the tap is DNP
+#   J3  1 NTC P1 · 2 NTC P2   -- 109 k between them (measured). On the one
+#       board built pin 1 is the divider node (README, "The J3 NTC tap")
 #   J2  1 pos 1 · 2 Steam · 3 2Cup · 4 1Cup · 5 Water   -- positional
 # J4 + and J5 Disp-P4 cross the board as isolated pass-throughs: nothing else
 # connects to them, ever (the J4 + rule in CLAUDE.md).
@@ -278,12 +278,11 @@ part("JP3", "Jumper2", "(b) LED supply - OPEN until bench test", FP_HDR2,
 # --- bench test loops, for the analyser and scope ground and supply
 part("TP1", "TestPoint", "GND loop", FP_TP, {"1": "GND"})
 
-# --- J3 NTC tap. ALL DNP until J3 is measured and the tap has its own design
-# pass: the machine's PID regulates on this NTC, so any load shifts the brew
-# temperature, and a fault that reads cold keeps the heater on.
-# Measured (by the operator): J3 is a 2-pin XH, the sensor reads 109 k
-# between its two wires at room temperature, so a 100 k NTC. Which pin is the
-# divider node, and its voltage, are NOT measured yet.
+# --- J3 NTC tap. DNP in the schematic: the machine's PID regulates on this
+# NTC, so any load shifts the brew temperature, and a fault that reads cold
+# keeps the heater on. What is measured, and what is fitted on the one board
+# built (R60 and R64 at 5.6 M, unity gain, no shunt), is in README.md, "The
+# J3 NTC tap". The values below are the schematic's, not that board's.
 # Two 4.7 M in series, so no single bridged or failed part leaves less than
 # 4.7 M on the NTC line: fit ONE of R60/R61 (the pin measured to be the
 # divider node; both fitted put 9.4 M across the NTC), plus R64.

@@ -12,7 +12,7 @@ rules, and the pad pairs to inspect on this routing.
 
 **Status:** bare boards have been made from `fab/` and passed the
 bare-board checks. One is populated and reads the machine as a branch
-board; what is and is not tested on it is in
+board, the boiler sensor through its pass-through; what is and is not tested on it is in
 [the build guide](../../docs/build/hardware.md).
 
 **The source is `gen_schematic.py`, not the drawing.** The schematic is
@@ -101,106 +101,137 @@ The machine's PID regulates on this NTC, so any load shifts the brew
 temperature, and a fault that reads cold keeps the heater on: with J3 open
 the machine reports no fault and heats until its thermal cutout opens
 ([safety](../../docs/build/safety.md#the-boiler-sensor)). **Running J3
-through the board is itself the risk this section is about.** Seat both
-plugs fully, meter before power, and watch the display on every first
-heat-up after a J3 plug was moved. Wash the flux off this area: leakage
-matters at 11.2 MΩ.
+through the board is itself the risk this section is about.** Wash the flux
+off this area: leakage matters at 11.2 MΩ.
 
-The tap is **fitted on the one board built** (2026-12-22) and passed a
-bench test off the machine: 3.3 V on J3 pin 1 gave 3.28 V at R63, ground
-gave 4 mV. On the machine the same day, R63 read 1.925 V and the node
-1.93 V on a meter while `ntc` logged 1924 to 1932 mV, at a display of 95,
-and the machine heated to setpoint as usual. The schematic and the silk
-still call every part DNP and give 4.7 MΩ.
+On the one board built the tap is **fitted**, and J3 runs through the
+board: the NTC plug on J3 IN, a 2-conductor cable from J23 to the
+machine's J3. The schematic, the scripts and the silk still call every
+part DNP and give 4.7 MΩ.
 
-**Measured:** J3 is a 2-pin JST XH, and the
-sensor reads **109 kΩ between its two wires**, plug off the machine board,
-at what was presumably room temperature.
+**Whenever the board comes off the machine, or the J23 cable or the NTC
+plug comes off the board, the NTC plug goes back on the machine's own J3
+before the machine is switched on.**
 
-On the machine board, **J3 pin 2 is ground and pin 1 (the square pad) is
-the divider node** (measured 2026-12-22, machine unplugged, back-probed in
-the seated NTC plug against J4's `T`): pin 2 reads about 0 Ω to ground,
-pin 1 reads 27 kΩ, and pin 1 to pin 2 reads 26.8 kΩ. The NTC alone read
-57.4 kΩ just before, plug off, its temperature not recorded. The machine's
-side alone reads **35.8 kΩ** from the node to ground (measured the same
-day through this board, NTC off, machine unplugged), most likely its
-pull-up read through the unpowered supply (inferred).
+### Measured
 
-**On this board the node is J3 pin 1**, the square pad (measured with the
-J23 cable on the machine: pin 1 reads 35.8 kΩ to TP1, pin 2 about 0 Ω).
-So **R60 is fitted and R61 is empty**, for this board with this cable.
-On the bare board J3 pin 2 is not ground: it reaches ground only through
-the J23 cable and the machine.
+On one machine, 2026-12-22 unless a line says otherwise. Resistances with
+the machine unplugged.
 
-**Powered** (measured 2026-12-22 at R60's node hole against TP1, the NTC
-through this board, before the tap was fitted): pin 2 reads 0 V; the node
-reads 3.18 V
-cold (display not noted), 2.5 V at a display of 70, 1.94 V at 85 and 1.86
-to 1.9 V at 95, drifting with the temperature and not pulsed. That fits
-5 V through the 35.8 kΩ (calculated: the NTC
-about 63 kΩ cold, 36 kΩ at 70, 21 kΩ at 95). 21 kΩ at 95 °C is not the 6–9
-kΩ a 100 kΩ part with B ≈ 3950 would give; the pairs imply B of about 2500
-(calculated), so the NTC's type is unresolved, and the rail is not
-measured. Around setpoint the node moves about 25 mV per °C (calculated
-from 70 and 95).
+- J3 is a 2-pin JST XH.
+- **On the machine's board pin 2 is ground and pin 1, the square pad, is
+  the divider node.** Back-probed in the NTC plug seated on the machine's
+  header, against `T` in J4's harness plug: pin 2 reads about 0 Ω, pin 1
+  27 kΩ, and pin 1 to pin 2 26.8 kΩ.
+- **The machine's side alone is 35.8 kΩ** from the node to ground (through
+  this board, NTC off), most likely its pull-up read through the unpowered
+  supply (inferred).
+- **The NTC alone** read 109 kΩ on an earlier day, at what was presumably
+  room temperature, and 57.4 kΩ shortly before the 26.8 kΩ reading, its
+  temperature not recorded. 26.8 kΩ beside 35.8 kΩ needs an NTC of about
+  107 kΩ, and 57.4 kΩ would have given 22 kΩ (calculated). So the 57.4 kΩ
+  and the 26.8 kΩ were not taken at one temperature, or one of them is
+  wrong (unresolved).
+- **On this board the node is J3 pin 1**, the square pad: with the J23
+  cable on the machine and the J4 and J5 branch cables on, pin 1 reads
+  35.8 kΩ to TP1 and pin 2 about 0 Ω. So R60 is fitted and R61 is empty,
+  for this board with this cable. On the bare board neither J3 pin is on
+  ground: pin 2 reaches it only through the J23 cable and the machine.
+- **The node voltage**, on a meter against TP1 before the tap was fitted:
+  pin 2 reads 0 V; the node reads 3.18 V shortly after switching on
+  (display not noted), 2.5 V at a display of 70, 1.94 V at 85 and 1.86 to
+  1.9 V at 95. It drifts with the temperature and is not pulsed.
+- **The fitted tap** on the bench: 3.3 V on J3 pin 1 gave 3.28 V at R63,
+  ground gave 4 mV. On the machine: R63 read 1.925 V and the node 1.93 V
+  on a meter while `ntc` printed 1924 to 1932 mV, at a display of 95, and
+  the machine heated to setpoint as usual.
+- **`ntc` against the display**, one heat-up from cold (firmware 0.22.1):
 
-**`ntc` against the display**, one heat-up from cold, tap fitted (measured
-2026-12-22, firmware 0.22.1; the boiler was rising at up to 1 °C per
-second, so the pairs lag each other by an unknown amount):
+  | Display, °C | 34 | 54 | 67 | 79 | 88 | 95 |
+  |---|---|---|---|---|---|---|
+  | `ntc`, mV | 3137, above the ADC's range | 2953 | 2722 | 2348 | 2072 | 1847 to 1932 |
 
-| Display, °C | 34 | 54 | 67 | 79 | 88 | 95 |
-|---|---|---|---|---|---|---|
-| `ntc`, mV | 3137 | 2953 | 2722 | 2348 | 2072 | 1847 to 1932 |
+  At a display of 25 it reads 3176 mV, the ADC's ceiling. At setpoint it
+  moves over about 90 mV as the heater cycles while the display stays at
+  95. The boiler rose by up to 1 °C per second, and how far the display
+  and the tap lag each other is not known. The meter readings above are
+  130 to 220 mV lower at 70 and 85 than this table interpolated
+  (calculated); neither series was taken at rest, and the difference is
+  unresolved.
 
-At 25 °C the reading sits at the top of the ESP32's range, 3176 mV. At
-setpoint it moves over about 90 mV as the heater cycles while the display
-stays at 95.
+### Calculated from it
 
-**The circuit, as fitted:**
+All of this assumes the 35.8 kΩ is a pull-up to 5 V. The rail is not
+measured, and the voltages do not test it: any rail above 3.18 V can be
+made to agree with them.
+
+- The NTC is about 36 kΩ at a display of 70 and 21 kΩ at 95. A 100 kΩ part
+  with B ≈ 3950 would be 8 kΩ at 95; the readings at 70 and 95 give B of
+  about 2600. The NTC's type is unresolved.
+- Between 70 and 95 the node moves 25 mV per °C on average.
+
+### The circuit, as fitted
 
 | Part | Fitted | What it does |
 |---|---|---|
 | R60 **or** R61 | R60, 5.6 MΩ; R61 empty. **Fit ONE** | from the divider-node pin (R60 = pin 1, R61 = pin 2) to `NTC_MID`. Both fitted put 11.2 MΩ across the NTC |
 | R64 | 5.6 MΩ | `NTC_MID` → `NTC_TAP`. Two parts in series, so one bridged or failed part still leaves 5.6 MΩ on the line. J3 pin 1 to U8 pin 3 measures 11.28 MΩ |
-| R62 | empty | shunt to GND, to scale the node down. Not needed: at setpoint the node is at 1.9 V. Without it the reading tops out where the node passes about 3.1 V, below roughly 35 to 40 °C (calculated) |
+| R62 | empty | shunt to GND, to scale the node down. Not needed: at setpoint the node is at 1.9 V. Without it the reading leaves the ADC's range (3100 mV) on a cold boiler, somewhere below a display of 54 (the table) |
 | C20 | 10 nF | at the op-amp input |
 | U8 half A | MCP6002, in a socket | unity follower (CMOS input, ~1 pA) |
 | U8 half B, R66, R67 | R66 a link, R67 empty: unity | follows half A. R66/R67 fitted = gain 1 + R66/R67, for a node that sits low when hot. **Whenever U8 is fitted, R66 is fitted** (link or Rf): without it half B runs open-loop |
 | R63 **or** R68 | R63, 1 kΩ; R68 empty. **Fit ONE** | R63 from the follower, R68 from the gain stage, into `NTC_ADC` |
 | C21, C22 | 100 nF | on `NTC_ADC` (GPIO1, ADC1), and U8's supply |
 
-**What it costs the machine.** In normal running the follower draws
-nothing, so the load is leakage only. The worst case is the tap node held
-at a rail, and that is also the everyday case of **machine on, logger
-off**: U8's input clamps to its dead supply. Then 11.2 MΩ sits across the
-node. At setpoint the node's source resistance is about 13 kΩ (35.8 kΩ
-beside 21 kΩ), so that is 0.12 % of the node voltage, about 2 mV or under
-0.1 °C; cold it is about 0.2 % (calculated).
-The NTC is the leg to ground (pin 2, measured), so the load makes the
-machine read slightly hot, the direction that heats less.
+A meter on the tap's side of R60 loads it: 10 MΩ behind 5.6 MΩ reads about
+0.64 of the node, and `ntc` drops with it. Measure the node on R60's J3
+side.
 
-**On another board, before any tap part goes in:**
-1. Meter the J3 rows of the bare board: J3 pin 1 to pin 2 open, each pin
-   open to TP1, IN to OUT about 0 Ω.
-2. **Which pin of the board is the node.** Machine
-   unplugged, the J23 cable on the machine's J3 and the NTC plug off the
-   board, meter each J3 IN pin to TP1. The one near 0 Ω is ground, the
-   other is the node: R60 if that is pin 1, R61 if pin 2.
-3. **The node voltage**, J3 through IN → OUT like the other
-   three, **with the J5 or J4 OUT cable on the machine too** (TP1 is only
-   the machine's ground through one of those). Meter the node pin against
-   TP1 in
-   DC volts, cold and at setpoint, and note whether the reading is steady (a
-   pulsed excitation would not be). It chooses whether R62 is needed, and
-   the gain (largest that keeps the hot-end voltage under ~2.5 V at GPIO1).
+**What it costs the machine.** In normal running the follower draws
+nothing, so the load is leakage only; on a cold boiler the node can sit
+above U8's 3.3 V supply, where its input clamp may conduct through the
+11.2 MΩ. The worst case is the tap's end held at a rail, and that is also
+the everyday case of **machine on, logger off**: U8's input clamps to its
+dead supply, near ground, and 11.2 MΩ sits from the node to ground. At
+setpoint the node's source resistance is about 13 kΩ (35.8 kΩ beside
+21 kΩ), so that is 0.12 % of the node voltage, about 2 mV or under 0.1 °C;
+with the NTC at 109 kΩ it is 0.24 % (calculated). The NTC is the leg to
+ground (pin 2, measured), so a tap held near ground makes the machine read
+slightly hot, the direction that heats less; held at 3.3 V it would read
+slightly cold by a similar amount.
+
+### Before J3 runs through another board
+
+Machine unplugged for every step but the last, tap parts not yet fitted.
+
+1. **The bare board and the cable.** J3 pin 1 to pin 2 open, each pin open
+   to TP1, IN to OUT about 0 Ω. The J23 cable conductor by conductor, like
+   [the OUT cables](../../docs/build/hardware.md#the-out-cables).
+2. **Which pin of the board is the node.** The J5 or J4 cable on the
+   machine (TP1 is the machine's ground only through one of those), the
+   J23 cable on the machine's J3, the NTC plug off the board. Meter each
+   J3 IN pin to TP1. The one near 0 Ω is ground, the other is the node
+   (35.8 kΩ here): R60 if that is pin 1, R61 if pin 2.
+3. **The closed loop, before power.** Now the NTC plug into J3 IN. The
+   node pin to TP1 must read clearly less than in step 2: here about 27 kΩ
+   at room temperature against 35.8 kΩ. The same value as in step 2 means
+   the NTC is not connected; open means the J23 cable is not. Do not
+   switch on until it is right, and **repeat this step whenever a J3 plug
+   was moved**.
+4. **The node voltage.** Machine on; stay with it and watch the display
+   climb as usual. Meter the node pin against TP1 in DC volts, cold and at
+   setpoint, and note whether the reading is steady (a pulsed excitation
+   would not be). It chooses whether R62 is needed, and the gain: the
+   largest that keeps the hot-end voltage under about 2.5 V at GPIO1.
 
 To test a fitted tap on the bench, put 3.3 V (TP2) and then ground (TP1)
 on J3 pin 1 and read R63: it follows within a second. Bridging pin 1 to
 pin 2 tests nothing off the machine, because pin 2 floats there.
 
-The firmware reads GPIO1 only in the `ntc` command (0.22.1), in raw
-millivolts, and stores nothing. A record that carries it will hold raw
-millivolts too (invariant 3), with the conversion in analysis.
+`ntc` (from firmware 0.22.1) prints GPIO1 in the millivolts the ADC driver
+reports, which the chip's eFuse values calibrate, and stores nothing.
+Whether a record will carry those millivolts or the ADC's count is open;
+invariant 3 asks for the rawer one, with the conversion in analysis.
 
 ## Generating the board
 
@@ -392,7 +423,7 @@ What the measurement found outside those:
 **Bridge-prone bare pad pairs to inspect under the loupe** (besides the
 '221 sockets and BC547 legs in
 [`docs/reference/drive.md`](../../docs/reference/drive.md#solder-bridges)):
-- **R60.1 – R61.1** (`NTC_P1_RAW` – `NTC_P2_RAW`, bare while DNP, 1.9 mm).
+- **R60.1 – R61.1** (`NTC_P1_RAW` – `NTC_P2_RAW`, bare on a part left empty, 1.9 mm).
   A bridge shorts the PID's NTC, so it reads hot and the heater goes off.
   That is the fail-safe direction.
 - **R7.1 (`STEAM_RAW`) – R40.2 (`LED_A1`), 2.13 mm.** With (b) fitted, a
@@ -432,8 +463,8 @@ What the measurement found outside those:
 - **Readback pairs at 0.25–0.27 mm** (`RB_1CUP_1`/`RB_1CUP_2`/`RB_2CUP_1`):
   a bridge ties two readbacks, which only confuses the bench `drive` trace.
 - **`NTC_TAP` – R62.2 (GND), 0.27 mm.** Harmless to the machine (it is
-  behind 9.4 MΩ); flux left there is a measurement error once the tap is
-  fitted.
+  behind 11.2 MΩ as fitted); flux left there is a measurement error on a
+  fitted tap.
 
 These are measured on THIS routing. **After any re-route the router's pairs
 move: re-measure them** (the placement pairs above them do not).

@@ -33,7 +33,10 @@ built.
 
 ## Preconditions — every one, every time
 
-1. **Off the machine.** The J22, J24 and J25 OUT cables off the board:
+1. **Off the machine.** With J3 run through the board, the NTC plug back
+   on the machine's own J3 first, or the machine heats without regulation
+   when it is next switched on
+   ([safety](safety.md#the-boiler-sensor)). The J22, J24 and J25 OUT cables off the board:
    pulling the harness plugs alone is not enough, the OUT cables are the
    machine side. The
    firmware watches J5's clock and data, J4's `#` and the four J2 lines

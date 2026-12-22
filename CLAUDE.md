@@ -22,10 +22,10 @@ Violating any of these is a bug, not a design choice.
 1. **Nothing actuates the machine except `press` and `drivetest`, typed
    by a person at the machine, and the stop press of `target`, which only
    stops a 2Cup shot a person started at the lever, while the pump runs**
-   (and `selftest` on the bench, below). `drivetest` starts and stops one
-   2Cup flush and fires each 2Cup relay alone in between
-   (`docs/reference/drive.md`, "Testing the relays"); an agent never
-   sends it. No machine signal is driven otherwise,
+   (and `selftest` on the bench, below). `drivetest` starts one 2Cup
+   flush, fires each 2Cup relay alone, and stops the flush if it gets
+   that far (`docs/reference/drive.md`, "Testing the relays"); an agent
+   never sends it. No machine signal is driven otherwise,
    and nothing we add joins two machine signals through a path the
    machine did not already have. The exceptions: a sense tap that is
    high-impedance or passive; and the 2Cup relay pair, whose output jumper

@@ -156,6 +156,7 @@ void runTarget(Stream& out, const String& arg);
 void printTarget(Stream& out);
 void sampleSwitches();
 bool displayFresh();
+bool displayFrameWithin(uint32_t us);
 
 // ---- cli.cpp ---------------------------------------------------------------
 void pollSerial(Stream& in);

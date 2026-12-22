@@ -1,7 +1,7 @@
 // Espresso shot logger firmware: BLE scales in, shot detection, records
 // spooled to LittleFS and uploaded over HTTP with delete-on-confirm. The
-// machine is read; it is driven only by `press` and by the stop press of
-// `target` (CLAUDE.md, invariant 1). The bench commands `selftest` and
+// machine is read; it is driven only by `press`, `drivetest` and the stop
+// press of `target` (CLAUDE.md, invariant 1). The bench commands `selftest` and
 // `drive` are described where they are defined.
 
 #include "app.h"
@@ -201,6 +201,8 @@ static void machineContextPoll() {
 static constexpr uint32_t DISPLAY_FRESH_US = 2000000;
 
 // The machine is on and its display bus is decoding now.
+// A frame decoded within `us`: for a reading that must be current.
+bool displayFrameWithin(uint32_t us) { return display_on && !display_bus.stale(micros(), us); }
 bool displayFresh() {
   return display_on && !display_bus.stale(micros(), DISPLAY_FRESH_US);
 }

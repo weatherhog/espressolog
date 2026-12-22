@@ -87,7 +87,7 @@ static inline bool fastRead(uint8_t pin) {
 // repeated, not believed, and a sweep that ran across a Wi-Fi reconnect is
 // run again.
 // A stall that hits every run alike is not an outlier and this cannot see
-// it -- hardware edge capture would; that is `drivetest`'s problem
+// it -- hardware edge capture would, and is not built
 // (docs/build/drive-bench.md).
 static constexpr int64_t RETRIGGER_TAIL_US = 20000;
 static bool driveSample(int64_t t0, QTrace q[4], QTrace& gate, int stop_on) {
@@ -590,6 +590,9 @@ static Stream* dt_out = &Serial;
 // and its pour has left the detector: the flush is not a shot a person
 // started at the lever (invariant 1), whatever ended the test.
 static bool dt_hold = false;
+// The start press went out: from here a flush may be running.
+static bool dt_pressed = false;
+static bool dt_hold_warned = false;
 
 // Fire ONE channel of `line`'s pair (`which` 0 or 1) through the same arm
 // window, bounds and sampling as pressLever(). Returns false when it
@@ -608,7 +611,7 @@ static bool fireLone(int line, int which, Stream& out, drivetest::Lone* v_out, b
   if (const char* why = pressRefusal(now)) {
     out.printf("# drivetest: REFUSED -- %s\n", why);
     if (switches_on) linesHigh(lines, sizeof lines, high);
-    *held_out = lines[0] != 0;
+    if (lines[0]) { printHeldAdvice(out, lines); *held_out = true; }
     return false;
   }
   if (!pressBackstopArm()) {
@@ -647,9 +650,11 @@ static bool fireLone(int line, int which, Stream& out, drivetest::Lone* v_out, b
   }
 
   QTrace fired, partner, other[2], gate, sense;
+  drivetest::LineWatch watch;
   gate.feed(true, 0);
   bool other_lever = false;
   auto sample = [&](int64_t t) {
+    watch.feed(fastRead(sense_pin), t);
     fired.feed(fastRead(fired_ch.q), t);
     partner.feed(fastRead(partner_ch.q), t);
     other[0].feed(fastRead(DRIVE_CH[oth].q), t);
@@ -674,10 +679,10 @@ static bool fireLone(int line, int which, Stream& out, drivetest::Lone* v_out, b
     if (t > press::SAMPLE_CAP_US) { held = fired.level; break; }
     if (press_backstop_fired) break;
     // Disarm on what must not go on. The line seen high is the finding and
-    // is a press: kept as short as it can be, LINE_MIN_US, which tells it
-    // from a single stray sample.
-    if (sense.level && sense.rose() && !sense.fell() && t - sense.rise_us >= drivetest::LINE_MIN_US) break;
-    if (sense.fell()) break;
+    // is a press: kept as short as it can be, LINE_MIN_US of unbroken high,
+    // which tells it from a stray sample. A shorter blip does not end the
+    // window: a contact that chatters as it closes is still seen.
+    if (watch.result().seen) break;
     if (partner.edges || other[0].edges || other[1].edges || other_lever) break;
     if (t > press::RISE_MAX_US && !fired.rose()) break;
   }
@@ -691,7 +696,7 @@ static bool fireLone(int line, int which, Stream& out, drivetest::Lone* v_out, b
   press_ended_ever = true;
   press_ended_ms = millis();
 
-  const drivetest::Lone v = drivetest::judgeLone(fired, partner, other, gate, sense, held,
+  const drivetest::Lone v = drivetest::judgeLone(fired, partner, other, gate, watch.result(), held,
                                                  press_backstop_fired, other_lever);
   out.printf("# drivetest: %s alone: %s\n", fired_ch.name, drivetest::loneName(v));
   printTrace(out, fired_ch.name, fired);
@@ -709,9 +714,13 @@ static bool fireLone(int line, int which, Stream& out, drivetest::Lone* v_out, b
 }
 
 // `held`: a lever line read high where none should; the power-switch advice
-// has been printed, and the lever advice must not follow it.
-static void drivetestEnd(Stream& out, bool held) {
+// has been printed, and the lever advice must not follow it. `said`: the
+// caller has printed what to do.
+static void drivetestEnd(Stream& out, bool held, bool said = false) {
   dt_running = false;
+  if (dt_hold)
+    out.println("# drivetest: `target` stays held off until the machine has been idle for a few"
+                " seconds; it says when it is free again.");
   const drivetest::Result r = dt_seq.result();
   out.printf("# drivetest 2cup: %s\n", drivetest::resultName(r));
   if (drivetest::relayFinding(r) || r == drivetest::Result::LONE_FAULT) {
@@ -729,12 +738,13 @@ static void drivetestEnd(Stream& out, bool held) {
                 " repeating the press test; JP1 stays open.");
     return;
   }
+  if (said) return;
   if (held) {
     out.println("# drivetest: a lever line is or was held high: the power switch, NOT the lever (see"
                 " above).");
     return;
   }
-  if (drivetest::mayStillRun(r))
+  if (dt_pressed && drivetest::mayStillRun(r))
     out.println("# drivetest: THE FLUSH MAY STILL BE RUNNING. If the display's shot timer is counting"
                 " (its tenths changing), stop it at the lever now. A number that stays put has"
                 " stopped: do not press.");
@@ -745,7 +755,7 @@ bool drivetestActive() { return dt_running || dt_hold; }
 bool drivetestRunning() { return dt_running; }
 
 static drivetest::Cycle cycleNow() {
-  if (!display_on || !displayFresh()) return drivetest::Cycle::UNKNOWN;
+  if (!displayFrameWithin(drivetest::FRAME_MAX_MS * 1000u)) return drivetest::Cycle::UNKNOWN;
   return machine_ctx.timerCounting(micros(), true) ? drivetest::Cycle::COUNTING
                                                    : drivetest::Cycle::STOPPED;
 }
@@ -754,32 +764,46 @@ static drivetest::Cycle cycleNow() {
 void drivetestTick() {
   if (!dt_running) {
     // The test is over; its flush and its pour may not be.
-    if (dt_hold && cycleNow() != drivetest::Cycle::COUNTING && !machineBusy()
-        && detector.state() != ShotState::POURING && detector.state() != ShotState::SETTLING)
+    if (!dt_hold) return;
+    const bool pouring = detector.state() == ShotState::POURING || detector.state() == ShotState::SETTLING;
+    if (cycleNow() != drivetest::Cycle::COUNTING && !machineBusy() && !pouring) {
       dt_hold = false;
+      dt_out->println("# drivetest: `target` is free again");
+    } else if (pouring && !dt_hold_warned) {
+      // A shot started before the machine had been idle: it is not stopped.
+      dt_hold_warned = true;
+      dt_out->println("# drivetest: `target` is STILL held off after the test: THIS SHOT IS NOT STOPPED BY"
+                      " THE LOGGER. Stop it at the lever.");
+    }
     return;
   }
   Stream& out = *dt_out;
   // Nothing else may stop the flush, or it would read as a relay finding;
   // and a line that is high with no window armed may be HELD, by a hand or
   // by the relays. Every window ends with the line watched down, so high
-  // here is not the test's own pulse. loop() passes in well under a hand's
-  // press (uploads wait while the pump runs); a shorter one is missed.
+  // here is not the test's own pulse. A hand's press shorter than a pass of
+  // loop() is missed; a pass longer than STALL_MAX_MS ends the test.
   bool high[SwitchBank::N_LINES] = {};
   char lines[32];
   linesHigh(lines, sizeof lines, high);
+  if (lines[0]) {
+    // One raw sample is not a line held: a hand's press outlasts this.
+    delayMicroseconds(500);
+    linesHigh(lines, sizeof lines, high);
+  }
   if (lines[0]) {
     dt_seq.cancel();
     out.printf("# drivetest: stopped -- %s reads high outside the test's own pulses. IF NO HAND IS ON"
                " A LEVER, switch the machine off NOW at its power switch, not the lever: a held line"
                " reprograms that direction in 2 s. If it was your hand: the flush may be running or"
                " stopped, look at the shot timer.\n", lines);
-    drivetestEnd(out, true);
+    drivetestEnd(out, true, true);
     return;
   }
   const drivetest::Cycle c = cycleNow();
   bool held = false;
-  if (dt_start_pending && machineBusy()) {
+  if (dt_start_pending && (machineBusy() || detector.state() == ShotState::POURING
+                           || detector.state() == ShotState::SETTLING)) {
     dt_start_pending = false;
     dt_seq.onRefused();
     out.println("# drivetest: REFUSED -- the pump may be running now; nothing was driven");
@@ -790,6 +814,7 @@ void drivetestTick() {
   if (a == drivetest::Action::PRESS_START || a == drivetest::Action::PRESS_STOP) {
     press::Verdict v;
     out.printf("# drivetest: %s press\n", a == drivetest::Action::PRESS_START ? "start" : "stop");
+    if (a == drivetest::Action::PRESS_START) dt_pressed = true;
     if (!pressLever(SwitchBank::TWO_CUP, out, &v, &held)) dt_seq.onRefused();
     else if (a == drivetest::Action::PRESS_START) dt_seq.onStartPress(v, millis());
     else dt_seq.onStopPress(v, millis());
@@ -815,10 +840,12 @@ void runDrivetest(Stream& out, const String& arg) {
   if (a == "stop") {
     if (!dt_running) { out.println("# drivetest: not running"); return; }
     dt_seq.cancel();
-    drivetestEnd(out, false);
+    drivetestEnd(*dt_out, false);
+    if (&out != dt_out) out.printf("# drivetest 2cup: %s\n", drivetest::resultName(dt_seq.result()));
     return;
   }
   if (a == "") {
+    if (dt_hold && !dt_running) out.println("# drivetest: `target` is held off until the machine has been idle");
     if (dt_running) out.println("# drivetest: running");
     else if (drivetest::finished(dt_seq.result()))
       out.printf("# drivetest: not running. Last run since boot: %s\n", drivetest::resultName(dt_seq.result()));
@@ -837,7 +864,7 @@ void runDrivetest(Stream& out, const String& arg) {
   if (dt_running) { out.println("# drivetest: REFUSED -- already running"); return; }
   if (const char* why = pressRefusal(millis())) { out.printf("# drivetest: REFUSED -- %s\n", why); return; }
   // The machine must be idle: the test's first press has to START a cycle.
-  if (detector.state() != ShotState::IDLE) {
+  if (detector.state() == ShotState::POURING || detector.state() == ShotState::SETTLING) {
     out.println("# drivetest: REFUSED -- a shot is in progress on the cup scale");
     return;
   }
@@ -852,5 +879,7 @@ void runDrivetest(Stream& out, const String& arg) {
   dt_seq.begin();
   dt_running = true;
   dt_hold = true;
+  dt_hold_warned = false;
+  dt_pressed = false;
   dt_start_pending = true;
 }

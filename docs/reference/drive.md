@@ -979,8 +979,8 @@ of the next (the press guard's 3 s gap holds between any two):
 2. **Relay 1 fired alone**, through the same arm window, bounds and µs
    sampling as a press. With a sound partner the line stays open. With
    relay 2 shorted the lone fire closes the line: the window is disarmed
-   300 µs after the line reads high, so the press is as short as it can
-   be made. Whether the machine takes so short a press, and so whether
+   once the line has read high for 300 µs without a break, so the press
+   is as short as it can be made. Whether the machine takes so short a press, and so whether
    the flush stops, is not known.
 3. **Relay 2 fired alone**, the same for relay 1.
 4. **A normal press stops the flush**, and the timer must stop counting
@@ -1001,10 +1001,14 @@ through the pre-infusion pause, so the pause is not taken for a stop
 
 **A finding** names the *other* relay of the pair. It is one of:
 
-- the lever line read high within 20 ms of the fired relay closing and
-  stayed high for 300 µs. In a press the line rises a few ms after the
-  triggers (measured); a rise later in the window is taken for a hand on
-  the lever and is no finding, and neither is a shorter blip;
+- the lever line read high for 300 µs without a break, over at least
+  three samples, starting within 20 ms of the fired channel's rise, with
+  the partner's channel not fired. In a press the line rose 0.3 to
+  0.7 ms after the triggers (measured, [above](#two-relays-in-series));
+  the 20 ms is wide on purpose. A rise later in the window is taken for
+  a hand on the lever and is no finding; shorter blips are not either,
+  and they do not end the window, so a contact that chatters as it
+  closes is still seen;
 - the line read low, but the timer stopped right after the lone fire and
   never counted again: the machine as detector. A relay that conducts
   only partly could press while the tap reads low (inferred; never
@@ -1018,24 +1022,31 @@ meter the relay outputs open at rest.
 **"Stopped" and "counting" come from the display**, and the display can
 drop out: frames are lost during each arm window, and bursts of dropped
 edges at pump start have cost about 2 s of traffic
-([display bus](display-bus.md)). So the test reads three states. With no
-fresh frame it concludes nothing and fires nothing; after 3 s of that it
-ends as INCONCLUSIVE. "Stopped" is believed only when read without a
-break for 0.7 s by passes of `loop()` no more than 250 ms apart, and
-never inside the 1.2 s after an arm window.
+([display bus](display-bus.md)). So the test reads three states. A reading
+counts only with a frame decoded in the last 300 ms, which is less than
+the 0.5 s a silent timer takes to read "not counting": a dropout reads
+as nothing, not as stopped. With no such frame the test concludes
+nothing and fires nothing; after 3 s of that it ends as INCONCLUSIVE.
+"Stopped" is believed only when read without a break for 0.7 s by
+passes of `loop()` no more than 250 ms apart, and never inside the
+1.2 s after an arm window. A pass of `loop()` more than 1 s after the
+last ends the test (a network connect that blocks can take 5 s:
+nothing was watched meanwhile), and so does 30 s in all.
 
 **No verdict** (NOT RUN or INCONCLUSIVE) when: the start press never
 showed on the line; the timer never counted; the cycle ended by itself;
 a lone fire went wrong (latched too); the stop press did not show, or
-the timer went on; the display stopped decoding; or `drivetest stop`.
-The test also ends when a lever line reads high outside its own windows.
-That is a hand on a lever, whose press would read as a finding, or a
-line held high: the output says to switch off at the power switch unless
-a hand was on the lever.
+the timer went on; the display stopped decoding; `loop()` stalled; the
+30 s ran out; or `drivetest stop`.
+The test also ends when a lever line reads high, twice 0.5 ms apart,
+outside its own windows. That is a hand on a lever, whose press would
+read as a finding, or a line held high: the output says to switch off at
+the power switch unless a hand was on the lever.
 
-**Every ending but PASS says the flush may still be running**: stop it at
-the lever if the shot timer is counting. Where a lever line is or was
-held high it says the power switch instead, and never both.
+**An ending without a verdict, once the start press has gone out, says
+the flush may still be running**: stop it at the lever if the shot timer
+is counting. Where a lever line is or was held high it says the power
+switch instead, and never both. A finding says the power switch.
 
 **While it runs** every other serial command is refused (a blocking
 `selftest`, a tap switched off or a `reboot` would each read as a
@@ -1043,12 +1054,16 @@ finding or leave the flush running), and `target` does not press. The
 hold on `target` lasts past the end of the test, whatever ended it,
 until the timer has stopped, the brew guard is clear and the pour has
 left the detector: the flush is not a shot a person started at the
-lever. The result is printed where the command was typed.
+lever. That takes about 5 s after the flush (the flowmeter's window).
+**A 2Cup shot started inside that time is not stopped by the logger**:
+the hold lasts through it. The console says when `target` is held, when
+it is free again, and warns when a pour starts under the hold;
+`drivetest` shows it. The result is printed where the test was started.
 
 It refuses to start with a drive fault latched, the display or switch
-tap off, no display frames, a lever line high, a shot in progress, or
-the brew guard saying the pump may run. The same is checked again on the
-pass that sends the start press.
+tap off, no display frames, a lever line high, a shot pouring or
+settling on the cup scale, or the brew guard saying the pump may run.
+The same is checked again on the pass that sends the start press.
 
 Limits:
 
@@ -1062,7 +1077,12 @@ Limits:
   partly conducting partner passes.
 - A short that shows only at another temperature is not found.
 - A press by hand shorter than one pass of `loop()`, between windows, is
-  not seen. Its stop reads as a finding.
+  not seen. Its stop reads as a finding. So does a hand that lands on
+  the lever in the first 20 ms of a lone fire's window.
+- The stop press goes on the display's word alone, up to 0.5 s old;
+  `target` asks for the flowmeter too. A program ending in that half
+  second gets a press that starts a new cycle; the result is then "the
+  timer went on counting".
 - A stop that is not a press, within 1.9 s of a quiet lone fire, reads
   as a finding: a program that ends just then, or the machine switched
   off.

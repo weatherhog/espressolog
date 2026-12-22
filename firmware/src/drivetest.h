@@ -70,28 +70,59 @@ inline const char* loneName(Lone v) {
 }
 
 // A partner that conducts closes the line as the fired relay closes: in a
-// press the line rises a few ms after the triggers (measured). A rise later
-// than this in the ~220 ms window is something else, a hand on the lever.
+// press the line rose 0.3 to 0.7 ms after the triggers (measured,
+// docs/reference/drive.md). A rise later than this in the ~220 ms window is
+// something else, a hand on the lever. Wide on purpose: a real finding
+// called "a hand" is the worse mistake.
 static constexpr int64_t LINE_RISE_MAX_US = 20000;
-// The line must stay high this long to count, and the caller keeps the
-// window armed that long before it disarms: one raw sample among tens of
-// thousands, with the pump running, is not a finding. Far under any press.
+// The line counts as seen once it has read high without a break for this
+// long, over at least LINE_MIN_SAMPLES samples; the caller keeps the window
+// armed that long and then disarms. One raw sample among tens of thousands,
+// with the pump running, is not a finding. Far under any press.
 static constexpr int64_t LINE_MIN_US = 300;
+static constexpr int LINE_MIN_SAMPLES = 3;
+
+// What the caller saw of the lever line during the window.
+struct LineSeen {
+  bool    any_high = false;   // at least one high sample
+  bool    seen = false;       // a high run of LINE_MIN_US and LINE_MIN_SAMPLES
+  int64_t run_start_us = -1;  // when that run began
+};
+// Fed every sample by the caller; pure, so the host tests run it too.
+class LineWatch {
+public:
+  void feed(bool high, int64_t t_us) {
+    if (!high) { n = 0; return; }
+    r.any_high = true;
+    if (n == 0) start = t_us;
+    n++;
+    if (!r.seen && n >= LINE_MIN_SAMPLES && t_us - start >= LINE_MIN_US) {
+      r.seen = true; r.run_start_us = start;
+    }
+  }
+  const LineSeen& result() const { return r; }
+private:
+  LineSeen r;
+  int n = 0;
+  int64_t start = 0;
+};
 
 // `fired`: the one channel triggered. `partner`: the other channel of the
 // same line, which must not move. `gate` fed HIGH at 0, as in press::judge.
 // A pulse cut short because the line was seen (the caller disarms) is still
-// LINE_SEEN: that check comes before every width check.
+// LINE_SEEN: that check comes before every width check. But the line high
+// says "the partner conducts" only if this was a lone fire: the fired
+// channel rose, the partner's did not, and the line rose with it.
 inline Lone judgeLone(const QTrace& fired, const QTrace& partner, const QTrace other[2],
-                      const QTrace& gate, const QTrace& sense,
+                      const QTrace& gate, const LineSeen& line,
                       bool held, bool backstop, bool other_lever) {
   if (backstop) return Lone::BACKSTOP;
-  if (sense.rose()) {
-    if (sense.fell() && sense.fall_us - sense.rise_us < LINE_MIN_US && !sense.level)
-      return Lone::LINE_GLITCH;
-    if (fired.rose() && sense.rise_us > fired.rise_us + LINE_RISE_MAX_US) return Lone::LINE_LATE;
+  if (line.seen) {
+    if (partner.edges || partner.level) return Lone::PARTNER_MOVED;
+    if (!fired.rose() || line.run_start_us > fired.rise_us + LINE_RISE_MAX_US) return Lone::LINE_LATE;
     return Lone::LINE_SEEN;
   }
+  if (line.any_high) return Lone::LINE_GLITCH;
   if (other_lever) return Lone::OTHER_LEVER;
   if (partner.edges || partner.level) return Lone::PARTNER_MOVED;
   if (other[0].edges || other[1].edges) return Lone::OTHER_MOVED;
@@ -108,9 +139,9 @@ inline Lone judgeLone(const QTrace& fired, const QTrace& partner, const QTrace o
 
 // What the display says about the cycle, each pass of loop().
 enum class Cycle : uint8_t {
-  COUNTING,   // frames are fresh and the shot timer rose within the last 0.5 s
-  STOPPED,    // frames are fresh and it did not
-  UNKNOWN,    // no fresh frame: the display says nothing either way
+  COUNTING,   // a frame within FRAME_MAX_MS and the shot timer rose within the last 0.5 s
+  STOPPED,    // a frame within FRAME_MAX_MS and it did not
+  UNKNOWN,    // no frame that recent: the display says nothing either way
 };
 
 // Between two arm windows. Above press::MIN_GAP_MS, which the press guard
@@ -132,6 +163,17 @@ static constexpr uint32_t PASS_MAX_MS  = 250;
 static constexpr uint32_t STOP_CONFIRM_MS = 4000;
 // The display saying nothing for this long ends the test.
 static constexpr uint32_t UNKNOWN_MAX_MS = 3000;
+// How old the newest display frame may be for a reading to count. It must
+// be shorter than the 0.5 s after which a silent timer reads "not
+// counting": then a dropout reads UNKNOWN before it can read STOPPED.
+static constexpr uint32_t FRAME_MAX_MS = 300;
+static_assert(FRAME_MAX_MS < 500, "a dropout must read UNKNOWN before it reads STOPPED");
+// Two passes of loop() further apart than this (a blocking network
+// connect takes up to 5 s) end the test: nothing was watched meanwhile.
+static constexpr uint32_t STALL_MAX_MS = 1000;
+// The whole test, from the first pass. A normal run takes about 13 s
+// with the confirm after the stop press.
+static constexpr uint32_t TOTAL_MAX_MS = 30000;
 static_assert(STEP_GAP_MS > press::MIN_GAP_MS, "a step must clear the press guard's gap");
 static_assert(SETTLE_MS + STOP_HOLD_MS < STEP_GAP_MS, "a stop after a lone fire is believed before the next step");
 
@@ -151,7 +193,9 @@ enum class Result : uint8_t {
   LONE_FAULT,       // a lone fire went wrong (latched)
   STOP_NOT_SEEN,    // the stop press did not show on the line, or faulted
   STOP_FAILED,      // the stop press showed, the timer went on counting
-  DISPLAY_LOST,     // no fresh display frame for UNKNOWN_MAX_MS
+  DISPLAY_LOST,     // no fresh display frame for UNKNOWN_MAX_MS, or at a deadline
+  STALLED,          // loop() did not pass for STALL_MAX_MS
+  TIMED_OUT,        // not through after TOTAL_MAX_MS
   REFUSED,          // a step was refused before anything was driven
   CANCELLED,        // `drivetest stop`, or a lever line high between steps
 };
@@ -181,6 +225,8 @@ inline const char* resultName(Result r) {
     case Result::STOP_NOT_SEEN:    return "INCONCLUSIVE: the stop press did not show on the lever line, or faulted";
     case Result::STOP_FAILED:      return "INCONCLUSIVE: after the stop press the timer went on counting";
     case Result::DISPLAY_LOST:     return "INCONCLUSIVE: the display stopped decoding";
+    case Result::STALLED:          return "INCONCLUSIVE: the firmware's main loop stalled (the network?), nothing was watched meanwhile";
+    case Result::TIMED_OUT:        return "INCONCLUSIVE: the test did not get through in time";
     case Result::REFUSED:          return "INCONCLUSIVE: a step was refused, nothing was driven for it";
     case Result::CANCELLED:        return "CANCELLED";
   }
@@ -199,7 +245,10 @@ public:
 
   Action step(uint32_t now_ms, Cycle c) {
     if (!active()) return Action::NONE;
+    if (!have_t0) { have_t0 = true; t0_ms = now_ms; }
     if (st == St::START) return c == Cycle::STOPPED ? Action::PRESS_START : Action::NONE;
+    if (now_ms - t0_ms >= TOTAL_MAX_MS) { end(Result::TIMED_OUT); return Action::NONE; }
+    if (have_pass && now_ms - last_pass_ms > STALL_MAX_MS) { end(Result::STALLED); return Action::NONE; }
     const uint32_t since = now_ms - mark_ms;
     // Inside the settle time a STOPPED reading is not counted at all: the
     // window's dropped frames can make a running timer read stopped.
@@ -210,7 +259,8 @@ public:
       case St::CONFIRM:           // the positive control: the cycle must show itself
         if (counting) seen_counting = true;
         if (!seen_counting) {
-          if (since >= RUN_CONFIRM_MS) end(Result::NO_CYCLE);
+          // "Never counted" needs the display to say so at the deadline.
+          if (since >= RUN_CONFIRM_MS) end(c == Cycle::STOPPED ? Result::NO_CYCLE : Result::DISPLAY_LOST);
           return Action::NONE;
         }
         if (stopped) { end(Result::ENDED_EARLY); return Action::NONE; }
@@ -233,7 +283,9 @@ public:
       case St::STOPPING:
         if (since < SETTLE_MS) return Action::NONE;
         if (stopped) { end(Result::PASS); return Action::NONE; }
-        if (since >= STOP_CONFIRM_MS) end(Result::STOP_FAILED);
+        // "Went on counting" needs the display to say so. STOPPED and not
+        // yet believed: wait (TOTAL_MAX_MS bounds it).
+        if (since >= STOP_CONFIRM_MS && counting) end(Result::STOP_FAILED);
         return Action::NONE;
       default:
         return Action::NONE;
@@ -273,6 +325,8 @@ private:
   bool in_stop = false, in_unknown = false;
   uint32_t stop_since = 0, unknown_since = 0, last_pass_ms = 0;
   bool have_pass = false;
+  bool have_t0 = false;
+  uint32_t t0_ms = 0;
 
   void end(Result r) { res = r; st = St::OFF; }
   void enter(St s, uint32_t at_ms) {

@@ -55,9 +55,18 @@ static uint32_t toStop(Sequence& s) {
   return runTo(s, Action::PRESS_STOP, t + 300);
 }
 
+// The line watched through a window: samples every `step` µs, high in
+// [from, to).
+static LineSeen watched(int64_t from, int64_t to, int64_t step = 5) {
+  LineWatch w;
+  for (int64_t t = 0; t < 240000; t += step) w.feed(t >= from && t < to, t);
+  return w.result();
+}
+
 int main() {
   const QTrace quiet2[2] = {};
-  const QTrace still, dark;
+  const QTrace still;
+  const LineSeen dark;
   const QTrace good = pulse(10, 220000);
   const QTrace gate = gateFrom0(-1);
 
@@ -68,41 +77,52 @@ int main() {
 
   // 2. THE FINDING: the line read high as the relay closed. It must not hide
   //    behind any lesser verdict -- the caller disarms, so the pulse is cut
-  //    short (a width fault), and the line may still be high (never fell).
+  //    short (a width fault), and the line may still be high.
   {
     QTrace cut = pulse(10, 3400);
-    QTrace line = pulse(3000, 3500);
+    LineSeen line = watched(3000, 3500);
+    assert(line.seen && line.run_start_us == 3000);
     assert(judgeLone(cut, still, quiet2, gate, line, false, false, false) == Lone::LINE_SEEN);
-    QTrace up = pulse(3000, -1);
-    assert(judgeLone(good, still, quiet2, gate, up, true, false, false) == Lone::LINE_SEEN);
-    QTrace partner = pulse(15, 220000);
-    assert(judgeLone(good, partner, quiet2, gate, line, false, false, true) == Lone::LINE_SEEN);
-    QTrace edge = pulse(10 + LINE_RISE_MAX_US, -1);          // the latest rise still the relay's
-    assert(judgeLone(good, still, quiet2, gate, edge, false, false, false) == Lone::LINE_SEEN);
-    QTrace just = pulse(3000, 3000 + LINE_MIN_US);            // exactly long enough
-    assert(judgeLone(cut, still, quiet2, gate, just, false, false, false) == Lone::LINE_SEEN);
-    printf("2. a line seen high beats every lesser verdict OK\n");
+    assert(judgeLone(good, still, quiet2, gate, watched(3000, 1 << 30), true, false, true) == Lone::LINE_SEEN);
+    assert(judgeLone(good, still, quiet2, gate, watched(10 + LINE_RISE_MAX_US, 1 << 30), false, false, false) == Lone::LINE_SEEN);
+    // A contact that chatters as it closes: blips, then high. Still seen.
+    LineWatch w;
+    for (int64_t t = 0; t < 2000; t += 5) w.feed((t >= 500 && t < 550) || (t >= 560 && t < 600) || t >= 700, t);
+    assert(w.result().seen && w.result().run_start_us == 700);
+    assert(judgeLone(cut, still, quiet2, gate, w.result(), false, false, false) == Lone::LINE_SEEN);
+    printf("2. a line seen high beats every lesser verdict, chatter included OK\n");
   }
 
-  // 3. Only the backstop comes first: then nothing about the line is trusted.
+  // 3. What "seen" takes: LINE_MIN_US of unbroken high over LINE_MIN_SAMPLES
+  //    samples. A stray sample is not it, even with a stall of the sampling
+  //    right after it.
   {
-    QTrace line = pulse(3000, 3500);
+    assert(!watched(3000, 3000 + LINE_MIN_US - 5).seen && watched(3000, 3000 + LINE_MIN_US - 5).any_high);
+    assert(watched(3000, 3000 + LINE_MIN_US + 5).seen);
+    LineWatch w;                        // one high sample, a 1 ms stall, then low
+    w.feed(false, 0); w.feed(true, 100); w.feed(false, 1100);
+    assert(!w.result().seen && w.result().any_high);
+    LineWatch v;                        // two high samples 1 ms apart: long enough, too few
+    v.feed(true, 100); v.feed(true, 1100);
+    assert(!v.result().seen);
+    v.feed(true, 1105);
+    assert(v.result().seen);
+    assert(judgeLone(good, still, quiet2, gate, w.result(), false, false, false) == Lone::LINE_GLITCH);
+    printf("3. a stray sample is a glitch, not a finding OK\n");
+  }
+
+  // 4. NOT A FINDING, and never QUIET: the backstop; a hand on the lever late
+  //    in the window; the line high when this was no lone fire (the fired
+  //    channel never rose, or the partner's fired too).
+  {
+    LineSeen line = watched(3000, 3500);
     assert(judgeLone(good, still, quiet2, gate, line, false, true, false) == Lone::BACKSTOP);
-    printf("3. the backstop beats the line OK\n");
-  }
-
-  // 4. NOT A FINDING: a hand on the lever late in the window, or one stray
-  //    sample. Both are faults (nothing learned), never LINE_SEEN and never
-  //    QUIET.
-  {
-    QTrace late = pulse(10 + LINE_RISE_MAX_US + 1, -1);
-    assert(judgeLone(good, still, quiet2, gate, late, false, false, false) == Lone::LINE_LATE);
-    QTrace hand = pulse(150000, 150400);
-    assert(judgeLone(pulse(10, 150400), still, quiet2, gate, hand, false, false, false) == Lone::LINE_LATE);
-    QTrace blip = pulse(3000, 3000 + LINE_MIN_US - 1);
-    assert(judgeLone(good, still, quiet2, gate, blip, false, false, false) == Lone::LINE_GLITCH);
-    assert(loneFault(Lone::LINE_LATE) && loneFault(Lone::LINE_GLITCH));
-    printf("4. a late rise and a stray sample are not a relay finding OK\n");
+    assert(judgeLone(good, still, quiet2, gate, watched(10 + LINE_RISE_MAX_US + 5, 1 << 30), false, false, false) == Lone::LINE_LATE);
+    assert(judgeLone(pulse(10, 150400), still, quiet2, gate, watched(150000, 150400), false, false, false) == Lone::LINE_LATE);
+    assert(judgeLone(QTrace(), still, quiet2, gate, line, false, false, false) == Lone::LINE_LATE);
+    assert(judgeLone(good, pulse(15, 220000), quiet2, gate, line, false, false, false) == Lone::PARTNER_MOVED);
+    assert(loneFault(Lone::LINE_LATE) && loneFault(Lone::LINE_GLITCH) && loneFault(Lone::PARTNER_MOVED));
+    printf("4. the backstop, a late rise, and a line high without a lone fire blame no relay OK\n");
   }
 
   // 5. The fire went wrong: nothing is known, and none of it reads as QUIET.
@@ -236,11 +256,11 @@ int main() {
       if (!s.active()) break;
     }
     assert(s.active());
-    Sequence g; started(g);                                   // a stall: two STOPPED passes 2 s apart
+    Sequence g; started(g);                                   // a stall: two STOPPED passes 0.8 s apart
     t = runTo(g, Action::FIRE_1, 300) + 300;
     g.onLone(Lone::QUIET, t);
     assert(g.step(t + SETTLE_MS, S) == Action::NONE);
-    assert(g.step(t + SETTLE_MS + 2000, S) == Action::NONE);
+    assert(g.step(t + SETTLE_MS + 800, S) == Action::NONE);
     assert(g.active());
     Sequence p; t = toStop(p) + 300;                          // after the stop press
     p.onStopPress(Verdict::PRESSED, t);
@@ -353,13 +373,104 @@ int main() {
     printf("15. cancel, refusal, out-of-order reports, and begin() again OK\n");
   }
 
-  // 16. Across the millis() wrap.
+  // 16. A REAL DROPOUT, as the firmware reads it: COUNTING for FRAME_MAX_MS
+  //     after the last frame, then UNKNOWN -- never STOPPED. With the pump
+  //     running throughout it must give no finding, no PASS, no "ended".
+  {
+    auto dropout = [](Sequence& s, uint32_t t, uint32_t ms) {
+      uint32_t e = t + ms;
+      for (; t < e && s.active(); t += 10) s.step(t, t < e - ms + FRAME_MAX_MS ? C : U);
+      return t;
+    };
+    Sequence a; started(a);
+    uint32_t t = runTo(a, Action::FIRE_1, 300) + 300;
+    a.onLone(Lone::QUIET, t);
+    t = dropout(a, t + 400, 2500);
+    assert(a.active());                                   // 2.5 s: under UNKNOWN_MAX_MS
+    Sequence b; t = toStop(b) + 300;
+    b.onStopPress(Verdict::PRESSED, t);
+    dropout(b, t + 400, 60000);
+    assert(b.result() == Result::DISPLAY_LOST);           // not PASS
+    Sequence c; started(c);
+    dropout(c, 800, 60000);
+    assert(c.result() == Result::DISPLAY_LOST);           // not ENDED_EARLY, not NO_CYCLE
+    Sequence d; started(d);                               // nothing readable at the deadline
+    runFor(d, 300, RUN_CONFIRM_MS - 20, S);
+    d.step(300 + RUN_CONFIRM_MS, U);
+    assert(d.result() == Result::DISPLAY_LOST);
+    printf("16. a dropout as the firmware reads it: no finding, no PASS, no \"never counted\" OK\n");
+  }
+
+  // 17. Inside the settle time nothing is concluded -- and COUNTING read
+  //     there (the timer reads so for 0.5 s after it stopped) is NOT taken
+  //     as proof the cycle survived the lone fire. A partial short that
+  //     stopped the cycle must still be found.
+  {
+    Sequence s; started(s);
+    uint32_t t = runTo(s, Action::FIRE_1, 300) + 300;
+    s.onLone(Lone::QUIET, t);
+    uint32_t u = runFor(s, t, SETTLE_MS - 10, C);         // the lag: still "counting"
+    runFor(s, u, 60000, S);
+    assert(s.result() == Result::RELAY_2_CONDUCTS && s.stoppedQuiet());
+    Sequence p; t = toStop(p) + 300;                      // STOPPED inside the settle time: no PASS yet
+    p.onStopPress(Verdict::PRESSED, t);
+    runFor(p, t, SETTLE_MS - 10, S);
+    assert(p.active());
+    printf("17. the settle time: no conclusion in it, and counting in it proves nothing OK\n");
+  }
+
+  // 18. A stall of loop() ends the test: nothing was watched meanwhile. The
+  //     timeouts claim only what the display said: after the stop press,
+  //     STOPPED not yet believed is waited for, and the whole test is bounded.
+  {
+    Sequence s; started(s);
+    uint32_t t = runFor(s, 300, 1000, C);
+    s.step(t + STALL_MAX_MS + 1, C);
+    assert(s.result() == Result::STALLED && mayStillRun(s.result()));
+    Sequence k; started(k);
+    t = runFor(k, 300, 1000, C);
+    assert(k.step(t + STALL_MAX_MS - 20, C) == Action::NONE && k.active());
+    Sequence p; t = toStop(p) + 300;                      // S and U alternating: never believed, never lost
+    p.onStopPress(Verdict::PRESSED, t);
+    uint32_t t0 = t;
+    for (; p.active() && t < t0 + 120000; t += 10) p.step(t, ((t / 500) & 1) ? S : U);
+    assert(p.result() == Result::TIMED_OUT && mayStillRun(p.result()));
+    assert(t < TOTAL_MAX_MS + 2000);
+    Sequence q; t = toStop(q) + 300;                      // a stopped reading just past the deadline
+    q.onStopPress(Verdict::PRESSED, t);
+    runFor(q, t, STOP_CONFIRM_MS - 400, C);
+    runFor(q, t + STOP_CONFIRM_MS - 400, 60000, S);
+    assert(q.result() == Result::PASS);
+    printf("18. a stall ends the test; timeouts say only what the display said; the test is bounded OK\n");
+  }
+
+  // 19. Entering a new step forgets the old step's stop and dropout runs.
+  {
+    Sequence s; started(s);
+    uint32_t t = runFor(s, 300, 100, C);
+    t = runFor(s, t, UNKNOWN_MAX_MS - 1400, U);
+    t = runFor(s, t, 50, S);                              // a good frame: the run starts over
+    t = runFor(s, t, UNKNOWN_MAX_MS - 1400, U);           // 3.2 s of silence in all, never 3 s on end
+    assert(s.active());
+    t = runTo(s, Action::FIRE_1, t) + 300;
+    s.onLone(Lone::QUIET, t);
+    t = runFor(s, t, SETTLE_MS + 100, C);
+    t = runFor(s, t, STOP_HOLD_MS - 50, S);               // nearly believed stopped
+    t = runTo(s, Action::FIRE_2, t) + 300;
+    s.onLone(Lone::QUIET, t);
+    t = runFor(s, t, SETTLE_MS, C);
+    runFor(s, t, STOP_HOLD_MS - 50, S);                   // must not add to the old run
+    assert(s.active());
+    printf("19. stop and dropout runs do not carry across steps or good frames OK\n");
+  }
+
+  // 20. Across the millis() wrap.
   {
     Sequence s; s.begin(); s.step(0xFFFFF000u, S);
     s.onStartPress(Verdict::PRESSED, 0xFFFFF800u);
     uint32_t t = runTo(s, Action::FIRE_1, 0xFFFFF800u);
     assert((uint32_t)(t - 0xFFFFF800u) >= STEP_GAP_MS && (uint32_t)(t - 0xFFFFF800u) < STEP_GAP_MS + 20);
-    printf("16. the step gap across the millis() wrap OK\n");
+    printf("20. the step gap across the millis() wrap OK\n");
   }
 
   printf("\nall drivetest tests passed\n");

@@ -12,8 +12,9 @@ small Go service that stores them in SQLite and serves a PWA.
 **It logs, and stops 2Cup shots at a weight.** Every tap on a machine
 signal is high-impedance and read-only. The circuit board also has a stage that can
 press the brew levers, behind jumpers. The firmware has a bench test for
-it, a `press` command that a person at the machine types, and `target`,
-which stops a 2Cup shot at a weight by pressing the lever again. `press`
+it, a `press` command and a relay test (`drivetest`) that a person at the
+machine types, and `target`, which stops a 2Cup shot at a weight by
+pressing the lever again. `press`
 is tested on the machine; `target` stops 2Cup shots in daily use, at the
 dose times the loaded bag's brew ratio. Nothing starts a shot by itself.
 

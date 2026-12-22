@@ -28,9 +28,8 @@ In daily use on one machine:
 | Room temperature and humidity from Home Assistant | in use | Go tests |
 | Stop at a target weight (`target`, 2Cup only), at the dose times the loaded bag's brew ratio | in use; `lag` set to 950 ms on this board | 11 of 11 2Cup shots stopped by the logger, −0.44 to +0.68 g from the target, mean −0.02 g (2026-12-18 to 12-21, [drive](reference/drive.md#stopping-at-a-target-weight-target)) |
 
-The firmware on the board is 0.22.1 (flashed 2026-12-22; 0.22.0 plus the
-`ntc` command, which stores nothing; 0.22.2 in the repository changes only
-what `ntc` prints): the
+The firmware on the board is 0.22.2 (flashed 2026-12-22; 0.22.0 plus the
+`ntc` command, which stores nothing): the
 shorted-relay limit per line from the presses measured on the machine,
 and `target` stopping 2Cup, the lever in daily use. It counts flow up to 7 g/s (an empty basket's pump
 flow), presses only on a crossing caught within 300 ms and confirmed

@@ -319,7 +319,9 @@ Source: `firmware/src/machine_io.{h,cpp}`, `firmware/src/main.cpp`,
   `switches on` also resets the debounce state and the worst-gap figure,
   and clears the presses remembered for the next shot. To
   attribute a gap figure to a run, issue `switches on` just before and read
-  `status` just after.
+  `status` just after. From firmware 0.23.1 both are refused while the
+  pump may be running, which includes the 75 s after a hot-water press
+  ([commands](architecture.md#serial-commands)).
 - **What is stored:** presses go to the serial log and the live stream.
   Each shot stores the lever that started its pump and the time from that
   press to the first drip (`pump_line`, `first_drip_ms`,

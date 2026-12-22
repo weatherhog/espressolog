@@ -50,6 +50,42 @@ static void runNtc(Stream& out, const String& arg) {
   printDisplay(out);
 }
 
+// `display`, `flow` and `switches` save their setting to NVS: a flash
+// write, which invariant 2 forbids while the pump runs. Three checks, the
+// reason for a refusal returned, nullptr = go ahead:
+//  1. the detector is POURING or SETTLING;
+//  2. the pump is SEEN running (pumpSeenRunning(): the display's timer, or
+//     a `press` just ended);
+//  3. the brew guard's window: a lever was pressed within BREW_GUARD_MS and
+//     nothing shows the pump stopped -- a hot-water press always, a brew
+//     press when the display is not decoding. From the lever press through
+//     pre-infusion the detector is still IDLE or ARMED, so 2 and 3 are what
+//     cover that time.
+// `on force` / `off force` skips 3 only. The window is a guess at how long
+// the pump may run, and a lever line that chatters would renew it for as
+// long as it does (a line stuck high does not: the guard ignores a hold
+// past the window): without a way past it, such a tap could not be
+// switched off.
+static const char* tapWriteRefusal(bool force) {
+  ShotState st = detector.state();
+  if (st == ShotState::POURING || st == ShotState::SETTLING)
+    return "a shot is in progress";
+  if (pumpSeenRunning())
+    return "the pump runs (the display's shot timer, or a press just ended); 'force' does not override this";
+  if (!force && machineBusy())
+    return "a lever was pressed in the last 75 s and nothing shows the pump has stopped."
+           " Wait for it; only if you can see the pump is off, repeat with 'force'";
+  return nullptr;
+}
+static_assert(BrewGuard::BREW_GUARD_MS == 75000, "the refusal text above says 75 s");
+
+// Strips a trailing `force` from `on force` / `off force` and nothing else.
+static bool takeForce(String& arg) {
+  if (arg != "on force" && arg != "off force") return false;
+  arg = arg.substring(0, arg.length() - 6);
+  return true;
+}
+
 static void handleCommand(String line, Stream& out) {
   line.trim();
   if (line.isEmpty()) return;
@@ -58,7 +94,7 @@ static void handleCommand(String line, Stream& out) {
   String arg = sp < 0 ? "" : line.substring(sp + 1);
 
   if (cmd == "help" || cmd == "h") {
-    out.println("# status|s  tare|t  raw|r  verbose|v  display [on|off]  flow [on|off|filter <us>]  switches [on|off]  pins  ntc [on|off]  selftest [n] [hz]  drive [status|gate|fire|direct]  press <1cup|2cup|status>  target [<g>|off|drip <g>|lag <ms>|ratio <r>|ratio off]  ls  dump <file>  rm <file>  format  fake  net  scales  assign <yield|dose> <mac|last>  set <ssid|pass|endpoint> <val>  reboot [force]");
+    out.println("# status|s  tare|t  raw|r  verbose|v  display [on|off [force]]  flow [on|off [force]|filter <us>]  switches [on|off [force]]  pins  ntc [on|off]  selftest [n] [hz]  drive [status|gate|fire|direct]  press <1cup|2cup|status>  target [<g>|off|drip <g>|lag <ms>|ratio <r>|ratio off]  ls  dump <file>  rm <file>  format  fake  net  scales  assign <yield|dose> <mac|last>  set <ssid|pass|endpoint> <val>  reboot [force]");
   } else if (cmd == "status" || cmd == "s") {
     out.printf("# yield: state=%d mac=%s | dose: state=%d mac=%s\n",
                (int)scales.slotState(ScaleRole::YIELD), scales.slotMac(ScaleRole::YIELD).c_str(),
@@ -71,6 +107,7 @@ static void handleCommand(String line, Stream& out) {
     printMachine(out);
     printTarget(out);
   } else if (cmd == "display") {
+    const bool force = takeForce(arg);
     if (arg == "on" || arg == "off") {
       bool on = (arg == "on");
       // Same guard as flow/switches. `display on` detaches the ISR, zeroes
@@ -78,10 +115,8 @@ static void handleCommand(String line, Stream& out) {
       // the counters, on top of the NVS write. And the procedure for the
       // dropped-edge experiment is "`display on` to zero the counters, then
       // one flush", which is exactly what an operator types around a brew.
-      ShotState st_now = detector.state();
-      if (st_now == ShotState::POURING || st_now == ShotState::SETTLING) {
-        out.println("# refused — a shot is in progress"
-                    " (this would drop the in-flight frame and stall on flash)");
+      if (const char* why = tapWriteRefusal(force)) {
+        out.printf("# refused — %s (this would drop the in-flight frame and stall on flash)\n", why);
         printDisplay(out);
         return;
       }
@@ -96,6 +131,7 @@ static void handleCommand(String line, Stream& out) {
     // Persisted in NVS exactly like `display`: the taps go in one at a time,
     // and a reboot must not silently re-enable an input whose wire is out.
     bool is_flow = (cmd == "flow");
+    const bool force = takeForce(arg);
     bool is_filter = is_flow && arg.startsWith("filter");
     // A bare `flow filter` is a QUERY and must not be refused: it writes
     // nothing and changes no counting basis, and with the tap off
@@ -103,6 +139,8 @@ static void handleCommand(String line, Stream& out) {
     // read it.
     bool is_filter_set = is_filter && arg.substring(6).length() > 0;
     bool mutating = is_filter_set || arg == "on" || arg == "off";
+    // `on` and `off` write NVS; `filter <us>` writes no flash.
+    bool writes_flash = arg == "on" || arg == "off";
 
     // ONE GUARD FOR EVERY MUTATING FORM, including `filter`: inlet_pulses is
     // a delta on flow.total(), so changing the window mid-pour changes the
@@ -122,6 +160,13 @@ static void handleCommand(String line, Stream& out) {
         // would say.
         out.println("# refused — a shot is in progress"
                     " (flash write, and a mid-shot change to the counting basis)");
+        printMachine(out);
+        return;
+      }
+      // Before the pour is confirmed the detector is still IDLE or ARMED
+      // while the pump runs: pre-infusion, a flush, a hot-water draw.
+      if (const char* why = writes_flash ? tapWriteRefusal(force) : nullptr) {
+        out.printf("# refused — %s (a flash write)\n", why);
         printMachine(out);
         return;
       }

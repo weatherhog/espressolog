@@ -183,9 +183,12 @@ Notes on the parts list:
 | USB-C cable and a USB charger | power |
 
 **Not fitted** (the silk does not mark them, and the render shows them
-fitted): C1 to C3, C20 to C22, R60 to R68, U8 (the last three groups are
-the J3 tap, fitted only by the
-[PCB README](../../hardware/pcb/README.md#the-j3-ntc-tap)). U3's socket is fitted;
+fitted): C1 to C3, and of the J3 tap R61, R62, R67 and R68. **The rest of
+the J3 tap (C20 to C22, R60, R63, R64, R66, U8) is in the parts list as
+fitted, because it is on the board that was built, but it goes in last
+and only by the
+[PCB README](../../hardware/pcb/README.md#the-j3-ntc-tap)**: its checks
+on J3 need the tap parts out, and they decide between R60 and R61. U3's socket is fitted;
 its chip and R36 are optional and go in or stay out together. The silk says out; both are
 allowed on the machine
 ([drive](../reference/drive.md#the-gate-proposed) gives the cost of each).
@@ -442,6 +445,11 @@ before relying on it.
    | `switches on` | press each lever direction briefly: the log names `1cup`, `2cup`, `water`, `steam`. **Each press starts a cycle that keeps running; press the same direction again to stop it.** Have a cup under the group and the wand in a jug. A hold of 2 s reprograms the machine |
    | `ntc on` | only with the J3 tap fitted: `ntc` prints a voltage that falls as the boiler heats, about 1.9 V at a display of 95 ([PCB README](../../hardware/pcb/README.md#the-j3-ntc-tap)). Without the tap the pin floats and its reading would be recorded as if real |
    | `flow on` | run a flush: `status` shows pulses counting. What the count means is unresolved ([flowmeter](../reference/flowmeter-j4.md)) |
+
+   From firmware 0.23.1 these commands are refused while the pump may be
+   running, and after a hot-water press that is 75 s whatever the draw
+   took: wait it out before the next row. `force` is for a tap that keeps
+   the guard busy, not for this.
 
    Enable the display and switch taps together. The firmware uses them to
    know when the pump runs, and with either off it can write to flash

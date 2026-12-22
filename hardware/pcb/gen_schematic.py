@@ -41,7 +41,7 @@ FP_HDR2 = "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"
 FP_XH = "Connector_JST:JST_XH_S{n}B-XH-A_1x0{n}_P2.50mm_Horizontal"
 # OUT headers: vertical (top-entry), right behind each side-entry IN header
 FP_XH_V = "Connector_JST:JST_XH_B{n}B-XH-A_1x0{n}_P2.50mm_Vertical"
-# the J3 NTC tap's raw-side 4.7 M: P5.08 so its raw pad keeps 2 mm from its own far pad
+# the J3 NTC tap's raw-side 5.6 M: P5.08 so its raw pad keeps 2 mm from its own far pad
 FP_R_TAP = "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P5.08mm_Vertical"
 FP_DIP8_IC = "Package_DIP:DIP-8_W7.62mm"
 
@@ -278,33 +278,36 @@ part("JP3", "Jumper2", "(b) LED supply - OPEN until bench test", FP_HDR2,
 # --- bench test loops, for the analyser and scope ground and supply
 part("TP1", "TestPoint", "GND loop", FP_TP, {"1": "GND"})
 
-# --- J3 NTC tap. DNP in the schematic: the machine's PID regulates on this
-# NTC, so any load shifts the brew temperature, and a fault that reads cold
-# keeps the heater on. What is measured, and what is fitted on the one board
-# built (R60 and R64 at 5.6 M, unity gain, no shunt), is in README.md, "The
-# J3 NTC tap". The values below are the schematic's, not that board's.
-# Two 4.7 M in series, so no single bridged or failed part leaves less than
-# 4.7 M on the NTC line: fit ONE of R60/R61 (the pin measured to be the
-# divider node; both fitted put 9.4 M across the NTC), plus R64.
-# MCP6002 (CMOS, ~1 pA bias): half A is a unity follower. Half B follows A
-# through the Rf/Rg footprints -- a wire link in R66 and R67 left out makes
-# it a second follower (the parked default); R66/R67 fitted give gain
-# 1 + R66/R67 for a node that sits low when hot. Fit ONE output resistor:
-# R63 (straight) or R68 (after the gain stage). RC into GPIO1 (ADC1).
-R("R60", "4.7M - DNP, fit ONE", "NTC_P1_RAW", "NTC_MID", dnp=True)
-R("R61", "4.7M - DNP, fit ONE", "NTC_P2_RAW", "NTC_MID", dnp=True)
-R("R64", "4.7M - DNP", "NTC_MID", "NTC_TAP", dnp=True)
-R("R62", "shunt - DNP, only if 5 V referenced", "NTC_TAP", "GND", dnp=True)
-C("C20", "10n - DNP", "NTC_TAP", "GND", FP_C_DISC, dnp=True)
-part("U8", "MCP6002", "MCP6002 - DNP", FP_DIP8_IC,
+# --- J3 NTC tap, as fitted on the board that is built (README.md, "The J3
+# NTC tap", has the measurements). The machine's PID regulates on this NTC,
+# so any load shifts the brew temperature, and a fault that reads cold
+# keeps the heater on.
+# Two 5.6 M in series, so no single bridged or failed part leaves less than
+# 5.6 M on the NTC line. Fit ONE of R60/R61, the one on the divider node:
+# on the one machine measured, with this board's cable, that is J3 pin 1,
+# so R60. Measure before fitting (README); the other pin is ground, and
+# both fitted would put 11.2 M across the NTC.
+# No shunt (R62): it would load the node further, and the node is inside
+# the ADC's range from a display of about 54 up.
+# MCP6002 (CMOS, ~1 pA bias): half A is a unity follower and drives the ADC
+# through R63. Half B is parked as a second follower by the 0 R link in
+# R66; R67 (gain 1 + R66/R67) and R68 (the output after that stage) are
+# for a node that sits low when hot, which this one does not. RC into
+# GPIO1 (ADC1).
+R("R60", "5.6M", "NTC_P1_RAW", "NTC_MID")
+R("R61", "5.6M - DNP: fit R60 OR R61, the node pin", "NTC_P2_RAW", "NTC_MID", dnp=True)
+R("R64", "5.6M", "NTC_MID", "NTC_TAP")
+R("R62", "shunt - DNP: scaling, not needed", "NTC_TAP", "GND", dnp=True)
+C("C20", "10n", "NTC_TAP", "GND", FP_C_DISC)
+part("U8", "MCP6002", "MCP6002", FP_DIP8_IC,
      {"1": "NTC_OUT", "2": "NTC_OUT", "3": "NTC_TAP", "4": "GND",
-      "5": "NTC_OUT", "6": "NTC_FB", "7": "NTC_GOUT", "8": "+3V3"}, dnp=True)
-R("R63", "1k - DNP, fit ONE of R63/R68", "NTC_OUT", "NTC_ADC", dnp=True)
-R("R66", "Rf - DNP: wire link = unity", "NTC_GOUT", "NTC_FB", dnp=True)
+      "5": "NTC_OUT", "6": "NTC_FB", "7": "NTC_GOUT", "8": "+3V3"})
+R("R63", "1k", "NTC_OUT", "NTC_ADC")
+R("R66", "0R link (half B parked at unity)", "NTC_GOUT", "NTC_FB")
 R("R67", "Rg - DNP, gain only", "NTC_FB", "GND", dnp=True)
-R("R68", "1k - DNP, fit ONE of R63/R68", "NTC_GOUT", "NTC_ADC", dnp=True)
-C("C21", "100n - DNP", "NTC_ADC", "GND", FP_C_DISC, dnp=True)
-C("C22", "100n - DNP", "+3V3", "GND", FP_C_DISC, dnp=True)
+R("R68", "1k - DNP, only with a gain stage (then R63 out)", "NTC_GOUT", "NTC_ADC", dnp=True)
+C("C21", "100n", "NTC_ADC", "GND", FP_C_DISC)
+C("C22", "100n", "+3V3", "GND", FP_C_DISC)
 part("TP2", "TestPoint", "3V3 loop", FP_TP, {"1": "+3V3"})
 
 # ------------------------------------------------------------------ writer
@@ -435,7 +438,7 @@ NOTES = [
     "U3 (PROPOSED gate) and R36 (its readback) go in or come out TOGETHER. Phase 0: socket fitted, chip and R36 out.",
     "T-pieces on the board: IN (side-entry, original harness) -> OUT (vertical, cable to the machine), pin k to pin k for every line.",
     "J4 '+' and J5 Disp-P4 are isolated pass-throughs: nothing else connects to them. J2 carries no ground. Nothing on devkit 5Vin.",
-    "J4: '+' is the MIDDLE pin (isolated pass-through); T and # are the outer pins, side set by J4_T_PIN. J3 tap: all DNP until J3 is measured.",
+    "J4: '+' is the MIDDLE pin (isolated pass-through); T and # are the outer pins, side set by J4_T_PIN. J3 tap: fit R60 OR R61, the measured node pin (README). With J3 open the machine heats until its thermal cutout opens.",
 ]
 
 def write():

@@ -449,10 +449,13 @@ before relying on it.
    From firmware 0.23.1 these commands are refused while the pump may be
    running, and after a hot-water press that is 75 s whatever the draw
    took: wait it out before the next row. `force` is for a tap that keeps
-   the guard busy, not for this.
+   the guard busy, not for this. One such case: with `flow on` and nothing
+   plugged into J4 the input counts by itself, and `flow off force`
+   switches it off (firmware 0.23.2).
 
-   Enable the display and switch taps together. The firmware uses them to
-   know when the pump runs, and with either off it can write to flash
+   Enable the display and switch taps together, and the flow tap once J4
+   is fitted. The firmware uses all three to
+   know when the pump runs, and with one off it can write to flash
    during a shot ([lever switches](../reference/switches-j2.md#the-brew-guard)).
 6. **Once: machine on, USB unplugged**, read J25 pin 2 and pin 3 against
    TP1, and see whether the machine's display still reads correctly. This

@@ -98,6 +98,7 @@ void runSelfTest(Stream& out, uint32_t pulses, uint32_t hz) {
   // Its synthetic pulses are not a pump run: a shot's idle time must not be
   // measured from them.
   pulse_log.clear(millis());
+  flowGuardForget();     // nor may they hold the brew guard busy
   edge_levels.reset();   // the test polls once per pulse: its intervals say nothing
   out.printf("# selftest: expected %lu, counted %lu (%+ld), glitches %lu, ring drops %lu\n",
              (unsigned long)pulses, (unsigned long)counted,
@@ -166,6 +167,11 @@ void printMachine(Stream& out) {
                (unsigned long)flow_dropped, (unsigned long)flow.minPeriodUs());
     if (!flow_ever) out.println("NEVER (nothing has pulsed since boot)");
     else out.printf("%lu ms ago\n", (unsigned long)(millis() - flow_last_ms));
+    if (flowGuardBusy())
+      out.println("#   the brew guard reads the pump as running from these pulses");
+    if (flowGuardIgnored())
+      out.println("#   !! counting for over 10 min without a 5 s pause: the brew guard ignores the"
+                  " flowmeter until it pauses. A floating J4 input does this");
     out.printf("# flow edges: at edge low=%lu high=%lu | low share per interval:"
                " 0-10%%=%lu 10-40%%=%lu 40-60%%=%lu 60-90%%=%lu 90-100%%=%lu unusable=%lu\n",
                (unsigned long)edge_levels.edgeLow(), (unsigned long)edge_levels.edgeHigh(),

@@ -13,7 +13,7 @@
 // command reads the 1Cup photoMOS 1 Q on (GPIO1 or GPIO11): `drive status`
 // prints the pin. Earlier builds read GPIO1; 0.15.2 and 0.16.1 onward read
 // GPIO11.
-const char* FIRMWARE_VERSION = "0.22.2";
+const char* FIRMWARE_VERSION = "0.23.0";
 const char* DETECTOR_VERSION = "0a.9";
 
 ScaleManager scales;
@@ -78,8 +78,14 @@ static volatile DbusEdge dbus_ring[DBUS_RING];
 static volatile uint16_t dbus_head = 0, dbus_tail = 0;
 static volatile uint32_t dbus_dropped = 0;
 static uint32_t dbus_frames = 0;
+// micros() of the newest clock edge, for ntcNow(): it converts only while
+// the bus is between frames.
+static volatile uint32_t dbus_last_edge_us = 0;
+static volatile bool     dbus_any_edge = false;
 
 static void IRAM_ATTR dbusIsr() {
+  dbus_last_edge_us = micros();
+  dbus_any_edge = true;
   uint16_t h = dbus_head;
   uint16_t nxt = (uint16_t)((h + 1) % DBUS_RING);
   if (nxt == dbus_tail) { dbus_dropped++; return; }   // consumer stalled
@@ -177,7 +183,7 @@ static void machineContextPoll() {
       machine_ctx.onBusFrame(now, prev);
     }
   }
-  machine_ctx.onReading(display_bus.reading(), display_bus.setpointTouched());
+  machine_ctx.onReading(display_bus.reading(), display_bus.setpointTouched(), ntcNow());
 }
 
 // How fresh a display reading must be to be believed about the CURRENT state.
@@ -302,6 +308,67 @@ bool flow_on = false, switches_on = false;
 // there is belt-and-braces for a future caller that does not go through
 // the CLI.
 bool flow_tap_shot = false;
+
+// The boiler-sensor tap (J3, GPIO1), a saved setting like the other taps
+// and off by default: a board without the tap fitted reads a floating pin,
+// and nothing in a record could tell that from a reading. Off, every
+// record says "no reading" (INT16_MIN).
+//
+// ntcNow() is the latest reading in the ADC driver's millivolts, the mean
+// of NTC_READS conversions, taken at most every NTC_PERIOD_MS. The scale
+// delivers a sample about every 100 ms, so a sample normally gets a
+// reading of its own; after a stalled loop() (the stop press blocks it)
+// the queued samples share the one taken when they are drained. The pin is
+// only ever an analog input and no pull is enabled on it.
+//
+// NOT WHILE A DISPLAY FRAME IS ON THE BUS. The ADC driver converts with
+// interrupts masked on this core, and dbusIsr() reads the data pin when it
+// runs, not at the clock edge: a conversion that delays it past the 35 us
+// the clock is high reads the next bit, and a misread temperature frame
+// before a pour is stored. So with the display tap on a conversion starts
+// only in the gap between frames: NTC_QUIET_US after the last clock edge
+// (a bit is 101 us, so the frame is over) and no later than NTC_GAP_US
+// after it (the gap is 20 ms or more: display-bus.md, "Cadence"; the
+// conversions are expected to take well under 1 ms, not measured), or
+// with the bus silent for NTC_SILENT_US (machine off). Outside those the
+// last reading is returned, for at most NTC_STALE_MS; then the bus is not
+// behaving as described and a reading matters more than a frame. How long
+// one conversion masks interrupts is not measured: compare `status`
+// frames= with `ntc` on and off.
+bool ntc_on = false;
+static constexpr uint32_t NTC_PERIOD_MS = 50;
+static constexpr int      NTC_READS = 8;
+static constexpr uint32_t NTC_QUIET_US  = 2000;
+static constexpr uint32_t NTC_GAP_US    = 10000;
+static constexpr uint32_t NTC_SILENT_US = 100000;
+static constexpr uint32_t NTC_STALE_MS  = 1000;
+static bool ntcBusClear() {
+  if (!display_on || !dbus_any_edge) return true;
+  const uint32_t idle = micros() - dbus_last_edge_us;
+  return (idle >= NTC_QUIET_US && idle <= NTC_GAP_US) || idle >= NTC_SILENT_US;
+}
+int16_t ntcNow() {
+  static uint32_t at = 0;
+  static int16_t  last = INT16_MIN;
+  if (!ntc_on) { last = INT16_MIN; return INT16_MIN; }
+  const uint32_t now = millis();
+  if (last != INT16_MIN) {
+    if (now - at < NTC_PERIOD_MS) return last;
+    if (!ntcBusClear() && now - at < NTC_STALE_MS) return last;
+  }
+  uint32_t sum = 0, hi = 0;
+  for (int i = 0; i < NTC_READS; i++) {
+    const uint32_t mv = analogReadMilliVolts(NTC_ADC_PIN);
+    sum += mv;
+    if (mv > hi) hi = mv;
+  }
+  // One conversion beyond the ADC's range and the mean is not a
+  // measurement either: store the largest, which says so by its value.
+  const uint32_t mv = hi > NTC_RANGE_MV ? hi : (sum + NTC_READS / 2) / NTC_READS;
+  last = mv > INT16_MAX ? INT16_MAX : (int16_t)mv;   // the driver tops out near 3200
+  at = now;
+  return last;
+}
 
 // Staleness on millis(), not micros(). PulseCounter::sinceLastUs is exact but
 // wraps at ~71 min, so an overnight idle on a dead tap would report a few
@@ -516,7 +583,7 @@ static BrewGuard brew_guard;
 // Gather what the guard needs and ask it. main.cpp owns the pin reads, the
 // clock and the NVS tap flags; brew_guard.h owns the decision (see the
 // header for why that split exists).
-static bool machineBusy() {
+bool machineBusy() {
   // A press just ended: loop() was blocked through it and the display frames
   // of that time were dropped, so until fresh frames are decoded the guard
   // could read an old non-timer frame as "idle" while the pump starts.
@@ -967,6 +1034,7 @@ void setup() {
     bool on = p.getBool("display", false);
     bool fl = p.getBool("flow", false);
     bool sw = p.getBool("switches", false);
+    ntc_on = p.getBool("ntc", false);
     saw_cfg.target_mg = p.getInt("saw_target", 0);
     saw_cfg.drip_mg   = p.getInt("saw_drip", saw_cfg.drip_mg);
     saw_cfg.lag_ms    = p.getUInt("saw_lag", saw_cfg.lag_ms);
@@ -992,6 +1060,8 @@ void setup() {
     Serial.printf("# display bus %s (clk=GPIO%u data=GPIO%u)\n",
                   on ? "on" : "off (see 'display on')",
                   DISPLAY_CLK_PIN, DISPLAY_DATA_PIN);
+    Serial.printf("# ntc %s (GPIO%u)\n", ntc_on ? "on: shots record the boiler sensor tap"
+                                                 : "off (see 'ntc on')", NTC_ADC_PIN);
     Serial.printf("# flow %s (GPIO%u) | switches %s (1cup=GPIO%u 2cup=GPIO%u steam=GPIO%u water=GPIO%u)\n",
                   fl ? "on" : "off", FLOW_PIN, sw ? "on" : "off",
                   SW_PINS[0], SW_PINS[1], SW_PINS[2], SW_PINS[3]);
@@ -1087,6 +1157,7 @@ void loop() {
     char frame[96];
     if (smp.role == (uint8_t)ScaleRole::YIELD) {
       ShotState before = detector.state();
+      detector.setNtc(ntcNow());
       bool complete = detector.feed(smp.t_ms, smp.weight_mg, flow.total());
       if (before != ShotState::POURING && detector.state() == ShotState::POURING) {
         {

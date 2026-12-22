@@ -20,7 +20,7 @@ In daily use on one machine:
 | Part | State | Tested by |
 |---|---|---|
 | Two Bluetooth scales, shot detection from the weight curve (helped by the machine's timer when the display is tapped), dose attribution | in use; detector version 0a.9 | daily shots; host tests replay stored curves ([shot detection](reference/shot-detection.md)) |
-| Flash spool and upload, nothing lost across a server outage or a reboot between shots | in use; record format v8 | daily shots; [architecture](reference/architecture.md) lists the ways a shot can still be lost |
+| Flash spool and upload, nothing lost across a server outage or a reboot between shots | in use; record format v8 on the board, v9 once it runs firmware 0.23.0 | daily shots; [architecture](reference/architecture.md) lists the ways a shot can still be lost |
 | Server, database (20 migrations), web app with a live view | in use | Go tests, and tests of the web app's time rule and API client; daily use ([overview](overview.md)) |
 | Display bus: boiler temperature before the pour, the machine's own shot timer, setpoint edits | in use | decoded on captures and on the machine ([display bus](reference/display-bus.md)) |
 | Lever switches: which lever started the pump, time from press to first drip | in use | each direction logged its own name on the machine ([lever switches](reference/switches-j2.md)) |
@@ -80,7 +80,7 @@ that each shot arrives.
   untried for J5, J4 and J2: their OUT cables are not made. J3, the boiler
   sensor, does run across the board, with the NTC tap fitted and read by
   the `ntc` command; no record
-  carries its reading yet
+  carries its reading yet (below)
   ([PCB README](../hardware/pcb/README.md#the-j3-ntc-tap)).
 - **The drive stage** ([drive](reference/drive.md)), which presses the
   1Cup and 2Cup levers. On the PCB, behind jumpers; JP2 and JP3 are fitted
@@ -92,10 +92,11 @@ that each shot arrives.
   readback-value test are not done. The board on the machine keeps its
   gate chip fitted.
 - **The boiler-sensor tap** on the PCB: fitted and read by `ntc` (above).
-  Record format v9 is defined for its reading and the server decodes and
-  stores it ([record format](reference/record-format.md)); no firmware
-  writes v9, so no record carries it, and the reading is not converted to
-  a temperature.
+  Firmware 0.23.0 records its reading with each shot, per sample and at
+  the start (record format v9, [record format](reference/record-format.md)),
+  once `ntc on` is set; the server stores it. That firmware is built and
+  not on the board, so no record carries a reading yet, and nothing
+  converts one to a temperature or shows it in the web app.
 - **The case**: a draft; only its rail clip has been printed.
 
 ## What does not exist

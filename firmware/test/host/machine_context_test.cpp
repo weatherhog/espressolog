@@ -1502,6 +1502,48 @@ int main() {
     printf("timerCounting: counting, held, display off; a flush is a new run OK\n");
   }
 
+  // The boiler-sensor tap (format v9): the millivolts kept are the ones
+  // read with the frame the stored temperature comes from, and they go
+  // when that temperature goes.
+  {
+    MachineContextTracker m;
+    uint32_t t = 1000000;
+    m.onReading(temp(94, t), false, 1930);
+    // The same frame again on later loop passes, the tap moving on: the
+    // pair stays the one from the frame's first sight.
+    m.onReading(temp(94, t), false, 1925);
+    m.onReading(temp(94, t), false, 1921);
+    m.onPourStart(t + 500000);
+    assert(m.context().boiler_temp_start_dc == 940 && m.context().ntc_start_mv == 1930);
+    // A new frame brings a new pair.
+    m.onReading(temp(95, t + 1000000), false, 1899);
+    m.onPourStart(t + 1500000);
+    assert(m.context().boiler_temp_start_dc == 950 && m.context().ntc_start_mv == 1899);
+    // The tap off: no reading, the temperature unaffected.
+    m.onReading(temp(95, t + 2000000), false);
+    m.onPourStart(t + 2500000);
+    assert(m.context().boiler_temp_start_dc == 950 && m.context().ntc_start_mv == INT16_MIN);
+    // A stale temperature takes its millivolts with it.
+    m.onReading(temp(95, t + 3000000), false, 1899);
+    m.onPourStart(t + 3000000 + MachineContextTracker::BOILER_MAX_AGE_US + 1);
+    assert(m.context().boiler_temp_start_dc == INT16_MIN && m.context().ntc_start_mv == INT16_MIN);
+    // And so does one a setpoint frame invalidated.
+    uint32_t u = t + 100000000;
+    m.onReading(temp(95, u), false, 1899);
+    m.onReading(setpoint(120, u + 1000000), false, 1899);
+    m.onPourStart(u + 2000000);
+    assert(m.context().boiler_temp_start_dc == INT16_MIN && m.context().ntc_start_mv == INT16_MIN);
+    // `ntc` switched after the last temperature frame (the display shows
+    // the timer while the pump runs): the kept reading goes, the
+    // temperature stays.
+    uint32_t w = u + 100000000;
+    m.onReading(temp(95, w), false, 1899);
+    m.forgetNtc();
+    m.onPourStart(w + 500000);
+    assert(m.context().boiler_temp_start_dc == 950 && m.context().ntc_start_mv == INT16_MIN);
+    printf("the tap's start reading is paired with the stored temperature OK\n");
+  }
+
   printf("\nall machine context tests passed\n");
   return 0;
 }

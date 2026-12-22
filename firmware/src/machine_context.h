@@ -49,6 +49,10 @@ inline uint8_t pumpLineForSwitch(uint8_t sw_line) {
 
 struct MachineContext {
   int16_t  boiler_temp_start_dc = INT16_MIN;   // INT16_MIN = machine did not say
+  // The boiler-sensor tap's millivolts as read when the display frame
+  // behind boiler_temp_start_dc was first seen: the two are a pair.
+  // INT16_MIN = no such frame, or the tap off.
+  int16_t  ntc_start_mv         = INT16_MIN;
   uint16_t machine_timer_dl     = 0;           // 0 = no timer seen
   bool     setpoint_touched     = false;
   // v3: the lever press that started the pump for this shot, and how long
@@ -138,7 +142,11 @@ public:
 
   // Call on every fresh display reading. `touched_latch` is
   // DisplayBus::setpointTouched(); the caller clears it at pour start.
-  void onReading(const DisplayBus::Reading& r, bool touched_latch) {
+  // ntc_mv: the boiler-sensor tap's latest reading, INT16_MIN for none. It
+  // is kept only with a NEW TEMPERATURE frame, so it belongs to the same
+  // moment as the temperature kept beside it, to within the tap's read
+  // period and one loop pass.
+  void onReading(const DisplayBus::Reading& r, bool touched_latch, int16_t ntc_mv = INT16_MIN) {
     // main.cpp calls this every loop with the CURRENT reading, so the same
     // frame arrives many times; `at_us` is what says a new frame decoded.
     const bool fresh = !have_frame || r.at_us != last_frame_us;
@@ -155,6 +163,7 @@ public:
       last_boiler_dc = (int16_t)(r.temp_c * 10);
       last_boiler_us = r.at_us;
       have_boiler = true;
+      if (fresh) last_boiler_ntc_mv = ntc_mv;
     } else if (r.mode == DisplayBus::Mode::SETPOINT || r.mode == DisplayBus::Mode::TARGET) {
       // A SETPOINT frame is the number being dialled in; see noteSetpoint().
       if (r.mode == DisplayBus::Mode::SETPOINT) shown_setpoint_c = r.temp_c;
@@ -377,6 +386,10 @@ public:
     return (d < 0 ? -d : d) <= (int32_t)RUN_AGREE_US;
   }
 
+  // `ntc` was switched: the reading kept with the last temperature frame
+  // was taken under the other setting. The next new frame brings its own.
+  void forgetNtc() { last_boiler_ntc_mv = INT16_MIN; }
+
   // The display tap was switched off or on, or re-attached: a setpoint seen
   // before it may no longer be the machine's, because it could have been
   // edited while nothing watched. An edit already pending STAYS pending:
@@ -547,6 +560,7 @@ public:
     // drain. pre_pulse_ms needs no clearing: only pre_pulse_count entries
     // of it are ever read.
     mc.boiler_temp_start_dc = INT16_MIN;
+    mc.ntc_start_mv         = INT16_MIN;
     mc.setpoint_touched     = false;
     mc.setpoint_pending     = false;
     mc.pump_line            = PUMP_NONE;
@@ -573,6 +587,7 @@ public:
     setpoint_pending = false;
     if (have_boiler && (uint32_t)(now_us - last_boiler_us) < BOILER_MAX_AGE_US) {
       mc.boiler_temp_start_dc = last_boiler_dc;
+      mc.ntc_start_mv = last_boiler_ntc_mv;
     }
   }
 
@@ -775,6 +790,7 @@ private:
   bool     stopped = false;         // onPourStop() seen for this shot
   bool     timer_follow = false;    // after the stop: the stop's run may keep counting
   int16_t  last_boiler_dc = INT16_MIN;
+  int16_t  last_boiler_ntc_mv = INT16_MIN;   // the tap, at that frame
   int16_t  last_setpoint_dc = INT16_MIN;
   bool     setpoint_pending = false;         // an edit begun, not confirmed (see noteSetpoint)
   int16_t  shown_setpoint_c = INT16_MIN;     // SETPOINT value now shown, not yet blinked

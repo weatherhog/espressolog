@@ -366,6 +366,119 @@ func TestDecodeHostWrittenWeighingV8(t *testing.T) {
 	}
 }
 
+// The v9 pair, written by firmware 0.23.0's spool.cpp: Header is v9's
+// layout, so these hold its field order against spool.h. The v8 pair above
+// now goes through headerV8.
+func TestDecodeHostWrittenShotV9(t *testing.T) {
+	r, err := Decode(load(t, "shot-v9-host.bin"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mac [6]byte
+	copy(mac[:], []byte{0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0x01})
+	var det [8]byte
+	copy(det[:], "0a.9")
+	var fw [16]byte
+	copy(fw[:], "host-test")
+	want := Header{
+		Magic: Magic, FormatVersion: 9, RecordType: TypeShot, HeaderLen: headerLenV9,
+		BootID: 0x0badf00d, Seq: 0,
+		StartedAtUnixMs: 1796731200250 - 30000, StartedAtMillis: 20000,
+		TzOffsetMin: 60, TimeValid: 1, ScaleRole: 0, ScaleMac: mac,
+		Flags:           FlagFlowTap | FlagDisturbed,
+		DetectorVersion: det, FirmwareVersion: fw,
+		StopMs: 27300, YieldAtStopMg: 35900, YieldFinalMg: 36800, SettleOffsetMg: 900,
+		PeakFlowMgps: 2100, MeanFlowMgps: 1650, FlowWinStartMs: 6100, FlowWinEndMs: 24000,
+		BoilerTempStartDc: 940, MachineTimerDl: 273,
+		PumpLine: Pump2Cup, PumpLeadMs: 7400,
+		PrePulseTotal: 9, PrePulseFlags: 0, PrePulseCount: 7,
+		SetpointDc:  950,
+		MachineOnMs: 1800000, MachineOnFlags: 1, PumpIdleMs: 600000,
+		TargetMg: 36000, TargetLagMs: 500, TargetDripMg: 400,
+		TargetOutcome: TargetPressed, TargetPressMs: 25100, TargetYieldMg: 33500,
+		TargetSource: TargetSourceRatio, TargetRatioPm: 2000, TargetDoseMg: 18000, NtcStartMv: 1893,
+		SampleCount: 8,
+		Crc32:       r.Header.Crc32, // Decode has checked it
+	}
+	if r.Header != want {
+		t.Errorf("header\n got %+v\nwant %+v", r.Header, want)
+	}
+	if mg, outcome, ok := r.Header.Target(); !ok || mg != 36000 || outcome != "pressed" || !r.Header.StoppedByLogger() {
+		t.Errorf("Target() = %d %q %v, stopped by logger %v", mg, outcome, ok, r.Header.StoppedByLogger())
+	}
+	if src, ratio, dose, doseOK, ok := r.Header.TargetOrigin(); !ok || src != "ratio" || ratio != 2 || dose != 18000 || !doseOK {
+		t.Errorf("TargetOrigin() = %q %v %d %v %v", src, ratio, dose, doseOK, ok)
+	}
+	if len(r.Samples) != 8 {
+		t.Fatalf("samples = %d, want 8", len(r.Samples))
+	}
+	for i, smp := range r.Samples {
+		w := Sample{TMs: uint16(i * 100), WeightMg: int32(i*4500 - 200), InletPulses: uint16(i * 3), TempDc: TempNone}
+		if smp != w {
+			t.Errorf("sample %d = %+v, want %+v", i, smp, w)
+		}
+	}
+	// The tap's reading per sample: none on the first, as on a replayed
+	// sample, then falling.
+	wantNtc := []int16{NtcNone, 1896, 1892, 1888, 1884, 1880, 1876, 1872}
+	if !slices.Equal(r.NtcMv, wantNtc) {
+		t.Errorf("NtcMv = %v, want %v", r.NtcMv, wantNtc)
+	}
+	if mv, ok := r.Header.NtcStart(); !ok || mv != 1893 {
+		t.Errorf("NtcStart() = %d %v, want 1893", mv, ok)
+	}
+	wantPulses := []uint16{100, 111, 122, 133, 144, 155, 166}
+	if !slices.Equal(r.PrePulseMs, wantPulses) {
+		t.Errorf("pre-pulses = %v, want %v", r.PrePulseMs, wantPulses)
+	}
+}
+
+func TestDecodeHostWrittenWeighingV9(t *testing.T) {
+	raw := load(t, "weighing-v9-host.bin")
+	if len(raw) != headerLenV9 {
+		t.Fatalf("length = %d, want one %d-byte header", len(raw), headerLenV9)
+	}
+	r, err := Decode(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mac [6]byte
+	copy(mac[:], []byte{0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0x02})
+	var det [8]byte
+	copy(det[:], "0a.9")
+	var fw [16]byte
+	copy(fw[:], "host-test")
+	want := Header{
+		Magic: Magic, FormatVersion: 9, RecordType: TypeWeighing, HeaderLen: headerLenV9,
+		BootID: 0x0badf00d, Seq: 1,
+		StartedAtUnixMs: 1796731200250 - 38000, StartedAtMillis: 12000,
+		TzOffsetMin: 60, TimeValid: 1, ScaleRole: 1, ScaleMac: mac,
+		DetectorVersion: det, FirmwareVersion: fw,
+		// What the firmware writes for "a weighing has none of this".
+		PumpLeadMs: PumpLeadNone, PrePulseTotal: PrePulsesNone, SetpointDc: TempNone,
+		MachineOnMs: MachineOnNone, PumpIdleMs: PumpIdleNone,
+		TargetPressMs: TargetPressNone, TargetYieldMg: TargetYieldNone,
+		TargetDoseMg: TargetDoseNone, NtcStartMv: NtcNone,
+		GramsMg: 18040, StableMs: 2600,
+		Crc32: r.Header.Crc32,
+	}
+	if r.Header != want {
+		t.Errorf("header\n got %+v\nwant %+v", r.Header, want)
+	}
+	if _, _, ok := r.Header.Target(); ok {
+		t.Error("a weighing says something about target")
+	}
+	if _, _, _, _, ok := r.Header.TargetOrigin(); ok {
+		t.Error("a weighing says where a target came from")
+	}
+	if _, ok := r.Header.NtcStart(); ok {
+		t.Error("a weighing has a boiler sensor reading")
+	}
+	if len(r.Samples) != 0 || len(r.PrePulseMs) != 0 {
+		t.Errorf("samples = %d, pre-pulses = %d, want none", len(r.Samples), len(r.PrePulseMs))
+	}
+}
+
 // Target() on older records says nothing; on v7 it names the outcome, "off"
 // with no target, and "unknown" for a code this server does not know.
 func TestTarget(t *testing.T) {

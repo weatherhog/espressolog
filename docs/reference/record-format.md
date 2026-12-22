@@ -6,21 +6,22 @@ the board's flash and the body of the upload. The code is
 `firmware/src/spool.h` (the header struct), `firmware/src/detector.h`
 (`sample_t`), `server/internal/record/record.go` (the decoder) and
 `server/internal/store/ingest.go` (record to database). The current format
-is **v8**, written by firmware 0.22.0 and later. **v9 is defined and the
-server decodes it; no firmware writes it yet.**
+is **v9**, written by firmware 0.23.0 and later.
 
-Two v8 records, a shot and a weighing that between them set every header
-field, are in `server/internal/record/testdata/` (`shot-v8-host.bin`,
-`weighing-v8-host.bin`). The firmware's host test writes them with the real
+Two v9 records, a shot and a weighing that between them set every header
+field, are in `server/internal/record/testdata/` (`shot-v9-host.bin`,
+`weighing-v9-host.bin`). The firmware's host test writes them with the real
 `spool.cpp` and must reproduce them byte for byte, and the decoder's tests
 must read every field back, so a field that moves in the struct or in the
-decoder fails a test. After a deliberate change to what a v8 record holds:
+decoder fails a test. After a deliberate change to what a v9 record holds:
 `cd firmware/test/host && make spool_test && ./spool_test --write-golden`,
-then update `TestDecodeHostWrittenShotV8` and `TestDecodeHostWrittenWeighingV8`.
+then update `TestDecodeHostWrittenShotV9` and `TestDecodeHostWrittenWeighingV9`.
 A new format version gets a pair of its own; the older pairs stay (the v6
 pair, `shot-v6-host.bin` and `weighing-v6-host.bin`, is read by
 `TestDecodeHostWrittenShot` and `TestDecodeHostWrittenWeighing`, the v7
-pair by `TestDecodeHostWrittenShotV7` and `TestDecodeHostWrittenWeighingV7`).
+pair by `TestDecodeHostWrittenShotV7` and `TestDecodeHostWrittenWeighingV7`,
+the v8 pair by `TestDecodeHostWrittenShotV8` and
+`TestDecodeHostWrittenWeighingV8`).
 
 How a record gets from the board to the database (the hold, the spool, the
 upload and what each HTTP answer does) is in
@@ -56,7 +57,7 @@ arrives at `stop_ms`, the yields and the flow numbers is in
 One file per record:
 
 ```
-header (109 to 158 bytes, by version)
+header (109 to 160 bytes, by version)
 sample_count x sample_t (10 bytes each)       shots only
 pre-infusion pulse tail (v4 and later)        shots only, a multiple of 10 bytes
 ```
@@ -69,7 +70,7 @@ tail. Everything is little-endian and packed (no padding).
 | File on the board | `/spool/<s or w>-<boot_id, 8 hex digits>-<seq, 4 digits>.bin` |
 | Identity | (`X-Device-Id` of the upload, `boot_id`, `seq`). `boot_id` is random per boot, `seq` counts up from 0 within it. The server stores a record once per identity and answers 200 to a repeat. |
 | Checksum | CRC-32 (IEEE) over the whole record, header, samples and tail, with the `crc32` field itself set to zero |
-| Largest record | 21,158 bytes: 158 + 2048 samples + 256 pulse offsets. The server accepts up to 64 KiB. |
+| Largest record | 21,160 bytes: 160 + 2048 samples + 256 pulse offsets. The server accepts up to 64 KiB. |
 | Typical shot | 350 samples, about 3.5 KB |
 
 The first eight bytes are the same in every version:
@@ -77,7 +78,7 @@ The first eight bytes are the same in every version:
 | Offset | Field | Type | |
 |---|---|---|---|
 | 0 | `magic` | uint32 | `0x4C505345`, the bytes `ESPL` |
-| 4 | `format_version` | uint8 | 1 to 6 |
+| 4 | `format_version` | uint8 | 1 to 9 |
 | 5 | `record_type` | uint8 | 1 shot, 2 weighing |
 | 6 | `header_len` | uint16 | header size in bytes |
 
@@ -85,7 +86,7 @@ The server's decoder checks, in this order, and refuses the record at the
 first that fails:
 
 1. at least 6 bytes, and the magic;
-2. the version is 1 to 6 (for any other version see "Changing the
+2. the version is 1 to 9 (for any other version see "Changing the
    format");
 3. the record is at least as long as that version's header;
 4. `header_len` is the one that version has;
@@ -212,7 +213,7 @@ recipe carry and dose attribution.
 | v6 | 0.15.0 | 134 | `machine_on_ms`, `machine_on_flags`, `pump_idle_ms` |
 | v7 | 0.21.0 | 151 | `target_mg`, `target_lag_ms`, `target_drip_mg`, `target_outcome`, `target_press_ms`, `target_yield_mg` |
 | v8 | 0.22.0 | 158 | `target_source`, `target_ratio_pm`, `target_dose_mg` |
-| v9 | none yet | 160 | `ntc_start_mv`; the samples' `temp_dc` becomes `ntc_mv` |
+| v9 | 0.23.0 | 160 | `ntc_start_mv`; the samples' `temp_dc` becomes `ntc_mv` |
 
 Three flags arrived without a format change, because the layout did not
 move: `FLOW_TAP` (firmware 0.9.0), `PLACEMENT` (0.11.1) and `DISTURBED`
@@ -307,12 +308,18 @@ logger's follower
 sensor the machine regulates on, so it is a boiler temperature and not the
 water at the puck. The voltage **falls** as the boiler heats.
 
-This section is the specification for the firmware that will write v9.
-No firmware does yet: today's has the `ntc` command, which prints the
-reading and stores nothing, and no setting that switches the tap on or
-off. The host-written pair of v9 test records (`shot-v9-host.bin`,
-`weighing-v9-host.bin`) comes with that firmware; until then the server's
-v9 tests read records the Go tests build themselves.
+Recording it is a saved setting, `ntc on` or `ntc off`, and off by
+default: a board without the tap fitted reads a floating input, and
+nothing in a record tells that from a reading. With it off every field
+here is "no reading". The firmware reads the tap at most every 50 ms, the
+mean of 8 conversions, and with the display tap on only in the gap
+between two display frames, because a conversion masks the interrupt that
+reads the display bus (how long is not measured). A sample (about every
+100 ms) normally has a reading of its own; samples that queued up while
+the main loop was blocked, as during the stop press, share the one taken
+when they were drained, so the curve can show a short flat step there.
+When two samples carry the same millisecond the later weight is kept with
+the earlier one's reading.
 
 - **Millivolts, not a temperature.** What a value means in degrees depends
   on the NTC and on what the machine puts on its other side (most likely a
@@ -332,18 +339,19 @@ v9 tests read records the Go tests build themselves.
 - **Above 3100 mV is beyond the ADC's range**, which is where a cold
   boiler sits: below a display of somewhere between 34 and 54 (measured,
   PCB README). Such a value is stored as it is and is not a measurement.
-- **`ntc_start_mv`** is the reading taken with the display frame
-  `boiler_temp_start_dc` comes from, so each shot gives one pair of
-  display temperature and millivolts. It is "no reading" when that field
-  is, and with the tap off.
-- **`ntc_mv`** is the reading at each sample. The samples before the pour
-  was confirmed are replayed from the detector's ring, which holds weights
+  If any of the 8 conversions is above the range, the largest is stored
+  in place of the mean, so a clipped reading shows by its value.
+- **`ntc_start_mv`** is the reading taken when the display frame
+  `boiler_temp_start_dc` comes from was first seen, so each shot gives one
+  pair of display temperature and millivolts, at most one read period and
+  one pass of the main loop apart. It is "no reading" when that field is,
+  and with the tap off.
+- **`ntc_mv`** is the reading at each sample. The samples up to and
+  including the one that confirmed the pour (about the first 300 ms) are
+  replayed from the detector's ring, which holds weights
   only, and carry `INT16_MIN`. That is unlike `inlet_pulses`, which is 0
   there: a 0 in this field would be stored as 0 mV, a boiler hotter than
   any real one.
-- A board without the tap fitted reads a floating input. Nothing in the
-  record tells that from a reading, so the firmware must store "no
-  reading" unless the tap is switched on.
 
 ### Shot timer: `machine_timer_dl`
 
@@ -744,7 +752,7 @@ Known limits:
   is refused at storage with a 500, which the board retries for ever, and
   since the board never skips a record it blocks every record behind it.
   No firmware writes one.
-- The serial `dump` command prints v8 records only. An older file on the
+- The serial `dump` command prints v9 records only. An older file on the
   board is intact and uploads; `dump` refuses it instead of misreading it.
 - Nothing in a record says its flow count is bad. The dropped-edge and
   glitch counters are serial output only; `COMPLETE` covers the pulses

@@ -139,6 +139,7 @@ String Spool::writeShot(const ShotResult& r, const String& scale_mac,
   h.target_source        = tr.source;
   h.target_ratio_pm      = tr.ratio_pm;
   h.target_dose_mg       = tr.dose_mg;
+  h.ntc_start_mv         = mc.ntc_start_mv;
   // The tail: the offsets, then 0xFFFF padding to a whole 10 bytes. Static,
   // not on the loop task's stack. Little-endian, like every other field.
   static uint16_t tail[PRE_PULSES_MAX + 4];
@@ -179,6 +180,7 @@ String Spool::writeWeighing(uint8_t role, const WeighingDetector::Event& ev, con
   h.target_press_ms = TARGET_PRESS_NONE;   // a weighing has no target; never "at 0 ms"
   h.target_yield_mg = TARGET_YIELD_NONE;
   h.target_dose_mg  = TARGET_DOSE_NONE;
+  h.ntc_start_mv    = INT16_MIN;           // a weighing has no boiler; never "0 mV"
   h.grams_mg = ev.grams_mg;
   h.stable_ms = ev.stable_ms;
   h.sample_count = 0;
@@ -240,7 +242,7 @@ bool Spool::dump(const String& name, Stream& out) {
     out.printf("# %s: not a record\n", path.c_str());
     f.close(); return false;
   }
-  if (p.header_len != SPOOL_HEADER_LEN_V8) {
+  if (p.header_len != SPOOL_HEADER_LEN_V9) {
     // Refuse rather than misread. Parsing an older file with the current
     // struct shifts every field past the first one that moved and reports a
     // CRC mismatch, which looks like corruption and not like a version
@@ -274,6 +276,10 @@ bool Spool::dump(const String& name, Stream& out) {
                  (unsigned long)h.pump_lead_ms);
     if (h.setpoint_dc == INT16_MIN) out.println("# setpoint=not seen");
     else out.printf("# setpoint=%d C (dialled on the display)\n", h.setpoint_dc / 10);
+    if (h.ntc_start_mv == INT16_MIN) out.println("# ntc_start=no reading");
+    else out.printf("# ntc_start=%d mV (boiler sensor tap, with the display's %d C)%s\n",
+                    (int)h.ntc_start_mv, h.boiler_temp_start_dc / 10,
+                    h.ntc_start_mv > 3100 ? "  above the ADC range: not a valid reading" : "");
     if (h.machine_on_ms == MACHINE_ON_NONE) out.println("# machine_on=unknown");
     else out.printf("# machine_on=%lu s%s\n", (unsigned long)(h.machine_on_ms / 1000),
                     (h.machine_on_flags & MACHINE_ON_LOWER_BOUND) ? " (at least)" : "");
@@ -302,14 +308,15 @@ bool Spool::dump(const String& name, Stream& out) {
                  (unsigned)(h.target_ratio_pm / 1000), (unsigned)(h.target_ratio_pm % 1000), dose);
     }
   }
-  out.println("# t_ms,weight_mg");
+  out.println("# t_ms,weight_mg,ntc_mv");
   uint32_t crc = 0;
   { spool_header_t hz = h; hz.crc32 = 0; crc = esp_rom_crc32_le(0, (const uint8_t*)&hz, sizeof(hz)); }
   for (uint16_t i = 0; i < h.sample_count; i++) {
     sample_t s;
     if (f.read((uint8_t*)&s, sizeof(s)) != sizeof(s)) { out.println("# TRUNCATED FILE"); break; }
     crc = esp_rom_crc32_le(crc, (const uint8_t*)&s, sizeof(s));
-    out.printf("%u,%ld\n", s.t_ms, (long)s.weight_mg);
+    if (s.ntc_mv == INT16_MIN) out.printf("%u,%ld,\n", s.t_ms, (long)s.weight_mg);
+    else out.printf("%u,%ld,%d\n", s.t_ms, (long)s.weight_mg, (int)s.ntc_mv);
   }
   // v4's pulse tail, after the samples: covered by the crc, listed here.
   size_t tail_len = SPOOL_PRE_TAIL_BYTES(h.pre_pulse_count);

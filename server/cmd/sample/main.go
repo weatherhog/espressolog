@@ -253,8 +253,8 @@ type morning struct {
 
 // header is what every sample record shares: a record in the newest format
 // the server decodes, with the NTC tap off, from a board with a set clock
-// in UTC+1. Format v9 has no firmware yet; the version string below is
-// the release planned to write it.
+// in UTC+1. The version string below is the first firmware that writes
+// format v9.
 func (m *morning) header(recordType uint8, at time.Time, mac byte) record.Header {
 	h := record.Header{
 		Magic: record.Magic, FormatVersion: record.FormatVersion, RecordType: recordType,

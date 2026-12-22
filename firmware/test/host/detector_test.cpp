@@ -1602,6 +1602,45 @@ int main() {
     printf("an abort prevented in a frame gap is not flagged OK\n");
   }
 
+  // The boiler-sensor tap (format v9): a sample stores the reading given
+  // before it; the samples replayed at pour confirmation store "no
+  // reading", never 0; and without setNtc() every sample says so.
+  {
+    auto run = [](bool tap) {
+      ShotDetector d;
+      static std::vector<sample_t> keep;
+      uint32_t tt = 60000000;
+      for (int i = 0; i < 30; i++, tt += 100) d.feed(tt, 0);
+      const uint32_t P = tt;
+      for (int i = 0; i < 700; i++, tt += 100) {
+        double s = (int32_t)(tt - P) / 1000.0;
+        double g = s < 5 ? 0 : s < 25 ? (s - 5) * 1.8 : 36.0;
+        if (tap) d.setNtc((int16_t)(1900 - i));
+        if (d.feed(tt, (int32_t)llround(g * 1000.0))) {
+          keep.assign(d.result().samples, d.result().samples + d.result().sample_count);
+          return keep;
+        }
+      }
+      keep.clear();
+      return keep;
+    };
+    std::vector<sample_t> on = run(true), off = run(false);
+    assert(on.size() > 100 && on.size() == off.size());
+    size_t none = 0;
+    while (none < on.size() && on[none].ntc_mv == INT16_MIN) none++;
+    printf("ntc: %zu samples, the first %zu replayed without a reading\n", on.size(), none);
+    assert(none >= 1 && none <= 6);          // the ~300 ms before confirmation
+    for (size_t i = none; i < on.size(); i++) {
+      assert(on[i].ntc_mv != INT16_MIN && on[i].ntc_mv != 0);
+      // Falling by one per sample, as fed: each sample has its own reading.
+      if (i > none) assert(on[i].ntc_mv == on[i - 1].ntc_mv - 1);
+    }
+    for (const sample_t& s : off) assert(s.ntc_mv == INT16_MIN);
+    for (size_t i = 0; i < on.size(); i++)
+      assert(on[i].t_ms == off[i].t_ms && on[i].weight_mg == off[i].weight_mg);
+    printf("the tap's reading is stored per sample and changes nothing else OK\n");
+  }
+
   printf("all scenarios passed\n");
   return 0;
 }

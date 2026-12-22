@@ -3,16 +3,36 @@
 
 // `ntc`: the J3 tap's voltage on GPIO1, in the millivolts the ADC driver
 // reports (analogReadMilliVolts applies the chip's eFuse calibration). Not a
-// temperature: what a value means is worked out in analysis from pairs of
-// this line and the display. Nothing is stored. The pin is only ever an
-// analog input; no pull is enabled on it. Not timed. It cannot tell a board
-// without the tap, or without the machine's ground on J4 or J5, from a real
-// reading.
-static void runNtc(Stream& out) {
+// temperature. The pin is only ever an analog input; no pull is enabled on
+// it. Not timed. It cannot tell a board without the tap, or without the
+// machine's ground on J4 or J5, from a real reading: that is why recording
+// it is a setting, `ntc on|off`, saved and off by default. Bare `ntc`
+// prints a reading either way and stores nothing.
+static void runNtc(Stream& out, const String& arg) {
+  if (arg == "on" || arg == "off") {
+    // An NVS write is a flash write (invariant 2), and a record must not
+    // change what it carries halfway. machineBusy() as well as the
+    // detector's state: from the lever press through pre-infusion the
+    // detector is still IDLE or ARMED while the pump runs.
+    ShotState st_now = detector.state();
+    if (st_now == ShotState::POURING || st_now == ShotState::SETTLING || machineBusy()) {
+      out.println("# refused — not while a shot or the pump runs (a flash write)");
+      return;
+    }
+    bool on = (arg == "on");
+    Preferences p;
+    p.begin("espl", false);
+    p.putBool("ntc", on);
+    p.end();
+    ntc_on = on;
+    // A reading kept from before the change is not the next shot's.
+    machine_ctx.forgetNtc();
+  } else if (arg.length()) {
+    out.println("# usage: ntc [on|off]");
+    return;
+  }
   static constexpr int N = 16;
-  // The ADC's range at the default attenuation (Espressif, ESP32-S3). A
-  // cold boiler puts the node above it.
-  static constexpr uint32_t RANGE_MV = 3100;
+  static constexpr uint32_t RANGE_MV = NTC_RANGE_MV;
   uint32_t sum = 0, lo = UINT32_MAX, hi = 0;
   for (int i = 0; i < N; i++) {
     uint32_t mv = analogReadMilliVolts(NTC_ADC_PIN);
@@ -23,7 +43,10 @@ static void runNtc(Stream& out) {
   out.printf("# ntc=%lu mV (min %lu, max %lu, %d samples) GPIO%u%s\n",
              (unsigned long)((sum + N / 2) / N), (unsigned long)lo,
              (unsigned long)hi, N, (unsigned)NTC_ADC_PIN,
-             hi > RANGE_MV ? "  ABOVE THE ADC RANGE (3100 mV): not a valid reading" : "");
+             hi > RANGE_MV ? NTC_ABOVE_RANGE : "");
+  out.println(ntc_on
+    ? "# ntc: on (saved) — shots record this reading per sample, and at the start when the display tap gave a temperature"
+    : "# ntc: off (saved) — shots record no boiler sensor reading. 'ntc on' only on a board with the J3 tap fitted.");
   printDisplay(out);
 }
 
@@ -35,7 +58,7 @@ static void handleCommand(String line, Stream& out) {
   String arg = sp < 0 ? "" : line.substring(sp + 1);
 
   if (cmd == "help" || cmd == "h") {
-    out.println("# status|s  tare|t  raw|r  verbose|v  display [on|off]  flow [on|off|filter <us>]  switches [on|off]  pins  ntc  selftest [n] [hz]  drive [status|gate|fire|direct]  press <1cup|2cup|status>  target [<g>|off|drip <g>|lag <ms>|ratio <r>|ratio off]  ls  dump <file>  rm <file>  format  fake  net  scales  assign <yield|dose> <mac|last>  set <ssid|pass|endpoint> <val>  reboot [force]");
+    out.println("# status|s  tare|t  raw|r  verbose|v  display [on|off]  flow [on|off|filter <us>]  switches [on|off]  pins  ntc [on|off]  selftest [n] [hz]  drive [status|gate|fire|direct]  press <1cup|2cup|status>  target [<g>|off|drip <g>|lag <ms>|ratio <r>|ratio off]  ls  dump <file>  rm <file>  format  fake  net  scales  assign <yield|dose> <mac|last>  set <ssid|pass|endpoint> <val>  reboot [force]");
   } else if (cmd == "status" || cmd == "s") {
     out.printf("# yield: state=%d mac=%s | dose: state=%d mac=%s\n",
                (int)scales.slotState(ScaleRole::YIELD), scales.slotMac(ScaleRole::YIELD).c_str(),
@@ -152,7 +175,7 @@ static void handleCommand(String line, Stream& out) {
   } else if (cmd == "pins") {
     printPins(out);
   } else if (cmd == "ntc") {
-    runNtc(out);
+    runNtc(out, arg);
   } else if (cmd == "drive") {
     runDrive(out, arg);
   } else if (cmd == "press") {

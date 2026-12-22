@@ -176,7 +176,7 @@ func TestDecodeIsUnchanged(t *testing.T) {
 	raw[len(raw)-1] ^= 0xFF
 	add("newer version, crc wrong", raw)
 
-	for _, name := range []string{"shot-fw040-timevalid.bin", "shot-fw040-notime.bin", "shot-v6-host.bin", "weighing-v6-host.bin"} {
+	for _, name := range []string{"shot-fw040-timevalid.bin", "shot-fw040-notime.bin", "shot-v6-host.bin", "weighing-v6-host.bin", "shot-v9-host.bin", "weighing-v9-host.bin"} {
 		add(name, load(t, name))
 	}
 

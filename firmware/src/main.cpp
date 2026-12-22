@@ -333,8 +333,8 @@ bool flow_tap_shot = false;
 // with the bus silent for NTC_SILENT_US (machine off). Outside those the
 // last reading is returned, for at most NTC_STALE_MS; then the bus is not
 // behaving as described and a reading matters more than a frame. How long
-// one conversion masks interrupts is not measured: compare `status`
-// frames= with `ntc` on and off.
+// one conversion masks interrupts is not measured; the frame count in
+// `status` was the same with `ntc` on and off (docs/status.md).
 bool ntc_on = false;
 static constexpr uint32_t NTC_PERIOD_MS = 50;
 static constexpr int      NTC_READS = 8;
@@ -603,6 +603,15 @@ bool machineBusy() {
     }
   }
   return brew_guard.busy(now, in);
+}
+
+// The part of machineBusy() that is evidence and not a time window: the
+// display, freshly decoded, shows the shot timer, or a `press` just ended.
+// `force` on a tap command overrides the window, never this.
+bool pumpSeenRunning() {
+  if (pressRecent(millis())) return true;
+  return display_on && !display_bus.stale(micros(), DISPLAY_FRESH_US)
+      && display_bus.reading().mode == DisplayBus::Mode::TIMER;
 }
 
 // Read the four lever lines into the switch bank, without draining its

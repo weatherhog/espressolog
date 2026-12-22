@@ -197,9 +197,14 @@ Flash writes that do not wait for quiet:
 - a finished shot on a board without PSRAM;
 - the serial commands marked "no check" in the command table, and `reboot`;
 - the settings write of `display`, `flow` and `switches` given with
-  `force`, which skips the pump check and is refused only while pouring
-  or settling. It exists because a tap that holds the guard busy (a lever
-  line stuck high) could otherwise never be switched off;
+  `force` (from firmware 0.23.1). It skips the guard's 75 s window after
+  a lever press and nothing else: it is still refused while pouring or
+  settling, while the display shows the shot timer and just after a
+  `press`. The window is a guess, and a lever line that chatters would
+  renew it for as long as it does (inferred, not seen), so without
+  `force` such a tap could not be switched off. A hot-water draw is not
+  on the display: `force` during one writes flash with the pump running,
+  which is why the refusal says to use it only with the pump seen off;
 - saving the scale address the first time a scale is bound.
 
 ### Settings
@@ -288,10 +293,10 @@ is in use.
 | `tare`, `t` | tare the cup scale | |
 | `raw`, `r` | toggle the raw sample stream (on by default) | |
 | `verbose`, `v` | toggle BLE library log lines | |
-| `display [on\|off [force]]` | J5 display tap | pouring or settling; or the pump running (the brew guard), unless `force` |
-| `flow [on\|off [force]]` | J4 flowmeter tap | pouring or settling; or the pump running, unless `force` |
+| `display [on\|off [force]]` | J5 display tap | pouring or settling, or the pump seen running; from firmware 0.23.1 also for 75 s after a lever press with nothing showing the pump stopped, unless `force` |
+| `flow [on\|off [force]]` | J4 flowmeter tap | pouring or settling, or the pump seen running; from firmware 0.23.1 also for 75 s after a lever press with nothing showing the pump stopped, unless `force` |
 | `flow filter [<us>]` | read or set the glitch filter | setting it while pouring or settling |
-| `switches [on\|off [force]]` | J2 lever tap | pouring or settling; or the pump running, unless `force` |
+| `switches [on\|off [force]]` | J2 lever tap | pouring or settling, or the pump seen running; from firmware 0.23.1 also for 75 s after a lever press with nothing showing the pump stopped, unless `force` |
 | `pins` | print the tap pin levels | |
 | `ntc` | print the J3 NTC tap's voltage on GPIO1, in the millivolts the ADC driver reports, whether recording it is on, and the display line after it. It stores nothing itself. Above 3100 mV (a cold boiler) the line says so. It cannot tell a board without the tap, or without the machine's ground on J4 or J5, from a real reading ([PCB README](../../hardware/pcb/README.md#the-j3-ntc-tap)). | |
 | `ntc on\|off` | record the tap with every shot (format v9): each sample's reading and, when the display tap gave a boiler temperature, the one at the start. Saved, off by default. Switch it on only on a board with the J3 tap fitted: a floating pin reads as a voltage too ([record format](record-format.md#boiler-sensor-ntc_start_mv-ntc_mv)). | pouring, settling or the pump running |

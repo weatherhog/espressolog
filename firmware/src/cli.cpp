@@ -50,14 +50,39 @@ static void runNtc(Stream& out, const String& arg) {
   printDisplay(out);
 }
 
-// `display`, `flow` and `switches` take `on force` / `off force`: the pump
-// check (machineBusy()) is skipped, the shot check is not. The way out when
-// a tap itself holds the guard busy -- a lever line stuck high reads as a
-// press for ever -- and the tap could otherwise never be switched off.
+// `display`, `flow` and `switches` save their setting to NVS: a flash
+// write, which invariant 2 forbids while the pump runs. Three checks, the
+// reason for a refusal returned, nullptr = go ahead:
+//  1. the detector is POURING or SETTLING;
+//  2. the pump is SEEN running (pumpSeenRunning(): the display's timer, or
+//     a `press` just ended);
+//  3. the brew guard's window: a lever was pressed within BREW_GUARD_MS and
+//     nothing shows the pump stopped -- a hot-water press always, a brew
+//     press when the display is not decoding. From the lever press through
+//     pre-infusion the detector is still IDLE or ARMED, so 2 and 3 are what
+//     cover that time.
+// `on force` / `off force` skips 3 only. The window is a guess at how long
+// the pump may run, and a lever line that chatters would renew it for as
+// long as it does (a line stuck high does not: the guard ignores a hold
+// past the window): without a way past it, such a tap could not be
+// switched off.
+static const char* tapWriteRefusal(bool force) {
+  ShotState st = detector.state();
+  if (st == ShotState::POURING || st == ShotState::SETTLING)
+    return "a shot is in progress";
+  if (pumpSeenRunning())
+    return "the pump runs (the display's shot timer, or a press just ended); 'force' does not override this";
+  if (!force && machineBusy())
+    return "a lever was pressed in the last 75 s and nothing shows the pump has stopped."
+           " Wait for it; only if you can see the pump is off, repeat with 'force'";
+  return nullptr;
+}
+static_assert(BrewGuard::BREW_GUARD_MS == 75000, "the refusal text above says 75 s");
+
+// Strips a trailing `force` from `on force` / `off force` and nothing else.
 static bool takeForce(String& arg) {
-  if (!arg.endsWith(" force")) return false;
+  if (arg != "on force" && arg != "off force") return false;
   arg = arg.substring(0, arg.length() - 6);
-  arg.trim();
   return true;
 }
 
@@ -90,15 +115,8 @@ static void handleCommand(String line, Stream& out) {
       // the counters, on top of the NVS write. And the procedure for the
       // dropped-edge experiment is "`display on` to zero the counters, then
       // one flush", which is exactly what an operator types around a brew.
-      // machineBusy() as well as the detector's state: from the lever
-      // press through pre-infusion the detector is still IDLE or ARMED
-      // while the pump runs (invariant 2).
-      ShotState st_now = detector.state();
-      if (st_now == ShotState::POURING || st_now == ShotState::SETTLING
-          || (!force && machineBusy())) {
-        out.println("# refused — not while a shot or the pump runs"
-                    " (this would drop the in-flight frame and stall on flash)."
-                    " If the brew guard is wrong and the pump is off: 'display on|off force'");
+      if (const char* why = tapWriteRefusal(force)) {
+        out.printf("# refused — %s (this would drop the in-flight frame and stall on flash)\n", why);
         printDisplay(out);
         return;
       }
@@ -147,9 +165,8 @@ static void handleCommand(String line, Stream& out) {
       }
       // Before the pour is confirmed the detector is still IDLE or ARMED
       // while the pump runs: pre-infusion, a flush, a hot-water draw.
-      if (writes_flash && !force && machineBusy()) {
-        out.printf("# refused — the brew guard says the pump may be running (a flash write)."
-                   " If it is not: '%s on|off force'\n", cmd.c_str());
+      if (const char* why = writes_flash ? tapWriteRefusal(force) : nullptr) {
+        out.printf("# refused — %s (a flash write)\n", why);
         printMachine(out);
         return;
       }

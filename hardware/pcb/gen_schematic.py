@@ -41,7 +41,7 @@ FP_HDR2 = "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical"
 FP_XH = "Connector_JST:JST_XH_S{n}B-XH-A_1x0{n}_P2.50mm_Horizontal"
 # OUT headers: vertical (top-entry), right behind each side-entry IN header
 FP_XH_V = "Connector_JST:JST_XH_B{n}B-XH-A_1x0{n}_P2.50mm_Vertical"
-# the J3 NTC tap's raw-side 4.7 M: P5.08 so its raw pad keeps 2 mm from its own far pad
+# the J3 NTC tap's raw-side 5.6 M: P5.08 so its raw pad keeps 2 mm from its own far pad
 FP_R_TAP = "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P5.08mm_Vertical"
 FP_DIP8_IC = "Package_DIP:DIP-8_W7.62mm"
 
@@ -283,8 +283,10 @@ part("TP1", "TestPoint", "GND loop", FP_TP, {"1": "GND"})
 # so any load shifts the brew temperature, and a fault that reads cold
 # keeps the heater on.
 # Two 5.6 M in series, so no single bridged or failed part leaves less than
-# 5.6 M on the NTC line. R60 and not R61: on the Ascaso Dream the divider
-# node is J3 pin 1 (measured); both fitted would put 11.2 M across the NTC.
+# 5.6 M on the NTC line. Fit ONE of R60/R61, the one on the divider node:
+# on the one machine measured, with this board's cable, that is J3 pin 1,
+# so R60. Measure before fitting (README); the other pin is ground, and
+# both fitted would put 11.2 M across the NTC.
 # No shunt (R62): it would load the node further, and the node is inside
 # the ADC's range from a display of about 54 up.
 # MCP6002 (CMOS, ~1 pA bias): half A is a unity follower and drives the ADC
@@ -293,7 +295,7 @@ part("TP1", "TestPoint", "GND loop", FP_TP, {"1": "GND"})
 # for a node that sits low when hot, which this one does not. RC into
 # GPIO1 (ADC1).
 R("R60", "5.6M", "NTC_P1_RAW", "NTC_MID")
-R("R61", "5.6M - DNP: the node is pin 1", "NTC_P2_RAW", "NTC_MID", dnp=True)
+R("R61", "5.6M - DNP: fit R60 OR R61, the node pin", "NTC_P2_RAW", "NTC_MID", dnp=True)
 R("R64", "5.6M", "NTC_MID", "NTC_TAP")
 R("R62", "shunt - DNP: scaling, not needed", "NTC_TAP", "GND", dnp=True)
 C("C20", "10n", "NTC_TAP", "GND", FP_C_DISC)
@@ -436,7 +438,7 @@ NOTES = [
     "U3 (PROPOSED gate) and R36 (its readback) go in or come out TOGETHER. Phase 0: socket fitted, chip and R36 out.",
     "T-pieces on the board: IN (side-entry, original harness) -> OUT (vertical, cable to the machine), pin k to pin k for every line.",
     "J4 '+' and J5 Disp-P4 are isolated pass-throughs: nothing else connects to them. J2 carries no ground. Nothing on devkit 5Vin.",
-    "J4: '+' is the MIDDLE pin (isolated pass-through); T and # are the outer pins, side set by J4_T_PIN. J3 tap: R60 fitted, R61 out (the divider node is J3 pin 1); the machine heats unchecked with J3 open.",
+    "J4: '+' is the MIDDLE pin (isolated pass-through); T and # are the outer pins, side set by J4_T_PIN. J3 tap: fit R60 OR R61, the measured node pin (README). With J3 open the machine heats until its thermal cutout opens.",
 ]
 
 def write():

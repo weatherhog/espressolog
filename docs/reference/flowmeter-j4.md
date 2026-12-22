@@ -239,7 +239,7 @@ Source: `firmware/src/machine_io.{h,cpp}`, `firmware/src/main.cpp`,
 - **`flow on` / `flow off`** enable and disable counting; the setting is
   stored and survives a reboot. `flow on` resets the glitch and drop
   counters, the edge-level counts and the recent-pulse log but **not** `pulses=`, so read the count
-  before and after a run and subtract. Both are refused during a shot.
+  before and after a run and subtract. Both are refused during a shot and, from firmware 0.23.1, while the pump may be running ([commands](architecture.md#serial-commands)).
 - **`flow filter <µs>`** changes the filter width for a bench run (0 to
   100000; 0 disables filtering). It is refused during a shot and is not
   persisted: a reboot restores 2 ms.

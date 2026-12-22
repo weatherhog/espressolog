@@ -130,7 +130,8 @@ for u, c in {"U1": dict(y=28.0, pullA1="R20", pullA2="R22", rc1="R27",
     upright(c["pullA2"], COL1_X, y0 + 15.5, "down")  # pin 9 pull-up
     upright(c["rb1"], COL2_X, y0 + 4.54, "up")       # readback on top, Q below
 at("C15", 54.5, 24.5)                      # U1 decoupling, by pin 16
-# --- J3 NTC tap (values and what is fitted: gen_schematic.py). The two raw-side 5.6 M stand upright with their
+# --- J3 NTC tap (values and what is fitted: gen_schematic.py). The two
+# raw-side 5.6 M stand upright with their
 # raw pad under the OUT pins and their far pad (NTC_MID) pointing AWAY from
 # each other; everything from NTC_MID on is behind 5.6 M and is ours.
 upright("R60", 44.0, 23.4, "right")        # P1 raw -> mid at 49.08

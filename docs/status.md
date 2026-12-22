@@ -1,7 +1,7 @@
 # Status
 
 What is built, what has been tested and how, what is open, and what comes
-next. As of 2026-12-21.
+next. As of 2026-12-22.
 
 The project logs, and stops 2Cup shots at a weight (`target`, below;
 `press` works on the machine). The logger records each shot of one
@@ -20,7 +20,7 @@ In daily use on one machine:
 | Part | State | Tested by |
 |---|---|---|
 | Two Bluetooth scales, shot detection from the weight curve (helped by the machine's timer when the display is tapped), dose attribution | in use; detector version 0a.9 | daily shots; host tests replay stored curves ([shot detection](reference/shot-detection.md)) |
-| Flash spool and upload, nothing lost across a server outage or a reboot between shots | in use; record format v9 | daily shots; [architecture](reference/architecture.md) lists the ways a shot can still be lost |
+| Flash spool and upload, nothing lost across a server outage or a reboot between shots | in use; record format v9 since firmware 0.23.0, with no shot pulled on it yet | daily shots up to format v8; for v9 the host tests and the server's tests on firmware-written records; [architecture](reference/architecture.md) lists the ways a shot can still be lost |
 | Server, database (20 migrations), web app with a live view | in use | Go tests, and tests of the web app's time rule and API client; daily use ([overview](overview.md)) |
 | Display bus: boiler temperature before the pour, the machine's own shot timer, setpoint edits | in use | decoded on captures and on the machine ([display bus](reference/display-bus.md)) |
 | Lever switches: which lever started the pump, time from press to first drip | in use | each direction logged its own name on the machine ([lever switches](reference/switches-j2.md)) |
@@ -30,7 +30,8 @@ In daily use on one machine:
 
 The firmware on the board is 0.23.0 (flashed 2026-12-22; 0.22.0 plus the
 `ntc` command and recording of the boiler sensor, switched on with
-`ntc on`): the
+`ntc on`). Firmware 0.23.1, which refuses a tap setting while the pump
+runs, is built and not on the board. 0.23.0 has: the
 shorted-relay limit per line from the presses measured on the machine,
 and `target` stopping 2Cup, the lever in daily use. It counts flow up to 7 g/s (an empty basket's pump
 flow), presses only on a crossing caught within 300 ms and confirmed
@@ -98,8 +99,10 @@ that each shot arrives.
   once `ntc on` is set; the server stores it. It is on the board with
   `ntc on` since 2026-12-22 and no shot has been pulled with it yet. With
   it on the display bus decoded as many frames as with it off (19.9 a
-  second over 42 s each, no dropped edges; a misread frame that still
-  decodes would not show in that count). Nothing converts a reading to a
+  second over 42 s each, no dropped edges; measured once, the machine
+  idle and heating to its setpoint, whether a scale was sending not
+  recorded; a misread frame that still decodes would not show in that
+  count). Nothing converts a reading to a
   temperature or shows it in the web app.
 - **The case**: a draft; only its rail clip has been printed.
 

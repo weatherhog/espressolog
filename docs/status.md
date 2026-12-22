@@ -107,8 +107,7 @@ that each shot arrives.
   channel's pulse width and every relay switching
   ([drive](reference/drive.md#the-gate-decided)). The gate stays and the
   readback resistors stay 1 kΩ, by decision; the warm run and the
-  readback-value test were dropped for a board that stands beside the
-  machine.
+  readback-value test were dropped, so the widths are known cold only.
 - **The boiler-sensor tap** on the PCB: fitted and read by `ntc` (above).
   Firmware 0.23.0 records its reading with each shot, per sample and at
   the start (record format v9, [record format](reference/record-format.md)),
@@ -197,9 +196,11 @@ the board with its own pass-through in place of the T-pieces; take the
 measurements the guide lists as not done
 ([hardware guide](build/hardware.md#not-done)).
 
-**2. The drive stage's self-test**, the one open design point left on
-the drive stage: a design that answers its known defects, then a bench
-test with a relay bridged ([drive](reference/drive.md#not-built)). The
+**2. The drive stage's self-test**: a design that answers its known
+defects ([drive](reference/drive.md#not-built)), then a test of it on the
+bench. It was skipped before item 4 and is planned now. The other things
+not built are listed with it, a minimum gap between arm windows in
+hardware first among them. The
 gate and the readback value are decided
 ([drive](reference/drive.md#the-gate-decided)).
 

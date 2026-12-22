@@ -22,9 +22,9 @@ from the machine, is in [switches](switches-j2.md), "Pressing a lever
 electrically"; the pins are in [board](board.md).
 
 In this doc **decided** means the design is settled and on the PCB,
-**proposed** means the PCB has the footprint but the choice is open (the
-board's silk still says so of the gate, which is decided), and
-**not built** means no hardware or firmware exists.
+and **not built** means no hardware or firmware exists. The board's silk,
+the schematic's notes and the parts list still call the gate "proposed"
+and its readback value open; both are decided, below.
 
 ## What it does
 
@@ -250,14 +250,33 @@ high.**
 
 **The gate stays, with 470 kΩ and 1 µF** (decided 2026-12-22). The rule
 it was held to: its shortest pulse clearly longer than every drive
-channel's longest, and its longest at most 500 ms. The cold bench run
-below meets it, and `press` and `target` have run on it in daily use
-since 2026-12-15. The decision accepts two things knowingly: a gate `Q`
-stuck high arms all four channels (above), and the widths were measured
-cold only. The warm run was planned for a board inside the machine; the
-board stands in a case beside it, near room temperature, so it was
-dropped. A board that goes inside a machine needs that run first
-([`drive-bench.md`](../build/drive-bench.md), step 3).
+channel's longest, and its longest at most 500 ms. The 20 cold runs
+below meet it on the one board built. Daily use adds nothing to that:
+firmware ends every normal arm window early, so the gate's own width is
+never exercised (above).
+
+**The warm bench run was dropped, by decision, and the widths are known
+cold only.** What that leaves, from the table below (calculated):
+
+- The ordering holds unless the gate shortens by 29 % against the drive
+  pulses, or lengthens by 53 % to pass 500 ms. All five timing capacitors
+  are the same film type, so gate and drive should drift together
+  (inferred). `press` on the machine, 2026-12-15, with the machine warm
+  and the board's temperature not recorded, read the drive pulses at
+  219.4 to 227.4 ms, 0.4 ms past the bench maximum on two channels.
+- **The check that drift can defeat is the 2Cup shorted-relay check**
+  ([below](#pressing-a-lever-press)): it needs the two pulses of the pair
+  to end more than about 1.5 ms apart, and a relative drift of about
+  0.5 % between the two channels can remove that. A warm run would have
+  measured it. Metering the relay outputs open at rest stays the check
+  that settles a 2Cup relay.
+- The decision also accepts that a gate `Q` stuck high arms all four
+  channels (above).
+
+This is a decision for the board built. Another board needs at least the
+cold sweep before a jumper is fitted, wherever it stands: the 500 ms
+bound is for the worst tolerance corner, and the measured widths are one
+set of parts ([`drive-bench.md`](../build/drive-bench.md)).
 
 **On the PCB, measured cold** (20 runs each, firmware 0.17.1, 3.3 V, every
 run "ok", no channel moved during another's run):
@@ -300,7 +319,7 @@ Each `Q`, and the gate's, goes back to a GPIO through a series resistor so
 firmware can see every pulse. Each channel needs its own, because the
 machine sees only the overlap of a pair's two pulses, which hides one
 channel's pulse running long. **The value is 1 kΩ** (decided 2026-12-22),
-as built and as every measured width was read through. A larger one would
+as built and as every width measured on the PCB was read through. A larger one would
 limit what a readback pin wrongly set as an output could do, but 10 kΩ
 against the pin's internal pull-down gives about 2.7 V, only 0.2 V above
 the input threshold (calculated); it was not tried.
@@ -1005,8 +1024,8 @@ After the `press` test has passed and JP2 and JP3 are fitted:
   limits rest on it.
 - The one-shot argument was derived for one lever. Nobody has walked it
   through two levers on a shared common. The conclusions look unaffected.
-- The gate's widths warm, and the sample points and firmware limit that
-  depend on the measured widths. The order to keep: longest drive pulse,
+- The widths warm: not measured, the run dropped by decision
+  ([the gate](#the-gate-decided)). The order the built limits keep: longest drive pulse,
   then shortest gate pulse, then longest gate pulse (at most 500 ms), then
   the firmware limit, then 2 s.
 - The shortest press the machine latches ([switches](switches-j2.md)). A

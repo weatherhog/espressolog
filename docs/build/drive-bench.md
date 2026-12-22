@@ -2,12 +2,14 @@
 
 **Run once, on one board, cold: steps 0 to 2 and 6.** Steps 3 (warm) and
 4 (the readback value) have not been run, and for that board they were
-dropped by decision: the gate stays and the readbacks stay 1 K. They
-remain here for a board that goes inside a machine. The results are in
+dropped by decision: the gate stays and the readbacks stay 1 K. The
+design questions are therefore answered; on another board the sweep
+checks that its parts meet the rule, and steps 3 and 4 are there for
+whoever wants the warm widths or a 10 K readback. The results are in
 [drive](../reference/drive.md#the-gate-decided). On a board with the
 firmware already on it, step 0's flash is not needed. It brings up the drive stage
 ([drive](../reference/drive.md)) on the bench and runs the sweep that
-settles its open gate questions. Nothing here closes an output jumper: the
+checks the gate's timing against the drive's. Nothing here closes an output jumper: the
 bench never actuates the machine ([safety](safety.md)), and everything
 below runs **off the machine** with jumpers (a1) and (a2) open (JP1 and
 JP2 on the PCB; (b) below is JP3).
@@ -24,6 +26,10 @@ the sense line, discrete sampling, and the half-failed photoMOS. It is not
 built.
 
 ## What the sweep has to settle
+
+On the board built these are settled
+([drive](../reference/drive.md#the-gate-decided)): the gate stays, 470 K /
+1 µF, 1 K readbacks. The table is what the sweep answers for a board.
 
 | Question | How the bench answers it |
 |---|---|
@@ -122,7 +128,8 @@ without that channel's pull-down: a comparison that says whether a
 disagreement is the pull-down's, not a configuration the build runs. If
 the runs with the pull-down are not clean, keep 1 K.
 
-**5. The decision record.** Record the measured widths, warm and cold, in
+**5. The record.** The design is decided; this is whether the board in
+hand meets it. Record the measured widths (warm too, if step 3 was run) in
 [drive](../reference/drive.md#the-gate-decided) and update
 [the status page](../status.md):
 - **keep the gate** if its min is above every drive channel's max by a

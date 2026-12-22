@@ -2,6 +2,7 @@
 #include <string.h>
 #include "app.h"
 #include "press.h"
+#include "drivetest.h"
 
 // ---- drive side: pins and helpers, used by the bench `drive` command
 // (docs/build/drive-bench.md) and by `press` ------------------------------------
@@ -384,6 +385,7 @@ void runPress(Stream& out, const String& arg) {
     out.println("# press 1cup | press 2cup");
     return;
   }
+  if (drivetestActive()) { out.println("# press: REFUSED -- `drivetest` is running (`drivetest stop`)"); return; }
   int line;   // the SwitchBank line, and the pair of drive channels
   if (a == "1cup") line = SwitchBank::ONE_CUP;
   else if (a == "2cup") line = SwitchBank::TWO_CUP;
@@ -570,4 +572,223 @@ bool pressLever(int line, Stream& out, press::Verdict* v_out, bool* held_out) {
   noteLoopBlocked();
   *v_out = v;
   return true;
+}
+
+// ---- `drivetest`: is one relay of a pair shorted? ---------------------------
+// docs/reference/drive.md, "Testing the relays (`drivetest`)"; the decisions
+// are in drivetest.h. Typed by a person at the machine, never run by itself:
+// it starts a 2Cup flush with a press, fires each relay of the pair alone,
+// and stops the flush with a press. A lone fire with a shorted partner IS a
+// press, and here it stops the flush.
+
+static drivetest::Sequence dt_seq;
+static bool dt_running = false;
+
+// Fire ONE channel of `line`'s pair (`which` 0 or 1) through the same arm
+// window, bounds and sampling as pressLever(). Returns false when it
+// refused and drove nothing.
+static bool fireLone(int line, int which, Stream& out, drivetest::Lone* v_out) {
+  const int ch0 = line == SwitchBank::ONE_CUP ? 0 : 2;
+  const int oth = line == SwitchBank::ONE_CUP ? 2 : 0;
+  const DriveChan& fired_ch = DRIVE_CH[ch0 + which];
+  const DriveChan& partner_ch = DRIVE_CH[ch0 + 1 - which];
+  const uint8_t sense_pin = SW_PINS[line];
+
+  const uint32_t now = millis();
+  if (const char* why = pressRefusal(now)) {
+    out.printf("# drivetest: REFUSED -- %s\n", why);
+    return false;
+  }
+  if (!pressBackstopArm()) {
+    pressBackstopDisarm();
+    out.println("# drivetest: REFUSED -- the backstop timer could not be set up");
+    return false;
+  }
+  driveRelease();
+  delayMicroseconds(100);
+  bool idle = digitalRead(GATE_TRIG_PIN) == HIGH && digitalRead(GATE_EN_PIN) == LOW
+           && digitalRead(GATE_Q_PIN) == LOW;
+  for (const DriveChan& c : DRIVE_CH)
+    idle = idle && digitalRead(c.trig) == HIGH && digitalRead(c.q) == LOW;
+  if (!idle) {
+    pressBackstopDisarm();
+    press_guard.noteResult(press::Verdict::NOT_IDLE);
+    out.printf("# drivetest: %s\n", press::verdictName(press::Verdict::NOT_IDLE));
+    return false;
+  }
+
+  press_guard.noteFired(now);
+  digitalWrite(GATE_EN_PIN, HIGH);
+  pinMode(GATE_EN_PIN, OUTPUT);
+  delayMicroseconds(50);
+  drivePulseLow(GATE_TRIG_PIN);
+  {
+    int64_t g0 = esp_timer_get_time();
+    while (!fastRead(GATE_Q_PIN) && esp_timer_get_time() - g0 < 1000) {}
+  }
+  if (!fastRead(GATE_Q_PIN)) {
+    driveRelease();
+    pressBackstopDisarm();
+    press_guard.noteResult(press::Verdict::GATE_NO_FIRE);
+    out.printf("# drivetest: %s\n", press::verdictName(press::Verdict::GATE_NO_FIRE));
+    return false;
+  }
+
+  QTrace fired, partner, other[2], gate, sense;
+  gate.feed(true, 0);
+  bool other_lever = false;
+  auto sample = [&](int64_t t) {
+    fired.feed(fastRead(fired_ch.q), t);
+    partner.feed(fastRead(partner_ch.q), t);
+    other[0].feed(fastRead(DRIVE_CH[oth].q), t);
+    other[1].feed(fastRead(DRIVE_CH[oth + 1].q), t);
+    gate.feed(fastRead(GATE_Q_PIN), t);
+    sense.feed(fastRead(sense_pin), t);
+    for (uint8_t i = 0; i < SwitchBank::N_LINES; i++)
+      if (i != line && fastRead(SW_PINS[i])) other_lever = true;
+  };
+  const int64_t t0 = esp_timer_get_time();
+  drivePulseLow(fired_ch.trig);
+  bool held = false;
+  int64_t ended_at = -1, last_sw = -1, t = 0;
+  for (;;) {
+    t = esp_timer_get_time() - t0;
+    sample(t);
+    // The switch bank is fed as in a press: if the line does go high, the
+    // log, the brew guard and the shot record must see it.
+    if (last_sw < 0 || t - last_sw >= 2000) { sampleSwitches(); last_sw = t; }
+    if (ended_at < 0 && fired.fell()) ended_at = t;
+    if (ended_at >= 0 && t - ended_at > press::TAIL_US) break;
+    if (t > press::SAMPLE_CAP_US) { held = fired.level; break; }
+    if (press_backstop_fired) break;
+    // Disarm at once on what must not go on: the line seen high (the
+    // finding: it is a press, keep it as short as it can be), the partner
+    // or the other line's relays moving, another lever line.
+    if (sense.level || partner.edges || other[0].edges || other[1].edges || other_lever) break;
+    if (t > press::RISE_MAX_US && !fired.rose()) break;
+  }
+  driveRelease();
+  pressBackstopDisarm();
+  for (const int64_t t_rel = t; t - t_rel <= press::TAIL_US; ) {
+    t = esp_timer_get_time() - t0;
+    sample(t);
+  }
+  sampleSwitches();
+  press_ended_ever = true;
+  press_ended_ms = millis();
+
+  const drivetest::Lone v = drivetest::judgeLone(fired, partner, other, gate, sense, held,
+                                                 press_backstop_fired, other_lever);
+  out.printf("# drivetest: %s alone: %s\n", fired_ch.name, drivetest::loneName(v));
+  printTrace(out, fired_ch.name, fired);
+  if (partner.edges) printTrace(out, partner_ch.name, partner);
+  if (sense.edges) printTrace(out, "lever line", sense);
+  for (int i = 0; i < 2; i++)
+    if (other[i].edges) printTrace(out, DRIVE_CH[oth + i].name, other[i]);
+  noteLoopBlocked();
+  *v_out = v;
+  return true;
+}
+
+static void drivetestEnd(Stream& out) {
+  dt_running = false;
+  const drivetest::Result r = dt_seq.result();
+  out.printf("# drivetest 2cup: %s\n", drivetest::resultName(r));
+  if (drivetest::relayFinding(r)) {
+    // No press until someone has looked: the pair has one barrier left.
+    press_guard.noteResult(press::Verdict::LINE_EARLY);
+    if (dt_seq.stoppedQuiet())
+      out.println("# drivetest: the lever line read low, but the cycle stopped after that lone fire:"
+                  " the machine took it as a press. If nobody touched the lever, the relay conducts"
+                  " partly.");
+    out.println("# drivetest: presses and `target` are refused until reboot. Machine off at its power"
+                " switch; with it off take JP1, JP2 and JP3 off and meter the relay outputs open at"
+                " rest. Refit JP2 and JP3 only by repeating the press test; JP1 stays open.");
+  } else if (dt_seq.result() == drivetest::Result::LONE_FAULT) {
+    press_guard.noteResult(press::Verdict::OTHER_MOVED);
+    out.println("# drivetest: presses and `target` are refused until reboot.");
+  }
+  if (drivetest::mayStillRun(r))
+    out.println("# drivetest: IF THE FLUSH IS STILL RUNNING (the display's shot timer counting), stop"
+                " it at the lever now. A number that stays put has stopped: do not press.");
+}
+
+// While the test runs `target` must not press: its stop would end the
+// flush and read as a relay finding.
+bool drivetestActive() { return dt_running; }
+
+// Called every pass of loop().
+void drivetestTick() {
+  if (!dt_running) return;
+  Stream& out = Serial;
+  const uint32_t now = millis();
+  // Nothing else may stop the flush, or it would read as a relay finding.
+  // `target` is held off while the test runs (drivetestActive(), main.cpp).
+  // A hand on a lever shows as a line high outside the test's own windows:
+  // every window ends with the line watched down, so high here is not ours.
+  // loop() passes in well under a hand's press (uploads wait while the pump
+  // runs); a press shorter than one pass is missed.
+  for (uint8_t i = 0; i < SwitchBank::N_LINES; i++)
+    if (gpio_get_level((gpio_num_t)SW_PINS[i])) {
+      dt_seq.cancel();
+      out.println("# drivetest: stopped -- a lever line read high outside the test's own pulses"
+                  " (a hand on a lever?)");
+      drivetestEnd(out);
+      return;
+    }
+  const bool counting = machine_ctx.timerCounting(micros(), displayFresh());
+  const drivetest::Action a = dt_seq.step(now, counting);
+  if (a == drivetest::Action::PRESS_START || a == drivetest::Action::PRESS_STOP) {
+    press::Verdict v;
+    bool held = false;
+    out.printf("# drivetest: %s press\n", a == drivetest::Action::PRESS_START ? "start" : "stop");
+    if (!pressLever(SwitchBank::TWO_CUP, out, &v, &held)) dt_seq.onRefused();
+    else if (a == drivetest::Action::PRESS_START) dt_seq.onStartPress(v, millis());
+    else dt_seq.onStopPress(v, millis());
+  } else if (a == drivetest::Action::FIRE_1 || a == drivetest::Action::FIRE_2) {
+    drivetest::Lone v;
+    if (!fireLone(SwitchBank::TWO_CUP, a == drivetest::Action::FIRE_1 ? 0 : 1, out, &v)) dt_seq.onRefused();
+    else dt_seq.onLone(v, millis());
+  }
+  if (drivetest::finished(dt_seq.result())) drivetestEnd(out);
+}
+
+// `drivetest 2cup` | `drivetest stop` | `drivetest`
+void runDrivetest(Stream& out, const String& arg) {
+  String a = arg; a.trim();
+  if (a == "stop") {
+    if (!dt_running) { out.println("# drivetest: not running"); return; }
+    dt_seq.cancel();
+    drivetestEnd(out);
+    return;
+  }
+  if (a == "") {
+    out.printf("# drivetest: %s\n", dt_running ? "running" : "not running");
+    out.println("# drivetest 2cup -- starts a 2Cup flush, fires each relay of the pair alone, stops"
+                " the flush (about 10 s of water: a jug under the group). Stand at the machine."
+                " drivetest stop -- fire nothing further.");
+    return;
+  }
+  if (a == "1cup") {
+    out.println("# drivetest: REFUSED -- 2cup only. JP1 is open, and the 1Cup program can end before"
+                " the test does.");
+    return;
+  }
+  if (a != "2cup") { out.println("# drivetest: REFUSED -- `drivetest 2cup`"); return; }
+  if (dt_running) { out.println("# drivetest: REFUSED -- already running"); return; }
+  if (const char* why = pressRefusal(millis())) { out.printf("# drivetest: REFUSED -- %s\n", why); return; }
+  // The machine must be idle: the test's first press has to START a cycle.
+  if (detector.state() == ShotState::POURING || detector.state() == ShotState::SETTLING) {
+    out.println("# drivetest: REFUSED -- a shot is in progress");
+    return;
+  }
+  if (machineBusy() || machine_ctx.timerCounting(micros(), displayFresh())) {
+    out.println("# drivetest: REFUSED -- the pump may be running; start from an idle machine");
+    return;
+  }
+  out.println("# drivetest 2cup: a 2Cup flush starts NOW and runs about 10 s; `target` is held off"
+              " meanwhile. Keep your hands off the levers. If anything looks wrong: the lever, or"
+              " the power switch.");
+  dt_seq.begin();
+  dt_running = true;
 }

@@ -46,14 +46,14 @@ Decisions behind this shape:
 |---|---|
 | MQTT summary entities for Home Assistant | Planned: four or five summary entities by MQTT discovery, together with a command path for actuation. No code, no broker, no topics defined. |
 | Firmware update over the air | The partition table has two app slots for it. There is no OTA code; flash over USB. |
-| Actuation beyond a lever press | Nothing starts a shot or drives any other machine signal. Built: `press`, typed by a person, and the stop press of `target` on 2Cup, through the drive stage's jumpers ([drive](drive.md#jumpers)). The bench `drive` command is not for the machine. |
+| Actuation beyond a lever press | Nothing starts a shot or drives any other machine signal. Built: `press` and `drivetest`, typed by a person, and the stop press of `target` on 2Cup, through the drive stage's jumpers ([drive](drive.md#jumpers)). The bench `drive` command is not for the machine. |
 | Authentication | None. No login on any route, and the WebSocket origin check is off. Run it on a trusted network. |
 | Offline web UI | There is a web manifest but no service worker. |
 
 ## Rules the software keeps
 
 These are the project invariants that bind the code. Invariant 1 (nothing
-actuates the machine but `press` and `target`'s stop press) is about hardware and is in `CLAUDE.md`.
+actuates the machine but `press`, `drivetest` and `target`'s stop press) is about hardware and is in `CLAUDE.md`.
 
 | # | Rule | Where it is kept |
 |---|---|---|
@@ -110,8 +110,9 @@ All in `firmware/src/`.
 | `shot_writer.cpp` | a finished shot becomes a record; held shots |
 | `cli.cpp` | the serial commands |
 | `selftest.cpp` | `selftest` and GPIO8, `pins`, the flowmeter and switch lines of `status` |
-| `drive_cmd.cpp` | the bench `drive` command, `press` and the drive pins |
+| `drive_cmd.cpp` | the bench `drive` command, `press`, `drivetest` and the drive pins |
 | `press.h` | the decisions of `press` (host-tested) |
+| `drivetest.h` | the decisions of `drivetest` (host-tested) |
 | `stop_at_weight.h` | when `target` presses (host-tested) |
 | `scale.{h,cpp}` | BLE connection to both scales, reconnect, the connect task |
 | `detector.{h,cpp}` | shot detector and weighing detector |

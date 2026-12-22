@@ -45,9 +45,9 @@ In daily use on one machine:
 
 The firmware on the board is 0.23.0 (flashed 2026-12-22; 0.22.0 plus the
 `ntc` command and recording of the boiler sensor, switched on with
-`ntc on`). Firmware 0.23.2 is built and not on the board: it refuses a tap
-setting while the pump runs (0.23.1) and lets the flowmeter tell the brew
-guard that the pump runs. 0.23.0 has: the
+`ntc on`). Firmware 0.24.0 is built and not on the board: it refuses a tap
+setting while the pump runs (0.23.1), lets the flowmeter tell the brew
+guard that the pump runs (0.23.2) and adds `drivetest`. 0.23.0 has: the
 shorted-relay limit per line from the presses measured on the machine,
 and `target` stopping 2Cup, the lever in daily use. It counts flow up to 7 g/s (an empty basket's pump
 flow), presses only on a crossing caught within 300 ms and confirmed
@@ -124,8 +124,9 @@ that each shot arrives.
 ## What does not exist
 
 - Anything that starts a shot by itself. The logger presses a lever only
-  for `press`, typed by a person, and to stop a 2Cup shot at a target
-  weight ([press](reference/drive.md#pressing-a-lever-press),
+  for `press` and `drivetest`, typed by a person, and to stop a 2Cup shot
+  at a target weight ([press](reference/drive.md#pressing-a-lever-press),
+  [drivetest](reference/drive.md#testing-the-relays-drivetest),
   [target](reference/drive.md#stopping-at-a-target-weight-target)).
 - MQTT, over-the-air update, authentication.
 - A way to create a grind epoch (after the burrs have been out) other than
@@ -196,12 +197,15 @@ the board with its own pass-through in place of the T-pieces; take the
 measurements the guide lists as not done
 ([hardware guide](build/hardware.md#not-done)).
 
-**2. The drive stage's self-test**: a design that answers its known
-defects ([drive](reference/drive.md#not-built)), then a test of it on the
-bench. It was skipped before item 4 and is planned now. The other things
-not built are listed with it, a minimum gap between arm windows in
-hardware first among them. The
-gate and the readback value are decided
+**2. Run the drive stage's self-test on the machine.** `drivetest 2cup`
+(firmware 0.24.0, built, not flashed) fires each 2Cup relay alone inside a
+flush it starts and stops
+([drive](reference/drive.md#testing-the-relays-drivetest)). It is
+host-tested only: first a supervised run on the machine, and a bench run
+with a relay bridged if a stand-in for the machine's timer is built. The
+other things not built are listed in [drive](reference/drive.md#not-built),
+a minimum gap between arm windows in hardware first among them. The gate
+and the readback value are decided
 ([drive](reference/drive.md#the-gate-decided)).
 
 **3. The flowmeter experiments**, the valve run first. Until then no

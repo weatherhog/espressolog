@@ -4,8 +4,9 @@ What can go wrong when a logger is attached to an Ascaso Dream PID, and the
 rules that keep it from happening. Read it before
 [building the board](hardware.md).
 
-The logger listens, and presses a brew lever in two cases only
-([the levers](#the-levers)). **Otherwise it must never change what the
+The logger listens, and presses a brew lever in three cases only: `press`
+and `drivetest`, typed by a person at the machine, and the stop press of
+`target` ([the levers](#the-levers)). **Otherwise it must never change what the
 machine does**: nothing else it adds drives a machine signal, and nothing
 else joins two machine signals except through a high-impedance divider to
 ground. Every tap is a resistor divider on a logic line. Four fits of a tap have

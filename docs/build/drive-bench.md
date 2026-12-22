@@ -20,10 +20,8 @@ The firmware side is the `drive` command (from firmware 0.13.2,
 sampled at a few µs, so the logic analyser is optional.
 
 **This is not `drivetest`.** It reads no machine line and decides nothing
-about whether a press would latch. The on-machine `drivetest` still carries
-the open defects listed in [drive](../reference/drive.md#not-built): no positive control for
-the sense line, discrete sampling, and the half-failed photoMOS. It is not
-built.
+about whether a press would latch. The on-machine `drivetest` is a
+command of its own ([drive](../reference/drive.md#testing-the-relays-drivetest)).
 
 ## What the sweep has to settle
 

@@ -13,7 +13,7 @@
 // command reads the 1Cup photoMOS 1 Q on (GPIO1 or GPIO11): `drive status`
 // prints the pin. Earlier builds read GPIO1; 0.15.2 and 0.16.1 onward read
 // GPIO11.
-const char* FIRMWARE_VERSION = "0.23.2";
+const char* FIRMWARE_VERSION = "0.24.0";
 const char* DETECTOR_VERSION = "0a.9";
 
 ScaleManager scales;
@@ -866,6 +866,7 @@ static void noteTargetOutcome(TargetOutcome o, const saw::Inputs& in) {
 // Called for every yield sample while the detector is POURING.
 static void stopAtWeight(const ScaleSample& smp) {
   if (saw_shot.target_mg <= 0 || saw_ctl.finished()) return;
+  if (drivetestActive()) return;   // the test's flush is not a shot to stop (drive_cmd.cpp)
   saw::Inputs in;
   in.now_ms        = millis();
   in.sample_ms     = smp.t_ms;
@@ -1360,6 +1361,7 @@ void loop() {
   // Network (and its flash reads) only while nothing is brewing.
   net.tick(millis(), quiet);
   updateLed();
+  drivetestTick();
   pollSerial(Serial);
   pollSerial(Serial0);
   delay(5);   // ~10 Hz data; nothing here needs a tighter spin

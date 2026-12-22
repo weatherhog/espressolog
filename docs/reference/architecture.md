@@ -291,7 +291,8 @@ is in use.
 | `flow filter [<us>]` | read or set the glitch filter | setting it while pouring or settling |
 | `switches [on\|off]` | J2 lever tap | pouring or settling |
 | `pins` | print the tap pin levels | |
-| `ntc` | print the J3 NTC tap's voltage on GPIO1, in the millivolts the ADC driver reports, and the display line after it. Nothing is stored. Above 3100 mV (a cold boiler) the line says so. It cannot tell a board without the tap, or without the machine's ground on J4 or J5, from a real reading ([PCB README](../../hardware/pcb/README.md#the-j3-ntc-tap)). | |
+| `ntc` | print the J3 NTC tap's voltage on GPIO1, in the millivolts the ADC driver reports, whether recording it is on, and the display line after it. It stores nothing itself. Above 3100 mV (a cold boiler) the line says so. It cannot tell a board without the tap, or without the machine's ground on J4 or J5, from a real reading ([PCB README](../../hardware/pcb/README.md#the-j3-ntc-tap)). | |
+| `ntc on\|off` | record the tap with every shot (format v9): each sample's reading and the one at the start. Saved, off by default. Switch it on only on a board with the J3 tap fitted: a floating pin reads as a voltage too ([record format](record-format.md#boiler-sensor-ntc_start_mv-ntc_mv)). | pouring or settling |
 | `selftest [n] [hz]` | drive GPIO8 into the flowmeter input and check the count. **Disconnect the machine side of J4 first** ([flowmeter](flowmeter-j4.md)). Blocks for seconds. | `flow` is off, detector not IDLE, or the run would take over 30 s |
 | `drive status\|gate\|fire\|direct` | bench timing of the drive circuit ([drive bench](../build/drive-bench.md)) | detector not IDLE, `display` or `flow` on, a tap pin reads high, more than 50 runs |
 | `ls`, `dump <file>`, `rm <file>` | list, print, delete spool files | no check |

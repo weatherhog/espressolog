@@ -139,7 +139,7 @@ void ShotDetector::appendSample(uint32_t t, int32_t w) {
   // out loud where a wrap would read plausible.
   uint32_t d = pulse_now - pulse_base;
   if (d > UINT16_MAX) d = UINT16_MAX;
-  buf[buf_count++] = { (uint16_t)rel, w, (uint16_t)d, INT16_MIN };
+  buf[buf_count++] = { (uint16_t)rel, w, (uint16_t)d, replaying ? (int16_t)INT16_MIN : ntc_now };
 }
 
 void ShotDetector::beginPour(uint32_t crossing_t) {
@@ -172,6 +172,7 @@ void ShotDetector::beginPour(uint32_t crossing_t) {
   held_drop_since = 0;
   // Backdate: replay the pre-history ring from the flow crossing onward,
   // relative to the armed baseline.
+  replaying = true;
   for (size_t i = 0; i < ring_count; i++) {
     const RingEntry& e = ring[(ring_head + RING_N - ring_count + i) % RING_N];
     if ((int32_t)(e.t - t0) < 0) continue;
@@ -179,6 +180,7 @@ void ShotDetector::beginPour(uint32_t crossing_t) {
     appendSample(e.t, rel);
     if (rel > running_max) running_max = rel;
   }
+  replaying = false;
   res = {};
   res.started_at_ms = t0;
   res.peak_flow_mgps = flow_now;

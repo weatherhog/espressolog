@@ -13,7 +13,7 @@
 // command reads the 1Cup photoMOS 1 Q on (GPIO1 or GPIO11): `drive status`
 // prints the pin. Earlier builds read GPIO1; 0.15.2 and 0.16.1 onward read
 // GPIO11.
-const char* FIRMWARE_VERSION = "0.22.2";
+const char* FIRMWARE_VERSION = "0.23.0";
 const char* DETECTOR_VERSION = "0a.9";
 
 ScaleManager scales;
@@ -177,7 +177,7 @@ static void machineContextPoll() {
       machine_ctx.onBusFrame(now, prev);
     }
   }
-  machine_ctx.onReading(display_bus.reading(), display_bus.setpointTouched());
+  machine_ctx.onReading(display_bus.reading(), display_bus.setpointTouched(), ntcNow());
 }
 
 // How fresh a display reading must be to be believed about the CURRENT state.
@@ -302,6 +302,33 @@ bool flow_on = false, switches_on = false;
 // there is belt-and-braces for a future caller that does not go through
 // the CLI.
 bool flow_tap_shot = false;
+
+// The boiler-sensor tap (J3, GPIO1), a saved setting like the other taps
+// and off by default: a board without the tap fitted reads a floating pin,
+// and nothing in a record could tell that from a reading. Off, every
+// record says "no reading" (INT16_MIN).
+//
+// ntcNow() is the latest reading in the ADC driver's millivolts, the mean
+// of NTC_READS conversions, taken at most every NTC_PERIOD_MS: the scale
+// delivers a sample about every 100 ms, so each sample gets a reading of
+// its own without converting on every loop() pass. The pin is only ever an
+// analog input and no pull is enabled on it.
+bool ntc_on = false;
+static constexpr uint32_t NTC_PERIOD_MS = 50;
+static constexpr int      NTC_READS = 8;
+int16_t ntcNow() {
+  static uint32_t at = 0;
+  static int16_t  last = INT16_MIN;
+  if (!ntc_on) { last = INT16_MIN; return INT16_MIN; }
+  const uint32_t now = millis();
+  if (last != INT16_MIN && now - at < NTC_PERIOD_MS) return last;
+  uint32_t sum = 0;
+  for (int i = 0; i < NTC_READS; i++) sum += analogReadMilliVolts(NTC_ADC_PIN);
+  const uint32_t mv = (sum + NTC_READS / 2) / NTC_READS;
+  last = mv > INT16_MAX ? INT16_MAX : (int16_t)mv;   // the driver tops out near 3200
+  at = now;
+  return last;
+}
 
 // Staleness on millis(), not micros(). PulseCounter::sinceLastUs is exact but
 // wraps at ~71 min, so an overnight idle on a dead tap would report a few
@@ -967,6 +994,7 @@ void setup() {
     bool on = p.getBool("display", false);
     bool fl = p.getBool("flow", false);
     bool sw = p.getBool("switches", false);
+    ntc_on = p.getBool("ntc", false);
     saw_cfg.target_mg = p.getInt("saw_target", 0);
     saw_cfg.drip_mg   = p.getInt("saw_drip", saw_cfg.drip_mg);
     saw_cfg.lag_ms    = p.getUInt("saw_lag", saw_cfg.lag_ms);
@@ -1087,6 +1115,7 @@ void loop() {
     char frame[96];
     if (smp.role == (uint8_t)ScaleRole::YIELD) {
       ShotState before = detector.state();
+      detector.setNtc(ntcNow());
       bool complete = detector.feed(smp.t_ms, smp.weight_mg, flow.total());
       if (before != ShotState::POURING && detector.state() == ShotState::POURING) {
         {

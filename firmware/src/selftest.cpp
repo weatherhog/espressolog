@@ -177,6 +177,8 @@ void printMachine(Stream& out) {
                   " The filter rate-limits noise, it does not reject it:"
                   " the counted figure is suspect too.");
   }
+  if (!ntc_on) out.println("# ntc: off — 'ntc on' once the J3 tap is fitted");
+  else out.printf("# ntc: on, %d mV\n", (int)ntcNow());
   if (!switches_on) {
     out.println("# switches: off — 'switches on' once the J2 tap is wired");
   } else {

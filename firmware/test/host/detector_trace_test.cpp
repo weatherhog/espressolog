@@ -88,7 +88,7 @@ struct Run {
     }
     for (uint16_t i = 0; i < r.sample_count; i++) {
       mix(r.samples[i].t_ms); mix((uint32_t)r.samples[i].weight_mg);
-      mix(r.samples[i].inlet_pulses); mix((uint16_t)r.samples[i].temp_dc);
+      mix(r.samples[i].inlet_pulses); mix((uint16_t)r.samples[i].ntc_mv);
     }
   }
   void after(const char* call, bool done) {

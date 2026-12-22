@@ -3,13 +3,14 @@
 #include <stddef.h>
 
 // On-flash sample record (docs/reference/record-format.md). inlet_pulses is
-// a count only when the record's FLOW_TAP flag is set, else a placeholder 0;
-// temp_dc is always INT16_MIN (no reading).
+// a count only when the record's FLOW_TAP flag is set, else a placeholder 0.
+// The int16 was temp_dc up to format v8, always INT16_MIN; from v9 it is
+// ntc_mv, the boiler-sensor tap in millivolts (setNtc()).
 typedef struct __attribute__((packed)) {
   uint16_t t_ms;          // offset from shot start
   int32_t  weight_mg;     // signed; tare drift goes negative
   uint16_t inlet_pulses;  // cumulative
-  int16_t  temp_dc;       // decidegrees C; INT16_MIN = no reading
+  int16_t  ntc_mv;        // millivolts; INT16_MIN = no reading
 } sample_t;               // 10 bytes
 
 enum class ShotState : uint8_t { IDLE, ARMED, POURING, SETTLING };
@@ -272,6 +273,13 @@ public:
   // no flowmeter. 0 from a board with no flowmeter tap is indistinguishable
   // from a shot during which nothing flowed.
   bool feed(uint32_t t_ms, int32_t weight_mg, uint32_t inlet_pulses_total = 0);
+  // The boiler-sensor tap's latest reading in millivolts, INT16_MIN for
+  // none (the default: the tap off, the host tests, replay.cpp). Call
+  // before feed(); each sample appended from then on stores it. The
+  // samples replayed when a pour is confirmed store INT16_MIN: the ring
+  // keeps weights only, and unlike a pulse count a 0 here would read as a
+  // measurement. Stored as given: nothing in the detector reads it.
+  void setNtc(int16_t mv) { ntc_now = mv; }
   // Finishes a shot on time when the yield scale goes quiet
   // (detector.cpp). Call with millis() after draining the sample queue;
   // true = a completed ShotResult, exactly as from feed().
@@ -394,6 +402,8 @@ private:
   uint32_t pulse_now = 0;        // latest free-running flowmeter count
   uint32_t pulse_base = 0;       // its value at pour CONFIRMATION (not t=0 —
                                  // see feed()); samples store the difference
+  int16_t  ntc_now = INT16_MIN;  // setNtc()
+  bool     replaying = false;    // beginPour() is replaying the ring
   int32_t  running_max = 0;      // peak so far (frozen once anything lands while settling)
   int32_t  last_w = 0;
   bool     disturbing = false;   // SETTLING only: something landed; the peak is frozen

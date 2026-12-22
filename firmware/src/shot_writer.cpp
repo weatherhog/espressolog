@@ -201,7 +201,7 @@ void spoolFakeShot(Stream& out) {
   for (int i = 0; i < 220; i++) {
     uint16_t t = i * 100;
     int32_t w = (i < 40) ? i * 25 : 1000 + (i - 40) * 200;   // slow start, then 2 g/s
-    fake[i] = { t, w, 0, INT16_MIN };
+    fake[i] = { t, w, 0, INT16_MIN };   // no boiler sensor reading
   }
   ShotResult r = {};
   r.valid = true;

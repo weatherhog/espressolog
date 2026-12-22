@@ -20,12 +20,13 @@
 // pump_idle_ms (firmware 0.15.0); v7 the stop at a target weight
 // (target_*, firmware 0.21.0); v8 where that target came from, a brew
 // ratio times the weighed dose or the fixed setting (target_source,
-// target_ratio_pm, target_dose_mg, firmware 0.22.0). Records of every
-// version exist, so the
-// server decodes them all (server/internal/record).
+// target_ratio_pm, target_dose_mg, firmware 0.22.0); v9 the boiler-sensor
+// tap (ntc_start_mv, and the samples' int16 becomes ntc_mv, firmware
+// 0.23.0). Records of every version exist, so the server decodes them all
+// (server/internal/record).
 typedef struct __attribute__((packed)) {
   uint32_t magic;              // 'ESPL' = 0x4C505345
-  uint8_t  format_version;     // 7
+  uint8_t  format_version;     // SPOOL_FORMAT_VERSION
   uint8_t  record_type;        // 1 = shot, 2 = weighing
   uint16_t header_len;         // sizeof(spool_header_t); lets a reader skip a newer header
   uint32_t boot_id;            // + seq = idempotency key
@@ -141,6 +142,13 @@ typedef struct __attribute__((packed)) {
   uint8_t  target_source;
   uint16_t target_ratio_pm;
   int32_t  target_dose_mg;
+  // --- format v9: the boiler-sensor tap (J3) ---
+  // The tap's voltage in the millivolts the ADC driver reports, as read
+  // when the display frame behind boiler_temp_start_dc was seen, so the
+  // two are a pair for the calibration. INT16_MIN = no reading: the tap
+  // off (`ntc off`), no such frame, or a weighing. Not a temperature, and
+  // above 3100 mV not a measurement (record-format.md, "Boiler sensor").
+  int16_t  ntc_start_mv;
   // weighing-only (zero for shots):
   int32_t  grams_mg;
   uint32_t stable_ms;
@@ -167,10 +175,11 @@ typedef struct __attribute__((packed)) {
 #define SPOOL_HEADER_LEN_V5  125
 #define SPOOL_HEADER_LEN_V6  134
 #define SPOOL_HEADER_LEN_V7  151
-#define SPOOL_HEADER_LEN_V8  158   // == sizeof(spool_header_t)
-#define SPOOL_FORMAT_VERSION 8
-static_assert(sizeof(spool_header_t) == SPOOL_HEADER_LEN_V8,
-              "spool_header_t drifted from the v8 wire length the server decodes");
+#define SPOOL_HEADER_LEN_V8  158
+#define SPOOL_HEADER_LEN_V9  160   // == sizeof(spool_header_t)
+#define SPOOL_FORMAT_VERSION 9
+static_assert(sizeof(spool_header_t) == SPOOL_HEADER_LEN_V9,
+              "spool_header_t drifted from the v9 wire length the server decodes");
 
 // v7 target_outcome values. The numbers are on the wire: append only.
 enum TargetOutcome : uint8_t {

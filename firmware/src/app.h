@@ -46,6 +46,10 @@ static constexpr uint8_t SW_PINS[SwitchBank::N_LINES] = { 7, 15, 16, 17 };
 // J3 boiler NTC, behind the op-amp follower U8 (hardware/pcb/README.md).
 // Not a TAP_PINS entry: it is an analog input and never a digital one.
 static constexpr uint8_t NTC_ADC_PIN = 1;
+// The ADC's range at the default attenuation (Espressif, ESP32-S3). A cold
+// boiler puts the tap above it; such a reading is stored and is not a
+// measurement.
+static constexpr uint32_t NTC_RANGE_MV = 3100;
 
 struct TapPin { const char* name; uint8_t pin; bool display; char group; };
 // Every machine-facing sense pin, once: `pins` prints them, makeTapPinsReadable
@@ -75,6 +79,8 @@ extern PulseCounter flow;
 extern SwitchBank   switches;
 extern bool flow_on, switches_on;
 extern bool flow_tap_shot;
+extern bool ntc_on;
+int16_t ntcNow();
 extern uint32_t flow_last_ms;
 extern PulseLog pulse_log;
 extern bool flow_ever;

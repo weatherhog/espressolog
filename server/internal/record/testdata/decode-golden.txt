@@ -3019,3 +3019,116 @@ Crc32 3236333430
 Samples nil=false len=0
 NtcMv nil=true len=0 []
 PrePulseMs nil=true len=0
+== shot-v9-host.bin
+Magic 1280332613
+FormatVersion 9
+RecordType 1
+HeaderLen 160
+BootID 195948557
+Seq 0
+StartedAtUnixMs 1796731170250
+StartedAtMillis 20000
+TzOffsetMin 60
+TimeValid 1
+ScaleRole 0
+ScaleMac [170 187 204 221 238 1]
+Flags 144
+DetectorVersion [48 97 46 57 0 0 0 0]
+FirmwareVersion [104 111 115 116 45 116 101 115 116 0 0 0 0 0 0 0]
+StopMs 27300
+YieldAtStopMg 35900
+YieldFinalMg 36800
+SettleOffsetMg 900
+PeakFlowMgps 2100
+MeanFlowMgps 1650
+FlowWinStartMs 6100
+FlowWinEndMs 24000
+BoilerTempStartDc 940
+MachineTimerDl 273
+PumpLine 2
+PumpLeadMs 7400
+PrePulseTotal 9
+PrePulseFlags 0
+PrePulseCount 7
+SetpointDc 950
+MachineOnMs 1800000
+MachineOnFlags 1
+PumpIdleMs 600000
+TargetMg 36000
+TargetLagMs 500
+TargetDripMg 400
+TargetOutcome 1
+TargetPressMs 25100
+TargetYieldMg 33500
+TargetSource 1
+TargetRatioPm 2000
+TargetDoseMg 18000
+NtcStartMv 1893
+GramsMg 0
+StableMs 0
+SampleCount 8
+Crc32 2486934615
+Samples nil=false len=8
+  {TMs:0 WeightMg:-200 InletPulses:0 TempDc:-32768}
+  {TMs:100 WeightMg:4300 InletPulses:3 TempDc:-32768}
+  {TMs:200 WeightMg:8800 InletPulses:6 TempDc:-32768}
+  {TMs:300 WeightMg:13300 InletPulses:9 TempDc:-32768}
+  {TMs:400 WeightMg:17800 InletPulses:12 TempDc:-32768}
+  {TMs:500 WeightMg:22300 InletPulses:15 TempDc:-32768}
+  {TMs:600 WeightMg:26800 InletPulses:18 TempDc:-32768}
+  {TMs:700 WeightMg:31300 InletPulses:21 TempDc:-32768}
+NtcMv nil=false len=8 [-32768 1896 1892 1888 1884 1880 1876 1872]
+PrePulseMs nil=false len=7
+  [100 111 122 133 144 155 166]
+== weighing-v9-host.bin
+Magic 1280332613
+FormatVersion 9
+RecordType 2
+HeaderLen 160
+BootID 195948557
+Seq 1
+StartedAtUnixMs 1796731162250
+StartedAtMillis 12000
+TzOffsetMin 60
+TimeValid 1
+ScaleRole 1
+ScaleMac [170 187 204 221 238 2]
+Flags 0
+DetectorVersion [48 97 46 57 0 0 0 0]
+FirmwareVersion [104 111 115 116 45 116 101 115 116 0 0 0 0 0 0 0]
+StopMs 0
+YieldAtStopMg 0
+YieldFinalMg 0
+SettleOffsetMg 0
+PeakFlowMgps 0
+MeanFlowMgps 0
+FlowWinStartMs 0
+FlowWinEndMs 0
+BoilerTempStartDc 0
+MachineTimerDl 0
+PumpLine 0
+PumpLeadMs 4294967295
+PrePulseTotal 65535
+PrePulseFlags 0
+PrePulseCount 0
+SetpointDc -32768
+MachineOnMs 4294967295
+MachineOnFlags 0
+PumpIdleMs 4294967295
+TargetMg 0
+TargetLagMs 0
+TargetDripMg 0
+TargetOutcome 0
+TargetPressMs 4294967295
+TargetYieldMg -2147483648
+TargetSource 0
+TargetRatioPm 0
+TargetDoseMg -2147483648
+NtcStartMv -32768
+GramsMg 18040
+StableMs 2600
+SampleCount 0
+Crc32 2740010769
+Samples nil=false len=0
+NtcMv nil=false len=0 []
+PrePulseMs nil=true len=0

@@ -21,8 +21,9 @@ the signs that the brew temperature is being edited or that steam is in use.
   numbering throughout.
 - **Swapping clock and data is silent.** Both lines still idle high and no
   frame ever decodes.
-- **The logger only listens.** Nothing in the project's current phase drives
-  a machine signal (invariant 1 in [`CLAUDE.md`](../../CLAUDE.md)).
+- **On this bus the logger only listens.** Nothing drives a display line;
+  the only machine signals the project drives are the lever lines
+  (invariant 1 in [`CLAUDE.md`](../../CLAUDE.md), [drive](drive.md)).
 
 Grades used below: **measured** (a figure from a capture or a meter),
 **datasheet**, **manual** (the Ascaso user manual), **observed** (seen in

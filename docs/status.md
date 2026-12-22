@@ -4,26 +4,27 @@ What is built, what has been tested and how, what is open, and what comes
 next. As of 2026-12-22.
 
 The project is in **Phase 1**: it logs, and stops 2Cup shots at a weight
-(`target`, below; `press` works on the machine). The logger records each shot of one
-Ascaso Dream PID: the weight curve from a scale under the cup, the dose from
-a second scale, and what the machine itself reports. Every tap is
-read-only; only the drive stage presses a lever. Fitting it has
-nonetheless disturbed the machine four times, and its cables are not
+(`target`, below; `press` works on the machine). The logger records each
+shot of one Ascaso Dream PID: the weight curve from a scale under the cup,
+the dose from a second scale, and what the machine itself reports. Every
+tap is read-only; only the drive stage presses a lever. Fitting a tap has
+nonetheless disturbed the machine four times, and the cables are not
 protected against a fault ([safety](build/safety.md)).
 
-The phases, as the project's plan numbered them:
+The phases. Only 0, 1 and 3 come from the project's build plan (in git at
+the tag `archive/pre-cleanup`); 2 and 5 each rest on one passing mention,
+and there is no Phase 4.
 
 | Phase | What | State |
 |---|---|---|
-| 0 | log everything, actuate nothing | done |
-| 1 | press the levers | here: `press`, and the stop at a target weight |
-| 2 | a stepper motor on the grinder's adjustment | an idea; the database has an unused `grind_steps` column for it |
-| 3 | closed-loop control from the logged shots | an idea; the noise floor below says how little room it has |
-| 5 | pressure and flow profiling | an idea; it needs a pressure sensor in the water circuit and control of the pump |
+| 0 | log everything, actuate nothing | its goal is met: some hundreds of shots and a measured answer on shot-to-shot noise. Logging goes on, with [open questions](#open-questions) |
+| 1 | press the levers | here: `press`, and the stop at a target weight. Left: [what comes next](#what-comes-next), items 1 and 2, and 1Cup (JP1 is open) |
+| 2 | a stepper motor on the grinder's adjustment | an idea. Its only trace is an unused `grind_steps` column in the database |
+| 3 | closed-loop control from the logged shots | an idea ([what comes next](#what-comes-next), "Further out") |
+| 5 | pressure and flow profiling | an idea, named once beside a pointer to Gaggiuino. Nothing is designed. It would very likely need a pressure sensor in the water circuit ([hydraulics](reference/hydraulics.md#the-gauge-branch)) and control of the pump (assumed), and the pump is a machine signal that invariant 1 does not allow driving |
 
-No Phase 4 was ever defined. The board's silk and the schematic's notes
-still say "OPEN in Phase 0" at the drive jumpers; JP2 and JP3 are fitted
-([drive](reference/drive.md#jumpers)).
+What the board itself says about Phase 0 at its jumpers, and which of them
+are fitted: [PCB README](../hardware/pcb/README.md#what-the-board-carries).
 
 ---
 
@@ -95,8 +96,7 @@ that each shot arrives.
   the IN header and an OUT cable to the machine's header, is new and
   untried for J5, J4 and J2: their OUT cables are not made. J3, the boiler
   sensor, does run across the board, with the NTC tap fitted and read by
-  the `ntc` command; no record
-  carries its reading yet (below)
+  the `ntc` command; no shot has been recorded with it yet (below)
   ([PCB README](../hardware/pcb/README.md#the-j3-ntc-tap)).
 - **The drive stage** ([drive](reference/drive.md)), which presses the
   1Cup and 2Cup levers. On the PCB, behind jumpers; JP2 and JP3 are fitted
@@ -147,7 +147,7 @@ that each shot arrives.
 - **Later shots in a session flow about 9 % faster than the first.**
   The cause is not known.
 - **Weight overshoot after the stop**: +0.20 g, σ 0.071 g at 2 s. Stopping
-  at a target weight is a threshold problem and looks feasible.
+  at a target weight is a threshold problem, and it works (above).
 - **Any lever press longer than about 140 ms latches**, and a hold of
   about 2 s reprograms that direction. The threshold is somewhere
   below 140 ms; the shortest press that latches is not measured.

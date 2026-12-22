@@ -113,6 +113,8 @@ enum class Verdict : uint8_t {
   LINE_HELD,         // the lever line did not fall with the first relay to
                      // open: a relay is shorted, the machine may reprogram
   OTHER_LEVER,       // another lever line read high during the press
+  DRIVETEST,         // not a press: `drivetest` found a relay conducting, or
+                     // one of its lone fires went wrong (drivetest.h)
 };
 
 inline bool isFault(Verdict v) { return v != Verdict::PRESSED && v != Verdict::NOT_SEEN; }
@@ -146,6 +148,7 @@ inline const char* verdictName(Verdict v) {
     case Verdict::LINE_EARLY:      return "FAULT: the lever line rose before both relays fired: a relay may be shorted";
     case Verdict::LINE_HELD:       return "FAULT: the lever line did not fall when the relays opened: a relay may be shorted";
     case Verdict::OTHER_LEVER:     return "FAULT: another lever line read high during the press";
+    case Verdict::DRIVETEST:       return "FAULT: `drivetest` found a relay conducting or a lone fire went wrong (see its output)";
   }
   return "?";
 }

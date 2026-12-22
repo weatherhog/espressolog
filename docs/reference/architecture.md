@@ -46,14 +46,14 @@ Decisions behind this shape:
 |---|---|
 | MQTT summary entities for Home Assistant | Planned: four or five summary entities by MQTT discovery, together with a command path for actuation. No code, no broker, no topics defined. |
 | Firmware update over the air | The partition table has two app slots for it. There is no OTA code; flash over USB. |
-| Actuation beyond a lever press | Nothing starts a shot or drives any other machine signal. Built: `press`, typed by a person, and the stop press of `target` on 2Cup, through the drive stage's jumpers ([drive](drive.md#jumpers)). The bench `drive` command is not for the machine. |
+| Actuation beyond a lever press | Nothing starts a shot or drives any other machine signal. Built: `press` and `drivetest`, typed by a person, and the stop press of `target` on 2Cup, through the drive stage's jumpers ([drive](drive.md#jumpers)). The bench `drive` command is not for the machine. |
 | Authentication | None. No login on any route, and the WebSocket origin check is off. Run it on a trusted network. |
 | Offline web UI | There is a web manifest but no service worker. |
 
 ## Rules the software keeps
 
 These are the project invariants that bind the code. Invariant 1 (nothing
-actuates the machine but `press` and `target`'s stop press) is about hardware and is in `CLAUDE.md`.
+actuates the machine but `press`, `drivetest` and `target`'s stop press) is about hardware and is in `CLAUDE.md`.
 
 | # | Rule | Where it is kept |
 |---|---|---|
@@ -110,8 +110,9 @@ All in `firmware/src/`.
 | `shot_writer.cpp` | a finished shot becomes a record; held shots |
 | `cli.cpp` | the serial commands |
 | `selftest.cpp` | `selftest` and GPIO8, `pins`, the flowmeter and switch lines of `status` |
-| `drive_cmd.cpp` | the bench `drive` command, `press` and the drive pins |
+| `drive_cmd.cpp` | the bench `drive` command, `press`, `drivetest` and the drive pins |
 | `press.h` | the decisions of `press` (host-tested) |
+| `drivetest.h` | the decisions of `drivetest` (host-tested) |
 | `stop_at_weight.h` | when `target` presses (host-tested) |
 | `scale.{h,cpp}` | BLE connection to both scales, reconnect, the connect task |
 | `detector.{h,cpp}` | shot detector and weighing detector |
@@ -303,6 +304,9 @@ is in use.
 | `pins` | print the tap pin levels | |
 | `ntc` | print the J3 NTC tap's voltage on GPIO1, in the millivolts the ADC driver reports, whether recording it is on, and the display line after it. It stores nothing itself. Above 3100 mV (a cold boiler) the line says so. It cannot tell a board without the tap, or without the machine's ground on J4 or J5, from a real reading ([PCB README](../../hardware/pcb/README.md#the-j3-ntc-tap)). | |
 | `ntc on\|off` | record the tap with every shot (format v9): each sample's reading and, when the display tap gave a boiler temperature, the one at the start. Saved, off by default. Switch it on only on a board with the J3 tap fitted: a floating pin reads as a voltage too ([record format](record-format.md#boiler-sensor-ntc_start_mv-ntc_mv)). | pouring, settling or the pump running |
+| `press <1cup\|2cup>`, `press status` | one press of a lever through the drive stage, typed by a person at the machine; `status` prints the guard's state ([drive](drive.md#pressing-a-lever-press)). **An agent never sends it.** | a drive fault latched, the display or switch tap off, no display frames, a lever line high, 3 s since the last arm window, `drivetest` running |
+| `drivetest 2cup`, `drivetest stop`, `drivetest` | start a 2Cup flush, fire each relay of the 2Cup pair alone, stop the flush: is one of them shorted ([drive](drive.md#testing-the-relays-drivetest)). Typed by a person at the machine. **An agent never sends it.** While it runs every other command is refused. | as `press`, and a shot pouring or settling, or the pump possibly running |
+| `target [<g>\|off\|drip <g>\|lag <ms>\|ratio <r>\|ratio off]` | the stop at a target weight on 2Cup ([drive](drive.md#stopping-at-a-target-weight-target)). Saved. | pouring or settling, or the pump possibly running |
 | `selftest [n] [hz]` | drive GPIO8 into the flowmeter input and check the count. **Disconnect the machine side of J4 first** ([flowmeter](flowmeter-j4.md)). Blocks for seconds. | `flow` is off, detector not IDLE, or the run would take over 30 s |
 | `drive status\|gate\|fire\|direct` | bench timing of the drive circuit ([drive bench](../build/drive-bench.md)) | detector not IDLE, `display` or `flow` on, a tap pin reads high, more than 50 runs |
 | `ls`, `dump <file>`, `rm <file>` | list, print, delete spool files | no check |

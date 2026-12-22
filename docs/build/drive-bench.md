@@ -20,10 +20,8 @@ The firmware side is the `drive` command (from firmware 0.13.2,
 sampled at a few µs, so the logic analyser is optional.
 
 **This is not `drivetest`.** It reads no machine line and decides nothing
-about whether a press would latch. The on-machine `drivetest` still carries
-the open defects listed in [drive](../reference/drive.md#not-built): no positive control for
-the sense line, discrete sampling, and the half-failed photoMOS. It is not
-built.
+about whether a press would latch. The on-machine `drivetest` is a
+command of its own ([drive](../reference/drive.md#testing-the-relays-drivetest)).
 
 ## What the sweep has to settle
 
@@ -35,7 +33,7 @@ On the board built these are settled
 |---|---|
 | **Keep the gate (U3) or drop it** | the gate's measured spread against the drive's, below; the stuck-high-gate cost is a judgement the numbers inform but do not make |
 | **The gate's RC** — candidate 470 K / 1 µF, 315 ms on one breadboard channel | `drive gate 20` on the board: min, mean and max on the real chip, at room temperature and warm |
-| **The margin ordering**: drive `t_max` < gate min width; gate max ≤ 500 ms | drive max from `drive fire` against gate min from `drive gate`. Prerequisites for the firmware cap that `drivetest` needs |
+| **The margin ordering**: drive `t_max` < gate min width; gate max ≤ 500 ms | drive max from `drive fire` against gate min from `drive gate`. Prerequisites for the firmware's cap on an arm window |
 | **The readback series value** (1 K proposed) | the same runs with a 10 K in one readback: if the widths agree to within a sample, 10 K reads cleanly and closes most of the pulled-'221 hazard |
 | What it does **not** settle | `t_min` against the latching press width (needs the analyser on a J2 junction, machine on); the minimum gap between gate pulses (a design question) |
 
@@ -198,7 +196,7 @@ procedure ([drive](../reference/drive.md#testing-it-on-the-machine)).
 - **Widths are readback rise to fall**, sampled in a busy loop every few
   µs. The 5 µs trigger pulse moves only the reported rise time, not the
   width. A stall that hits every run alike would skew them all and is not
-  visible as an outlier; hardware edge capture is left for `drivetest`.
+  visible as an outlier; hardware edge capture is not built.
 - **A run count above 50 is refused**, not clamped: 50 runs already hold
   `loop()` for about 75 s.
 - **A sweep that aborts prints `ABORTED`** in its summary, with the runs it
@@ -207,7 +205,7 @@ procedure ([drive](../reference/drive.md#testing-it-on-the-machine)).
   IRAM timer ISR [drive](../reference/drive.md#not-built) calls for. A hang inside the run
   leaves GPIO38 high until the gate's own RC, or with no gate, until reset.
   On the bench with (a) open that costs nothing; it is one of the reasons
-  this is not `drivetest`.
+  this is not a test for a board on the machine.
 - **`loop()` blocks** for up to about 1.5 s per run, so scales and uploads
   stall for the duration.
 - **A retrigger is caught within 20 ms of the fall.** A second pulse later

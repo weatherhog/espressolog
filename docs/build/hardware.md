@@ -189,7 +189,7 @@ fitted, because it is on the board that was built, but it goes in last
 and only by the
 [PCB README](../../hardware/pcb/README.md#the-j3-ntc-tap)**: its checks
 on J3 need the tap parts out, and they decide between R60 and R61. U3's socket is fitted;
-its chip and R36 go in or stay out together. `press` and `target` need
+its chip and R36 go in or stay out together. `press`, `drivetest` and `target` need
 both in, and the board built has them; the silk says out, and a board
 that only logs may leave them out
 ([drive](../reference/drive.md#the-gate-decided) gives the cost of each).

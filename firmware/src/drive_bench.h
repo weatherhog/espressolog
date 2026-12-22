@@ -8,8 +8,8 @@
 //
 // This is a bench tool, not the on-machine self-test (`drivetest`). It times
 // one channel per run and reports what it saw; it does not decide whether a
-// press would latch, and it reads no machine line. `drivetest` is not built
-// and its design has open defects (docs/reference/drive.md, "Not built").
+// press would latch, and it reads no machine line. `drivetest` is in
+// drive_cmd.cpp (docs/reference/drive.md, "Testing the relays").
 
 // One Q readback, sampled continuously from the trigger.
 struct QTrace {

@@ -137,6 +137,10 @@ void spoolFakeShot(Stream& out);
 void driveRelease(int no_pd_pin = -1);
 void runDrive(Stream& out, const String& arg);
 void runPress(Stream& out, const String& arg);
+void runDrivetest(Stream& out, const String& arg);
+void drivetestTick();
+bool drivetestActive();    // `target` must not press
+bool drivetestRunning();   // other commands are refused
 bool pressRecent(uint32_t now_ms);
 const char* pressBlocked(uint32_t now_ms);   // nullptr = a press may go ahead
 namespace press { enum class Verdict : uint8_t; }
@@ -152,6 +156,7 @@ void runTarget(Stream& out, const String& arg);
 void printTarget(Stream& out);
 void sampleSwitches();
 bool displayFresh();
+bool displayFrameWithin(uint32_t us);
 
 // ---- cli.cpp ---------------------------------------------------------------
 void pollSerial(Stream& in);

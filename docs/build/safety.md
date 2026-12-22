@@ -4,8 +4,9 @@ What can go wrong when a logger is attached to an Ascaso Dream PID, and the
 rules that keep it from happening. Read it before
 [building the board](hardware.md).
 
-The logger listens, and presses a brew lever in two cases only
-([the levers](#the-levers)). **Otherwise it must never change what the
+The logger listens, and presses a brew lever in three cases only: `press`
+and `drivetest`, typed by a person at the machine, and the stop press of
+`target` ([the levers](#the-levers)). **Otherwise it must never change what the
 machine does**: nothing else it adds drives a machine signal, and nothing
 else joins two machine signals except through a high-impedance divider to
 ground. Every tap is a resistor divider on a logic line. Four fits of a tap have
@@ -195,8 +196,8 @@ fitted and J3 runs through the board.
   without regulation. The USB cable is not meant.
 - **`selftest` drives a pin.** While JP1 and JP2 are open it is the only
   firmware command that can put a signal on a machine line, through JP4.
-  With one of them and JP3 fitted, `press` and the stop press of
-  `target` are others, and so are the
+  With one of them and JP3 fitted, `press`, `drivetest` and the stop
+  press of `target` are others, and so are the
   bench `drive fire` and `drive direct`, which are not for a board on the
   machine.
   JP4 is fitted only for that run, with the machine off and the J24 OUT

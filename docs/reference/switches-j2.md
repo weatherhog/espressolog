@@ -20,7 +20,7 @@ drip.
   2.5 mm from the nearest. A bridge from it to a line is a lever press.
 - **The logger senses, and presses 2Cup to stop a shot.** Drive hardware
   is on the logger board behind jumpers in series with its outputs; the
-  2Cup one stays fitted. Only `press`, typed by a person at the machine,
+  2Cup one stays fitted. Only `press` and `drivetest`, typed by a person at the machine,
   and the stop press of `target`, which stops a 2Cup shot a person started,
   drive a lever line (invariant 1 in [`CLAUDE.md`](../../CLAUDE.md);
   [drive](drive.md#pressing-a-lever-press)).

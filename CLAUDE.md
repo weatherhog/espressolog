@@ -19,10 +19,13 @@ arguments behind them are in `docs/reference/`.
 
 Violating any of these is a bug, not a design choice.
 
-1. **Nothing actuates the machine except `press`, typed by a person at
-   the machine, and the stop press of `target`, which only stops a 2Cup
-   shot a person started at the lever, while the pump runs** (and
-   `selftest` on the bench, below). No machine signal is driven otherwise,
+1. **Nothing actuates the machine except `press` and `drivetest`, typed
+   by a person at the machine, and the stop press of `target`, which only
+   stops a 2Cup shot a person started at the lever, while the pump runs**
+   (and `selftest` on the bench, below). `drivetest` starts one 2Cup
+   flush, fires each 2Cup relay alone, and stops the flush if it gets
+   that far (`docs/reference/drive.md`, "Testing the relays"); an agent
+   never sends it. No machine signal is driven otherwise,
    and nothing we add joins two machine signals through a path the
    machine did not already have. The exceptions: a sense tap that is
    high-impedance or passive; and the 2Cup relay pair, whose output jumper
@@ -131,7 +134,7 @@ pins and connects to nothing.
 - **Opening the board's UART port resets it. Never flash or reset the board
   while the machine is brewing.** An agent builds firmware and never
   flashes it; the person at the machine does. Nothing checks that a person
-  typed `press`: an agent never sends it.
+  typed `press` or `drivetest`: an agent never sends either.
 - **`target` is a saved setting.** A board with a target set presses 2Cup
   on every 2Cup shot, for anyone who uses the machine. Only records from
   firmware 0.21.0 (format v7) say a shot was stopped by the logger

@@ -1,8 +1,10 @@
 # Drive side — bench bring-up and the gate sweep
 
 **Run once, on one board, cold: steps 0 to 2 and 6.** Steps 3 (warm) and
-4 (the readback value) have not been run; the results are in
-[drive](../reference/drive.md#the-gate-proposed). On a board with the
+4 (the readback value) have not been run, and for that board they were
+dropped by decision: the gate stays and the readbacks stay 1 K. They
+remain here for a board that goes inside a machine. The results are in
+[drive](../reference/drive.md#the-gate-decided). On a board with the
 firmware already on it, step 0's flash is not needed. It brings up the drive stage
 ([drive](../reference/drive.md)) on the bench and runs the sweep that
 settles its open gate questions. Nothing here closes an output jumper: the
@@ -50,7 +52,7 @@ built.
    [drive](../reference/drive.md#testing-it-on-the-machine), step 5.
 3. **LED jumper (b) open** for the timing runs. It is fitted only in step 6.
 4. **U3 and its readback 1 K (R36) in, together**
-   ([drive](../reference/drive.md#the-gate-proposed)). Without U3 every channel stays
+   ([drive](../reference/drive.md#the-gate-decided)). Without U3 every channel stays
    in reset and the board looks dead.
 5. **The loupe inspection** of every '221 socket's adjacent pins
    ([drive](../reference/drive.md#solder-bridges)) is done.
@@ -121,13 +123,13 @@ disagreement is the pull-down's, not a configuration the build runs. If
 the runs with the pull-down are not clean, keep 1 K.
 
 **5. The decision record.** Record the measured widths, warm and cold, in
-[drive](../reference/drive.md#the-gate-proposed) and update
+[drive](../reference/drive.md#the-gate-decided) and update
 [the status page](../status.md):
 - **keep the gate** if its min is above every drive channel's max by a
   clear margin and its max is at most 500 ms, and you accept that a
   stuck-high gate `Q` arms all four channels;
 - **otherwise drop it**: the rework in
-  [drive](../reference/drive.md#the-gate-proposed) (U3 and its 1 K out
+  [drive](../reference/drive.md#the-gate-decided) (U3 and its 1 K out
   together, one wire GPIO38 → the tied `R̅` net), then `drive direct <ch>`
   replaces `drive fire`.
 

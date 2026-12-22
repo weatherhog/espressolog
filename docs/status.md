@@ -105,9 +105,10 @@ that each shot arrives.
   ([drive](reference/drive.md#pressing-a-lever-press)). Its bench test
   ([`drive-bench.md`](build/drive-bench.md)) passed once, cold: every
   channel's pulse width and every relay switching
-  ([drive](reference/drive.md#the-gate-proposed)). The warm run and the
-  readback-value test are not done. The board on the machine keeps its
-  gate chip fitted.
+  ([drive](reference/drive.md#the-gate-decided)). The gate stays and the
+  readback resistors stay 1 kΩ, by decision; the warm run and the
+  readback-value test were dropped for a board that stands beside the
+  machine.
 - **The boiler-sensor tap** on the PCB: fitted and read by `ntc` (above).
   Firmware 0.23.0 records its reading with each shot, per sample and at
   the start (record format v9, [record format](reference/record-format.md)),
@@ -196,9 +197,11 @@ the board with its own pass-through in place of the T-pieces; take the
 measurements the guide lists as not done
 ([hardware guide](build/hardware.md#not-done)).
 
-**2. Settle the drive stage's open design points on the bench**: keep or
-drop the gate, the gate's timing, the readback resistor value
-([`drive-bench.md`](build/drive-bench.md), [drive](reference/drive.md#open-questions)).
+**2. The drive stage's self-test**, the one open design point left on
+the drive stage: a design that answers its known defects, then a bench
+test with a relay bridged ([drive](reference/drive.md#not-built)). The
+gate and the readback value are decided
+([drive](reference/drive.md#the-gate-decided)).
 
 **3. The flowmeter experiments**, the valve run first. Until then no
 calibration is worth fitting.

@@ -50,6 +50,17 @@ static void runNtc(Stream& out, const String& arg) {
   printDisplay(out);
 }
 
+// `display`, `flow` and `switches` take `on force` / `off force`: the pump
+// check (machineBusy()) is skipped, the shot check is not. The way out when
+// a tap itself holds the guard busy -- a lever line stuck high reads as a
+// press for ever -- and the tap could otherwise never be switched off.
+static bool takeForce(String& arg) {
+  if (!arg.endsWith(" force")) return false;
+  arg = arg.substring(0, arg.length() - 6);
+  arg.trim();
+  return true;
+}
+
 static void handleCommand(String line, Stream& out) {
   line.trim();
   if (line.isEmpty()) return;
@@ -58,7 +69,7 @@ static void handleCommand(String line, Stream& out) {
   String arg = sp < 0 ? "" : line.substring(sp + 1);
 
   if (cmd == "help" || cmd == "h") {
-    out.println("# status|s  tare|t  raw|r  verbose|v  display [on|off]  flow [on|off|filter <us>]  switches [on|off]  pins  ntc [on|off]  selftest [n] [hz]  drive [status|gate|fire|direct]  press <1cup|2cup|status>  target [<g>|off|drip <g>|lag <ms>|ratio <r>|ratio off]  ls  dump <file>  rm <file>  format  fake  net  scales  assign <yield|dose> <mac|last>  set <ssid|pass|endpoint> <val>  reboot [force]");
+    out.println("# status|s  tare|t  raw|r  verbose|v  display [on|off [force]]  flow [on|off [force]|filter <us>]  switches [on|off [force]]  pins  ntc [on|off]  selftest [n] [hz]  drive [status|gate|fire|direct]  press <1cup|2cup|status>  target [<g>|off|drip <g>|lag <ms>|ratio <r>|ratio off]  ls  dump <file>  rm <file>  format  fake  net  scales  assign <yield|dose> <mac|last>  set <ssid|pass|endpoint> <val>  reboot [force]");
   } else if (cmd == "status" || cmd == "s") {
     out.printf("# yield: state=%d mac=%s | dose: state=%d mac=%s\n",
                (int)scales.slotState(ScaleRole::YIELD), scales.slotMac(ScaleRole::YIELD).c_str(),
@@ -71,6 +82,7 @@ static void handleCommand(String line, Stream& out) {
     printMachine(out);
     printTarget(out);
   } else if (cmd == "display") {
+    const bool force = takeForce(arg);
     if (arg == "on" || arg == "off") {
       bool on = (arg == "on");
       // Same guard as flow/switches. `display on` detaches the ISR, zeroes
@@ -78,10 +90,15 @@ static void handleCommand(String line, Stream& out) {
       // the counters, on top of the NVS write. And the procedure for the
       // dropped-edge experiment is "`display on` to zero the counters, then
       // one flush", which is exactly what an operator types around a brew.
+      // machineBusy() as well as the detector's state: from the lever
+      // press through pre-infusion the detector is still IDLE or ARMED
+      // while the pump runs (invariant 2).
       ShotState st_now = detector.state();
-      if (st_now == ShotState::POURING || st_now == ShotState::SETTLING) {
-        out.println("# refused — a shot is in progress"
-                    " (this would drop the in-flight frame and stall on flash)");
+      if (st_now == ShotState::POURING || st_now == ShotState::SETTLING
+          || (!force && machineBusy())) {
+        out.println("# refused — not while a shot or the pump runs"
+                    " (this would drop the in-flight frame and stall on flash)."
+                    " If the brew guard is wrong and the pump is off: 'display on|off force'");
         printDisplay(out);
         return;
       }
@@ -96,6 +113,7 @@ static void handleCommand(String line, Stream& out) {
     // Persisted in NVS exactly like `display`: the taps go in one at a time,
     // and a reboot must not silently re-enable an input whose wire is out.
     bool is_flow = (cmd == "flow");
+    const bool force = takeForce(arg);
     bool is_filter = is_flow && arg.startsWith("filter");
     // A bare `flow filter` is a QUERY and must not be refused: it writes
     // nothing and changes no counting basis, and with the tap off
@@ -103,6 +121,8 @@ static void handleCommand(String line, Stream& out) {
     // read it.
     bool is_filter_set = is_filter && arg.substring(6).length() > 0;
     bool mutating = is_filter_set || arg == "on" || arg == "off";
+    // `on` and `off` write NVS; `filter <us>` writes no flash.
+    bool writes_flash = arg == "on" || arg == "off";
 
     // ONE GUARD FOR EVERY MUTATING FORM, including `filter`: inlet_pulses is
     // a delta on flow.total(), so changing the window mid-pour changes the
@@ -122,6 +142,14 @@ static void handleCommand(String line, Stream& out) {
         // would say.
         out.println("# refused — a shot is in progress"
                     " (flash write, and a mid-shot change to the counting basis)");
+        printMachine(out);
+        return;
+      }
+      // Before the pour is confirmed the detector is still IDLE or ARMED
+      // while the pump runs: pre-infusion, a flush, a hot-water draw.
+      if (writes_flash && !force && machineBusy()) {
+        out.printf("# refused — the brew guard says the pump may be running (a flash write)."
+                   " If it is not: '%s on|off force'\n", cmd.c_str());
         printMachine(out);
         return;
       }

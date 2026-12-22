@@ -20,7 +20,7 @@ In daily use on one machine:
 | Part | State | Tested by |
 |---|---|---|
 | Two Bluetooth scales, shot detection from the weight curve (helped by the machine's timer when the display is tapped), dose attribution | in use; detector version 0a.9 | daily shots; host tests replay stored curves ([shot detection](reference/shot-detection.md)) |
-| Flash spool and upload, nothing lost across a server outage or a reboot between shots | in use; record format v8 on the board, v9 once it runs firmware 0.23.0 | daily shots; [architecture](reference/architecture.md) lists the ways a shot can still be lost |
+| Flash spool and upload, nothing lost across a server outage or a reboot between shots | in use; record format v9 | daily shots; [architecture](reference/architecture.md) lists the ways a shot can still be lost |
 | Server, database (20 migrations), web app with a live view | in use | Go tests, and tests of the web app's time rule and API client; daily use ([overview](overview.md)) |
 | Display bus: boiler temperature before the pour, the machine's own shot timer, setpoint edits | in use | decoded on captures and on the machine ([display bus](reference/display-bus.md)) |
 | Lever switches: which lever started the pump, time from press to first drip | in use | each direction logged its own name on the machine ([lever switches](reference/switches-j2.md)) |
@@ -28,8 +28,9 @@ In daily use on one machine:
 | Room temperature and humidity from Home Assistant | in use | Go tests |
 | Stop at a target weight (`target`, 2Cup only), at the dose times the loaded bag's brew ratio | in use; `lag` set to 950 ms on this board | 11 of 11 2Cup shots stopped by the logger, −0.44 to +0.68 g from the target, mean −0.02 g (2026-12-18 to 12-21, [drive](reference/drive.md#stopping-at-a-target-weight-target)) |
 
-The firmware on the board is 0.22.2 (flashed 2026-12-22; 0.22.0 plus the
-`ntc` command, which stores nothing): the
+The firmware on the board is 0.23.0 (flashed 2026-12-22; 0.22.0 plus the
+`ntc` command and recording of the boiler sensor, switched on with
+`ntc on`): the
 shorted-relay limit per line from the presses measured on the machine,
 and `target` stopping 2Cup, the lever in daily use. It counts flow up to 7 g/s (an empty basket's pump
 flow), presses only on a crossing caught within 300 ms and confirmed
@@ -94,9 +95,12 @@ that each shot arrives.
 - **The boiler-sensor tap** on the PCB: fitted and read by `ntc` (above).
   Firmware 0.23.0 records its reading with each shot, per sample and at
   the start (record format v9, [record format](reference/record-format.md)),
-  once `ntc on` is set; the server stores it. That firmware is built and
-  not on the board, so no record carries a reading yet, and nothing
-  converts one to a temperature or shows it in the web app.
+  once `ntc on` is set; the server stores it. It is on the board with
+  `ntc on` since 2026-12-22 and no shot has been pulled with it yet. With
+  it on the display bus decoded as many frames as with it off (19.9 a
+  second over 42 s each, no dropped edges; a misread frame that still
+  decodes would not show in that count). Nothing converts a reading to a
+  temperature or shows it in the web app.
 - **The case**: a draft; only its rail clip has been printed.
 
 ## What does not exist

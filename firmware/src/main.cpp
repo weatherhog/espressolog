@@ -13,7 +13,7 @@
 // command reads the 1Cup photoMOS 1 Q on (GPIO1 or GPIO11): `drive status`
 // prints the pin. Earlier builds read GPIO1; 0.15.2 and 0.16.1 onward read
 // GPIO11.
-const char* FIRMWARE_VERSION = "0.23.0";
+const char* FIRMWARE_VERSION = "0.23.1";
 const char* DETECTOR_VERSION = "0a.9";
 
 ScaleManager scales;

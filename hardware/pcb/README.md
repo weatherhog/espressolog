@@ -106,8 +106,13 @@ off this area: leakage matters at 11.2 MΩ.
 
 On the one board built the tap is **fitted**, and J3 runs through the
 board: the NTC plug on J3 IN, a 2-conductor cable from J23 to the
-machine's J3. The schematic, the scripts and the silk still call every
-part DNP and give 4.7 MΩ.
+machine's J3. The schematic, `gen_schematic.py` and the parts list in
+`fab/` give the tap as fitted. **The board file and the Gerbers do not:**
+they are the files this board was made from and were left as they are,
+because a regeneration runs the autorouter and gives different copper. So
+in `espressolog-board.kicad_pcb` the tap's parts still carry their old
+values (4.7 MΩ, DNP), and the silk on the board reads `tap: all DNP`. The
+next regeneration takes both from the scripts.
 
 **Whenever the board comes off the machine, or the J23 cable or the NTC
 plug comes off the board, the NTC plug goes back on the machine's own J3
@@ -384,7 +389,7 @@ with (a2) fitted got around both series relays. The layout:
   minimum). Labels:
   - pin names at the top edge;
   - `a1` / `a2` `OPEN in Phase 0`, `(b) OPEN until bench`;
-  - `J3 = PID sensor`, `tap: all DNP`;
+  - `J3 = PID sensor`, `tap: all DNP` (`finish.py` now writes `tap: R60 not R61`, for the next regeneration);
   - `SELFTEST: never fit`, `U3 + R36 OUT while gate PROPOSED`;
   - the devkit outline, plus `USB end … ANTENNA end`;
   - socket positions 1/5/10/15/20 on J11 and J12, and `5V` at J11 pin 21;

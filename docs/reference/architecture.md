@@ -196,8 +196,10 @@ Flash writes that do not wait for quiet:
   "From shot to database");
 - a finished shot on a board without PSRAM;
 - the serial commands marked "no check" in the command table, and `reboot`;
-- the settings write of `display`, `flow` and `switches`, which is refused
-  only while pouring or settling;
+- the settings write of `display`, `flow` and `switches` given with
+  `force`, which skips the pump check and is refused only while pouring
+  or settling. It exists because a tap that holds the guard busy (a lever
+  line stuck high) could otherwise never be switched off;
 - saving the scale address the first time a scale is bound.
 
 ### Settings
@@ -286,10 +288,10 @@ is in use.
 | `tare`, `t` | tare the cup scale | |
 | `raw`, `r` | toggle the raw sample stream (on by default) | |
 | `verbose`, `v` | toggle BLE library log lines | |
-| `display [on\|off]` | J5 display tap | pouring or settling |
-| `flow [on\|off]` | J4 flowmeter tap | pouring or settling |
+| `display [on\|off [force]]` | J5 display tap | pouring or settling; or the pump running (the brew guard), unless `force` |
+| `flow [on\|off [force]]` | J4 flowmeter tap | pouring or settling; or the pump running, unless `force` |
 | `flow filter [<us>]` | read or set the glitch filter | setting it while pouring or settling |
-| `switches [on\|off]` | J2 lever tap | pouring or settling |
+| `switches [on\|off [force]]` | J2 lever tap | pouring or settling; or the pump running, unless `force` |
 | `pins` | print the tap pin levels | |
 | `ntc` | print the J3 NTC tap's voltage on GPIO1, in the millivolts the ADC driver reports, whether recording it is on, and the display line after it. It stores nothing itself. Above 3100 mV (a cold boiler) the line says so. It cannot tell a board without the tap, or without the machine's ground on J4 or J5, from a real reading ([PCB README](../../hardware/pcb/README.md#the-j3-ntc-tap)). | |
 | `ntc on\|off` | record the tap with every shot (format v9): each sample's reading and, when the display tap gave a boiler temperature, the one at the start. Saved, off by default. Switch it on only on a board with the J3 tap fitted: a floating pin reads as a voltage too ([record format](record-format.md#boiler-sensor-ntc_start_mv-ntc_mv)). | pouring, settling or the pump running |

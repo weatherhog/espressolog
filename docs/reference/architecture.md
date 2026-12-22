@@ -361,7 +361,7 @@ otherwise. `net` shows the same from 5 failures. Someone has to look.
 
 ### On the server
 
-The handler first decodes the record (formats v1 to v8,
+The handler first decodes the record (formats v1 to v9,
 [record format](record-format.md)). One that cannot
 be decoded is answered 422 and stored nowhere. The rest is one transaction:
 

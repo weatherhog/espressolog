@@ -251,7 +251,7 @@ type morning struct {
 	machineOn time.Time
 }
 
-// header is what every sample record shares: a v8 record from a board with
+// header is what every sample record shares: a record in the current format, with the NTC tap off, from a board with
 // a set clock in UTC+1.
 func (m *morning) header(recordType uint8, at time.Time, mac byte) record.Header {
 	h := record.Header{
@@ -265,11 +265,11 @@ func (m *morning) header(recordType uint8, at time.Time, mac byte) record.Header
 		PumpLeadMs: record.PumpLeadNone, PrePulseTotal: record.PrePulsesNone,
 		SetpointDc: record.TempNone, MachineOnMs: record.MachineOnNone, PumpIdleMs: record.PumpIdleNone,
 		TargetPressMs: record.TargetPressNone, TargetYieldMg: record.TargetYieldNone,
-		TargetDoseMg: record.TargetDoseNone,
+		TargetDoseMg: record.TargetDoseNone, NtcStartMv: record.NtcNone,
 	}
 	m.seq++
 	copy(h.DetectorVersion[:], "0a.9")
-	copy(h.FirmwareVersion[:], "0.22.0")
+	copy(h.FirmwareVersion[:], "0.23.0")
 	return h
 }
 

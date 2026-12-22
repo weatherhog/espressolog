@@ -42,6 +42,7 @@ TargetYieldMg -2147483648
 TargetSource 0
 TargetRatioPm 0
 TargetDoseMg -2147483648
+NtcStartMv -32768
 GramsMg -1297374051
 StableMs 3469197497
 SampleCount 3
@@ -50,6 +51,7 @@ Samples nil=false len=3
   {TMs:1791 WeightMg:572199949 InletPulses:12329 TempDc:15927}
   {TMs:19525 WeightMg:1751210579 InletPulses:30319 TempDc:-31619}
   {TMs:37515 WeightMg:-1364746087 InletPulses:48309 TempDc:-13629}
+NtcMv nil=true len=0 []
 PrePulseMs nil=true len=0
 == v1, no samples, no pulse offsets
 Magic 1280332613
@@ -95,11 +97,13 @@ TargetYieldMg -2147483648
 TargetSource 0
 TargetRatioPm 0
 TargetDoseMg -2147483648
+NtcStartMv -32768
 GramsMg -1297374051
 StableMs 3469197497
 SampleCount 0
 Crc32 2015587487
 Samples nil=false len=0
+NtcMv nil=true len=0 []
 PrePulseMs nil=true len=0
 == v1, a weighing
 Magic 1280332613
@@ -145,12 +149,14 @@ TargetYieldMg -2147483648
 TargetSource 0
 TargetRatioPm 0
 TargetDoseMg -2147483648
+NtcStartMv -32768
 GramsMg -1297374051
 StableMs 3469197497
 SampleCount 1
 Crc32 227339111
 Samples nil=false len=1
   {TMs:1791 WeightMg:572199949 InletPulses:12329 TempDc:15927}
+NtcMv nil=true len=0 []
 PrePulseMs nil=true len=0
 == v1 cut inside the header
 error: record too short for v1: 108 bytes (newer format: false)
@@ -208,6 +214,7 @@ TargetYieldMg -2147483648
 TargetSource 0
 TargetRatioPm 0
 TargetDoseMg -2147483648
+NtcStartMv -32768
 GramsMg -808926790
 StableMs 3957644758
 SampleCount 3
@@ -216,6 +223,7 @@ Samples nil=false len=3
   {TMs:8988 WeightMg:1060647210 InletPulses:19782 TempDc:23380}
   {TMs:26978 WeightMg:-2055309456 InletPulses:37772 TempDc:-24166}
   {TMs:44968 WeightMg:-876298826 InletPulses:55762 TempDc:-6176}
+NtcMv nil=true len=0 []
 PrePulseMs nil=true len=0
 == v2, no samples, no pulse offsets
 Magic 1280332613
@@ -261,11 +269,13 @@ TargetYieldMg -2147483648
 TargetSource 0
 TargetRatioPm 0
 TargetDoseMg -2147483648
+NtcStartMv -32768
 GramsMg -808926790
 StableMs 3957644758
 SampleCount 0
 Crc32 556980748
 Samples nil=false len=0
+NtcMv nil=true len=0 []
 PrePulseMs nil=true len=0
 == v2, a weighing
 Magic 1280332613
@@ -311,12 +321,14 @@ TargetYieldMg -2147483648
 TargetSource 0
 TargetRatioPm 0
 TargetDoseMg -2147483648
+NtcStartMv -32768
 GramsMg -808926790
 StableMs 3957644758
 SampleCount 1
 Crc32 3775519844
 Samples nil=false len=1
   {TMs:8988 WeightMg:1060647210 InletPulses:19782 TempDc:23380}
+NtcMv nil=true len=0 []
 PrePulseMs nil=true len=0
 == v2 cut inside the header
 error: record too short for v2: 112 bytes (newer format: false)
@@ -374,6 +386,7 @@ TargetYieldMg -2147483648
 TargetSource 0
 TargetRatioPm 0
 TargetDoseMg -2147483648
+NtcStartMv -32768
 GramsMg -202578466
 StableMs 252183034
 SampleCount 3
@@ -382,6 +395,7 @@ Samples nil=false len=3
   {TMs:18240 WeightMg:1666995534 InletPulses:29034 TempDc:32632}
   {TMs:36230 WeightMg:-1448961132 InletPulses:47024 TempDc:-14914}
   {TMs:54220 WeightMg:-269950502 InletPulses:65014 TempDc:2820}
+NtcMv nil=true len=0 []
 PrePulseMs nil=true len=0
 == v3, no samples, no pulse offsets
 Magic 1280332613
@@ -427,11 +441,13 @@ TargetYieldMg -2147483648
 TargetSource 0
 TargetRatioPm 0
 TargetDoseMg -2147483648
+NtcStartMv -32768
 GramsMg -202578466
 StableMs 252183034
 SampleCount 0
 Crc32 1546409983
 Samples nil=false len=0
+NtcMv nil=true len=0 []
 PrePulseMs nil=true len=0
 == v3, a weighing
 Magic 1280332613
@@ -477,12 +493,14 @@ TargetYieldMg -2147483648
 TargetSource 0
 TargetRatioPm 0
 TargetDoseMg -2147483648
+NtcStartMv -32768
 GramsMg -202578466
 StableMs 252183034
 SampleCount 1
 Crc32 413847729
 Samples nil=false len=1
   {TMs:18240 WeightMg:1666995534 InletPulses:29034 TempDc:32632}
+NtcMv nil=true len=0 []
 PrePulseMs nil=true len=0
 == v3 cut inside the header
 error: record too short for v3: 117 bytes (newer format: false)
@@ -540,6 +558,7 @@ TargetYieldMg -2147483648
 TargetSource 0
 TargetRatioPm 0
 TargetDoseMg -2147483648
+NtcStartMv -32768
 GramsMg 386926850
 StableMs 858531102
 SampleCount 3
@@ -548,6 +567,7 @@ Samples nil=false len=3
   {TMs:27492 WeightMg:-2021623438 InletPulses:38286 TempDc:-23652}
   {TMs:45482 WeightMg:-842612808 InletPulses:56276 TempDc:-5662}
   {TMs:63472 WeightMg:319555070 InletPulses:8474 TempDc:12072}
+NtcMv nil=true len=0 []
 PrePulseMs nil=false len=7
   [15670 19268 22866 26464 30062 33660 37258]
 == v4, no samples, no pulse offsets
@@ -594,11 +614,13 @@ TargetYieldMg -2147483648
 TargetSource 0
 TargetRatioPm 0
 TargetDoseMg -2147483648
+NtcStartMv -32768
 GramsMg 386926850
 StableMs 858531102
 SampleCount 0
 Crc32 1042576496
 Samples nil=false len=0
+NtcMv nil=true len=0 []
 PrePulseMs nil=true len=0
 == v4, a weighing
 Magic 1280332613
@@ -644,12 +666,14 @@ TargetYieldMg -2147483648
 TargetSource 0
 TargetRatioPm 0
 TargetDoseMg -2147483648
+NtcStartMv -32768
 GramsMg 386926850
 StableMs 858531102
 SampleCount 1
 Crc32 792203067
 Samples nil=false len=1
   {TMs:27492 WeightMg:-2021623438 InletPulses:38286 TempDc:-23652}
+NtcMv nil=true len=0 []
 PrePulseMs nil=true len=0
 == v4 cut inside the header
 error: record too short for v4: 122 bytes (newer format: false)
@@ -707,6 +731,7 @@ TargetYieldMg -2147483648
 TargetSource 0
 TargetRatioPm 0
 TargetDoseMg -2147483648
+NtcStartMv -32768
 GramsMg 386926850
 StableMs 858531102
 SampleCount 2
@@ -714,6 +739,7 @@ Crc32 3657300727
 Samples nil=false len=2
   {TMs:27492 WeightMg:-2021623438 InletPulses:38286 TempDc:-23652}
   {TMs:45482 WeightMg:-842612808 InletPulses:56276 TempDc:-5662}
+NtcMv nil=true len=0 []
 PrePulseMs nil=false len=5
   [63472 1534 4876 8474 12072]
 == v4, 256 pulse offsets
@@ -760,12 +786,14 @@ TargetYieldMg -2147483648
 TargetSource 0
 TargetRatioPm 0
 TargetDoseMg -2147483648
+NtcStartMv -32768
 GramsMg 386926850
 StableMs 858531102
 SampleCount 1
 Crc32 2712976685
 Samples nil=false len=1
   {TMs:27492 WeightMg:-2021623438 InletPulses:38286 TempDc:-23652}
+NtcMv nil=true len=0 []
 PrePulseMs nil=false len=256
   [45482 49080 52678 56276 59874 63472 1534 4876 8474 12072 15670 19268 22866 26464 30062 33660]
   [37258 40856 44454 48052 51650 55248 58846 62444 506 3848 7446 11044 14642 18240 21838 25436]
@@ -831,6 +859,7 @@ TargetYieldMg -2147483648
 TargetSource 0
 TargetRatioPm 0
 TargetDoseMg -2147483648
+NtcStartMv -32768
 GramsMg 639571985
 StableMs 1111176237
 SampleCount 3
@@ -839,6 +868,7 @@ Samples nil=false len=3
   {TMs:31347 WeightMg:-1768978303 InletPulses:42141 TempDc:-19797}
   {TMs:49337 WeightMg:-589967673 InletPulses:60131 TempDc:-1807}
   {TMs:1791 WeightMg:572199949 InletPulses:12329 TempDc:15927}
+NtcMv nil=true len=0 []
 PrePulseMs nil=false len=7
   [19525 23123 26721 30319 33917 37515 41113]
 == v5, no samples, no pulse offsets
@@ -885,11 +915,13 @@ TargetYieldMg -2147483648
 TargetSource 0
 TargetRatioPm 0
 TargetDoseMg -2147483648
+NtcStartMv -32768
 GramsMg 639571985
 StableMs 1111176237
 SampleCount 0
 Crc32 2696406322
 Samples nil=false len=0
+NtcMv nil=true len=0 []
 PrePulseMs nil=true len=0
 == v5, a weighing
 Magic 1280332613
@@ -935,12 +967,14 @@ TargetYieldMg -2147483648
 TargetSource 0
 TargetRatioPm 0
 TargetDoseMg -2147483648
+NtcStartMv -32768
 GramsMg 639571985
 StableMs 1111176237
 SampleCount 1
 Crc32 2498087561
 Samples nil=false len=1
   {TMs:31347 WeightMg:-1768978303 InletPulses:42141 TempDc:-19797}
+NtcMv nil=true len=0 []
 PrePulseMs nil=true len=0
 == v5 cut inside the header
 error: record too short for v5: 124 bytes (newer format: false)
@@ -998,6 +1032,7 @@ TargetYieldMg -2147483648
 TargetSource 0
 TargetRatioPm 0
 TargetDoseMg -2147483648
+NtcStartMv -32768
 GramsMg 639571985
 StableMs 1111176237
 SampleCount 2
@@ -1005,6 +1040,7 @@ Crc32 536870513
 Samples nil=false len=2
   {TMs:31347 WeightMg:-1768978303 InletPulses:42141 TempDc:-19797}
   {TMs:49337 WeightMg:-589967673 InletPulses:60131 TempDc:-1807}
+NtcMv nil=true len=0 []
 PrePulseMs nil=false len=5
   [1791 5133 8731 12329 15927]
 == v5, 256 pulse offsets
@@ -1051,12 +1087,14 @@ TargetYieldMg -2147483648
 TargetSource 0
 TargetRatioPm 0
 TargetDoseMg -2147483648
+NtcStartMv -32768
 GramsMg 639571985
 StableMs 1111176237
 SampleCount 1
 Crc32 3335770340
 Samples nil=false len=1
   {TMs:31347 WeightMg:-1768978303 InletPulses:42141 TempDc:-19797}
+NtcMv nil=true len=0 []
 PrePulseMs nil=false len=256
   [49337 52935 56533 60131 63729 1791 5133 8731 12329 15927 19525 23123 26721 30319 33917 37515]
   [41113 44711 48309 51907 55505 59103 62701 763 4105 7703 11301 14899 18497 22095 25693 29291]
@@ -1122,6 +1160,7 @@ TargetYieldMg -2147483648
 TargetSource 0
 TargetRatioPm 0
 TargetDoseMg -2147483648
+NtcStartMv -32768
 GramsMg 1717524561
 StableMs 2189128813
 SampleCount 3
@@ -1130,6 +1169,7 @@ Samples nil=false len=3
   {TMs:47795 WeightMg:-691025727 InletPulses:58589 TempDc:-3349}
   {TMs:249 WeightMg:471141895 InletPulses:10787 TempDc:14385}
   {TMs:17983 WeightMg:1650152525 InletPulses:28777 TempDc:32375}
+NtcMv nil=true len=0 []
 PrePulseMs nil=false len=7
   [35973 39571 43169 46767 50365 53963 57561]
 == v6, no samples, no pulse offsets
@@ -1176,11 +1216,13 @@ TargetYieldMg -2147483648
 TargetSource 0
 TargetRatioPm 0
 TargetDoseMg -2147483648
+NtcStartMv -32768
 GramsMg 1717524561
 StableMs 2189128813
 SampleCount 0
 Crc32 3592900086
 Samples nil=false len=0
+NtcMv nil=true len=0 []
 PrePulseMs nil=true len=0
 == v6, a weighing
 Magic 1280332613
@@ -1226,12 +1268,14 @@ TargetYieldMg -2147483648
 TargetSource 0
 TargetRatioPm 0
 TargetDoseMg -2147483648
+NtcStartMv -32768
 GramsMg 1717524561
 StableMs 2189128813
 SampleCount 1
 Crc32 3380576429
 Samples nil=false len=1
   {TMs:47795 WeightMg:-691025727 InletPulses:58589 TempDc:-3349}
+NtcMv nil=true len=0 []
 PrePulseMs nil=true len=0
 == v6 cut inside the header
 error: record too short for v6: 133 bytes (newer format: false)
@@ -1289,6 +1333,7 @@ TargetYieldMg -2147483648
 TargetSource 0
 TargetRatioPm 0
 TargetDoseMg -2147483648
+NtcStartMv -32768
 GramsMg 1717524561
 StableMs 2189128813
 SampleCount 2
@@ -1296,6 +1341,7 @@ Crc32 4194029469
 Samples nil=false len=2
   {TMs:47795 WeightMg:-691025727 InletPulses:58589 TempDc:-3349}
   {TMs:249 WeightMg:471141895 InletPulses:10787 TempDc:14385}
+NtcMv nil=true len=0 []
 PrePulseMs nil=false len=5
   [17983 21581 25179 28777 32375]
 == v6, 256 pulse offsets
@@ -1342,12 +1388,14 @@ TargetYieldMg -2147483648
 TargetSource 0
 TargetRatioPm 0
 TargetDoseMg -2147483648
+NtcStartMv -32768
 GramsMg 1717524561
 StableMs 2189128813
 SampleCount 1
 Crc32 1382438648
 Samples nil=false len=1
   {TMs:47795 WeightMg:-691025727 InletPulses:58589 TempDc:-3349}
+NtcMv nil=true len=0 []
 PrePulseMs nil=false len=256
   [249 3591 7189 10787 14385 17983 21581 25179 28777 32375 35973 39571 43169 46767 50365 53963]
   [57561 61159 64757 2563 6161 9759 13357 16955 20553 24151 27749 31347 34945 38543 42141 45739]
@@ -1413,6 +1461,7 @@ TargetYieldMg -1027885907
 TargetSource 0
 TargetRatioPm 0
 TargetDoseMg -2147483648
+NtcStartMv -32768
 GramsMg -556281655
 StableMs 4210289893
 SampleCount 3
@@ -1421,6 +1470,7 @@ Samples nil=false len=3
   {TMs:12843 WeightMg:1313292345 InletPulses:23637 TempDc:27235}
   {TMs:30833 WeightMg:-1802664321 InletPulses:41627 TempDc:-20311}
   {TMs:48823 WeightMg:-623653691 InletPulses:59617 TempDc:-2321}
+NtcMv nil=true len=0 []
 PrePulseMs nil=false len=7
   [1277 4619 8217 11815 15413 19011 22609]
 == v7, no samples, no pulse offsets
@@ -1467,11 +1517,13 @@ TargetYieldMg -1027885907
 TargetSource 0
 TargetRatioPm 0
 TargetDoseMg -2147483648
+NtcStartMv -32768
 GramsMg -556281655
 StableMs 4210289893
 SampleCount 0
 Crc32 1977245418
 Samples nil=false len=0
+NtcMv nil=true len=0 []
 PrePulseMs nil=true len=0
 == v7, a weighing
 Magic 1280332613
@@ -1517,12 +1569,14 @@ TargetYieldMg -1027885907
 TargetSource 0
 TargetRatioPm 0
 TargetDoseMg -2147483648
+NtcStartMv -32768
 GramsMg -556281655
 StableMs 4210289893
 SampleCount 1
 Crc32 1064718569
 Samples nil=false len=1
   {TMs:12843 WeightMg:1313292345 InletPulses:23637 TempDc:27235}
+NtcMv nil=true len=0 []
 PrePulseMs nil=true len=0
 == v7 cut inside the header
 error: record too short for v7: 150 bytes (newer format: false)
@@ -1580,6 +1634,7 @@ TargetYieldMg -1027885907
 TargetSource 0
 TargetRatioPm 0
 TargetDoseMg -2147483648
+NtcStartMv -32768
 GramsMg -556281655
 StableMs 4210289893
 SampleCount 2
@@ -1587,6 +1642,7 @@ Crc32 441496955
 Samples nil=false len=2
   {TMs:12843 WeightMg:1313292345 InletPulses:23637 TempDc:27235}
   {TMs:30833 WeightMg:-1802664321 InletPulses:41627 TempDc:-20311}
+NtcMv nil=true len=0 []
 PrePulseMs nil=false len=5
   [48823 52421 56019 59617 63215]
 == v7, 256 pulse offsets
@@ -1633,12 +1689,14 @@ TargetYieldMg -1027885907
 TargetSource 0
 TargetRatioPm 0
 TargetDoseMg -2147483648
+NtcStartMv -32768
 GramsMg -556281655
 StableMs 4210289893
 SampleCount 1
 Crc32 3235558326
 Samples nil=false len=1
   {TMs:12843 WeightMg:1313292345 InletPulses:23637 TempDc:27235}
+NtcMv nil=true len=0 []
 PrePulseMs nil=false len=256
   [30833 34431 38029 41627 45225 48823 52421 56019 59617 63215 1277 4619 8217 11815 15413 19011]
   [22609 26207 29805 33403 37001 40599 44197 47795 51393 54991 58589 62187 249 3591 7189 10787]
@@ -1704,6 +1762,7 @@ TargetYieldMg -1011042898
 TargetSource 202
 TargetRatioPm 55505
 TargetDoseMg -185735457
+NtcStartMv -32768
 GramsMg 269026043
 StableMs 740630039
 SampleCount 3
@@ -1712,6 +1771,7 @@ Samples nil=false len=3
   {TMs:25693 WeightMg:-2139524501 InletPulses:36487 TempDc:-25451}
   {TMs:43683 WeightMg:-960513871 InletPulses:54477 TempDc:-7461}
   {TMs:61673 WeightMg:201719543 InletPulses:6675 TempDc:10273}
+NtcMv nil=true len=0 []
 PrePulseMs nil=false len=7
   [13871 17469 21067 24665 28263 31861 35459]
 == v8, no samples, no pulse offsets
@@ -1758,11 +1818,13 @@ TargetYieldMg -1011042898
 TargetSource 202
 TargetRatioPm 55505
 TargetDoseMg -185735457
+NtcStartMv -32768
 GramsMg 269026043
 StableMs 740630039
 SampleCount 0
 Crc32 3521474508
 Samples nil=false len=0
+NtcMv nil=true len=0 []
 PrePulseMs nil=true len=0
 == v8, a weighing
 Magic 1280332613
@@ -1808,12 +1870,14 @@ TargetYieldMg -1011042898
 TargetSource 202
 TargetRatioPm 55505
 TargetDoseMg -185735457
+NtcStartMv -32768
 GramsMg 269026043
 StableMs 740630039
 SampleCount 1
 Crc32 4073182894
 Samples nil=false len=1
   {TMs:25693 WeightMg:-2139524501 InletPulses:36487 TempDc:-25451}
+NtcMv nil=true len=0 []
 PrePulseMs nil=true len=0
 == v8 cut inside the header
 error: record too short for v8: 157 bytes (newer format: false)
@@ -1871,6 +1935,7 @@ TargetYieldMg -1011042898
 TargetSource 202
 TargetRatioPm 55505
 TargetDoseMg -185735457
+NtcStartMv -32768
 GramsMg 269026043
 StableMs 740630039
 SampleCount 2
@@ -1878,6 +1943,7 @@ Crc32 577884166
 Samples nil=false len=2
   {TMs:25693 WeightMg:-2139524501 InletPulses:36487 TempDc:-25451}
   {TMs:43683 WeightMg:-960513871 InletPulses:54477 TempDc:-7461}
+NtcMv nil=true len=0 []
 PrePulseMs nil=false len=5
   [61673 65271 3077 6675 10273]
 == v8, 256 pulse offsets
@@ -1924,12 +1990,14 @@ TargetYieldMg -1011042898
 TargetSource 202
 TargetRatioPm 55505
 TargetDoseMg -185735457
+NtcStartMv -32768
 GramsMg 269026043
 StableMs 740630039
 SampleCount 1
 Crc32 1066736738
 Samples nil=false len=1
   {TMs:25693 WeightMg:-2139524501 InletPulses:36487 TempDc:-25451}
+NtcMv nil=true len=0 []
 PrePulseMs nil=false len=256
   [43683 47281 50879 54477 58075 61673 65271 3077 6675 10273 13871 17469 21067 24665 28263 31861]
   [35459 39057 42655 46253 49851 53449 57047 60645 64243 2049 5647 9245 12843 16441 20039 23637]
@@ -1951,6 +2019,307 @@ PrePulseMs nil=false len=256
 error: pre_pulse_count 300 exceeds 256 (newer format: false)
 == v8, 300 pulse offsets in a record sized for 256
 error: pre_pulse_count 300 exceeds 256 (newer format: false)
+== v9, 3 samples (and 7 pulse offsets from v4)
+Magic 1280332613
+FormatVersion 9
+RecordType 1
+HeaderLen 160
+BootID 1498565444
+Seq 1970169696
+StartedAtUnixMs 12512864092321121148
+StartedAtMillis 3384982452
+TzOffsetMin -10288
+TimeValid 222
+ScaleRole 229
+ScaleMac [236 243 250 1 8 15]
+Flags 22
+DetectorVersion [29 36 43 50 57 64 71 78]
+FirmwareVersion [85 92 99 106 113 120 127 134 141 148 155 162 169 176 183 190]
+StopMs 3671313605
+YieldAtStopMg -152049439
+YieldFinalMg 302712061
+SettleOffsetMg 774316057
+PeakFlowMgps 1245920309
+MeanFlowMgps 1717524561
+FlowWinStartMs 2189128813
+FlowWinEndMs 2660733065
+BoilerTempStartDc -21339
+MachineTimerDl 47795
+PumpLine 193
+PumpLeadMs 3721842632
+PrePulseTotal 60388
+PrePulseFlags 242
+PrePulseCount 7
+SetpointDc 3591
+MachineOnMs 706944021
+MachineOnFlags 49
+PumpIdleMs 1296449336
+TargetMg 1768053588
+TargetLagMs 30576
+TargetDripMg 34174
+TargetOutcome 140
+TargetPressMs 2829163155
+TargetYieldMg -994199889
+TargetSource 203
+TargetRatioPm 55762
+TargetDoseMg -168892448
+NtcStartMv 1020
+GramsMg 521670922
+StableMs 993275174
+SampleCount 3
+Crc32 2423288821
+Samples nil=false len=3
+  {TMs:29548 WeightMg:-1886879366 InletPulses:40342 TempDc:-32768}
+  {TMs:47538 WeightMg:-707868736 InletPulses:58332 TempDc:-32768}
+  {TMs:65528 WeightMg:454298886 InletPulses:10530 TempDc:-32768}
+NtcMv nil=false len=3 [-21596 -3606 14128]
+PrePulseMs nil=false len=7
+  [17726 21324 24922 28520 32118 35716 39314]
+== v9, no samples, no pulse offsets
+Magic 1280332613
+FormatVersion 9
+RecordType 1
+HeaderLen 160
+BootID 1498565444
+Seq 1970169696
+StartedAtUnixMs 12512864092321121148
+StartedAtMillis 3384982452
+TzOffsetMin -10288
+TimeValid 222
+ScaleRole 229
+ScaleMac [236 243 250 1 8 15]
+Flags 22
+DetectorVersion [29 36 43 50 57 64 71 78]
+FirmwareVersion [85 92 99 106 113 120 127 134 141 148 155 162 169 176 183 190]
+StopMs 3671313605
+YieldAtStopMg -152049439
+YieldFinalMg 302712061
+SettleOffsetMg 774316057
+PeakFlowMgps 1245920309
+MeanFlowMgps 1717524561
+FlowWinStartMs 2189128813
+FlowWinEndMs 2660733065
+BoilerTempStartDc -21339
+MachineTimerDl 47795
+PumpLine 193
+PumpLeadMs 3721842632
+PrePulseTotal 60388
+PrePulseFlags 242
+PrePulseCount 0
+SetpointDc 3591
+MachineOnMs 706944021
+MachineOnFlags 49
+PumpIdleMs 1296449336
+TargetMg 1768053588
+TargetLagMs 30576
+TargetDripMg 34174
+TargetOutcome 140
+TargetPressMs 2829163155
+TargetYieldMg -994199889
+TargetSource 203
+TargetRatioPm 55762
+TargetDoseMg -168892448
+NtcStartMv 1020
+GramsMg 521670922
+StableMs 993275174
+SampleCount 0
+Crc32 1272402011
+Samples nil=false len=0
+NtcMv nil=false len=0 []
+PrePulseMs nil=true len=0
+== v9, a weighing
+Magic 1280332613
+FormatVersion 9
+RecordType 2
+HeaderLen 160
+BootID 1498565444
+Seq 1970169696
+StartedAtUnixMs 12512864092321121148
+StartedAtMillis 3384982452
+TzOffsetMin -10288
+TimeValid 222
+ScaleRole 229
+ScaleMac [236 243 250 1 8 15]
+Flags 22
+DetectorVersion [29 36 43 50 57 64 71 78]
+FirmwareVersion [85 92 99 106 113 120 127 134 141 148 155 162 169 176 183 190]
+StopMs 3671313605
+YieldAtStopMg -152049439
+YieldFinalMg 302712061
+SettleOffsetMg 774316057
+PeakFlowMgps 1245920309
+MeanFlowMgps 1717524561
+FlowWinStartMs 2189128813
+FlowWinEndMs 2660733065
+BoilerTempStartDc -21339
+MachineTimerDl 47795
+PumpLine 193
+PumpLeadMs 3721842632
+PrePulseTotal 60388
+PrePulseFlags 242
+PrePulseCount 0
+SetpointDc 3591
+MachineOnMs 706944021
+MachineOnFlags 49
+PumpIdleMs 1296449336
+TargetMg 1768053588
+TargetLagMs 30576
+TargetDripMg 34174
+TargetOutcome 140
+TargetPressMs 2829163155
+TargetYieldMg -994199889
+TargetSource 203
+TargetRatioPm 55762
+TargetDoseMg -168892448
+NtcStartMv 1020
+GramsMg 521670922
+StableMs 993275174
+SampleCount 1
+Crc32 828860860
+Samples nil=false len=1
+  {TMs:29548 WeightMg:-1886879366 InletPulses:40342 TempDc:-32768}
+NtcMv nil=false len=1 [-21596]
+PrePulseMs nil=true len=0
+== v9 cut inside the header
+error: record too short for v9: 159 bytes (newer format: false)
+== v9 one byte short
+error: length mismatch: 209 bytes for 3 samples and 7 pulse offsets (want 210) (newer format: false)
+== v9 ten trailing bytes
+error: length mismatch: 220 bytes for 3 samples and 7 pulse offsets (want 210) (newer format: false)
+== v9 last byte flipped
+error: crc mismatch: got bd729c78 want 907073f5 (newer format: false)
+== v9 header_len wrong
+error: unexpected header length 161 for v9 (newer format: false)
+== v9 header_len wrong and one byte short
+error: unexpected header length 161 for v9 (newer format: false)
+== v9, 5 pulse offsets (a full group)
+Magic 1280332613
+FormatVersion 9
+RecordType 1
+HeaderLen 160
+BootID 1498565444
+Seq 1970169696
+StartedAtUnixMs 12512864092321121148
+StartedAtMillis 3384982452
+TzOffsetMin -10288
+TimeValid 222
+ScaleRole 229
+ScaleMac [236 243 250 1 8 15]
+Flags 22
+DetectorVersion [29 36 43 50 57 64 71 78]
+FirmwareVersion [85 92 99 106 113 120 127 134 141 148 155 162 169 176 183 190]
+StopMs 3671313605
+YieldAtStopMg -152049439
+YieldFinalMg 302712061
+SettleOffsetMg 774316057
+PeakFlowMgps 1245920309
+MeanFlowMgps 1717524561
+FlowWinStartMs 2189128813
+FlowWinEndMs 2660733065
+BoilerTempStartDc -21339
+MachineTimerDl 47795
+PumpLine 193
+PumpLeadMs 3721842632
+PrePulseTotal 60388
+PrePulseFlags 242
+PrePulseCount 5
+SetpointDc 3591
+MachineOnMs 706944021
+MachineOnFlags 49
+PumpIdleMs 1296449336
+TargetMg 1768053588
+TargetLagMs 30576
+TargetDripMg 34174
+TargetOutcome 140
+TargetPressMs 2829163155
+TargetYieldMg -994199889
+TargetSource 203
+TargetRatioPm 55762
+TargetDoseMg -168892448
+NtcStartMv 1020
+GramsMg 521670922
+StableMs 993275174
+SampleCount 2
+Crc32 1357808396
+Samples nil=false len=2
+  {TMs:29548 WeightMg:-1886879366 InletPulses:40342 TempDc:-32768}
+  {TMs:47538 WeightMg:-707868736 InletPulses:58332 TempDc:-32768}
+NtcMv nil=false len=2 [-21596 -3606]
+PrePulseMs nil=false len=5
+  [65528 3334 6932 10530 14128]
+== v9, 256 pulse offsets
+Magic 1280332613
+FormatVersion 9
+RecordType 1
+HeaderLen 160
+BootID 1498565444
+Seq 1970169696
+StartedAtUnixMs 12512864092321121148
+StartedAtMillis 3384982452
+TzOffsetMin -10288
+TimeValid 222
+ScaleRole 229
+ScaleMac [236 243 250 1 8 15]
+Flags 22
+DetectorVersion [29 36 43 50 57 64 71 78]
+FirmwareVersion [85 92 99 106 113 120 127 134 141 148 155 162 169 176 183 190]
+StopMs 3671313605
+YieldAtStopMg -152049439
+YieldFinalMg 302712061
+SettleOffsetMg 774316057
+PeakFlowMgps 1245920309
+MeanFlowMgps 1717524561
+FlowWinStartMs 2189128813
+FlowWinEndMs 2660733065
+BoilerTempStartDc -21339
+MachineTimerDl 47795
+PumpLine 193
+PumpLeadMs 3721842632
+PrePulseTotal 60388
+PrePulseFlags 242
+PrePulseCount 256
+SetpointDc 3591
+MachineOnMs 706944021
+MachineOnFlags 49
+PumpIdleMs 1296449336
+TargetMg 1768053588
+TargetLagMs 30576
+TargetDripMg 34174
+TargetOutcome 140
+TargetPressMs 2829163155
+TargetYieldMg -994199889
+TargetSource 203
+TargetRatioPm 55762
+TargetDoseMg -168892448
+NtcStartMv 1020
+GramsMg 521670922
+StableMs 993275174
+SampleCount 1
+Crc32 3525999611
+Samples nil=false len=1
+  {TMs:29548 WeightMg:-1886879366 InletPulses:40342 TempDc:-32768}
+NtcMv nil=false len=1 [-21596]
+PrePulseMs nil=false len=256
+  [47538 51136 54734 58332 61930 65528 3334 6932 10530 14128 17726 21324 24922 28520 32118 35716]
+  [39314 42912 46510 50108 53706 57304 60902 64500 2306 5904 9502 13100 16698 20296 23894 27492]
+  [31090 34688 38286 41884 45482 49080 52678 56276 59874 63472 1534 4876 8474 12072 15670 19268]
+  [22866 26464 30062 33660 37258 40856 44454 48052 51650 55248 58846 62444 506 3848 7446 11044]
+  [14642 18240 21838 25436 29034 32632 36230 39828 43426 47024 50622 54220 57818 61416 65014 2820]
+  [6418 10016 13614 17212 20810 24408 28006 31604 35202 38800 42398 45996 49594 53192 56790 60388]
+  [63986 1792 5390 8988 12586 16184 19782 23380 26978 30576 34174 37772 41370 44968 48566 52164]
+  [55762 59360 62958 1020 4362 7960 11558 15156 18754 22352 25950 29548 33146 36744 40342 43940]
+  [47538 51136 54734 58332 61930 65528 3334 6932 10530 14128 17726 21324 24922 28520 32118 35716]
+  [39314 42912 46510 50108 53706 57304 60902 64500 2306 5904 9502 13100 16698 20296 23894 27492]
+  [31090 34688 38286 41884 45482 49080 52678 56276 59874 63472 1534 4876 8474 12072 15670 19268]
+  [22866 26464 30062 33660 37258 40856 44454 48052 51650 55248 58846 62444 506 3848 7446 11044]
+  [14642 18240 21838 25436 29034 32632 36230 39828 43426 47024 50622 54220 57818 61416 65014 2820]
+  [6418 10016 13614 17212 20810 24408 28006 31604 35202 38800 42398 45996 49594 53192 56790 60388]
+  [63986 1792 5390 8988 12586 16184 19782 23380 26978 30576 34174 37772 41370 44968 48566 52164]
+  [55762 59360 62958 1020 4362 7960 11558 15156 18754 22352 25950 29548 33146 36744 40342 43940]
+== v9, 257 pulse offsets
+error: pre_pulse_count 300 exceeds 256 (newer format: false)
+== v9, 300 pulse offsets in a record sized for 256
+error: pre_pulse_count 300 exceeds 256 (newer format: false)
 == empty
 error: record too short: 0 bytes (newer format: false)
 == five bytes
@@ -1965,12 +2334,6 @@ error: unsupported format version 0 (newer format: false)
 error: unsupported format version 0 (newer format: false)
 == version 0, seven bytes
 error: unsupported format version 0 (newer format: false)
-== version 9, intact
-error: record format newer than this server: version 9 (newer format: true)
-== version 9, corrupt
-error: unsupported format version 9 (newer format: false)
-== version 9, seven bytes
-error: unsupported format version 9 (newer format: false)
 == version 16, intact
 error: record format newer than this server: version 16 (newer format: true)
 == version 16, corrupt
@@ -1990,15 +2353,15 @@ error: unsupported format version 200 (newer format: false)
 == version 200, seven bytes
 error: unsupported format version 200 (newer format: false)
 == newer version, longer header, intact
-error: record format newer than this server: version 9 (newer format: true)
+error: record format newer than this server: version 10 (newer format: true)
 == newer version, header_len below any format's
-error: unsupported format version 9 (newer format: false)
+error: unsupported format version 10 (newer format: false)
 == newer version, not a whole number of samples
-error: unsupported format version 9 (newer format: false)
+error: unsupported format version 10 (newer format: false)
 == newer version, header_len beyond the record
-error: unsupported format version 9 (newer format: false)
+error: unsupported format version 10 (newer format: false)
 == newer version, crc wrong
-error: unsupported format version 9 (newer format: false)
+error: unsupported format version 10 (newer format: false)
 == shot-fw040-timevalid.bin
 Magic 1280332613
 FormatVersion 1
@@ -2043,6 +2406,7 @@ TargetYieldMg -2147483648
 TargetSource 0
 TargetRatioPm 0
 TargetDoseMg -2147483648
+NtcStartMv -32768
 GramsMg 0
 StableMs 0
 SampleCount 220
@@ -2268,6 +2632,7 @@ Samples nil=false len=220
   {TMs:21700 WeightMg:36400 InletPulses:0 TempDc:-32768}
   {TMs:21800 WeightMg:36600 InletPulses:0 TempDc:-32768}
   {TMs:21900 WeightMg:36800 InletPulses:0 TempDc:-32768}
+NtcMv nil=true len=0 []
 PrePulseMs nil=true len=0
 == shot-fw040-notime.bin
 Magic 1280332613
@@ -2313,6 +2678,7 @@ TargetYieldMg -2147483648
 TargetSource 0
 TargetRatioPm 0
 TargetDoseMg -2147483648
+NtcStartMv -32768
 GramsMg 0
 StableMs 0
 SampleCount 220
@@ -2538,6 +2904,7 @@ Samples nil=false len=220
   {TMs:21700 WeightMg:36400 InletPulses:0 TempDc:-32768}
   {TMs:21800 WeightMg:36600 InletPulses:0 TempDc:-32768}
   {TMs:21900 WeightMg:36800 InletPulses:0 TempDc:-32768}
+NtcMv nil=true len=0 []
 PrePulseMs nil=true len=0
 == shot-v6-host.bin
 Magic 1280332613
@@ -2583,6 +2950,7 @@ TargetYieldMg -2147483648
 TargetSource 0
 TargetRatioPm 0
 TargetDoseMg -2147483648
+NtcStartMv -32768
 GramsMg 0
 StableMs 0
 SampleCount 8
@@ -2596,6 +2964,7 @@ Samples nil=false len=8
   {TMs:500 WeightMg:22300 InletPulses:15 TempDc:-32768}
   {TMs:600 WeightMg:26800 InletPulses:18 TempDc:-32768}
   {TMs:700 WeightMg:31300 InletPulses:21 TempDc:-32768}
+NtcMv nil=true len=0 []
 PrePulseMs nil=false len=7
   [100 111 122 133 144 155 166]
 == weighing-v6-host.bin
@@ -2642,9 +3011,11 @@ TargetYieldMg -2147483648
 TargetSource 0
 TargetRatioPm 0
 TargetDoseMg -2147483648
+NtcStartMv -32768
 GramsMg 18040
 StableMs 2600
 SampleCount 0
 Crc32 3236333430
 Samples nil=false len=0
+NtcMv nil=true len=0 []
 PrePulseMs nil=true len=0

@@ -6,7 +6,8 @@ the board's flash and the body of the upload. The code is
 `firmware/src/spool.h` (the header struct), `firmware/src/detector.h`
 (`sample_t`), `server/internal/record/record.go` (the decoder) and
 `server/internal/store/ingest.go` (record to database). The current format
-is **v8**, written by firmware 0.22.0 and later.
+is **v8**, written by firmware 0.22.0 and later. **v9 is defined and the
+server decodes it; no firmware writes it yet.**
 
 Two v8 records, a shot and a weighing that between them set every header
 field, are in `server/internal/record/testdata/` (`shot-v8-host.bin`,
@@ -32,7 +33,8 @@ arrives at `stop_ms`, the yields and the flow numbers is in
 - **Packed binary, never JSON.** A shot is about 3.5 KB; the same data as
   JSON is about 20 KB and slower to write.
 - **Raw values, never derived ones** (invariant 3): flowmeter pulses, not
-  millilitres; pulse times, not a pre-infusion length. What the server
+  millilitres; pulse times, not a pre-infusion length; the boiler sensor's
+  millivolts, not a temperature. What the server
   derives is listed under "What the server derives" and can be recomputed.
   The header does carry the detector's results (`stop_ms`, the yields, the
   flow numbers), but the raw samples travel with them and
@@ -43,7 +45,7 @@ arrives at `stop_ms`, the yields and the flow numbers is in
   (`yield_final_g`, `mean_flow_gps`, `weighing.grams` and the like) are
   REAL grams, converted once at ingest.
 - **Every format ever written still decodes** (invariant 6). The server
-  reads v1 to v8.
+  reads v1 to v9.
 - **"Unknown" is never a value that could be a measurement.** Each field
   has a sentinel for "the machine did not say" (0 for `machine_timer_dl`
   and `pump_line`, where no real value is 0), and the server stores NULL
@@ -98,7 +100,8 @@ typedef struct __attribute__((packed)) {
   uint16_t t_ms;         // ms since the shot's t = 0
   int32_t  weight_mg;    // signed: tare drift goes negative
   uint16_t inlet_pulses; // flowmeter pulses, cumulative
-  int16_t  temp_dc;      // decidegrees C; INT16_MIN = no reading
+  int16_t  temp_dc;      // up to v8: decidegrees C; INT16_MIN = no reading
+                         // from v9: ntc_mv, millivolts; INT16_MIN = no reading
 } sample_t;              // 10 bytes
 ```
 
@@ -112,10 +115,14 @@ typedef struct __attribute__((packed)) {
   placeholder 0 and the server stores NULL. Because the count is windowed
   to the shot, a hot-water draw pulled beforehand is not attributed to it.
   The pulses before confirmation are in the pulse tail, below.
-- **`temp_dc` is `INT16_MIN` in every sample of every record written so
-  far**, so `shot_sample.temp_dc` is always NULL. The machine's display
+- **`temp_dc` is `INT16_MIN` in every sample of every record up to v8**,
+  so `shot_sample.temp_dc` is always NULL. The machine's display
   shows its timer, not the boiler, while the pump runs; the one boiler
-  reading a shot has is the header's `boiler_temp_start_dc`.
+  temperature a shot has is the header's `boiler_temp_start_dc`.
+- **From v9 the same two bytes are `ntc_mv`**: the boiler-sensor tap's
+  reading at that sample, in millivolts ("Boiler sensor" below).
+  `INT16_MIN` is "no reading". The decoder keeps the two apart: a v9 value
+  never reaches `temp_dc`, and an older record has no `ntc_mv`.
 - `shot_sample.pressure_cbar` exists in the schema and nothing writes it.
 
 ## Header
@@ -147,7 +154,7 @@ fields move.
 | 87 | `flow_win_start_ms` | uint32 | shot: the window `mean_flow` covers |
 | 91 | `flow_win_end_ms` | uint32 | shot |
 
-Fields added since, with their offset in the current format (v8):
+Fields added since, with their offset in v9 (v8 is the same without the last one):
 
 | Offset | Field | Type | Since | Unknown is |
 |---|---|---|---|---|
@@ -171,16 +178,17 @@ Fields added since, with their offset in the current format (v8):
 | 137 | `target_source` | uint8 | v8 | 0 (fixed) |
 | 138 | `target_ratio_pm` | uint16 | v8 | 0 (none) |
 | 140 | `target_dose_mg` | int32 | v8 | `INT32_MIN` |
+| 144 | `ntc_start_mv` | int16 | v9 | `INT16_MIN` |
 
 The last four fields, by version:
 
-| Field | Type | v1 | v2 | v3 | v4 | v5 | v6 | v7 | v8 |
-|---|---|---|---|---|---|---|---|---|---|
-| `grams_mg` (weighing) | int32 | 95 | 99 | 104 | 109 | 111 | 120 | 137 | 144 |
-| `stable_ms` (weighing) | uint32 | 99 | 103 | 108 | 113 | 115 | 124 | 141 | 148 |
-| `sample_count` | uint16 | 103 | 107 | 112 | 117 | 119 | 128 | 145 | 152 |
-| `crc32` | uint32 | 105 | 109 | 114 | 119 | 121 | 130 | 147 | 154 |
-| **header length** | | **109** | **113** | **118** | **123** | **125** | **134** | **151** | **158** |
+| Field | Type | v1 | v2 | v3 | v4 | v5 | v6 | v7 | v8 | v9 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `grams_mg` (weighing) | int32 | 95 | 99 | 104 | 109 | 111 | 120 | 137 | 144 | 146 |
+| `stable_ms` (weighing) | uint32 | 99 | 103 | 108 | 113 | 115 | 124 | 141 | 148 | 150 |
+| `sample_count` | uint16 | 103 | 107 | 112 | 117 | 119 | 128 | 145 | 152 | 154 |
+| `crc32` | uint32 | 105 | 109 | 114 | 119 | 121 | 130 | 147 | 154 | 156 |
+| **header length** | | **109** | **113** | **118** | **123** | **125** | **134** | **151** | **158** | **160** |
 
 `crc32` is the last header field in every version.
 
@@ -204,6 +212,7 @@ recipe carry and dose attribution.
 | v6 | 0.15.0 | 134 | `machine_on_ms`, `machine_on_flags`, `pump_idle_ms` |
 | v7 | 0.21.0 | 151 | `target_mg`, `target_lag_ms`, `target_drip_mg`, `target_outcome`, `target_press_ms`, `target_yield_mg` |
 | v8 | 0.22.0 | 158 | `target_source`, `target_ratio_pm`, `target_dose_mg` |
+| v9 | none yet | 160 | `ntc_start_mv`; the samples' `temp_dc` becomes `ntc_mv` |
 
 Three flags arrived without a format change, because the layout did not
 move: `FLOW_TAP` (firmware 0.9.0), `PLACEMENT` (0.11.1) and `DISTURBED`
@@ -271,6 +280,8 @@ was not switched on. Weighing records carry none of them.
 | `inlet_pulses` | flow tap |
 | `pre_pulse_*`, `pump_idle_ms` | flow tap and switch tap |
 | `machine_on_ms` | display tap and switch tap (it is measured to the press) |
+| `ntc_start_mv` | NTC tap and display tap (it belongs to a display frame) |
+| `ntc_mv` | NTC tap |
 
 ### Boiler temperature: `boiler_temp_start_dc`
 
@@ -287,6 +298,38 @@ frame decoded as a blinking setpoint or steam target invalidates the
 reading, which shortens those windows and does not close them.
 [Display bus](display-bus.md), "What the stored boiler temperature means",
 has the evidence.
+
+### Boiler sensor: `ntc_start_mv`, `ntc_mv`
+
+The voltage on the machine's own boiler NTC (J3), read through the
+logger's follower
+([PCB README](../../hardware/pcb/README.md#the-j3-ntc-tap)). It is the
+sensor the machine regulates on, so it is a boiler temperature and not the
+water at the puck. The voltage **falls** as the boiler heats.
+
+- **Millivolts, not a temperature.** What a value means in degrees depends
+  on the NTC and the machine's pull-up, which are not known well enough to
+  store a conversion; it is worked out afterwards from pairs of
+  `ntc_start_mv` and `boiler_temp_start_dc`.
+- **Millivolts, not ADC counts.** The value is what the ESP32's ADC driver
+  reports after applying the calibration burnt into that chip. The count
+  is the rawer value, but it can only be turned into a voltage with that
+  chip's calibration, which the server does not have. A change of the
+  driver's calibration method would shift the values without a trace in
+  the record; `firmware_version` is the only marker.
+- **Above 3100 mV is beyond the ADC's range**, which is where a cold
+  boiler sits: below a display of somewhere between 34 and 54 (measured,
+  PCB README). Such a value is stored as it is and is not a measurement.
+- **`ntc_start_mv`** is the reading taken with the display frame
+  `boiler_temp_start_dc` comes from, so each shot gives one pair of
+  display temperature and millivolts. It is "no reading" when that field
+  is, and with the tap off.
+- **`ntc_mv`** is the reading at each sample. The samples before the pour
+  was confirmed are "no reading", like `inlet_pulses`: they are replayed
+  from the detector's ring, which holds weights only.
+- A board without the tap fitted reads a floating input. Nothing in the
+  record tells that from a reading, so the firmware must store "no
+  reading" unless the tap is switched on.
 
 ### Shot timer: `machine_timer_dl`
 
@@ -558,7 +601,8 @@ listed under "Versions".
 | `target_source` | `target_source` | its name; `'unknown'` for a code this server does not know; NULL before v8 or with the target off |
 | `target_ratio_pm`, `target_dose_mg` | `target_ratio`, `target_dose_g` | / 1000; NULL on 0 / the sentinel, before v8 or with the target off |
 | `detector_version`, `firmware_version` | same names | |
-| samples | `shot_sample` | `inlet_pulses` NULL without `FLOW_TAP`; `temp_dc` NULL |
+| `ntc_start_mv` | `ntc_start_mv` | as is; NULL on the sentinel and before v9 |
+| samples | `shot_sample` | `inlet_pulses` NULL without `FLOW_TAP`; `temp_dc` NULL; `ntc_mv` as is, NULL on the sentinel and before v9 |
 | `grams_mg`, `stable_ms` | `weighing.grams`, `weighing.stable_ms` | / 1000, as is |
 | the whole record | `ingest_record.raw` | byte for byte |
 
@@ -663,7 +707,7 @@ Known limits:
 - **Deploy the server before flashing firmware that writes a new format.**
   A server that does not know the version answers 503 if the record looks
   intact, and the board keeps the record and retries. Intact means:
-  version 9 to 16, `header_len` at least 109 and no longer than the
+  version 10 to 16, `header_len` at least 109 and no longer than the
   record, the rest a multiple of 10 bytes, and a CRC that verifies with
   the header's last four bytes taken as `crc32`. Anything else is treated
   as corruption and answered 422, which the board quarantines: otherwise

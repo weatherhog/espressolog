@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"hash/crc32"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -105,9 +106,9 @@ func TestDecodeHostWrittenShot(t *testing.T) {
 		SetpointDc:  950,
 		MachineOnMs: 1800000, MachineOnFlags: 1, PumpIdleMs: 600000,
 		TargetPressMs: TargetPressNone, TargetYieldMg: TargetYieldNone,
-		TargetDoseMg: TargetDoseNone,
-		SampleCount:  8,
-		Crc32:        r.Header.Crc32, // Decode has checked it
+		TargetDoseMg: TargetDoseNone, NtcStartMv: NtcNone,
+		SampleCount: 8,
+		Crc32:       r.Header.Crc32, // Decode has checked it
 	}
 	if r.Header != want {
 		t.Errorf("header\n got %+v\nwant %+v", r.Header, want)
@@ -152,8 +153,8 @@ func TestDecodeHostWrittenWeighing(t *testing.T) {
 		PumpLeadMs: PumpLeadNone, PrePulseTotal: PrePulsesNone, SetpointDc: TempNone,
 		MachineOnMs: MachineOnNone, PumpIdleMs: PumpIdleNone,
 		TargetPressMs: TargetPressNone, TargetYieldMg: TargetYieldNone,
-		TargetDoseMg: TargetDoseNone,
-		GramsMg:      18040, StableMs: 2600,
+		TargetDoseMg: TargetDoseNone, NtcStartMv: NtcNone,
+		GramsMg: 18040, StableMs: 2600,
 		Crc32: r.Header.Crc32,
 	}
 	if r.Header != want {
@@ -195,9 +196,9 @@ func TestDecodeHostWrittenShotV7(t *testing.T) {
 		MachineOnMs: 1800000, MachineOnFlags: 1, PumpIdleMs: 600000,
 		TargetMg: 36000, TargetLagMs: 500, TargetDripMg: 400,
 		TargetOutcome: TargetPressed, TargetPressMs: 25100, TargetYieldMg: 33500,
-		TargetDoseMg: TargetDoseNone,
-		SampleCount:  8,
-		Crc32:        r.Header.Crc32, // Decode has checked it
+		TargetDoseMg: TargetDoseNone, NtcStartMv: NtcNone,
+		SampleCount: 8,
+		Crc32:       r.Header.Crc32, // Decode has checked it
 	}
 	if r.Header != want {
 		t.Errorf("header\n got %+v\nwant %+v", r.Header, want)
@@ -248,8 +249,8 @@ func TestDecodeHostWrittenWeighingV7(t *testing.T) {
 		PumpLeadMs: PumpLeadNone, PrePulseTotal: PrePulsesNone, SetpointDc: TempNone,
 		MachineOnMs: MachineOnNone, PumpIdleMs: PumpIdleNone,
 		TargetPressMs: TargetPressNone, TargetYieldMg: TargetYieldNone,
-		TargetDoseMg: TargetDoseNone,
-		GramsMg:      18040, StableMs: 2600,
+		TargetDoseMg: TargetDoseNone, NtcStartMv: NtcNone,
+		GramsMg: 18040, StableMs: 2600,
 		Crc32: r.Header.Crc32,
 	}
 	if r.Header != want {
@@ -294,7 +295,7 @@ func TestDecodeHostWrittenShotV8(t *testing.T) {
 		MachineOnMs: 1800000, MachineOnFlags: 1, PumpIdleMs: 600000,
 		TargetMg: 36000, TargetLagMs: 500, TargetDripMg: 400,
 		TargetOutcome: TargetPressed, TargetPressMs: 25100, TargetYieldMg: 33500,
-		TargetSource: TargetSourceRatio, TargetRatioPm: 2000, TargetDoseMg: 18000,
+		TargetSource: TargetSourceRatio, TargetRatioPm: 2000, TargetDoseMg: 18000, NtcStartMv: NtcNone,
 		SampleCount: 8,
 		Crc32:       r.Header.Crc32, // Decode has checked it
 	}
@@ -347,8 +348,8 @@ func TestDecodeHostWrittenWeighingV8(t *testing.T) {
 		PumpLeadMs: PumpLeadNone, PrePulseTotal: PrePulsesNone, SetpointDc: TempNone,
 		MachineOnMs: MachineOnNone, PumpIdleMs: PumpIdleNone,
 		TargetPressMs: TargetPressNone, TargetYieldMg: TargetYieldNone,
-		TargetDoseMg: TargetDoseNone,
-		GramsMg:      18040, StableMs: 2600,
+		TargetDoseMg: TargetDoseNone, NtcStartMv: NtcNone,
+		GramsMg: 18040, StableMs: 2600,
 		Crc32: r.Header.Crc32,
 	}
 	if r.Header != want {
@@ -468,8 +469,8 @@ func buildV2(t *testing.T, mutate func(*headerV2)) []byte {
 // these drifts from spool.h the device and the server disagree about every
 // field after the first one that moved.
 func TestHeaderLengths(t *testing.T) {
-	if got := binary.Size(Header{}); got != headerLenV8 {
-		t.Fatalf("binary.Size(Header) = %d, want %d", got, headerLenV8)
+	if got := binary.Size(Header{}); got != headerLenV9 {
+		t.Fatalf("binary.Size(Header) = %d, want %d", got, headerLenV9)
 	}
 	if got := binary.Size(headerV7{}); got != headerLenV7 {
 		t.Fatalf("binary.Size(headerV7) = %d, want %d", got, headerLenV7)
@@ -903,5 +904,92 @@ func TestDecodeV6WarmUp(t *testing.T) {
 	}
 	if _, ok := r.Header.PumpIdle(); ok {
 		t.Error("a v5 record claims an idle time")
+	}
+}
+
+// A v9 record carries the J3 tap's reading in the header and in each
+// sample's int16; an older record says "no reading" for both, and its
+// sample slot stays a temperature.
+func TestDecodeV9Ntc(t *testing.T) {
+	build := func(startMv int16, slot []int16) []byte {
+		h := Header{
+			Magic: Magic, FormatVersion: 9, RecordType: TypeShot, HeaderLen: headerLenV9,
+			StopMs: 21000, YieldFinalMg: 36000, SampleCount: uint16(len(slot)), SetpointDc: TempNone,
+			PumpLine: Pump2Cup, PumpLeadMs: 8200, PrePulseTotal: PrePulsesNone,
+			MachineOnMs: MachineOnNone, PumpIdleMs: PumpIdleNone,
+			TargetPressMs: TargetPressNone, TargetYieldMg: TargetYieldNone, TargetDoseMg: TargetDoseNone,
+			NtcStartMv: startMv,
+		}
+		var buf bytes.Buffer
+		if err := binary.Write(&buf, binary.LittleEndian, &h); err != nil {
+			t.Fatal(err)
+		}
+		for i, v := range slot {
+			if err := binary.Write(&buf, binary.LittleEndian, Sample{TMs: uint16(i * 100), WeightMg: int32(i * 1500), TempDc: v}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		raw := buf.Bytes()
+		binary.LittleEndian.PutUint32(raw[headerLenV9-4:], crc32.ChecksumIEEE(raw))
+		return raw
+	}
+	r, err := Decode(build(1893, []int16{NtcNone, 1890, 1874}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mv, ok := r.Header.NtcStart(); !ok || mv != 1893 {
+		t.Errorf("ntc start = %d %v, want 1893", mv, ok)
+	}
+	if want := []int16{NtcNone, 1890, 1874}; !reflect.DeepEqual(r.NtcMv, want) {
+		t.Errorf("NtcMv = %v, want %v", r.NtcMv, want)
+	}
+	for i, s := range r.Samples {
+		if s.TempDc != TempNone {
+			t.Errorf("sample %d: millivolts left in TempDc (%d)", i, s.TempDc)
+		}
+	}
+	if r.Header.YieldFinalMg != 36000 || r.Header.SampleCount != 3 || r.Samples[2].WeightMg != 3000 {
+		t.Error("fields around the v9 field moved")
+	}
+	// No reading: the tap off.
+	r, err = Decode(build(NtcNone, []int16{NtcNone}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := r.Header.NtcStart(); ok {
+		t.Error("NtcNone read as a reading")
+	}
+	if len(r.NtcMv) != 1 || r.NtcMv[0] != NtcNone {
+		t.Errorf("NtcMv = %v, want one NtcNone", r.NtcMv)
+	}
+	// A weighing has no boiler.
+	h := Header{FormatVersion: 9, RecordType: TypeWeighing, NtcStartMv: 1900}
+	if _, ok := h.NtcStart(); ok {
+		t.Error("a weighing claims an NTC reading")
+	}
+	// A v8 record: no NTC anywhere, and its sample slot is still temp_dc.
+	v8 := headerV8{Magic: Magic, FormatVersion: 8, RecordType: TypeShot, HeaderLen: headerLenV8,
+		StopMs: 21000, YieldFinalMg: 36000, SampleCount: 1, SetpointDc: TempNone,
+		PrePulseTotal: PrePulsesNone}
+	var buf bytes.Buffer
+	if err := binary.Write(&buf, binary.LittleEndian, &v8); err != nil {
+		t.Fatal(err)
+	}
+	if err := binary.Write(&buf, binary.LittleEndian, []Sample{{TempDc: 931}}); err != nil {
+		t.Fatal(err)
+	}
+	raw := buf.Bytes()
+	binary.LittleEndian.PutUint32(raw[headerLenV8-4:], crc32.ChecksumIEEE(raw))
+	if r, err = Decode(raw); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := r.Header.NtcStart(); ok || r.Header.NtcStartMv != NtcNone {
+		t.Errorf("v8 decoded an NTC start (%d)", r.Header.NtcStartMv)
+	}
+	if r.NtcMv != nil {
+		t.Errorf("v8 NtcMv = %v, want nil", r.NtcMv)
+	}
+	if r.Samples[0].TempDc != 931 {
+		t.Errorf("v8 sample temp = %d, want 931", r.Samples[0].TempDc)
 	}
 }

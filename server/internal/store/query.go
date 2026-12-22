@@ -20,7 +20,7 @@ func (s *Store) Shot(id int64) (map[string]any, []map[string]any, error) {
 	if err != nil || len(rows) == 0 {
 		return nil, nil, err
 	}
-	samples, err := s.queryJSON(`SELECT t_ms, weight_mg, inlet_pulses, temp_dc FROM shot_sample WHERE shot_id = ? ORDER BY t_ms`, id)
+	samples, err := s.queryJSON(`SELECT t_ms, weight_mg, inlet_pulses, temp_dc, ntc_mv FROM shot_sample WHERE shot_id = ? ORDER BY t_ms`, id)
 	if err != nil {
 		return nil, nil, err
 	}

@@ -334,7 +334,8 @@ the earlier one's reading.
   the record; `firmware_version` is the only marker.
 - **Above 3100 mV is beyond the ADC's range**, which is where a cold
   boiler sits: below a display of somewhere between 34 and 54 (measured,
-  PCB README). Such a value is stored as it is and is not a measurement.
+  PCB README; between 34 and 41 in the heat-up of
+  `analysis/boiler-heatup-2026-12-23.csv`). Such a value is stored as it is and is not a measurement.
   If any of the 8 conversions is above the range, the largest is stored
   in place of the mean, so a clipped reading shows by its value.
 - **`ntc_start_mv`** is the reading taken when the display frame
@@ -356,38 +357,68 @@ of `GET /api/v1/shots/{id}` carries `boiler_c` beside `ntc_mv`, rounded to
 0.1 °C. It is stored nowhere, and no view has it: the conversion is
 `BoilerCelsius` in `server/internal/store/boiler.go`, and a better
 calibration changes only its constants. `boiler_c` is null without a
-reading and for a reading above 3100 mV.
+reading, for a reading above 3100 mV, and for one below 400 mV: that
+would be more than about 165 °C, so it is a floating pin (`ntc on` on a
+board without the tap) or a glitch, not a boiler. A floating pin that
+happens to sit between the two limits is still drawn as a temperature.
 
 The conversion is a model of an NTC against a pull-up, `V = supply × R /
 (R + pull-up)` with `R = R25 × exp(β × (1/T − 1/298.15 K))`, with three
-constants **fitted** to readings, not taken from parts: supply 3420 mV,
-R25 over the pull-up 29, β 4960 K. They are not the parts' real values
-(the lag below bends them), only what reproduces the readings.
+constants **fitted** to readings, not taken from parts: supply 3400 mV,
+R25 over the pull-up 30.5, β 5020 K. They are not the parts' real values,
+only what reproduces the readings: the PCB README's own estimate from
+meter readings is an NTC about three times the pull-up and a β near 2600
+([PCB README](../../hardware/pcb/README.md#the-j3-ntc-tap), calculated
+there on an assumed 5 V rail). Why the two differ so much is unresolved;
+the display lagging the sensor during a heat-up would bend a fit this way
+(inferred).
 
-What it is fitted to (one heat-up from cold, firmware 0.23.0, a reading
-about every 5 s; `analysis/boiler-heatup-2026-12-23.csv`, fitted by
-`analysis/boiler_fit.py`, and a test fails when the script and the server
-disagree):
+What it is fitted to (one heat-up from cold, firmware 0.23.0, the `ntc`
+command's reading about every 5 s; `analysis/boiler-heatup-2026-12-23.csv`,
+fitted by `analysis/boiler_fit.py`, and a test fails when the script and
+the server disagree):
 
 - **11 pairs of the display's temperature and the tap, from a display of
-  52 to 88** (2978 mV to 2071 mV). The boiler rose by about 3 °C in 5 s
-  there and how far the display lags the sensor is not known, so each
-  pair is off by an unknown amount in one direction. The fit leaves
-  residuals of up to 47 mV in these pairs, about 1.5 °C.
-- **1887 mV as 95 °C**: the mean of 13 readings over about 60 s at rest
-  at a setpoint of 95, after the first overshoot (1852 to 1937 mV). This
-  takes the machine to hold its own sensor at the setpoint on average
-  (assumed). It is the only point in the range a shot runs in, because
-  above 88 the display shows 95 and stops following the sensor
-  ([display bus](display-bus.md)).
+  52 to 88** (2978 mV to 2071 mV). The display rose by 3 to 5 °C between
+  two readings there, and how far it lags the sensor is not known, so
+  each pair is off by an unknown amount in one direction. The fit leaves
+  residuals of up to 48 mV in these pairs, which is 2 °C (calculated).
+- **1887 mV as 95 °C**: the mean of 13 readings over 62 s at a setpoint of
+  95, from the peak of the first overshoot on (1852 to 1937 mV), a little
+  more than one cycle of the heater. This takes the machine to hold its
+  own sensor at the setpoint on average (assumed), and one cycle straight
+  after a heat-up is not the boiler at rest; leaving the first readings
+  out gives 1892 to 1898 mV, a few tenths of a degree (calculated). It is
+  the only point above 88, because there the display shows 95 and stops
+  following the sensor ([display bus](display-bus.md)).
 
-So between about 85 and 97 °C, where shots are, the temperature hangs on
-that one assumed point and on the shape of the model; fits with and
-without it differ by about 1.5 °C there (calculated). Take differences
-within a shot and between shots as good, and the absolute value as
-approximate, a few degrees. Below about 57 °C (above 2900 mV) the ADC is
-near its ceiling and the value is rougher still. A slower heat-up, or a
-reference thermometer, would tighten it.
+How far to trust it:
+
+- **A shot's readings are mostly above the last pair**: the three shots
+  looked at ran between about 1840 and 2180 mV, start value and samples,
+  85 to 96 °C by this conversion (measured, three shots). There the temperature hangs on the
+  one assumed point and on the shape of the model. The same fit without
+  that point reads 0.9 °C lower at 2200 mV, 2.0 °C at 2000 mV and 3.3 °C
+  at 1800 mV (calculated).
+- **Differences are better than absolute values, and not exact**: a move
+  from 2000 to 1850 mV is 4.8 °C with the point and 3.9 °C without, about
+  20 % apart (calculated).
+- **A second heat-up agrees**: the PCB README's table (firmware 0.22.1)
+  has 2953, 2722, 2348 and 2072 mV at a display of 54, 67, 79 and 88, and
+  the conversion gives 54.8, 65.8, 79.8 and 88.9 °C (calculated). It was
+  taken the same way, so it shares any lag.
+- **The meter readings in the PCB README do not agree**: 2.5 V at a
+  display of 70 converts to 74.5 °C and 1.94 V at 85 to 93.2 °C, 4.5 and
+  8 °C off (calculated). That README already calls the gap between its
+  meter readings and its `ntc` table unresolved, and it stays so.
+- Below about 57 °C (above 2900 mV) the ADC is near its ceiling and the
+  value is rougher still. The data file's readings are the `ntc`
+  command's, the mean of 16 conversions; a shot stores the mean of 8, or
+  the largest when one is above the range, which differs only up there.
+
+So: read the absolute value as approximate, to a few degrees
+(unresolved), and compare shots with each other. A slower heat-up, or a
+reference thermometer on the boiler, would tighten it.
 
 ### Shot timer: `machine_timer_dl`
 
@@ -668,6 +699,10 @@ listed under "Versions".
 back yet: there is no tool or endpoint that re-parses stored records.
 
 ## What the server derives
+
+Besides the two below, each sample's `boiler_c`: the boiler sensor as an
+approximate temperature, worked out when a shot is served and not stored
+("Boiler sensor: an approximate temperature" above).
 
 ### Pre-infusion from the pulse train
 

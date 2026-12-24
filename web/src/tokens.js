@@ -9,7 +9,7 @@ export const T = {
   inkSoft: "#6B7480",
   trace: "#17497A",
   flow: "#7A8B3F",
-  temp: "#B8651B",
+  temp: "#9C4F0E",
   alert: "#A3341F",
   hair: "#D5D6CE",
 };

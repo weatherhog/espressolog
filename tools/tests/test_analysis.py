@@ -248,10 +248,6 @@ class SessionWarmup(Database):
         self.assertIn("main-session shots by detector: {'0a.6': 2}", r.stdout)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class BoilerFit(unittest.TestCase):
     """boiler_fit.py gives the constants the server converts with."""
 
@@ -262,6 +258,14 @@ class BoilerFit(unittest.TestCase):
         self.assertIsNotNone(fitted, r.stdout)
         with open(os.path.join(ANALYSIS, "..", "server", "internal", "store", "boiler.go")) as f:
             go = f.read()
-        server = [re.search(name + r"\s*=\s*([0-9.]+)", go).group(1)
-                  for name in ("ntcSupplyMV", "ntcRatio25", "ntcBeta")]
+        server = []
+        for name in ("ntcSupplyMV", "ntcRatio25", "ntcBeta"):
+            found = re.search(name + r"\s*=\s*([0-9.]+)", go)
+            self.assertIsNotNone(found, name + " not found in boiler.go")
+            server.append(found.group(1))
         self.assertEqual([float(v) for v in fitted.groups()], [float(v) for v in server])
+
+
+if __name__ == "__main__":
+    unittest.main()
+

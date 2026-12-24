@@ -1,5 +1,5 @@
 import { T, MONO } from "./tokens.js";
-import { tempScale } from "./tempScale.js";
+import { tempScale, tempPath } from "./tempScale.js";
 
 // Sparkline for list rows: shape only, no axes.
 export function Spark({ curve, tone = T.trace }) {
@@ -44,15 +44,7 @@ export function Overlay({ series }) {
 
   // The temperature line breaks where a sample has no reading.
   const ts = temp && ((c) => CH - PAD.b - ((c - temp.lo) / (temp.hi - temp.lo)) * (CH - PAD.t - PAD.b));
-  let tempPath = "";
-  if (temp) {
-    let pen = false;
-    for (const p of series[0].curve) {
-      if (p.c == null) { pen = false; continue; }
-      tempPath += `${pen ? "L" : "M"}${xs(p.t).toFixed(1)},${ts(p.c).toFixed(1)} `;
-      pen = true;
-    }
-  }
+  const tempLine = temp ? tempPath(series[0].curve, xs, ts) : "";
 
   return (
     <svg viewBox={`0 0 ${CW} ${CH}`} style={{ display: "block", width: "100%" }}>
@@ -80,7 +72,7 @@ export function Overlay({ series }) {
       {temp && (
         <g>
           <line x1={CW - PAD.r} y1={PAD.t} x2={CW - PAD.r} y2={CH - PAD.b} stroke={T.temp} strokeWidth="1" />
-          {Array.from({ length: (temp.hi - temp.lo) / temp.step + 1 }, (_, i) => temp.lo + i * temp.step).map((c) => (
+          {Array.from({ length: Math.round((temp.hi - temp.lo) / temp.step) + 1 }, (_, i) => temp.lo + i * temp.step).map((c) => (
             <g key={`c${c}`}>
               <line x1={CW - PAD.r} y1={ts(c)} x2={CW - PAD.r + 4} y2={ts(c)} stroke={T.temp} />
               <text x={CW - PAD.r + 9} y={ts(c) + 3.5} textAnchor="start"
@@ -89,7 +81,7 @@ export function Overlay({ series }) {
           ))}
           <text x={CW - PAD.r + 9} y={PAD.t - 8} textAnchor="start"
             style={{ fontFamily: MONO, fontSize: 9, fill: T.temp, letterSpacing: "0.1em" }}>≈°C</text>
-          <path d={tempPath} fill="none" stroke={T.temp} strokeWidth="1.4" strokeLinejoin="round" />
+          <path d={tempLine} fill="none" stroke={T.temp} strokeWidth="1.4" strokeLinejoin="round" />
         </g>
       )}
       {flowPts.length > 0 && (

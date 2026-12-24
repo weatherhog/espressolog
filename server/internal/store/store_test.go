@@ -2287,6 +2287,9 @@ func TestIngestNtc(t *testing.T) {
 		t.Fatalf("Shot: %v, %d samples", err, len(rowsJSON))
 	} else if _, ok := rowsJSON[1]["ntc_mv"]; !ok {
 		t.Error("Shot's samples have no ntc_mv")
+	} else if c, has := rowsJSON[0]["boiler_c"]; !has || c != nil || rowsJSON[1]["boiler_c"] != 94.8 {
+		// 1890 mV is 94.78 °C (boiler.go); a sample without a reading has none.
+		t.Errorf("Shot's samples: boiler_c %v and %v, want nil and 94.8", rowsJSON[0]["boiler_c"], rowsJSON[1]["boiler_c"])
 	}
 
 	// The tap off: every reading NULL.

@@ -14,20 +14,24 @@ import "math"
 // docs/reference/record-format.md, "Boiler sensor: an approximate
 // temperature".
 const (
-	ntcSupplyMV = 3420.0 // fitted
-	ntcRatio25  = 29.0   // fitted: R25 over the pull-up
-	ntcBeta     = 4960.0 // fitted, kelvin
+	ntcSupplyMV = 3400.0 // fitted
+	ntcRatio25  = 30.5   // fitted: R25 over the pull-up
+	ntcBeta     = 5020.0 // fitted, kelvin
 
 	// Above this the ADC is out of range and the value is not a measurement
 	// (NTC_RANGE_MV in firmware/src/app.h).
 	ntcRangeMV = 3100.0
+	// Below this the model gives more than about 165 °C, hotter than the
+	// boiler gets with steam on: a floating pin (`ntc on` without the tap
+	// fitted) or a glitch, not a boiler.
+	ntcFloorMV = 400.0
 )
 
 // BoilerCelsius converts a boiler-sensor reading to degrees Celsius. ok is
 // false for a reading that is not a measurement: above the ADC's range, or
-// not positive.
+// below what a boiler can give.
 func BoilerCelsius(mv float64) (c float64, ok bool) {
-	if mv <= 0 || mv > ntcRangeMV {
+	if mv < ntcFloorMV || mv > ntcRangeMV {
 		return 0, false
 	}
 	x := mv / ntcSupplyMV

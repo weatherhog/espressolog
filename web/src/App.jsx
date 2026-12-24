@@ -81,7 +81,7 @@ export default function App() {
   const [shots, setShots] = useState(null);
   const [beans, setBeans] = useState(null);
   const [error, setError] = useState(null);
-  const [curves, setCurves] = useState({});      // id -> [{t,w}]
+  const [curves, setCurves] = useState({});      // id -> [{t,w,c}]
   const [selected, setSelected] = useState([]);  // [{id, tone}]
   const [showExcluded, setShowExcluded] = useState(false);
   const [up, setUp] = useState(null);

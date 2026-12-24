@@ -344,7 +344,7 @@ triggers on the machine; the triggers fire microseconds apart). So at
 least half the first failures stay hidden in service; the next failure
 then holds 2Cup high with no press at all. Metering U6's and U7's outputs
 open at rest, machine off, finds them; a test that fires each relay alone
-is [`drivetest`](#testing-the-relays-drivetest), not yet run on the machine. What nothing stops: both relays
+is [`drivetest`](#testing-the-relays-drivetest), passed once on the machine. What nothing stops: both relays
 shorted, or a solder bridge across the pair, holds the 2Cup line high.
 The machine then starts a cycle and, after 2 s, **reprograms the 2Cup
 volume** without telling anyone.
@@ -958,8 +958,9 @@ After the `press` test has passed and JP2 and JP3 are fitted:
 the 2Cup pair shorted? The two are in series, so one that has failed
 short leaves every press working and its partner as the only barrier,
 and the press check finds only some of those
-([above](#two-relays-in-series)). **Built and host-tested; not yet run on
-a board or on the machine.** It does not time the gate.
+([above](#two-relays-in-series)). **Built, host-tested, and passed once
+on the machine; never run against a shorted relay**
+([below](#drivetest-on-the-machine)). It does not time the gate.
 
 It is typed by a person standing at the machine, and nothing calls it by
 itself: no schedule, nothing at boot, no first-press hook. It actuates
@@ -1095,8 +1096,34 @@ Limits:
   marking it as a test: exclude it by hand.
 - The logic is host-tested (`firmware/test/host/drivetest_test.cpp`). A
   run on the bench with one relay bridged needs a stand-in for the
-  machine's timer and has not been done; neither has a run on the
-  machine.
+  machine's timer and has not been done, so the test has never been seen
+  to report a finding on hardware.
+
+### `drivetest` on the machine
+
+Two runs, typed by the operator, firmware 0.24.0, the machine idle at
+its setpoint (measured, the console's own lines):
+
+- **2026-12-24: PASS.** The start press started the flush. Relay 1 fired
+  alone for 220.6 ms and relay 2 for 222.9 ms; the lever line stayed low
+  both times and the cycle ran on. The stop press ended it: the line fell
+  3.3 ms after the first relay opened, as in the `press` test of
+  2026-12-15 (3.2 ms), and the operator saw the pump stop. The two 2Cup
+  shots pulled after it were stopped by `target`.
+- **2026-12-23: not run.** The start press read as pressed at the tap
+  (both relays about 220 ms, the lever line high for as long), but the
+  machine ran no water and its timer never counted, so no relay was
+  fired alone. The lever line fell 0.1 ms after the first relay opened,
+  not 3.2 ms. What made the machine ignore that press is unresolved: a
+  poor contact in the J2 cable is suspected, nothing is known to have
+  been changed between the two runs, and the shot before it had been
+  stopped by `target`. Until it is explained, a stop press can fail the
+  same way; the rule for a shot that runs on covers it
+  ([above](#stopping-at-a-target-weight-target)).
+
+In the passing run the cup stood on the scale, so the flush was recorded
+as a shot and the console warned that `target` was still held off for
+it. Take the cup off the scale first.
 
 ## Not built
 

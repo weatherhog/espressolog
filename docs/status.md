@@ -43,11 +43,11 @@ In daily use on one machine:
 | Room temperature and humidity from Home Assistant | in use | Go tests |
 | Stop at a target weight (`target`, 2Cup only), at the dose times the loaded bag's brew ratio | in use; `lag` set to 950 ms on this board | 11 of 11 2Cup shots stopped by the logger, −0.44 to +0.68 g from the target, mean −0.02 g (2026-12-18 to 12-21, [drive](reference/drive.md#stopping-at-a-target-weight-target)) |
 
-The firmware on the board is 0.23.0 (flashed 2026-12-22; 0.22.0 plus the
-`ntc` command and recording of the boiler sensor, switched on with
-`ntc on`). Firmware 0.24.0 is built and not on the board: it refuses a tap
-setting while the pump runs (0.23.1), lets the flowmeter tell the brew
-guard that the pump runs (0.23.2) and adds `drivetest`. 0.23.0 has: the
+The firmware on the board is 0.24.0 (flashed 2026-12-23). Over 0.23.0,
+which added the `ntc` command and the recording of the boiler sensor,
+switched on with `ntc on`, it refuses a tap setting while the pump runs
+(0.23.1), lets the flowmeter tell the brew guard that the pump runs
+(0.23.2) and adds `drivetest`. It has: the
 shorted-relay limit per line from the presses measured on the machine,
 and `target` stopping 2Cup, the lever in daily use. It counts flow up to 7 g/s (an empty basket's pump
 flow), presses only on a crossing caught within 300 ms and confirmed
@@ -198,12 +198,14 @@ the board with its own pass-through in place of the T-pieces; take the
 measurements the guide lists as not done
 ([hardware guide](build/hardware.md#not-done)).
 
-**2. Run the drive stage's self-test on the machine.** `drivetest 2cup`
-(firmware 0.24.0, built, not flashed) fires each 2Cup relay alone inside a
-flush it starts and stops
-([drive](reference/drive.md#testing-the-relays-drivetest)). It is
-host-tested only: first a supervised run on the machine, and a bench run
-with a relay bridged if a stand-in for the machine's timer is built. The
+**2. The drive stage's self-test on the machine.** `drivetest 2cup`
+fires each 2Cup relay alone inside a flush it starts and stops. It has
+passed once on the machine (2026-12-24); the run before it ended as not
+run, because the machine ignored a start press the tap saw, and why is
+unresolved
+([drive](reference/drive.md#testing-the-relays-drivetest)). Not done: a
+bench run with a relay bridged, which needs a stand-in for the machine's
+timer, so the test has never been seen to find a shorted relay. The
 other things not built are listed in [drive](reference/drive.md#not-built),
 a minimum gap between arm windows in hardware first among them. The gate
 and the readback value are decided
@@ -222,7 +224,7 @@ is tested on the machine on both lines
 accepted before it, by decision:
 
 - a run of the drive stage's self-test, `drivetest`, which is built since
-  and not yet run on the machine
+  and has passed once on the machine
   ([drive](reference/drive.md#testing-the-relays-drivetest));
 - a bench test of a relay pair against a load like the machine's;
 - the measurement of the shortest press the machine latches, and a warm

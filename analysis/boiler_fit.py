@@ -74,10 +74,10 @@ def fit(points):
         return min((error(points, (a, b, c)), (a, b, c))
                    for a in axes[0] for b in axes[1] for c in axes[2])[1]
 
-    coarse = best_of([frange(lo, hi, st) for (lo, hi), st in zip(BOUNDS, COARSE)])
+    coarse = best_of([frange(lo, hi, st) for (lo, hi), st in zip(BOUNDS, COARSE, strict=True)])
     p = best_of([frange(max(lo, c - cs), min(hi, c + cs), fs)
-                 for c, (lo, hi), cs, fs in zip(coarse, BOUNDS, COARSE, FINE)])
-    return p, any(v in b for v, b in zip(p, BOUNDS))
+                 for c, (lo, hi), cs, fs in zip(coarse, BOUNDS, COARSE, FINE, strict=True)])
+    return p, any(v in b for v, b in zip(p, BOUNDS, strict=True))
 
 
 def main():

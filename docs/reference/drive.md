@@ -337,14 +337,16 @@ machine is on, nobody there included. Two relays in series, the gate, the
 hardware timer and the firmware's checks stand between a fault and a
 press. LINE HELD on a 2Cup press catches a short of U6, the relay whose
 pulse ends first, only when the two pulses end far enough apart
-([pressing a lever](#pressing-a-lever-press): about 1.5 ms; 2.5 to 2.7 ms
+([pressing a lever](#pressing-a-lever-press): about 1.5 ms; 2.4 to 2.7 ms
 on the machine); a shorted U7 lets the line fall with U6 and goes unseen,
 and LINE EARLY cannot catch either (the line rose 0.3 to 0.7 ms after the
 triggers on the machine; the triggers fire microseconds apart). So at
 least half the first failures stay hidden in service; the next failure
 then holds 2Cup high with no press at all. Metering U6's and U7's outputs
 open at rest, machine off, finds them; a test that fires each relay alone
-is [`drivetest`](#testing-the-relays-drivetest), passed once on the machine. What nothing stops: both relays
+is [`drivetest`](#testing-the-relays-drivetest), passed once on the
+machine (neither relay found shorted) and never tried against a shorted
+one. What nothing stops: both relays
 shorted, or a solder bridge across the pair, holds the 2Cup line high.
 The machine then starts a cycle and, after 2 s, **reprograms the 2Cup
 volume** without telling anyone.
@@ -584,8 +586,8 @@ between the two pulses' ends, plus the delay, exceeds the limit:
 - **1Cup:** gap 7.3 to 7.9 ms on the machine, 6.2 ms at worst from the
   bench spread; delay 4.2 to 4.4 ms. A short shows at 10.4 ms or later,
   well over 8 ms: always caught.
-- **2Cup:** gap 2.5 to 2.7 ms on the machine, so a short shows at about
-  5.7 to 5.9 ms, over 4.5 ms. But by the bench spread the gap can be
+- **2Cup:** gap 2.4 to 2.7 ms on the machine, so a short shows at about
+  5.6 to 5.9 ms, over 4.5 ms. But by the bench spread the gap can be
   about 1.0 ms, and under about 1.5 ms a short stays under the limit and is
   **not caught**. 2Cup is the line pressed every day (JP2 fitted for
   good), so metering U6's and U7's outputs open at rest, machine off and
@@ -633,16 +635,20 @@ it. After the test U6 and U7 each read open across their outputs at rest
 (machine off, JP2 off, 2026-12-15), so neither is shorted and relay 1
 ended it (U4 and U5, the 1Cup pair, read open too, with JP1 off); the fall also moved with relay 1's between the two presses.
 
-The line chatters after it falls (24 to 34 edges); only its first rise
+The line chatters after it falls (24 to 44 edges); only its first rise
 and fall are judged. **A dip while the line is high would set the fall
-early and hide a short**; none showed in five presses, and recording the
-last high sample would close it (not built).
+early and hide a short**; none showed in the five presses of 2026-12-15,
+one did on a `drivetest` start press
+([below](#drivetest-on-the-machine)), and recording the last high sample
+would close it (not built).
 
 
 - **PRESSED says the relays closed the line to +5 V, not that the machine
-  accepted the press.** A 223 ms press latched every time on the machine
-  (above); the shortest press it latches is not measured, and a press
-  that is too short fails silently.
+  accepted the press.** A 223 ms press latched every time in the test of
+  2026-12-15 (above), and one that read 220.7 ms at the tap was ignored
+  on 2026-12-23 ([below](#drivetest-on-the-machine)); the shortest press
+  it latches is not measured, and a press that is too short fails
+  silently.
 - The window's low bound, 180 ms, sits under the measured spread of the
   drive pulses and above the ~140 ms under which the machine is inferred
   to latch ([switches](switches-j2.md)). The relays' overlap measured
@@ -1101,29 +1107,51 @@ Limits:
 
 ### `drivetest` on the machine
 
-Two runs, typed by the operator, firmware 0.24.0, the machine idle at
-its setpoint (measured, the console's own lines):
+Two runs, typed by the operator, firmware 0.24.0, the machine idle. The
+times are measured (the console's lines); water, pump and display are
+what the operator saw.
 
+- **2026-12-23: NOT RUN, the machine ignored the start press.** The
+  press read as pressed at the tap (relays 220.8 and 223.2 ms, the lever
+  line high for 220.7 ms), but no water ran, the display stayed at 95 and
+  the timer never counted. No relay was fired alone and no fault latched.
+  The lever line fell 0.1 ms after the first relay opened, not 3.2 ms.
+  That fits a 2Cup line open between the board and the machine (inferred:
+  the slow fall is taken to be the machine's input discharging), with the
+  +5 V common still reaching the board, since the tap read high. The last
+  shot before it, on firmware 0.23.0, had been stopped by `target`;
+  between the two the board was handled (its USB cable replugged, 0.24.0
+  flashed). Whether a cable was touched between this run and the next is
+  not recorded. A poor contact in the J2 cable is suspected (inferred);
+  what made the machine ignore the press is unresolved.
 - **2026-12-24: PASS.** The start press started the flush. Relay 1 fired
   alone for 220.6 ms and relay 2 for 222.9 ms; the lever line stayed low
   both times and the cycle ran on. The stop press ended it: the line fell
   3.3 ms after the first relay opened, as in the `press` test of
-  2026-12-15 (3.2 ms), and the operator saw the pump stop. The two 2Cup
-  shots pulled after it were stopped by `target`.
-- **2026-12-23: not run.** The start press read as pressed at the tap
-  (both relays about 220 ms, the lever line high for as long), but the
-  machine ran no water and its timer never counted, so no relay was
-  fired alone. The lever line fell 0.1 ms after the first relay opened,
-  not 3.2 ms. What made the machine ignore that press is unresolved: a
-  poor contact in the J2 cable is suspected, nothing is known to have
-  been changed between the two runs, and the shot before it had been
-  stopped by `target`. Until it is explained, a stop press can fail the
-  same way; the rule for a shot that runs on covers it
-  ([above](#stopping-at-a-target-weight-target)).
+  2026-12-15 (3.2 ms), and the pump stopped. On the start press the line
+  dipped 3 µs after it first rose (40 edges), so that press's own
+  shorted-relay check says nothing; the stop press read cleanly (44
+  edges). Whether the dip has to do with the ignored press of the day
+  before is not known. The two 2Cup shots pulled after the run were
+  stopped by `target`.
 
-In the passing run the cup stood on the scale, so the flush was recorded
-as a shot and the console warned that `target` was still held off for
-it. Take the cup off the scale first.
+What the PASS shows: on that day neither 2Cup relay closed the line with
+its partner fired alone. It does not show that the test finds a short.
+
+**A stop press of `target` can fail the way the first run's press did**
+(inferred). The logger would then report it as done: the press reads
+PRESSED, no stop-by-hand advice is printed, there is no second press, no
+fault latches, and the record says `pressed`, which the server stores as
+`stopped_by = 'auto_weight'`. Only the person watching the display's
+timer catches it ([above](#stopping-at-a-target-weight-target)).
+
+In the passing run the cup stood on the scale, against
+[the rule above](#testing-the-relays-drivetest): the flush was recorded
+as a shot and excluded by hand. The console then warned that the shot is
+not stopped by the logger and to stop it at the lever. **After a PASS
+the pump has already stopped: do not press**, a press would start a new
+cycle. The warning is meant for a shot started under the hold and does
+not tell this case apart.
 
 ## Not built
 
@@ -1172,6 +1200,9 @@ it. Take the cup off the scale first.
 
 ## Open questions
 
+- Why the machine ignored one 2Cup press that the tap saw
+  ([`drivetest` on the machine](#drivetest-on-the-machine)). A stop press
+  of `target` can fail the same way, and nothing in the firmware notices.
 - Why each lever line takes 3 to 4 ms to fall after its relay opens, and
   how that changes cold, hot and from board to board. The shorted-relay
   limits rest on it.

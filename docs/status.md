@@ -1,7 +1,7 @@
 # Status
 
 What is built, what has been tested and how, what is open, and what comes
-next. As of 2026-12-22.
+next. As of 2026-12-24.
 
 The project is in **Phase 1**: it logs, and stops 2Cup shots at a weight
 (`target`, below; `press` works on the machine). The logger records each
@@ -35,7 +35,7 @@ In daily use on one machine:
 | Part | State | Tested by |
 |---|---|---|
 | Two Bluetooth scales, shot detection from the weight curve (helped by the machine's timer when the display is tapped), dose attribution | in use; detector version 0a.9 | daily shots; host tests replay stored curves ([shot detection](reference/shot-detection.md)) |
-| Flash spool and upload, nothing lost across a server outage or a reboot between shots | in use; record format v9 since firmware 0.23.0, with no shot pulled on it yet | daily shots up to format v8; for v9 the host tests and the server's tests on firmware-written records; [architecture](reference/architecture.md) lists the ways a shot can still be lost |
+| Flash spool and upload, nothing lost across a server outage or a reboot between shots | in use; record format v9 since firmware 0.23.0 | daily shots; the host tests and the server's tests on firmware-written records; [architecture](reference/architecture.md) lists the ways a shot can still be lost |
 | Server, database (20 migrations), web app with a live view | in use | Go tests, and tests of the web app's time rule and API client; daily use ([overview](overview.md)) |
 | Display bus: boiler temperature before the pour, the machine's own shot timer, setpoint edits | in use | decoded on captures and on the machine ([display bus](reference/display-bus.md)) |
 | Lever switches: which lever started the pump, time from press to first drip | in use | each direction logged its own name on the machine ([lever switches](reference/switches-j2.md)) |
@@ -43,11 +43,11 @@ In daily use on one machine:
 | Room temperature and humidity from Home Assistant | in use | Go tests |
 | Stop at a target weight (`target`, 2Cup only), at the dose times the loaded bag's brew ratio | in use; `lag` set to 950 ms on this board | 11 of 11 2Cup shots stopped by the logger, −0.44 to +0.68 g from the target, mean −0.02 g (2026-12-18 to 12-21, [drive](reference/drive.md#stopping-at-a-target-weight-target)) |
 
-The firmware on the board is 0.23.0 (flashed 2026-12-22; 0.22.0 plus the
-`ntc` command and recording of the boiler sensor, switched on with
-`ntc on`). Firmware 0.24.0 is built and not on the board: it refuses a tap
-setting while the pump runs (0.23.1), lets the flowmeter tell the brew
-guard that the pump runs (0.23.2) and adds `drivetest`. 0.23.0 has: the
+The firmware on the board is 0.24.0 (flashed 2026-12-23). New since
+0.23.0: a tap setting is refused while the pump runs (0.23.1), the
+flowmeter tells the brew guard that the pump runs (0.23.2), and
+`drivetest`. 0.23.0 added the `ntc` command and the recording of the
+boiler sensor (`ntc on`). It also has: the
 shorted-relay limit per line from the presses measured on the machine,
 and `target` stopping 2Cup, the lever in daily use. It counts flow up to 7 g/s (an empty basket's pump
 flow), presses only on a crossing caught within 300 ms and confirmed
@@ -109,10 +109,10 @@ that each shot arrives.
   readback resistors stay 1 kΩ, by decision; the warm run and the
   readback-value test were dropped, so the widths are known cold only.
 - **The boiler-sensor tap** on the PCB: fitted and read by `ntc` (above).
-  Firmware 0.23.0 records its reading with each shot, per sample and at
-  the start (record format v9, [record format](reference/record-format.md)),
-  once `ntc on` is set; the server stores it. It is on the board with
-  `ntc on` since 2026-12-22, and shots carry it since 2026-12-23. With
+  From firmware 0.23.0 its reading is recorded with each shot, per sample
+  and at the start (record format v9, [record format](reference/record-format.md)),
+  once `ntc on` is set; the server stores it. `ntc on` has been set since
+  2026-12-22, and shots carry the reading since 2026-12-23. With
   it on the display bus decoded as many frames as with it off (19.9 a
   second over 42 s each, no dropped edges; measured once, the machine
   idle and heating to its setpoint, whether a scale was sending not
@@ -151,7 +151,7 @@ that each shot arrives.
   The cause is not known.
 - **Weight overshoot after the stop**: +0.20 g, σ 0.071 g at 2 s. Stopping
   at a target weight is a threshold problem, and it works (above).
-- **Any lever press longer than about 140 ms latches**, and a hold of
+- **Any lever press that reaches the machine and lasts longer than about 140 ms latches**, and a hold of
   about 2 s reprograms that direction. The threshold is somewhere
   below 140 ms; the shortest press that latches is not measured.
 
@@ -165,7 +165,8 @@ their own list (open questions, known limits or not known).
 | **What the flowmeter counts are in a shot.** The tap counts both edges <!-- fact:j4-counts-per-pulse both edges --> of each sensor period, and in sensor pulses a free flush comes out within about a quarter of the datasheet figure (calculated). A shot at 9 bar counts more per gram than a shot at 6 bar or a flush, and a blind basket counts with nothing delivered, which favours the over-pressure valve recirculating (inferred) | one shot with the over-pressure valve raised, watching the gauge | [flowmeter](reference/flowmeter-j4.md#experiments-that-would-settle-it) |
 | **What the stored boiler temperature means.** At ` 95` the displayed temperature cannot be told from the setpoint, and during steam, just after it, or after a setpoint change the stored value is unreliable | a capture with the boiler pulled off setpoint and left to recover | [display bus](reference/display-bus.md#what-the-stored-boiler-temperature-means) |
 | **What ends a programmed cycle.** One blind-basket run timed by eye favours a count of flowmeter pulses over a time (inferred) | the same program run in free flow and against the blind basket with the serial console logged | [lever switches](reference/switches-j2.md#what-ends-a-cycle) |
-| **Whether the brew guard's flowmeter signal holds on the machine.** Firmware 0.23.2 (built, not flashed) counts a flowmeter pulse in the last 5 s as "pump running", which is meant to cover a hot-water draw of any length, a long 2Cup shot without a display and a missed press. Host-tested only. With `flow off` the firmware can still write to flash during those | a hot-water draw past 75 s with a weighing pending, watching that it stays in RAM, and the pulse rate of that draw | [lever switches](reference/switches-j2.md#the-brew-guard) |
+| **Whether the brew guard's flowmeter signal holds on the machine.** From firmware 0.23.2, on the board since 2026-12-23, a flowmeter pulse in the last 5 s counts as "pump running", which is meant to cover a hot-water draw of any length, a long 2Cup shot without a display and a missed press. Host-tested only. With `flow off` the firmware can still write to flash during those | a hot-water draw past 75 s with a weighing pending, watching that it stays in RAM, and the pulse rate of that draw | [lever switches](reference/switches-j2.md#the-brew-guard) |
+| **Why the machine ignored a 2Cup press the tap saw** (2026-12-23, once). A stop press of `target` can fail the same way, and the logger would record the shot as stopped by it (inferred) | metering the J2 cable end to end while flexing it, machine off; the fall delay `press` prints, 3.2 ms when the press lands | [drive](reference/drive.md#drivetest-on-the-machine) |
 | **The display bus's pull-up value and drive type**, which every J5 figure rests on | one resistance reading, machine unplugged | [taps and dividers](reference/taps-and-dividers.md#two-measurements-worth-taking) |
 | **What `Disp-P4` is** | a meter check with the display board out | [display bus](reference/display-bus.md#what-disp-p4-is) |
 | **Why the first shot of a session is slower** | varying the warm-up time across mornings | [shot detection](reference/shot-detection.md#the-first-shot-of-a-session-is-slower) |
@@ -198,12 +199,15 @@ the board with its own pass-through in place of the T-pieces; take the
 measurements the guide lists as not done
 ([hardware guide](build/hardware.md#not-done)).
 
-**2. Run the drive stage's self-test on the machine.** `drivetest 2cup`
-(firmware 0.24.0, built, not flashed) fires each 2Cup relay alone inside a
-flush it starts and stops
-([drive](reference/drive.md#testing-the-relays-drivetest)). It is
-host-tested only: first a supervised run on the machine, and a bench run
-with a relay bridged if a stand-in for the machine's timer is built. The
+**2. Find why the machine ignored a press, then the rest of the drive
+stage's self-test.** `drivetest 2cup` fires each 2Cup relay alone inside
+a flush it starts and stops. It has passed once on the machine
+(2026-12-24: neither relay found shorted); the run before it ended NOT
+RUN, because the machine ignored a start press the tap saw
+([drive](reference/drive.md#drivetest-on-the-machine)). First: meter the
+J2 cable end to end while flexing it, machine off. Then a bench run with
+a relay bridged, which needs a stand-in for the machine's timer: the
+test has never been seen to find a shorted relay. The
 other things not built are listed in [drive](reference/drive.md#not-built),
 a minimum gap between arm windows in hardware first among them. The gate
 and the readback value are decided
@@ -222,8 +226,8 @@ is tested on the machine on both lines
 accepted before it, by decision:
 
 - a run of the drive stage's self-test, `drivetest`, which is built since
-  and not yet run on the machine
-  ([drive](reference/drive.md#testing-the-relays-drivetest));
+  and has passed once on the machine, never against a shorted relay
+  ([drive](reference/drive.md#drivetest-on-the-machine));
 - a bench test of a relay pair against a load like the machine's;
 - the measurement of the shortest press the machine latches, and a warm
   bench run of the drive stage;

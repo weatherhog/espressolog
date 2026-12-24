@@ -6,14 +6,16 @@ export async function fetchShots(limit = 100) {
   return r.json();
 }
 
-const sampleCache = new Map(); // shot id -> [{t, w}]; shots are immutable
+const sampleCache = new Map(); // shot id -> [{t, w, c}]; shots are immutable
 
 export async function fetchCurve(id) {
   if (sampleCache.has(id)) return sampleCache.get(id);
   const r = await fetch(`/api/v1/shots/${id}`);
   if (!r.ok) throw new Error(`shot ${id}: ${r.status}`);
   const { samples } = await r.json();
-  const curve = samples.map((s) => ({ t: s.t_ms / 1000, w: s.weight_mg / 1000 }));
+  // c: the boiler sensor as an approximate temperature, worked out by the
+  // server; null where the sample has no usable reading.
+  const curve = samples.map((s) => ({ t: s.t_ms / 1000, w: s.weight_mg / 1000, c: s.boiler_c ?? null }));
   sampleCache.set(id, curve);
   return curve;
 }

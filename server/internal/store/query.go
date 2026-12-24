@@ -3,7 +3,8 @@ package store
 import "encoding/json"
 
 // The read side: what the API serves. v_shot is the single definition of
-// every derived value, so these add nothing to it.
+// every derived value of a shot, so these add nothing to it. The one value
+// added here is each sample's boiler_c (boiler.go).
 
 func (s *Store) Beans() ([]map[string]any, error) {
 	return s.queryJSON(`SELECT * FROM bean ORDER BY finished_at IS NOT NULL, roast_date DESC, id DESC`)
@@ -24,6 +25,7 @@ func (s *Store) Shot(id int64) (map[string]any, []map[string]any, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	addBoilerC(samples)
 	return rows[0], samples, nil
 }
 

@@ -324,12 +324,8 @@ the earlier one's reading.
 - **Millivolts, not a temperature.** What a value means in degrees depends
   on the NTC and on what the machine puts on its other side (most likely a
   pull-up, inferred), which are not known well enough to store a
-  conversion. It is worked out afterwards, and no conversion exists yet.
-  The pairs of `ntc_start_mv` and `boiler_temp_start_dc` are not enough
-  for it by themselves: nearly every shot starts at a display of 95, so
-  they give one point, and at that point the tap moves by about 90 mV as
-  the heater cycles (measured, PCB README). The slope needs readings
-  across a heat-up, and how far the display lags the sensor is not known.
+  conversion. It is worked out afterwards, by the server when it serves a
+  shot ("Boiler sensor: an approximate temperature" below).
 - **Millivolts, not ADC counts**, the one exception to invariant 3. The value is what the ESP32's ADC driver
   reports after applying the calibration burnt into that chip. The count
   is the rawer value, but it can only be turned into a voltage with that
@@ -352,6 +348,46 @@ the earlier one's reading.
   only, and carry `INT16_MIN`. That is unlike `inlet_pulses`, which is 0
   there: a 0 in this field would be stored as 0 mV, a boiler hotter than
   any real one.
+
+### Boiler sensor: an approximate temperature
+
+The server turns `ntc_mv` into degrees when it serves a shot: each sample
+of `GET /api/v1/shots/{id}` carries `boiler_c` beside `ntc_mv`, rounded to
+0.1 °C. It is stored nowhere, and no view has it: the conversion is
+`BoilerCelsius` in `server/internal/store/boiler.go`, and a better
+calibration changes only its constants. `boiler_c` is null without a
+reading and for a reading above 3100 mV.
+
+The conversion is a model of an NTC against a pull-up, `V = supply × R /
+(R + pull-up)` with `R = R25 × exp(β × (1/T − 1/298.15 K))`, with three
+constants **fitted** to readings, not taken from parts: supply 3420 mV,
+R25 over the pull-up 29, β 4960 K. They are not the parts' real values
+(the lag below bends them), only what reproduces the readings.
+
+What it is fitted to (one heat-up from cold, firmware 0.23.0, a reading
+about every 5 s; `analysis/boiler-heatup-2026-12-23.csv`, fitted by
+`analysis/boiler_fit.py`, and a test fails when the script and the server
+disagree):
+
+- **11 pairs of the display's temperature and the tap, from a display of
+  52 to 88** (2978 mV to 2071 mV). The boiler rose by about 3 °C in 5 s
+  there and how far the display lags the sensor is not known, so each
+  pair is off by an unknown amount in one direction. The fit leaves
+  residuals of up to 47 mV in these pairs, about 1.5 °C.
+- **1887 mV as 95 °C**: the mean of 13 readings over about 60 s at rest
+  at a setpoint of 95, after the first overshoot (1852 to 1937 mV). This
+  takes the machine to hold its own sensor at the setpoint on average
+  (assumed). It is the only point in the range a shot runs in, because
+  above 88 the display shows 95 and stops following the sensor
+  ([display bus](display-bus.md)).
+
+So between about 85 and 97 °C, where shots are, the temperature hangs on
+that one assumed point and on the shape of the model; fits with and
+without it differ by about 1.5 °C there (calculated). Take differences
+within a shot and between shots as good, and the absolute value as
+approximate, a few degrees. Below about 57 °C (above 2900 mV) the ADC is
+near its ceiling and the value is rougher still. A slower heat-up, or a
+reference thermometer, would tighten it.
 
 ### Shot timer: `machine_timer_dl`
 

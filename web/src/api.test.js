@@ -59,10 +59,16 @@ test('a failed read throws with the status', async () => {
   await assert.rejects(api.fetchCurve(9001), /shot 9001: 500/)
 })
 
-test('fetchCurve converts to seconds and grams and asks once per shot', async () => {
-  reply = () => response(200, { samples: [{ t_ms: 0, weight_mg: 0 }, { t_ms: 1500, weight_mg: 2250 }] })
+test('fetchCurve converts to seconds and grams, keeps the boiler temperature and asks once per shot', async () => {
+  reply = () => response(200, {
+    samples: [
+      { t_ms: 0, weight_mg: 0, boiler_c: null },
+      { t_ms: 1500, weight_mg: 2250, boiler_c: 93.4 },
+      { t_ms: 1600, weight_mg: 2300 },
+    ],
+  })
   const curve = await api.fetchCurve(7)
-  assert.deepEqual(curve, [{ t: 0, w: 0 }, { t: 1.5, w: 2.25 }])
+  assert.deepEqual(curve, [{ t: 0, w: 0, c: null }, { t: 1.5, w: 2.25, c: 93.4 }, { t: 1.6, w: 2.3, c: null }])
   assert.equal(await api.fetchCurve(7), curve)
   assert.deepEqual(calls.map((c) => c.url), ['/api/v1/shots/7'])
 })

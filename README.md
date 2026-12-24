@@ -85,7 +85,8 @@ firmware/   ESP32-S3, PlatformIO. BLE scales, shot detector, flash spool,
 server/     Go. SQLite via modernc (no CGO), embedded migrations, PWA served
             from embed.FS, WebSocket live stream.
 web/        Vite + React PWA.
-analysis/   A notebook and two scripts reading the SQLite file directly.
+analysis/   A notebook and two scripts reading the SQLite file directly, and
+            the fit behind the boiler temperature with its data.
 docs/       status.md, overview.md, build/ (software, hardware, safety,
             drive bench),
             reference/ (one file per subsystem).

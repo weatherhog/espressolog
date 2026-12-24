@@ -3,6 +3,7 @@ import { T, MONO, SANS, paperBg, SERIES } from "./tokens.js";
 import { Eyebrow, Readout, Panel, Tag } from "./components.jsx";
 import { timeReadout } from "./shotTime.js";
 import { Spark, Overlay } from "./Chart.jsx";
+import { tempScale } from "./tempScale.js";
 import { fetchShots, fetchCurve, fetchBeans, deleteShot, health, loadBean } from "./api.js";
 import Capture from "./Capture.jsx";
 import Beans from "./Beans.jsx";
@@ -80,7 +81,7 @@ export default function App() {
   const [shots, setShots] = useState(null);
   const [beans, setBeans] = useState(null);
   const [error, setError] = useState(null);
-  const [curves, setCurves] = useState({});      // id -> [{t,w}]
+  const [curves, setCurves] = useState({});      // id -> [{t,w,c}]
   const [selected, setSelected] = useState([]);  // [{id, tone}]
   const [showExcluded, setShowExcluded] = useState(false);
   const [up, setUp] = useState(null);
@@ -256,7 +257,8 @@ export default function App() {
           <Panel style={{ padding: 10, ...paperBg }}>
             <Eyebrow style={{ padding: 8 }}>
               {overlaySeries.length
-                ? `Overlay — ${overlaySeries.length} selected${overlaySeries.length === 1 ? " · flow in olive" : ""}`
+                ? `Overlay — ${overlaySeries.length} selected${overlaySeries.length === 1 ? " · flow in olive" : ""}${
+                    overlaySeries.length === 1 && tempScale(overlaySeries[0].curve) ? " · boiler in amber, approximate" : ""}`
                 : "Tap shots to overlay their curves"}
             </Eyebrow>
             <Overlay series={overlaySeries} />

@@ -142,7 +142,11 @@ All three look at one bean and one grind setting in one grind epoch at a
 time, on one detector version (`session_warmup.py` pools the versions named
 in `--detectors`), and default to the shots of the database their findings
 came from. Options choose others, which is how the two scripts run on the
-made-up shots of `make sample`:
+made-up shots of `make sample`. A fourth, `boiler_fit.py`, reads no
+database: it fits the constants behind the boiler temperature to the
+heat-up in the CSV beside it
+([record format](../reference/record-format.md#boiler-sensor-an-approximate-temperature)).
+The two on the sample shots:
 
 ```bash
 cd analysis

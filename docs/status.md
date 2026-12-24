@@ -97,7 +97,7 @@ that each shot arrives.
   the IN header and an OUT cable to the machine's header, is new and
   untried for J5, J4 and J2: their OUT cables are not made. J3, the boiler
   sensor, does run across the board, with the NTC tap fitted and read by
-  the `ntc` command; no shot has been recorded with it yet (below)
+  the `ntc` command, and shots are recorded with it (below)
   ([PCB README](../hardware/pcb/README.md#the-j3-ntc-tap)).
 - **The drive stage** ([drive](reference/drive.md)), which presses the
   1Cup and 2Cup levers. On the PCB, behind jumpers; JP2 and JP3 are fitted
@@ -112,13 +112,14 @@ that each shot arrives.
   Firmware 0.23.0 records its reading with each shot, per sample and at
   the start (record format v9, [record format](reference/record-format.md)),
   once `ntc on` is set; the server stores it. It is on the board with
-  `ntc on` since 2026-12-22 and no shot has been pulled with it yet. With
+  `ntc on` since 2026-12-22, and shots carry it since 2026-12-23. With
   it on the display bus decoded as many frames as with it off (19.9 a
   second over 42 s each, no dropped edges; measured once, the machine
   idle and heating to its setpoint, whether a scale was sending not
   recorded; a misread frame that still decodes would not show in that
-  count). Nothing converts a reading to a
-  temperature or shows it in the web app.
+  count). The server converts a reading to an approximate temperature
+  when it serves a shot, and the web app draws it for a single selected
+  shot ([record format](reference/record-format.md#boiler-sensor-an-approximate-temperature)).
 - **The case**: a draft; only its rail clip has been printed.
 
 ## What does not exist

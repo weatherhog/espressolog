@@ -465,7 +465,7 @@ bad JSON, and any route can answer 500 on a database error.
 | `GET /api/v1/live` | WebSocket for browsers | |
 | `GET /api/v1/live/device` | WebSocket for the board | |
 | `GET /api/v1/shots?limit=N` | newest shots from `v_shot`; `limit` 1 to 1000, anything else means 50 | 200 |
-| `GET /api/v1/shots/{id}` | one shot and its samples | 200, 404 |
+| `GET /api/v1/shots/{id}` | one shot and its samples; each sample also carries `boiler_c`, the boiler sensor as an approximate temperature, worked out on the way out ([record format](record-format.md#boiler-sensor-an-approximate-temperature)) | 200, 404 |
 | `PATCH /api/v1/shots/{id}` | change user fields | 204, 404; 500 when the body names no known field |
 | `DELETE /api/v1/shots/{id}` | delete a shot; the raw record stays | 204, 404 |
 | `POST /api/v1/shots/{id}/tasting` | add a tasting | 201; 500 for an unknown shot |
@@ -604,7 +604,10 @@ after it.
 
 ## Analysis
 
-`analysis/` reads the SQLite file (copy it from the server) or, for
+`boiler_fit.py` reads its own data file, one heat-up, and gives the
+constants the server turns the boiler sensor's millivolts into a
+temperature with ([record format](record-format.md#boiler-sensor-an-approximate-temperature)).
+The rest of `analysis/` reads the SQLite file (copy it from the server) or, for
 `session_warmup.py`, the HTTP API with `--api` (the newest 1000 shots). Nothing there writes to the
 database. There is no measured sample database in the repository; `make
 sample` in `server/` builds one of made-up shots

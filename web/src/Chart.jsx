@@ -1,4 +1,5 @@
 import { T, MONO } from "./tokens.js";
+import { tempScale, tempPath } from "./tempScale.js";
 
 // Sparkline for list rows: shape only, no axes.
 export function Spark({ curve, tone = T.trace }) {
@@ -18,9 +19,12 @@ export function Spark({ curve, tone = T.trace }) {
 
 // Overlay chart: one or more weight traces on the measurement paper.
 // With a single trace, its flow rate is drawn too (right-implied 0–4 g/s
-// band, same estimator as the firmware: slope over ~700 ms).
+// band, same estimator as the firmware: slope over ~700 ms), and the boiler
+// sensor's temperature against a scale of its own on the right. That
+// temperature is approximate (docs/reference/record-format.md), hence the ≈.
 export function Overlay({ series }) {
-  const CW = 720, CH = 420, PAD = { l: 46, r: 16, t: 18, b: 36 };
+  const temp = series.length === 1 ? tempScale(series[0].curve) : null;
+  const CW = 720, CH = 420, PAD = { l: 46, r: temp ? 44 : 16, t: 18, b: 36 };
   const all = series.flatMap((s) => s.curve);
   const maxT = Math.max(30, Math.ceil(Math.max(0, ...all.map((p) => p.t)) / 5) * 5);
   const maxW = Math.max(40, Math.ceil(Math.max(0, ...all.map((p) => p.w)) / 10) * 10);
@@ -37,6 +41,10 @@ export function Overlay({ series }) {
       if (b.t > a.t) flowPts.push({ t: b.t, w: ((b.w - a.w) / (b.t - a.t)) * (maxW / 4) });
     }
   }
+
+  // The temperature line breaks where a sample has no reading.
+  const ts = temp && ((c) => CH - PAD.b - ((c - temp.lo) / (temp.hi - temp.lo)) * (CH - PAD.t - PAD.b));
+  const tempLine = temp ? tempPath(series[0].curve, xs, ts) : "";
 
   return (
     <svg viewBox={`0 0 ${CW} ${CH}`} style={{ display: "block", width: "100%" }}>
@@ -61,6 +69,21 @@ export function Overlay({ series }) {
       <text x={CW - PAD.r} y={CH - 6} textAnchor="end"
         style={{ fontFamily: MONO, fontSize: 9, fill: T.inkSoft, letterSpacing: "0.1em" }}>SECONDS</text>
 
+      {temp && (
+        <g>
+          <line x1={CW - PAD.r} y1={PAD.t} x2={CW - PAD.r} y2={CH - PAD.b} stroke={T.temp} strokeWidth="1" />
+          {Array.from({ length: Math.round((temp.hi - temp.lo) / temp.step) + 1 }, (_, i) => temp.lo + i * temp.step).map((c) => (
+            <g key={`c${c}`}>
+              <line x1={CW - PAD.r} y1={ts(c)} x2={CW - PAD.r + 4} y2={ts(c)} stroke={T.temp} />
+              <text x={CW - PAD.r + 9} y={ts(c) + 3.5} textAnchor="start"
+                style={{ fontFamily: MONO, fontSize: 10, fill: T.temp }}>{c}</text>
+            </g>
+          ))}
+          <text x={CW - PAD.r + 9} y={PAD.t - 8} textAnchor="start"
+            style={{ fontFamily: MONO, fontSize: 9, fill: T.temp, letterSpacing: "0.1em" }}>≈°C</text>
+          <path d={tempLine} fill="none" stroke={T.temp} strokeWidth="1.4" strokeLinejoin="round" />
+        </g>
+      )}
       {flowPts.length > 0 && (
         <path d={path(flowPts)} fill="none" stroke={T.flow} strokeWidth="1.2" strokeOpacity="0.65" />
       )}

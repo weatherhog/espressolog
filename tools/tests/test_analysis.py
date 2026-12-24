@@ -1,9 +1,10 @@
-"""The two analysis scripts, run as commands against a small database.
+"""The analysis scripts, run as commands; two of them against a small database.
 
 The database here has only the columns the scripts read, as plain tables;
 the real one is built by the server's migrations, where v_shot is a view.
 """
 import os
+import re
 import sqlite3
 import subprocess
 import sys
@@ -247,5 +248,24 @@ class SessionWarmup(Database):
         self.assertIn("main-session shots by detector: {'0a.6': 2}", r.stdout)
 
 
+class BoilerFit(unittest.TestCase):
+    """boiler_fit.py gives the constants the server converts with."""
+
+    def test_the_fit_gives_the_servers_constants(self):
+        r = run("boiler_fit.py")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        fitted = re.search(r"supply_mv=(\S+) ratio25=(\S+) beta=(\S+)", r.stdout)
+        self.assertIsNotNone(fitted, r.stdout)
+        with open(os.path.join(ANALYSIS, "..", "server", "internal", "store", "boiler.go")) as f:
+            go = f.read()
+        server = []
+        for name in ("ntcSupplyMV", "ntcRatio25", "ntcBeta"):
+            found = re.search(name + r"\s*=\s*([0-9.]+)", go)
+            self.assertIsNotNone(found, name + " not found in boiler.go")
+            server.append(found.group(1))
+        self.assertEqual([float(v) for v in fitted.groups()], [float(v) for v in server])
+
+
 if __name__ == "__main__":
     unittest.main()
+

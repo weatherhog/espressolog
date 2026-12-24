@@ -14,6 +14,11 @@ Every shot, newest first, with its own sparkline. Tap any of them to overlay
 their curves on the same axes — here three consecutive mornings on the same
 recipe, which is what "repeatable" actually looks like.
 
+With one shot selected the chart also draws its flow rate and, for a shot
+recorded with the boiler-sensor tap on, the boiler temperature against a
+scale of its own on the right. That temperature is approximate
+([record format](reference/record-format.md#boiler-sensor-an-approximate-temperature)).
+
 The badge on each row (`0A.6` in this screenshot) is the **detector version**
 that measured it. That is not decoration: the algorithm has been through
 several versions, each drawing the line between "pouring" and "stopped"

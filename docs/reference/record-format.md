@@ -614,7 +614,7 @@ wire, so firmware only ever appends to the list:
 | Code | Outcome | The shot was stopped by |
 |---|---|---|
 | 0 | `none`: a target was set and the pour ended before the watch decided. Most often the pump stopped before the yield reached the threshold (a 1Cup shot, a short program); also a lift, the detector ending it, a lost scale | the machine or a person |
-| 1 | `pressed`: the stop press went through, the 2Cup line read high | the logger (inferred: a press that lands just after the machine stopped by itself reads the same, and starts a new cycle) |
+| 1 | `pressed`: the stop press went through, the 2Cup line read high | the logger (inferred: a press that lands just after the machine stopped by itself reads the same, and starts a new cycle; so does a press the machine ignores, [drive](drive.md#drivetest-on-the-machine)) |
 | 2 | `not_seen`: pressed, the lever line never read high | not known |
 | 3 | `fault`: the stop press faulted | not known |
 | 4 | `refused`: the stop press was refused and nothing was driven | the machine or a person |

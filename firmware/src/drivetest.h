@@ -206,16 +206,26 @@ inline bool finished(Result r) { return r != Result::RUNNING; }
 // line reads high, and whether the machine takes so short a press is not
 // known; and a "finding" may be a false one.
 inline bool mayStillRun(Result r) { return r != Result::PASS && r != Result::RUNNING; }
-// After the test `target` stays held off until the machine is idle. A shot
-// a person starts inside that time is not stopped by the logger and gets
-// one warning. The test's own flush is not such a shot: when the cup scale
-// saw it, its pour is still in the detector as the test ends, and the
-// operator has been told what to do about the flush already.
+// A finding that must block further presses until someone has looked.
+inline bool relayFinding(Result r) {
+  return r == Result::RELAY_1_CONDUCTS || r == Result::RELAY_2_CONDUCTS;
+}
+
+// After the test `target` stays held off until the machine is idle. A pour
+// that begins inside that time is not stopped by the logger and is warned
+// about, once per hold. The test's own flush is not such a pour: when the
+// cup scale saw it while the test ran, its pour is still in the detector
+// as the test ends. After a PASS the pump has stopped by then; any other
+// ending after the start press has printed its own advice.
+// Limits: a flush whose pour the detector sees only after the test ended
+// is taken for a new pour, and a cycle started before the flush's pour has
+// left the detector is taken for the flush. The warning's text is
+// therefore conditional on the shot timer.
 struct HoldWarning {
   bool own_pour = false;   // the pour in the detector is the test's flush
   bool warned = false;
   void begin() { own_pour = false; warned = false; }
-  // Every pass while the test runs.
+  // Every pass while the test runs, once its start press has gone out.
   void duringTest(bool pouring) { if (pouring) own_pour = true; }
   // Every pass while the hold lasts after the test. True once: warn now.
   bool afterTest(bool pouring) {
@@ -226,10 +236,6 @@ struct HoldWarning {
   }
 };
 
-// A finding that must block further presses until someone has looked.
-inline bool relayFinding(Result r) {
-  return r == Result::RELAY_1_CONDUCTS || r == Result::RELAY_2_CONDUCTS;
-}
 
 inline const char* resultName(Result r) {
   switch (r) {

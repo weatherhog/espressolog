@@ -1068,7 +1068,8 @@ left the detector: the flush is not a shot a person started at the
 lever. That takes about 5 s after the flush (the flowmeter's window).
 **A 2Cup shot started inside that time is not stopped by the logger**:
 the hold lasts through it. The console says when `target` is held, when
-it is free again, and warns when a pour starts under the hold;
+it is free again, and warns once when a pour starts under the hold
+(from firmware 0.24.1 not for the test's own flush, below);
 `drivetest` shows it. The result is printed where the test was started.
 
 It refuses to start with a drive fault latched, the display or switch
@@ -1180,9 +1181,15 @@ as a shot and excluded by hand. On firmware 0.24.0 the console then
 warned both times that the shot is not stopped by the logger and to stop
 it at the lever, although the pump had already stopped. **After a PASS
 the pump has stopped: do not press**, a press would start a new cycle.
-From firmware 0.24.1 the warning is kept for a shot started under the
-hold and is not printed for the test's own flush (host-tested, not yet
-run on the machine).
+From firmware 0.24.1 a PASS prints that the flush has stopped and not to
+press, and the warning is kept for a pour that begins under the hold: it
+is not printed for a flush whose pour the detector had seen while the
+test ran. Two cases are not told apart: a flush whose pour is seen only
+after the test ended is warned about like a new shot, and a cycle started
+before the flush's pour has left the detector is not warned about. So the
+warning now says to stop at the lever only if the shot timer is counting,
+and it is left out after advice to use the power switch. The decision is
+host-tested; none of it has run on the machine.
 
 ## Not built
 

@@ -491,8 +491,20 @@ int main() {
     assert(!n.afterTest(false));
     assert(n.afterTest(true) && !n.afterTest(true));
 
-    w.begin();                                               // the next test starts clean
-    assert(w.afterTest(true));
+    HoldWarning b; b.begin();                                // the next test starts clean:
+    b.duringTest(true);                                      // a flush seen, then a new test
+    b.begin();
+    assert(!b.own_pour && !b.warned);
+    for (int i = 0; i < 50; i++) b.duringTest(false);        // no cup this time
+    assert(b.afterTest(true));
+
+    // Known limits, which is why the warning's text depends on the timer.
+    HoldWarning l; l.begin();                                // the test ended before its flush
+    assert(l.afterTest(true));                               // poured: taken for a new pour
+    HoldWarning m; m.begin();
+    m.duringTest(true);
+    for (int i = 0; i < 50; i++) assert(!m.afterTest(true)); // a cycle restarted inside the
+                                                             // flush's pour: taken for the flush
     printf("21. the test's own flush is not warned about; a shot under the hold is, once OK\n");
   }
 

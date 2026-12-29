@@ -128,6 +128,12 @@ the machine and the board.
   cycle, and reprograms the machine if it lasts. In the housing it sits
   2.5 mm from the steam line: crimp it with no stray strands, inspect that
   cavity, and keep the conductor apart from the others along the cable.
+- **A loose conductor in the J2 cable makes a press vanish.** With the
+  2Cup line open between the board and the machine, the tap still reads
+  the press and the logger records the shot as stopped, while the pump
+  runs on to the end of the program. It has happened, put down to a loose crimp (inferred)
+  ([drive](../reference/drive.md#drivetest-on-the-machine)). Tug each
+  crimp, and meter each conductor while flexing the cable.
 - **Every cable carries the machine's raw lines.** The series resistors are
   on the board, so a wire chafed to ground or to its neighbour is a short
   directly on a machine line: the flowmeter signal held low is an `E01`

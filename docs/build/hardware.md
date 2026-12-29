@@ -295,7 +295,9 @@ Three cables, 3, 4 and 5 conductors, with an XH housing at each end, and a fourt
   when the cable lies flat map pin 1 to pin n: that is a mirrored cable. A
   pin-1-to-pin-1 cable has its latches on opposite faces. Do not buy by
   "same direction" or "reverse" in a listing. Crimp by cavity, then meter
-  (step 1 below); the meter decides.
+  (step 1 below); the meter decides. Tug each crimp and meter each
+  conductor again while flexing the cable: a loose crimp reads sound at
+  rest ([safety](safety.md#the-cables-are-not-protected)).
 - **Wire:** 26 AWG silicone. The contact takes AWG 28 to 22; a crimp tool
   labelled up to AWG 18 says nothing about the contact. No mains or
   building wire: it does not fit the contact and is not made to flex.

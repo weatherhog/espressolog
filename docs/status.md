@@ -1,7 +1,7 @@
 # Status
 
 What is built, what has been tested and how, what is open, and what comes
-next. As of 2026-12-24.
+next. As of 2026-12-29.
 
 The project is in **Phase 1**: it logs, and stops 2Cup shots at a weight
 (`target`, below; `press` works on the machine). The logger records each
@@ -41,7 +41,7 @@ In daily use on one machine:
 | Lever switches: which lever started the pump, time from press to first drip | in use | each direction logged its own name on the machine ([lever switches](reference/switches-j2.md)) |
 | Flowmeter pulses | counted and stored | the counting path counts a known pulse train exactly (`selftest`); a real count can miss pulses when the buffer overflows, unflagged, or include edges that are not flow; it counts both edges of each sensor period, about 1.8 per sensor pulse, and **what a count means in a shot is unresolved**, below |
 | Room temperature and humidity from Home Assistant | in use | Go tests |
-| Stop at a target weight (`target`, 2Cup only), at the dose times the loaded bag's brew ratio | in use; `lag` set to 950 ms on this board | 11 of 11 2Cup shots stopped by the logger, −0.44 to +0.68 g from the target, mean −0.02 g (2026-12-18 to 12-21, [drive](reference/drive.md#stopping-at-a-target-weight-target)) |
+| Stop at a target weight (`target`, 2Cup only), at the dose times the loaded bag's brew ratio | in use; `lag` set to 950 ms on this board | 11 of 11 2Cup shots stopped by the logger, −0.44 to +0.68 g from the target, mean −0.02 g (2026-12-18 to 12-21, [drive](reference/drive.md#stopping-at-a-target-weight-target)); two later shots (2026-12-27, 2026-12-28) ran on, the machine ignoring the stop press ([drive](reference/drive.md#drivetest-on-the-machine)) |
 
 The firmware on the board is 0.24.0 (flashed 2026-12-23). New since
 0.23.0: a tap setting is refused while the pump runs (0.23.1), the
@@ -166,7 +166,7 @@ their own list (open questions, known limits or not known).
 | **What the stored boiler temperature means.** At ` 95` the displayed temperature cannot be told from the setpoint, and during steam, just after it, or after a setpoint change the stored value is unreliable | a capture with the boiler pulled off setpoint and left to recover | [display bus](reference/display-bus.md#what-the-stored-boiler-temperature-means) |
 | **What ends a programmed cycle.** One blind-basket run timed by eye favours a count of flowmeter pulses over a time (inferred) | the same program run in free flow and against the blind basket with the serial console logged | [lever switches](reference/switches-j2.md#what-ends-a-cycle) |
 | **Whether the brew guard's flowmeter signal holds on the machine.** From firmware 0.23.2, on the board since 2026-12-23, a flowmeter pulse in the last 5 s counts as "pump running", which is meant to cover a hot-water draw of any length, a long 2Cup shot without a display and a missed press. Host-tested only. With `flow off` the firmware can still write to flash during those | a hot-water draw past 75 s with a weighing pending, watching that it stays in RAM, and the pulse rate of that draw | [lever switches](reference/switches-j2.md#the-brew-guard) |
-| **Why the machine ignored a 2Cup press the tap saw** (2026-12-23, once). A stop press of `target` can fail the same way, and the logger would record the shot as stopped by it (inferred) | metering the J2 cable end to end while flexing it, machine off; the fall delay `press` prints, 3.2 ms when the press lands | [drive](reference/drive.md#drivetest-on-the-machine) |
+| **Whether the ignored 2Cup presses are gone.** The machine ignored three presses the tap saw, two of them stop presses of `target` recorded as stopped by the logger; the operator found a loose crimp in the J2 branch cable and remade the cables (in use since 2026-12-29). Nothing in the firmware acts on such a press; only the serial console flags its fall delay | more shots on the new cables, second shots of a session above all; metering the J2 branch cable end to end while flexing it, machine off; the fall delay `press` prints, 3.2 to 3.5 ms when the press lands | [drive](reference/drive.md#drivetest-on-the-machine) |
 | **The display bus's pull-up value and drive type**, which every J5 figure rests on | one resistance reading, machine unplugged | [taps and dividers](reference/taps-and-dividers.md#two-measurements-worth-taking) |
 | **What `Disp-P4` is** | a meter check with the display board out | [display bus](reference/display-bus.md#what-disp-p4-is) |
 | **Why the first shot of a session is slower** | varying the warm-up time across mornings | [shot detection](reference/shot-detection.md#the-first-shot-of-a-session-is-slower) |
@@ -199,14 +199,14 @@ the board with its own pass-through in place of the T-pieces; take the
 measurements the guide lists as not done
 ([hardware guide](build/hardware.md#not-done)).
 
-**2. Find why the machine ignored a press, then the rest of the drive
-stage's self-test.** `drivetest 2cup` fires each 2Cup relay alone inside
-a flush it starts and stops. It has passed once on the machine
-(2026-12-24: neither relay found shorted); the run before it ended NOT
-RUN, because the machine ignored a start press the tap saw
-([drive](reference/drive.md#drivetest-on-the-machine)). First: meter the
-J2 cable end to end while flexing it, machine off. Then a bench run with
-a relay bridged, which needs a stand-in for the machine's timer: the
+**2. The rest of the drive stage's self-test.** `drivetest 2cup` fires
+each 2Cup relay alone inside a flush it starts and stops. It has passed
+twice on the machine (2026-12-24 and, on a new J2 cable, 2026-12-29:
+neither relay found shorted); the first run ended NOT RUN, because the
+machine ignored a start press the tap saw, which is put down to a loose
+crimp in the old J2 branch cable
+([drive](reference/drive.md#drivetest-on-the-machine)). Next: a bench
+run with a relay bridged, which needs a stand-in for the machine's timer: the
 test has never been seen to find a shorted relay. The
 other things not built are listed in [drive](reference/drive.md#not-built),
 a minimum gap between arm windows in hardware first among them. The gate
@@ -226,7 +226,7 @@ is tested on the machine on both lines
 accepted before it, by decision:
 
 - a run of the drive stage's self-test, `drivetest`, which is built since
-  and has passed once on the machine, never against a shorted relay
+  and has passed twice on the machine, never against a shorted relay
   ([drive](reference/drive.md#drivetest-on-the-machine));
 - a bench test of a relay pair against a load like the machine's;
 - the measurement of the shortest press the machine latches, and a warm

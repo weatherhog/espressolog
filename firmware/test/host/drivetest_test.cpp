@@ -473,6 +473,29 @@ int main() {
     printf("20. the step gap across the millis() wrap OK\n");
   }
 
+  // 21. THE WARNING UNDER THE HOLD. The test's own flush, seen by the cup
+  //     scale, is not "a shot the logger does not stop": no warning while
+  //     its pour is still in the detector. A pour that begins after it,
+  //     with the hold still on, is warned about, once.
+  {
+    HoldWarning w; w.begin();
+    for (int i = 0; i < 50; i++) w.duringTest(i > 5);       // the flush pours on the scale
+    for (int i = 0; i < 50; i++) assert(!w.afterTest(true)); // its pour settles after a PASS
+    assert(!w.afterTest(false));                             // it has left the detector
+    assert(w.afterTest(true));                               // a shot started under the hold
+    assert(!w.afterTest(true));                              // said once
+    assert(!w.afterTest(false) && !w.afterTest(true));       // and not again this hold
+
+    HoldWarning n; n.begin();                                // no cup on the scale
+    for (int i = 0; i < 50; i++) n.duringTest(false);
+    assert(!n.afterTest(false));
+    assert(n.afterTest(true) && !n.afterTest(true));
+
+    w.begin();                                               // the next test starts clean
+    assert(w.afterTest(true));
+    printf("21. the test's own flush is not warned about; a shot under the hold is, once OK\n");
+  }
+
   printf("\nall drivetest tests passed\n");
   return 0;
 }

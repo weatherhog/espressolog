@@ -1176,11 +1176,13 @@ the person watching the display's timer catches it ([above](#stopping-at-a-targe
 
 In both passing runs the cup stood on the scale, against
 [the rule above](#testing-the-relays-drivetest): each flush was recorded
-as a shot and excluded by hand. The console warned both times that the
-shot is not stopped by the logger and to stop it at the lever. **After a PASS
-the pump has already stopped: do not press**, a press would start a new
-cycle. The warning is meant for a shot started under the hold and does
-not tell this case apart.
+as a shot and excluded by hand. On firmware 0.24.0 the console then
+warned both times that the shot is not stopped by the logger and to stop
+it at the lever, although the pump had already stopped. **After a PASS
+the pump has stopped: do not press**, a press would start a new cycle.
+From firmware 0.24.1 the warning is kept for a shot started under the
+hold and is not printed for the test's own flush (host-tested, not yet
+run on the machine).
 
 ## Not built
 

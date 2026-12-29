@@ -206,6 +206,26 @@ inline bool finished(Result r) { return r != Result::RUNNING; }
 // line reads high, and whether the machine takes so short a press is not
 // known; and a "finding" may be a false one.
 inline bool mayStillRun(Result r) { return r != Result::PASS && r != Result::RUNNING; }
+// After the test `target` stays held off until the machine is idle. A shot
+// a person starts inside that time is not stopped by the logger and gets
+// one warning. The test's own flush is not such a shot: when the cup scale
+// saw it, its pour is still in the detector as the test ends, and the
+// operator has been told what to do about the flush already.
+struct HoldWarning {
+  bool own_pour = false;   // the pour in the detector is the test's flush
+  bool warned = false;
+  void begin() { own_pour = false; warned = false; }
+  // Every pass while the test runs.
+  void duringTest(bool pouring) { if (pouring) own_pour = true; }
+  // Every pass while the hold lasts after the test. True once: warn now.
+  bool afterTest(bool pouring) {
+    if (!pouring) { own_pour = false; return false; }
+    if (own_pour || warned) return false;
+    warned = true;
+    return true;
+  }
+};
+
 // A finding that must block further presses until someone has looked.
 inline bool relayFinding(Result r) {
   return r == Result::RELAY_1_CONDUCTS || r == Result::RELAY_2_CONDUCTS;

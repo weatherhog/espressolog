@@ -592,7 +592,7 @@ static Stream* dt_out = &Serial;
 static bool dt_hold = false;
 // The start press went out: from here a flush may be running.
 static bool dt_pressed = false;
-static bool dt_hold_warned = false;
+static drivetest::HoldWarning dt_hold_warning;
 
 // Fire ONE channel of `line`'s pair (`which` 0 or 1) through the same arm
 // window, bounds and sampling as pressLever(). Returns false when it
@@ -762,21 +762,24 @@ static drivetest::Cycle cycleNow() {
 
 // Called every pass of loop().
 void drivetestTick() {
+  const bool pouring = detector.state() == ShotState::POURING || detector.state() == ShotState::SETTLING;
   if (!dt_running) {
     // The test is over; its flush and its pour may not be.
     if (!dt_hold) return;
-    const bool pouring = detector.state() == ShotState::POURING || detector.state() == ShotState::SETTLING;
+    const bool warn = dt_hold_warning.afterTest(pouring);
     if (cycleNow() != drivetest::Cycle::COUNTING && !machineBusy() && !pouring) {
       dt_hold = false;
       dt_out->println("# drivetest: `target` is free again");
-    } else if (pouring && !dt_hold_warned) {
+    } else if (warn) {
       // A shot started before the machine had been idle: it is not stopped.
-      dt_hold_warned = true;
+      // Not the test's own flush, seen by the cup scale: that pour is over
+      // or has its own advice (drivetestEnd()).
       dt_out->println("# drivetest: `target` is STILL held off after the test: THIS SHOT IS NOT STOPPED BY"
                       " THE LOGGER. Stop it at the lever.");
     }
     return;
   }
+  dt_hold_warning.duringTest(pouring);
   Stream& out = *dt_out;
   // Nothing else may stop the flush, or it would read as a relay finding;
   // and a line that is high with no window armed may be HELD, by a hand or
@@ -879,7 +882,7 @@ void runDrivetest(Stream& out, const String& arg) {
   dt_seq.begin();
   dt_running = true;
   dt_hold = true;
-  dt_hold_warned = false;
+  dt_hold_warning.begin();
   dt_pressed = false;
   dt_start_pending = true;
 }

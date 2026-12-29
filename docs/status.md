@@ -1,7 +1,7 @@
 # Status
 
 What is built, what has been tested and how, what is open, and what comes
-next. As of 2026-12-24.
+next. As of 2026-12-29.
 
 The project is in **Phase 1**: it logs, and stops 2Cup shots at a weight
 (`target`, below; `press` works on the machine). The logger records each
@@ -166,7 +166,7 @@ their own list (open questions, known limits or not known).
 | **What the stored boiler temperature means.** At ` 95` the displayed temperature cannot be told from the setpoint, and during steam, just after it, or after a setpoint change the stored value is unreliable | a capture with the boiler pulled off setpoint and left to recover | [display bus](reference/display-bus.md#what-the-stored-boiler-temperature-means) |
 | **What ends a programmed cycle.** One blind-basket run timed by eye favours a count of flowmeter pulses over a time (inferred) | the same program run in free flow and against the blind basket with the serial console logged | [lever switches](reference/switches-j2.md#what-ends-a-cycle) |
 | **Whether the brew guard's flowmeter signal holds on the machine.** From firmware 0.23.2, on the board since 2026-12-23, a flowmeter pulse in the last 5 s counts as "pump running", which is meant to cover a hot-water draw of any length, a long 2Cup shot without a display and a missed press. Host-tested only. With `flow off` the firmware can still write to flash during those | a hot-water draw past 75 s with a weighing pending, watching that it stays in RAM, and the pulse rate of that draw | [lever switches](reference/switches-j2.md#the-brew-guard) |
-| **Why the machine ignored a 2Cup press the tap saw** (2026-12-23, once). A stop press of `target` can fail the same way, and the logger would record the shot as stopped by it (inferred) | metering the J2 cable end to end while flexing it, machine off; the fall delay `press` prints, 3.2 ms when the press lands | [drive](reference/drive.md#drivetest-on-the-machine) |
+| **Whether the ignored 2Cup presses are gone.** The machine ignored three presses the tap saw, two of them stop presses of `target` recorded as stopped by the logger; a loose crimp in the J2 cable was found and the cable replaced (2026-12-29). Nothing in the firmware notices such a press | more shots on the new cable, second shots of a session above all; the fall delay `press` prints, 3.2 to 3.5 ms when the press lands | [drive](reference/drive.md#drivetest-on-the-machine) |
 | **The display bus's pull-up value and drive type**, which every J5 figure rests on | one resistance reading, machine unplugged | [taps and dividers](reference/taps-and-dividers.md#two-measurements-worth-taking) |
 | **What `Disp-P4` is** | a meter check with the display board out | [display bus](reference/display-bus.md#what-disp-p4-is) |
 | **Why the first shot of a session is slower** | varying the warm-up time across mornings | [shot detection](reference/shot-detection.md#the-first-shot-of-a-session-is-slower) |
@@ -199,14 +199,14 @@ the board with its own pass-through in place of the T-pieces; take the
 measurements the guide lists as not done
 ([hardware guide](build/hardware.md#not-done)).
 
-**2. Find why the machine ignored a press, then the rest of the drive
-stage's self-test.** `drivetest 2cup` fires each 2Cup relay alone inside
-a flush it starts and stops. It has passed once on the machine
-(2026-12-24: neither relay found shorted); the run before it ended NOT
-RUN, because the machine ignored a start press the tap saw
-([drive](reference/drive.md#drivetest-on-the-machine)). First: meter the
-J2 cable end to end while flexing it, machine off. Then a bench run with
-a relay bridged, which needs a stand-in for the machine's timer: the
+**2. The rest of the drive stage's self-test.** `drivetest 2cup` fires
+each 2Cup relay alone inside a flush it starts and stops. It has passed
+twice on the machine (2026-12-24 and, on a new J2 cable, 2026-12-29:
+neither relay found shorted); the first run ended NOT RUN, because the
+machine ignored a start press the tap saw, which is put down to a loose
+crimp in the old cable
+([drive](reference/drive.md#drivetest-on-the-machine)). Next: a bench
+run with a relay bridged, which needs a stand-in for the machine's timer: the
 test has never been seen to find a shorted relay. The
 other things not built are listed in [drive](reference/drive.md#not-built),
 a minimum gap between arm windows in hardware first among them. The gate

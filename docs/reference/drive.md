@@ -1107,9 +1107,10 @@ Limits:
 
 ### `drivetest` on the machine
 
-Two runs, typed by the operator, firmware 0.24.0, the machine idle. The
+Three runs, typed by the operator, firmware 0.24.0, the machine idle. The
 times are measured (the console's lines); water, pump and display are
-what the operator saw.
+what the operator saw. Between the second and the third the J2 cable was
+replaced: it had a loose crimp.
 
 - **2026-12-23: NOT RUN, the machine ignored the start press.** The
   press read as pressed at the tap (relays 220.8 and 223.2 ms, the lever
@@ -1122,8 +1123,7 @@ what the operator saw.
   shot before it, on firmware 0.23.0, had been stopped by `target`;
   between the two the board was handled (its USB cable replugged, 0.24.0
   flashed). Whether a cable was touched between this run and the next is
-  not recorded. A poor contact in the J2 cable is suspected (inferred);
-  what made the machine ignore the press is unresolved.
+  not recorded.
 - **2026-12-24: PASS.** The start press started the flush. Relay 1 fired
   alone for 220.6 ms and relay 2 for 222.9 ms; the lever line stayed low
   both times and the cycle ran on. The stop press ended it: the line fell
@@ -1134,16 +1134,33 @@ what the operator saw.
   edges). Whether the dip has to do with the ignored press of the day
   before is not known. The two 2Cup shots pulled after the run were
   stopped by `target`.
+- **2026-12-29: PASS, on a new J2 cable.** Both presses landed: the line
+  fell 3.5 ms after the first relay opened on the start press and 3.4 ms
+  on the stop press (30 and 48 edges). Relay 1 alone read quiet for
+  220.6 ms and relay 2 for 222.9 ms.
+
+**The cause of the ignored presses was a loose crimp in the J2 cable**
+(found by the operator when the cable was remade; which conductor is not
+recorded, and that it caused every ignored press is inferred). Besides the
+run of 2026-12-23, the machine ignored the stop press of `target` on two
+shots, on 2026-12-27 and 2026-12-28, each the second shot of its session:
+the flowmeter counted 55 and 57 more after the press where a stopped shot
+counts 4 to 6, the cups ended at 63.6 g and 45.1 g against targets near
+36 g, and one of the two was ended at the power switch. On the new cable
+four hand presses, the run above and four shots in a row were taken, two
+of them second shots 2 to 3 minutes after a first. The fault was
+intermittent, so a handful of presses does not show it is gone.
 
 What the PASS shows: on that day neither 2Cup relay closed the line with
 its partner fired alone. It does not show that the test finds a short.
 
-**A stop press of `target` can fail the way the first run's press did**
-(inferred). The logger would then report it as done: the press reads
-PRESSED, no stop-by-hand advice is printed, there is no second press, no
-fault latches, and the record says `pressed`, which the server stores as
-`stopped_by = 'auto_weight'`. Only the person watching the display's
-timer catches it ([above](#stopping-at-a-target-weight-target)).
+**A stop press of `target` fails the way the first run's press did, and
+the logger reports it as done** (seen on the two shots above): the press
+reads PRESSED, no stop-by-hand advice is printed, there is no second
+press, no fault latches, and the record says `pressed`, which the server
+stores as `stopped_by = 'auto_weight'`. Only the person watching the
+display's timer catches it. In the samples it shows as a flowmeter that
+keeps counting after the press ([above](#stopping-at-a-target-weight-target)).
 
 In the passing run the cup stood on the scale, against
 [the rule above](#testing-the-relays-drivetest): the flush was recorded
@@ -1200,9 +1217,11 @@ not tell this case apart.
 
 ## Open questions
 
-- Why the machine ignored one 2Cup press that the tap saw
-  ([`drivetest` on the machine](#drivetest-on-the-machine)). A stop press
-  of `target` can fail the same way, and nothing in the firmware notices.
+- Nothing in the firmware notices a stop press the machine ignores
+  ([`drivetest` on the machine](#drivetest-on-the-machine)). The line's
+  fall after the first relay opens tells the two apart in the one case
+  measured, 0.1 ms ignored against 3.2 to 3.5 ms landed, and so does a
+  flowmeter that keeps counting; neither is checked.
 - Why each lever line takes 3 to 4 ms to fall after its relay opens, and
   how that changes cold, hot and from board to board. The shorted-relay
   limits rest on it.

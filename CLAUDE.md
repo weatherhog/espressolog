@@ -140,7 +140,7 @@ pins and connects to nothing.
   firmware 0.21.0 (format v7) say a shot was stopped by the logger
   (`stopped_by = 'auto_weight'`); earlier ones do not. It means the stop
   press read high at the tap, not that the machine took it: a press the
-  machine ignores is recorded the same, and has happened once
+  machine ignores is recorded the same, and has happened on two shots
   (`docs/reference/drive.md`, "`drivetest` on the machine"). From firmware
   0.22.0 the server can change the stop weight: it sends the loaded bag's
   brew ratio, and the board stops at dose × ratio (25 to 42 g), else at

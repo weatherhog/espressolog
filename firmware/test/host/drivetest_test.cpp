@@ -473,6 +473,41 @@ int main() {
     printf("20. the step gap across the millis() wrap OK\n");
   }
 
+  // 21. THE WARNING UNDER THE HOLD. The test's own flush, seen by the cup
+  //     scale, is not "a shot the logger does not stop": no warning while
+  //     its pour is still in the detector. A pour that begins after it,
+  //     with the hold still on, is warned about, once.
+  {
+    HoldWarning w; w.begin();
+    for (int i = 0; i < 50; i++) w.duringTest(i > 5);       // the flush pours on the scale
+    for (int i = 0; i < 50; i++) assert(!w.afterTest(true)); // its pour settles after a PASS
+    assert(!w.afterTest(false));                             // it has left the detector
+    assert(w.afterTest(true));                               // a shot started under the hold
+    assert(!w.afterTest(true));                              // said once
+    assert(!w.afterTest(false) && !w.afterTest(true));       // and not again this hold
+
+    HoldWarning n; n.begin();                                // no cup on the scale
+    for (int i = 0; i < 50; i++) n.duringTest(false);
+    assert(!n.afterTest(false));
+    assert(n.afterTest(true) && !n.afterTest(true));
+
+    HoldWarning b; b.begin();                                // the next test starts clean:
+    b.duringTest(true);                                      // a flush seen, then a new test
+    b.begin();
+    assert(!b.own_pour && !b.warned);
+    for (int i = 0; i < 50; i++) b.duringTest(false);        // no cup this time
+    assert(b.afterTest(true));
+
+    // Known limits, which is why the warning's text depends on the timer.
+    HoldWarning l; l.begin();                                // the test ended before its flush
+    assert(l.afterTest(true));                               // poured: taken for a new pour
+    HoldWarning m; m.begin();
+    m.duringTest(true);
+    for (int i = 0; i < 50; i++) assert(!m.afterTest(true)); // a cycle restarted inside the
+                                                             // flush's pour: taken for the flush
+    printf("21. the test's own flush is not warned about; a shot under the hold is, once OK\n");
+  }
+
   printf("\nall drivetest tests passed\n");
   return 0;
 }

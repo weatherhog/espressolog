@@ -46,8 +46,10 @@ In daily use on one machine:
 The firmware on the board is 0.24.1 (flashed 2027-01-01). New since
 0.23.0: a tap setting is refused while the pump runs (0.23.1), the
 flowmeter tells the brew guard that the pump runs (0.23.2),
-`drivetest` (0.24.0), and no false stop-at-the-lever warning after a
-`drivetest` flush (0.24.1). 0.23.0 added the `ntc` command and the recording of the
+`drivetest` (0.24.0), and, after a `drivetest` PASS, a line saying not
+to press, with the stop-at-the-lever warning left out for a flush the
+cup scale saw during the test (0.24.1, the latter host-tested only).
+0.23.0 added the `ntc` command and the recording of the
 boiler sensor (`ntc on`). It also has: the
 shorted-relay limit per line from the presses measured on the machine,
 and `target` stopping 2Cup, the lever in daily use. It counts flow up to 7 g/s (an empty basket's pump
@@ -202,8 +204,7 @@ measurements the guide lists as not done
 
 **2. The rest of the drive stage's self-test.** `drivetest 2cup` fires
 each 2Cup relay alone inside a flush it starts and stops. It has passed
-twice on the machine (2026-12-24 and, on a new J2 cable, 2026-12-29:
-neither relay found shorted); the first run ended NOT RUN, because the
+on the machine (neither relay found shorted); the first run ended NOT RUN, because the
 machine ignored a start press the tap saw, which is put down to a loose
 crimp in the old J2 branch cable
 ([drive](reference/drive.md#drivetest-on-the-machine)). Next: a bench
@@ -227,7 +228,7 @@ is tested on the machine on both lines
 accepted before it, by decision:
 
 - a run of the drive stage's self-test, `drivetest`, which is built since
-  and has passed three times on the machine, never against a shorted relay
+  and has passed on the machine, never against a shorted relay
   ([drive](reference/drive.md#drivetest-on-the-machine));
 - a bench test of a relay pair against a load like the machine's;
 - the measurement of the shortest press the machine latches, and a warm

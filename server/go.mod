@@ -3,7 +3,7 @@ module espressolog
 go 1.27.0
 
 require (
-	github.com/coder/websocket v1.8.16
+	github.com/coder/websocket v1.8.17
 	modernc.org/sqlite v1.64.0
 )
 

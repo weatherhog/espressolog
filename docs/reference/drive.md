@@ -344,7 +344,7 @@ triggers on the machine; the triggers fire microseconds apart). So at
 least half the first failures stay hidden in service; the next failure
 then holds 2Cup high with no press at all. Metering U6's and U7's outputs
 open at rest, machine off, finds them; a test that fires each relay alone
-is [`drivetest`](#testing-the-relays-drivetest), passed twice on the
+is [`drivetest`](#testing-the-relays-drivetest), passed three times on the
 machine (neither relay found shorted) and never tried against a shorted
 one. What nothing stops: both relays
 shorted, or a solder bridge across the pair, holds the 2Cup line high.
@@ -968,8 +968,8 @@ After the `press` test has passed and JP2 and JP3 are fitted:
 the 2Cup pair shorted? The two are in series, so one that has failed
 short leaves every press working and its partner as the only barrier,
 and the press check finds only some of those
-([above](#two-relays-in-series)). **Built, host-tested, and passed twice
-on the machine; never run against a shorted relay**
+([above](#two-relays-in-series)). **Built, host-tested, and passed three
+times on the machine; never run against a shorted relay**
 ([below](#drivetest-on-the-machine)). It does not time the gate.
 
 It is typed by a person standing at the machine, and nothing calls it by
@@ -1112,7 +1112,8 @@ Limits:
 
 ### `drivetest` on the machine
 
-Three runs, typed by the operator, firmware 0.24.0, the machine idle. The
+Four runs, typed by the operator, the machine idle, the first three on
+firmware 0.24.0 and the fourth on 0.24.1. The
 times are measured (the console's lines); water, pump and display are
 what the operator saw. Between the second and the third the operator
 remade the cables; the J2 branch cable, from the T-piece to the board,
@@ -1145,6 +1146,11 @@ had a loose crimp.
   on the stop press (30 and 48 edges), with no dip flagged on either.
   Relay 1 alone read quiet for 220.6 ms and relay 2 for 222.9 ms. The
   flush started, and the water stopped by itself on the stop press.
+- **2027-01-01: PASS, firmware 0.24.1.** Both presses landed: the line
+  fell 3.3 ms after the first relay opened on the start press and 3.2 ms
+  on the stop press (38 and 36 edges), with no dip flagged on either.
+  Relay 1 alone read quiet for 219.7 ms and relay 2 for 222.8 ms. The
+  water stopped by itself.
 
 **The ignored presses are put down to a loose crimp in the J2 branch
 cable** (inferred). The operator found the crimp (stated, not metered;
@@ -1175,7 +1181,7 @@ there is no second press and no fault latches. That the two failed like
 the first run's press is inferred: their fall delay is not recorded. Only
 the person watching the display's timer catches it ([above](#stopping-at-a-target-weight-target)).
 
-In both passing runs the cup stood on the scale, against
+In the first two passing runs the cup stood on the scale, against
 [the rule above](#testing-the-relays-drivetest): each flush was recorded
 as a shot and excluded by hand. On firmware 0.24.0 the console then
 warned both times that the shot is not stopped by the logger and to stop
@@ -1188,8 +1194,11 @@ test ran. Two cases are not told apart: a flush whose pour is seen only
 after the test ended is warned about like a new shot, and a cycle started
 before the flush's pour has left the detector is not warned about. So the
 warning now says to stop at the lever only if the shot timer is counting,
-and it is left out after advice to use the power switch. The decision is
-host-tested; none of it has run on the machine.
+and it is left out after advice to use the power switch. In the run of
+2027-01-01 the PASS line and the do-not-press line were printed and no
+warning followed; the flush was not recorded as a shot, so whether the
+detector saw its pour is not known. The decision between the two kinds
+of pour is host-tested only.
 
 ## Not built
 

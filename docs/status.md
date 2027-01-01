@@ -1,7 +1,7 @@
 # Status
 
 What is built, what has been tested and how, what is open, and what comes
-next. As of 2026-12-29.
+next. As of 2027-01-01.
 
 The project is in **Phase 1**: it logs, and stops 2Cup shots at a weight
 (`target`, below; `press` works on the machine). The logger records each
@@ -43,10 +43,11 @@ In daily use on one machine:
 | Room temperature and humidity from Home Assistant | in use | Go tests |
 | Stop at a target weight (`target`, 2Cup only), at the dose times the loaded bag's brew ratio | in use; `lag` set to 950 ms on this board | 11 of 11 2Cup shots stopped by the logger, −0.44 to +0.68 g from the target, mean −0.02 g (2026-12-18 to 12-21, [drive](reference/drive.md#stopping-at-a-target-weight-target)); two later shots (2026-12-27, 2026-12-28) ran on, the machine ignoring the stop press ([drive](reference/drive.md#drivetest-on-the-machine)) |
 
-The firmware on the board is 0.24.0 (flashed 2026-12-23). New since
+The firmware on the board is 0.24.1 (flashed 2027-01-01). New since
 0.23.0: a tap setting is refused while the pump runs (0.23.1), the
-flowmeter tells the brew guard that the pump runs (0.23.2), and
-`drivetest`. 0.23.0 added the `ntc` command and the recording of the
+flowmeter tells the brew guard that the pump runs (0.23.2),
+`drivetest` (0.24.0), and no false stop-at-the-lever warning after a
+`drivetest` flush (0.24.1). 0.23.0 added the `ntc` command and the recording of the
 boiler sensor (`ntc on`). It also has: the
 shorted-relay limit per line from the presses measured on the machine,
 and `target` stopping 2Cup, the lever in daily use. It counts flow up to 7 g/s (an empty basket's pump
@@ -226,7 +227,7 @@ is tested on the machine on both lines
 accepted before it, by decision:
 
 - a run of the drive stage's self-test, `drivetest`, which is built since
-  and has passed twice on the machine, never against a shorted relay
+  and has passed three times on the machine, never against a shorted relay
   ([drive](reference/drive.md#drivetest-on-the-machine));
 - a bench test of a relay pair against a load like the machine's;
 - the measurement of the shortest press the machine latches, and a warm
